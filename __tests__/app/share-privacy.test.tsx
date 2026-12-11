@@ -1,0 +1,111 @@
+import React from 'react';
+import { Alert, Share } from 'react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ receiptId: 'r1', imageUri: 'file://photo.jpg' }),
+  useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
+}));
+
+jest.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      id: 'u1',
+      display_name: 'Ada',
+      username: 'ada',
+      total_scans: 1,
+      best_value_score: 80,
+      city: 'Austin',
+    },
+    signOut: jest.fn(),
+    refreshUser: jest.fn(),
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  saveReceipt: jest.fn(),
+  fetchReceipt: jest.fn(),
+  createPost: jest.fn().mockResolvedValue({ id: 'p1' }),
+  fetchRecentReceipts: jest.fn().mockResolvedValue([]),
+  fetchRecentPosts: jest.fn().mockResolvedValue([
+    { id: 'p1', caption: 'I scored 150 cal/$', created_at: '2026-12-01T00:00:00.000Z' },
+  ]),
+  fetchUserBadges: jest.fn().mockResolvedValue([]),
+  updateUserProfile: jest.fn(),
+  exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' } }),
+  deleteOwnAccount: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('@/lib/services/realtime', () => ({
+  subscribeToBadges: jest.fn(() => jest.fn()),
+}));
+
+jest.mock('lucide-react-native', () => ({
+  Check: () => null,
+  X: () => null,
+  Share2: () => null,
+  ArrowLeft: () => null,
+  Camera: () => null,
+  LogOut: () => null,
+  Settings: () => null,
+}));
+
+import ResultsScreen from '@/app/(tabs)/results';
+import HomeScreen from '@/app/(tabs)/index';
+import ProfileScreen from '@/app/(tabs)/profile';
+import { createPost, deleteOwnAccount, exportUserData } from '@/lib/api';
+
+describe('share posts and privacy', () => {
+  beforeEach(() => {
+    jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+  });
+
+  it('posts the score before opening the share sheet', async () => {
+    const screen = render(<ResultsScreen />);
+    const amounts = screen.getAllByPlaceholderText('0.00');
+    fireEvent.changeText(amounts[1], '10');
+    fireEvent.changeText(screen.getByPlaceholderText('0'), '1500');
+
+    fireEvent.press(screen.getByText('Share'));
+
+    await waitFor(() => {
+      expect(createPost).toHaveBeenCalledWith(
+        'u1',
+        expect.objectContaining({ receiptId: 'r1', caption: expect.stringContaining('150') })
+      );
+    });
+    expect(Share.share).toHaveBeenCalled();
+  });
+
+  it('shows community posts on the home screen', async () => {
+    const screen = render(<HomeScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('I scored 150 cal/$')).toBeTruthy();
+    });
+  });
+
+  it('exports account data from the profile', async () => {
+    const screen = render(<ProfileScreen />);
+    fireEvent.press(screen.getByTestId('profile-export'));
+    await waitFor(() => {
+      expect(exportUserData).toHaveBeenCalledWith('u1');
+    });
+    expect(Share.share).toHaveBeenCalled();
+  });
+
+  it('deletes the account after confirmation', async () => {
+    const screen = render(<ProfileScreen />);
+    fireEvent.press(screen.getByTestId('profile-delete'));
+
+    const buttons = (Alert.alert as jest.Mock).mock.calls[0][2] as Array<{
+      text: string;
+      onPress?: () => void;
+    }>;
+    buttons.find((button) => button.text === 'Delete')?.onPress?.();
+
+    await waitFor(() => {
+      expect(deleteOwnAccount).toHaveBeenCalled();
+    });
+  });
+});

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { Receipt, Badge, LeaderboardEntry, User } from '@/types';
+import { Receipt, Badge, LeaderboardEntry, User, LineItem, Post, UserDataExport } from '@/types';
 import { calculateValueScore } from '@/lib/utils';
 
 // ── Supabase Query Functions ───────────────────────────────────────
@@ -218,6 +218,133 @@ export async function fetchReceipt(receiptId: string): Promise<Receipt> {
   } catch (error) {
     throw new Error(
       `Failed to fetch receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Publish a score so share-count badges can be awarded.
+ */
+export async function createPost(
+  userId: string,
+  params: { receiptId?: string; caption: string; imageUrl?: string }
+): Promise<Post> {
+  try {
+    const { data, error } = await supabase
+      .from('posts')
+      .insert({
+        user_id: userId,
+        receipt_id: params.receiptId ?? null,
+        caption: params.caption,
+        image_url: params.imageUrl ?? null,
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as Post;
+  } catch (error) {
+    throw new Error(
+      `Failed to create post: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Recent community posts. Falls back to the AsyncStorage cache.
+ */
+export async function fetchRecentPosts(limit: number = 20): Promise<Post[]> {
+  const cacheKey = `cache:posts:${limit}`;
+  try {
+    const { data, error } = await supabase
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) throw error;
+    const posts = (data ?? []) as Post[];
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(posts)).catch(() => {});
+    return posts;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) return JSON.parse(cached) as Post[];
+    throw new Error(
+      `Failed to fetch posts: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * JSON export of the signed-in user's rows for a GDPR/CCPA request.
+ */
+export async function exportUserData(userId: string): Promise<UserDataExport> {
+  try {
+    const { data: user, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    if (userError) throw userError;
+
+    const { data: receipts, error: receiptError } = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('user_id', userId);
+    if (receiptError) throw receiptError;
+
+    const receiptRows = (receipts ?? []) as Receipt[];
+    let lineItems: LineItem[] = [];
+    if (receiptRows.length > 0) {
+      const { data, error } = await supabase
+        .from('line_items')
+        .select('*')
+        .in(
+          'receipt_id',
+          receiptRows.map((receipt) => receipt.id)
+        );
+      if (error) throw error;
+      lineItems = (data ?? []) as LineItem[];
+    }
+
+    const { data: earnedBadges, error: badgeError } = await supabase
+      .from('user_badges')
+      .select('badge_id, earned_at')
+      .eq('user_id', userId);
+    if (badgeError) throw badgeError;
+
+    const { data: posts, error: postError } = await supabase
+      .from('posts')
+      .select('*')
+      .eq('user_id', userId);
+    if (postError) throw postError;
+
+    return {
+      exported_at: new Date().toISOString(),
+      user: user as User,
+      receipts: receiptRows,
+      line_items: lineItems,
+      earned_badges: (earnedBadges ?? []) as UserDataExport['earned_badges'],
+      posts: (posts ?? []) as Post[],
+    };
+  } catch (error) {
+    throw new Error(
+      `Failed to export user data: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Permanently delete the signed-in account.
+ * Requires the delete_own_account database function.
+ */
+export async function deleteOwnAccount(): Promise<void> {
+  try {
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to delete account: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

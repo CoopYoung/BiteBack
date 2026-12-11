@@ -73,3 +73,17 @@ export interface LeaderboardEntry {
   best_score: number;
   total_scans: number;
 }
+
+export interface EarnedBadgeExport {
+  badge_id: string;
+  earned_at: string;
+}
+
+export interface UserDataExport {
+  exported_at: string;
+  user: User;
+  receipts: Receipt[];
+  line_items: LineItem[];
+  earned_badges: EarnedBadgeExport[];
+  posts: Post[];
+}

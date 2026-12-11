@@ -92,6 +92,7 @@ export const mockSupabase = {
   from: jest.fn().mockImplementation(() => createQueryBuilder()),
   channel: jest.fn().mockReturnValue(mockChannel),
   removeChannel: jest.fn(),
+  rpc: jest.fn().mockResolvedValue({ data: null, error: null }),
 };
 
 // Reset all mocks between tests
@@ -101,6 +102,7 @@ export function resetSupabaseMocks() {
   mockAuth.signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: null });
   mockAuth.signOut.mockResolvedValue({ error: null });
   mockSupabase.from.mockImplementation(() => createQueryBuilder());
+  mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
 }
 
 export { createQueryBuilder };

@@ -10,9 +10,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchRecentReceipts } from '@/lib/api';
+import { fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
 import { getScoreColor, formatCurrency, formatDate } from '@/lib/utils';
-import { Receipt } from '@/types';
+import { Post, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
 
@@ -20,11 +20,14 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [postError, setPostError] = useState<string | null>(null);
 
   useEffect(() => {
     loadReceipts();
+    loadPosts();
   }, [user?.id]);
 
   const loadReceipts = async () => {
@@ -41,6 +44,25 @@ export default function HomeScreen() {
       setIsLoading(false);
     }
   };
+
+  const loadPosts = async () => {
+    setPostError(null);
+    try {
+      setPosts(await fetchRecentPosts(5));
+    } catch (err) {
+      setPostError('Could not load community scores');
+    }
+  };
+
+  const renderPost = useCallback(
+    ({ item }: { item: Post }) => (
+      <View style={styles.postCard}>
+        <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
+        <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+      </View>
+    ),
+    []
+  );
 
   const handleReceiptPress = useCallback(
     (receiptId: string) => {
@@ -139,6 +161,21 @@ export default function HomeScreen() {
         keyExtractor={keyExtractor}
         ListHeaderComponent={renderListHeader}
         ListEmptyComponent={renderEmpty}
+        ListFooterComponent={
+          <View style={styles.community}>
+            <Text style={styles.sectionTitle}>Community</Text>
+            {postError ? <Text style={styles.emptyText}>{postError}</Text> : null}
+            <FlatList
+              data={posts}
+              renderItem={renderPost}
+              keyExtractor={(item) => item.id}
+              scrollEnabled={false}
+              ListEmptyComponent={
+                postError ? null : <Text style={styles.emptyText}>No shared scores yet</Text>
+              }
+            />
+          </View>
+        }
         contentContainerStyle={styles.content}
       />
     </SafeAreaView>
@@ -211,6 +248,20 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xl,
     fontWeight: 'bold',
     color: COLORS.white,
+  },
+  community: {
+    marginTop: THEME.spacing.lg,
+    gap: THEME.spacing.sm,
+  },
+  postCard: {
+    backgroundColor: COLORS.gray800,
+    padding: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.md,
+    marginTop: THEME.spacing.sm,
+  },
+  postCaption: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
   },
   receiptCard: {
     backgroundColor: COLORS.gray800,

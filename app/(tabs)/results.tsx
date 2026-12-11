@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt } from '@/lib/api';
+import { saveReceipt, fetchReceipt, createPost } from '@/lib/api';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency } from '@/lib/utils';
 import { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -107,10 +107,24 @@ export default function ResultsScreen() {
     const name = isViewMode
       ? receipt?.restaurant_name ?? 'a restaurant'
       : restaurantName.trim() || 'a restaurant';
+    const message = `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on Bite Back!`;
+
+    if (user?.id && receiptId) {
+      try {
+        await createPost(user.id, {
+          receiptId: receiptId as string,
+          caption: message,
+        });
+      } catch (err) {
+        Alert.alert(
+          'Share',
+          'Could not post this score to Bite Back. You can still share it from your phone.'
+        );
+      }
+    }
+
     try {
-      await Share.share({
-        message: `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on Bite Back!`,
-      });
+      await Share.share({ message });
     } catch (err) {
       // User cancelled — no action needed
     }
