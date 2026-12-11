@@ -45,7 +45,7 @@ Ordered roughly by priority. Move items up when ready.
 ### Near-term
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
-- [ ] Advanced food item matching — fuzzy matching for crowdsourced items
+- [ ] Advanced food item matching — fuzzy matching for crowdsourced items (line-item entry and median lookup landed; fuzzy catalog match is a separate change)
 - [ ] Social sharing — export score card to Instagram/TikTok format
 
 ### Medium-term
@@ -119,6 +119,13 @@ The agent moves finished items here with date, commit hash, and notes.
   from cache on failure. Added global AsyncStorage mock for test suite. 5 new cache tests.
   Total: 73 tests, 7 suites.
 
+- [x] **Line items, calorie lookup, and typical price on results** — 2026-12-11
+  Notes: Results edit mode can add items. Calories fill from `getNutritionData` via
+  `sumKnownCalories` until the user types a total. `fetchItemMedian` shows a typical
+  price when crowd data exists and does not block the add. Save writes `location_city`
+  from the profile, then `addLineItems`. View mode lists saved items. A failed item
+  insert still keeps the saved receipt total.
+
 ---
 
 ## Blockers
@@ -172,3 +179,7 @@ https://supabase.com/docs/guides/database/database-linter?lint=0011_function_sea
 [2026-03-02] — **73 tests across 7 suites.** Up from 62 at session start. New tests cover
 updateUserProfile, fetchReceipt, city-filtered leaderboard, and 5 AsyncStorage cache fallback
 scenarios.
+
+[2026-12-11] — **Line-item calories do not block the receipt.** A missing catalog match
+leaves calories unknown and the total field editable. A failed `item_medians` read only
+drops the typical-price hint. OCR and Nutritionix remain unapproved.

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { Receipt, Badge, LeaderboardEntry, User } from '@/types';
+import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian } from '@/types';
 import { calculateValueScore } from '@/lib/utils';
 
 // ── Supabase Query Functions ───────────────────────────────────────
@@ -129,11 +129,19 @@ export async function saveReceipt(
     totalCalories: number;
     currentTotalScans: number;
     currentBestScore: number;
+    locationCity?: string;
   }
 ): Promise<Receipt> {
   try {
-    const { restaurantName, subtotal, total, totalCalories, currentTotalScans, currentBestScore } =
-      params;
+    const {
+      restaurantName,
+      subtotal,
+      total,
+      totalCalories,
+      currentTotalScans,
+      currentBestScore,
+      locationCity,
+    } = params;
     const tax = Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
 
@@ -147,6 +155,7 @@ export async function saveReceipt(
         total_calories: totalCalories,
         calories_per_dollar: parseFloat(valueScore.toFixed(2)),
         value_score: Math.round(valueScore),
+        ...(locationCity ? { location_city: locationCity } : {}),
       })
       .eq('id', receiptId)
       .select()
@@ -218,6 +227,59 @@ export async function fetchReceipt(receiptId: string): Promise<Receipt> {
   } catch (error) {
     throw new Error(
       `Failed to fetch receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Line items saved on a receipt. Used by the results screen.
+ */
+export async function fetchLineItems(receiptId: string): Promise<LineItem[]> {
+  try {
+    const { data, error } = await supabase
+      .from('line_items')
+      .select('*')
+      .eq('receipt_id', receiptId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []) as LineItem[];
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch line items: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Crowdsourced typical price for an item at a restaurant and city.
+ * Returns null when nobody has logged that item yet.
+ */
+export async function fetchItemMedian(
+  itemName: string,
+  restaurantName?: string,
+  city?: string
+): Promise<ItemMedian | null> {
+  try {
+    let query = supabase
+      .from('item_medians')
+      .select('*')
+      .eq('item_name', itemName.toLowerCase().trim());
+
+    if (restaurantName?.trim()) {
+      query = query.eq('restaurant_name', restaurantName.trim());
+    }
+    if (city?.trim()) {
+      query = query.eq('city', city.trim());
+    }
+
+    const { data, error } = await query.limit(1);
+    if (error) throw error;
+    const row = ((data ?? []) as ItemMedian[])[0];
+    return row ?? null;
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch item median: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

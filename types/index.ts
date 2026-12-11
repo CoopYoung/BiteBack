@@ -73,3 +73,14 @@ export interface LeaderboardEntry {
   best_score: number;
   total_scans: number;
 }
+
+export interface ItemMedian {
+  id: string;
+  item_name: string;
+  restaurant_name: string | null;
+  city: string | null;
+  median_price: number | null;
+  average_price: number | null;
+  median_calories: number | null;
+  sample_count: number;
+}

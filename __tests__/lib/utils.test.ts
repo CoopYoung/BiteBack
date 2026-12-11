@@ -9,6 +9,7 @@ import {
   formatDate,
   calculateMacroPercentages,
   fuzzyMatch,
+  sumKnownCalories,
 } from '@/lib/utils';
 import { COLORS } from '@/constants/colors';
 
@@ -118,6 +119,23 @@ describe('score threshold constants', () => {
   it('has correct threshold values', () => {
     expect(SCORE_EXCELLENT).toBe(150);
     expect(SCORE_FAIR_MIN).toBe(50);
+  });
+});
+
+describe('sumKnownCalories', () => {
+  it('sums known calories and skips missing values', () => {
+    expect(
+      sumKnownCalories([
+        { calories: 550 },
+        { calories: null },
+        { calories: 320 },
+        {},
+      ])
+    ).toBe(870);
+  });
+
+  it('returns 0 for an empty list', () => {
+    expect(sumKnownCalories([])).toBe(0);
   });
 });
 
