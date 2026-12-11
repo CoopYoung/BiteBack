@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchLeaderboard } from '@/lib/api';
+import { subscribeToLeaderboard } from '@/lib/services/realtime';
 import { LeaderboardEntry } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Trophy, Medal } from 'lucide-react-native';
@@ -25,12 +26,8 @@ export default function LeaderboardScreen() {
 
   const hasCity = !!user?.city;
 
-  useEffect(() => {
-    loadLeaderboard();
-  }, [filter]);
-
-  const loadLeaderboard = async () => {
-    setIsLoading(true);
+  const loadLeaderboard = useCallback(async (options?: { silent?: boolean }) => {
+    if (!options?.silent) setIsLoading(true);
     setError(null);
     try {
       const apiFilter = filter === 'city' ? 'alltime' : filter;
@@ -40,9 +37,20 @@ export default function LeaderboardScreen() {
     } catch (err) {
       setError('Failed to load leaderboard');
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
-  };
+  }, [filter, user?.city]);
+
+  useEffect(() => {
+    loadLeaderboard();
+  }, [loadLeaderboard]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeToLeaderboard(() => {
+      loadLeaderboard({ silent: true });
+    });
+    return unsubscribe;
+  }, [loadLeaderboard]);
 
   const getRankIcon = (rank: number) => {
     if (rank === 1) return <Trophy size={20} color={COLORS.good} />;
@@ -94,7 +102,7 @@ export default function LeaderboardScreen() {
       return (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity onPress={loadLeaderboard} style={styles.retryButton}>
+          <TouchableOpacity onPress={() => loadLeaderboard()} style={styles.retryButton}>
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>

@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchUserBadges, updateUserProfile } from '@/lib/api';
+import { subscribeToBadges } from '@/lib/services/realtime';
 import { Badge } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
@@ -28,19 +29,10 @@ export default function ProfileScreen() {
   const [editCity, setEditCity] = useState(user?.city ?? '');
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    loadBadges();
-  }, [user?.id]);
-
-  useEffect(() => {
-    setEditName(user?.display_name ?? '');
-    setEditCity(user?.city ?? '');
-  }, [user?.display_name, user?.city]);
-
-  const loadBadges = async () => {
+  const loadBadges = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
 
-    setIsLoading(true);
+    if (!options?.silent) setIsLoading(true);
     setError(null);
     try {
       const data = await fetchUserBadges(user.id);
@@ -48,9 +40,27 @@ export default function ProfileScreen() {
     } catch (err) {
       setError('Failed to load badges');
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
-  };
+  }, [user?.id]);
+
+  useEffect(() => {
+    loadBadges();
+  }, [loadBadges]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const unsubscribe = subscribeToBadges(user.id, () => {
+      Alert.alert('New badge', 'You just earned a badge.');
+      loadBadges({ silent: true });
+    });
+    return unsubscribe;
+  }, [user?.id, loadBadges]);
+
+  useEffect(() => {
+    setEditName(user?.display_name ?? '');
+    setEditCity(user?.city ?? '');
+  }, [user?.display_name, user?.city]);
 
   const handleSignOut = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -214,7 +224,7 @@ export default function ProfileScreen() {
       ) : error ? (
         <View style={styles.errorState}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={loadBadges} style={styles.retryButton}>
+          <TouchableOpacity onPress={() => loadBadges()} style={styles.retryButton}>
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>

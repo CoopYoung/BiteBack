@@ -49,7 +49,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] Social sharing — export score card to Instagram/TikTok format
 
 ### Medium-term
-- [ ] Real-time multi-user sync — Supabase Realtime beyond leaderboards
+- [x] Real-time multi-user sync — leaderboard and badge subscriptions (broader table sync still open)
 - [ ] Maps integration — location-based restaurant discovery
 - [ ] Predictive price analysis — trend data per restaurant/item
 - [ ] Crowdsourced restaurant reviews
@@ -118,6 +118,11 @@ The agent moves finished items here with date, commit hash, and notes.
   Notes: fetchRecentReceipts, fetchLeaderboard, fetchUserBadges now cache on success and read
   from cache on failure. Added global AsyncStorage mock for test suite. 5 new cache tests.
   Total: 73 tests, 7 suites.
+
+- [x] **Wire leaderboard and badge realtime subscriptions** — 2026-12-11
+  Notes: Leaderboard refreshes on user score updates without a loading flash.
+  Profile listens for `user_badges` inserts, alerts, refreshes, and unsubscribes
+  on unmount. Other tables are still not synced live.
 
 ---
 
