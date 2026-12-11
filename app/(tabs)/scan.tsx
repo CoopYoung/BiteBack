@@ -42,18 +42,27 @@ export default function ScanScreen() {
   };
 
   const handlePickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.8,
-    });
+    if (!user?.id) {
+      Alert.alert('Error', 'Sign in to scan a receipt');
+      return;
+    }
 
-    if (!result.canceled && user?.id && result.assets && result.assets.length > 0) {
-      setIsProcessing(true);
-      try {
-        await processReceipt(result.assets[0].uri);
-      } finally {
-        setIsProcessing(false);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.8,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setIsProcessing(true);
+        try {
+          await processReceipt(result.assets[0].uri);
+        } finally {
+          setIsProcessing(false);
+        }
       }
+    } catch (error) {
+      Alert.alert('Error', 'Failed to open your photo library');
     }
   };
 
@@ -84,8 +93,27 @@ export default function ScanScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.permissionContainer}>
           <Text style={styles.permissionText}>We need camera access to scan receipts</Text>
-          <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
+          <Text style={styles.permissionHint}>
+            You can still upload a photo from your gallery.
+          </Text>
+          <TouchableOpacity
+            testID="scan-grant-permission"
+            style={styles.permissionButton}
+            onPress={requestPermission}
+          >
             <Text style={styles.permissionButtonText}>Grant Permission</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="scan-gallery-fallback"
+            style={styles.galleryFallbackButton}
+            onPress={handlePickImage}
+            disabled={isProcessing}
+          >
+            {isProcessing ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : (
+              <Text style={styles.galleryFallbackText}>Upload from Gallery</Text>
+            )}
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -177,8 +205,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.lg,
     borderRadius: THEME.borderRadius.md,
   },
+  permissionHint: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+    textAlign: 'center',
+    marginBottom: THEME.spacing.lg,
+  },
   permissionButtonText: {
     color: COLORS.dark,
+    fontWeight: 'bold',
+    fontSize: THEME.fonts.lg,
+  },
+  galleryFallbackButton: {
+    marginTop: THEME.spacing.md,
+    paddingVertical: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.lg,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+  },
+  galleryFallbackText: {
+    color: COLORS.primary,
     fontWeight: 'bold',
     fontSize: THEME.fonts.lg,
   },

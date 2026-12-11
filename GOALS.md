@@ -119,6 +119,11 @@ The agent moves finished items here with date, commit hash, and notes.
   from cache on failure. Added global AsyncStorage mock for test suite. 5 new cache tests.
   Total: 73 tests, 7 suites.
 
+- [x] **Gallery fallback when camera permission is denied** — 2026-12-11
+  Notes: The denied-camera state on scan.tsx now explains that gallery upload still works
+  and includes an Upload from Gallery action. A library failure alerts without leaving the
+  screen stuck. Test: `__tests__/app/scan.test.tsx`.
+
 ---
 
 ## Blockers
