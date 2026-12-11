@@ -45,7 +45,7 @@ Ordered roughly by priority. Move items up when ready.
 ### Near-term
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
-- [ ] Advanced food item matching — fuzzy matching for crowdsourced items
+- [x] Advanced food item matching — fuzzy matching against the local nutrition catalog (crowdsourced medians still need line items)
 - [ ] Social sharing — export score card to Instagram/TikTok format
 
 ### Medium-term
@@ -119,6 +119,12 @@ The agent moves finished items here with date, commit hash, and notes.
   from cache on failure. Added global AsyncStorage mock for test suite. 5 new cache tests.
   Total: 73 tests, 7 suites.
 
+- [x] **Fuzzy-match receipt items to the nutrition catalog** — 2026-12-11
+  Notes: `getNutritionData` and `estimateCalories` now share a matcher: exact, then
+  substring, then `fuzzyMatch` at 0.75 or better for names of 4+ characters. Blank
+  names return null so an empty string cannot hit the first catalog row. Nutritionix
+  is still not called.
+
 ---
 
 ## Blockers
@@ -172,3 +178,7 @@ https://supabase.com/docs/guides/database/database-linter?lint=0011_function_sea
 [2026-03-02] — **73 tests across 7 suites.** Up from 62 at session start. New tests cover
 updateUserProfile, fetchReceipt, city-filtered leaderboard, and 5 AsyncStorage cache fallback
 scenarios.
+
+[2026-12-11] — **Nutrition lookup stays on the local catalog.** Fuzzy matching closes the
+misspelling gap. Nutritionix is listed as not-yet-approved and there is no API key, so
+the scan flow still must not block on a remote lookup.
