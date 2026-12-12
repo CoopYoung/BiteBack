@@ -261,10 +261,37 @@ user cascades these rows.
 **item_tags**
 ```
 id            uuid  PK
-item_name     text
-tag           text   (crowdsourced ingredient label)
-submitted_by  uuid  FK → users.id
+line_item_id  uuid  FK → line_items.id
+tag           text   (normalized label, max 24)
+up_votes      int
+down_votes    int
 ```
+A diner can tag line items on their own receipt. Clients cannot set the
+counters. The crowd score lives on `item_tag_tallies`.
+
+**item_tag_votes**
+```
+id               uuid  PK
+user_id          uuid  FK → users.id
+item_name        text
+restaurant_name  text
+tag              text
+vote             smallint  +1 or -1
+```
+One vote per user per dish, restaurant, and tag. Two lines of the same
+dish do not count twice. The voter can read and change only their row.
+
+**item_tag_tallies**
+```
+item_name        text
+restaurant_name  text
+tag              text
+up_votes         int
+down_votes       int
+```
+Distinct-diner counts for the same dish at the same restaurant. The vote
+trigger locks the row, then recounts, so concurrent votes cannot overwrite
+each other with a partial sum.
 
 ### Heat Map Score Thresholds
 

@@ -16,12 +16,15 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote } from '@/lib/api';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
+import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
+import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
+import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tags';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
@@ -64,6 +67,10 @@ export default function ResultsScreen() {
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [tagGroups, setTagGroups] = useState<ItemTagGroup[]>([]);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [isLoadingTags, setIsLoadingTags] = useState(false);
+  const [tagAttempt, setTagAttempt] = useState(0);
   const itemKey = useRef(0);
   const loadGeneration = useRef(0);
 
@@ -146,6 +153,102 @@ export default function ResultsScreen() {
       Alert.alert('Error', 'Could not remove your review');
     } finally {
       setIsSavingReview(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isViewMode || savedItems.length === 0 || !receipt?.restaurant_name) {
+      setTagGroups((current) => (current.length === 0 ? current : []));
+      setTagError(null);
+      setIsLoadingTags(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingTags(true);
+    setTagError(null);
+    const items = savedItems;
+    fetchItemTagContext(
+      receipt.restaurant_name,
+      items.map((item) => ({ id: item.id, itemName: item.item_name })),
+      user?.id
+    )
+      .then((context) => {
+        if (cancelled) return;
+        const groups = new Map<string, { lineItemId: string; itemName: string; ids: string[] }>();
+        for (const item of items) {
+          const key = normalizeTag(item.item_name);
+          const existing = groups.get(key);
+          if (existing) {
+            existing.ids.push(item.id);
+          } else {
+            groups.set(key, { lineItemId: item.id, itemName: item.item_name, ids: [item.id] });
+          }
+        }
+        setTagGroups(
+          [...groups.values()].map((group) => ({
+            lineItemId: group.lineItemId,
+            itemName: group.itemName,
+            chips: mergeItemTags({
+              localTags: context.tags.filter((tag) => group.ids.includes(tag.line_item_id)),
+              tallies: context.tallies.filter(
+                (tally) => normalizeTag(tally.item_name) === normalizeTag(group.itemName)
+              ),
+              myVotes: context.votes.filter(
+                (vote) => normalizeTag(vote.item_name) === normalizeTag(group.itemName)
+              ),
+              suggestions: SUGGESTED_ITEM_TAGS,
+            }),
+          }))
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setTagError('Could not load item tags');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingTags(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewMode, receipt?.restaurant_name, savedItems, user?.id, tagAttempt]);
+
+  const handleTagVote = async (itemName: string, chip: TagChip, vote: 1 | -1) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
+    try {
+      const next = chip.myVote === vote ? 0 : vote;
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag: chip.tag,
+        vote: next,
+      });
+      setTagAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      Alert.alert('Error', 'Could not save that vote');
+    }
+  };
+
+  const handleAddTag = async (itemName: string, lineItemId: string, tag: string) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
+    if (!isValidTag(tag)) {
+      Alert.alert('Error', 'Tags need 1 to 24 characters');
+      return;
+    }
+    try {
+      await createItemTag(lineItemId, tag);
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag,
+        vote: 1,
+      });
+      setTagAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      Alert.alert('Error', 'Could not add that tag');
     }
   };
 
@@ -601,6 +704,17 @@ export default function ResultsScreen() {
             onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
             onSubmit={handleSaveReview}
             onDelete={handleDeleteReview}
+          />
+        ) : null}
+
+        {isViewMode ? (
+          <ItemTags
+            groups={tagGroups}
+            isLoading={isLoadingTags}
+            error={tagError}
+            onRetry={() => setTagAttempt((attempt) => attempt + 1)}
+            onVote={handleTagVote}
+            onAdd={handleAddTag}
           />
         ) : null}
 
