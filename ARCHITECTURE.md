@@ -261,10 +261,33 @@ user cascades these rows.
 **item_tags**
 ```
 id            uuid  PK
-item_name     text
-tag           text   (crowdsourced ingredient label)
-submitted_by  uuid  FK → users.id
+line_item_id  uuid  FK → line_items.id
+tag           text   (normalized label, max 24)
+up_votes      int
+down_votes    int
 ```
+A diner can tag line items on their own receipt. Counters are rewritten
+from `item_tag_votes` and are not client-writable.
+
+**item_tag_votes**
+```
+id        uuid  PK
+tag_id    uuid  FK → item_tags.id
+user_id   uuid  FK → users.id
+vote      smallint  +1 or -1
+```
+One vote per user per tag. The voter can read and change only their row.
+
+**item_tag_tallies**
+```
+item_name        text
+restaurant_name  text
+tag              text
+up_votes         int
+down_votes       int
+```
+Public sum for the same dish at the same restaurant. Maintained by the
+vote trigger so crowd labels are visible without opening private line items.
 
 ### Heat Map Score Thresholds
 

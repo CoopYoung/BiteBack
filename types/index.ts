@@ -88,6 +88,31 @@ export interface RestaurantReview {
   updated_at: string;
 }
 
+export interface ItemTag {
+  id: string;
+  line_item_id: string;
+  tag: string;
+  up_votes: number;
+  down_votes: number;
+  created_at: string;
+}
+
+export interface ItemTagVote {
+  id: string;
+  tag_id: string;
+  user_id: string;
+  vote: number;
+}
+
+export interface ItemTagTally {
+  id: string;
+  item_name: string;
+  restaurant_name: string;
+  tag: string;
+  up_votes: number;
+  down_votes: number;
+}
+
 export interface ItemMedian {
   id: string;
   item_name: string;
