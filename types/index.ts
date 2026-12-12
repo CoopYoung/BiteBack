@@ -84,3 +84,17 @@ export interface ItemMedian {
   median_calories: number | null;
   sample_count: number;
 }
+
+export interface EarnedBadgeExport {
+  badge_id: string;
+  earned_at: string;
+}
+
+export interface UserDataExport {
+  exported_at: string;
+  user: User;
+  receipts: Receipt[];
+  line_items: LineItem[];
+  earned_badges: EarnedBadgeExport[];
+  posts: Post[];
+}

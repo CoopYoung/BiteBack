@@ -9,10 +9,11 @@ import {
   ActivityIndicator,
   Alert,
   TextInput,
+  Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchUserBadges, updateUserProfile } from '@/lib/api';
+import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
 import { subscribeToBadges } from '@/lib/services/realtime';
 import { Badge } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -61,6 +62,39 @@ export default function ProfileScreen() {
     setEditName(user?.display_name ?? '');
     setEditCity(user?.city ?? '');
   }, [user?.display_name, user?.city]);
+
+  const handleExport = async () => {
+    if (!user?.id) return;
+    try {
+      const data = await exportUserData(user.id);
+      await Share.share({ message: JSON.stringify(data, null, 2) });
+    } catch (err) {
+      Alert.alert('Error', 'Could not export your data');
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete account',
+      'This permanently deletes your scans, badges, and profile.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteOwnAccount();
+              await signOut();
+              router.replace('/(auth)');
+            } catch (err) {
+              Alert.alert('Error', 'Could not delete your account');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleSignOut = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
@@ -237,6 +271,22 @@ export default function ProfileScreen() {
       <TouchableOpacity style={styles.settingsButton} onPress={handleEditToggle}>
         <Settings size={20} color={COLORS.primary} />
         <Text style={styles.settingsText}>Edit Profile</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID="profile-export"
+        style={styles.settingsButton}
+        onPress={handleExport}
+      >
+        <Text style={styles.settingsText}>Export My Data</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID="profile-delete"
+        style={[styles.settingsButton, styles.signOutButton]}
+        onPress={handleDeleteAccount}
+      >
+        <Text style={[styles.settingsText, styles.signOutText]}>Delete Account</Text>
       </TouchableOpacity>
 
       <TouchableOpacity

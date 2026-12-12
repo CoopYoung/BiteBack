@@ -10,6 +10,10 @@ import {
   fetchReceipt,
   fetchLineItems,
   fetchItemMedian,
+  createPost,
+  fetchRecentPosts,
+  exportUserData,
+  deleteOwnAccount,
 } from '@/lib/api';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -477,6 +481,184 @@ describe('fetchItemMedian', () => {
     } as any);
 
     await expect(fetchItemMedian('fries')).rejects.toThrow('Failed to fetch item median');
+  });
+});
+
+describe('createPost', () => {
+  it('inserts a caption for the user', async () => {
+    const post = { id: 'p1', caption: '150 cal/$', user_id: 'u1' };
+    mockSupabase.from.mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({ data: post, error: null }),
+        }),
+      }),
+    } as any);
+
+    const result = await createPost('u1', { receiptId: 'r1', caption: '150 cal/$' });
+
+    expect(result.id).toBe('p1');
+    expect(mockSupabase.from).toHaveBeenCalledWith('posts');
+  });
+
+  it('throws on error', async () => {
+    mockSupabase.from.mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({ data: null, error: { message: 'denied' } }),
+        }),
+      }),
+    } as any);
+
+    await expect(createPost('u1', { caption: 'hi' })).rejects.toThrow('Failed to create post');
+  });
+});
+
+describe('fetchRecentPosts', () => {
+  it('returns recent posts and caches them', async () => {
+    const posts = [{ id: 'p1', caption: 'Shared' }];
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        order: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue({ data: posts, error: null }),
+        }),
+      }),
+    } as any);
+
+    const result = await fetchRecentPosts(5);
+
+    expect(result).toEqual(posts);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('cache:posts:5', JSON.stringify(posts));
+  });
+
+  it('falls back to cache on error', async () => {
+    const cached = [{ id: 'p1', caption: 'Cached' }];
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify(cached));
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        order: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }),
+        }),
+      }),
+    } as any);
+
+    expect(await fetchRecentPosts(5)).toEqual(cached);
+  });
+});
+
+describe('exportUserData', () => {
+  it('bundles the user, receipts, items, badges, and posts', async () => {
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              single: jest.fn().mockResolvedValue({
+                data: { id: 'u1', display_name: 'Ada' },
+                error: null,
+              }),
+            }),
+          }),
+        } as any;
+      }
+      if (table === 'receipts') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ id: 'r1', user_id: 'u1' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
+      if (table === 'line_items') {
+        return {
+          select: jest.fn().mockReturnValue({
+            in: jest.fn().mockResolvedValue({
+              data: [{ id: 'li1', receipt_id: 'r1' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
+      if (table === 'user_badges') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ badge_id: 'b1', earned_at: '2026-01-01' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
+      return {
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockResolvedValue({
+            data: [{ id: 'p1', caption: 'score' }],
+            error: null,
+          }),
+        }),
+      } as any;
+    });
+
+    const result = await exportUserData('u1');
+
+    expect(result.user.display_name).toBe('Ada');
+    expect(result.receipts).toHaveLength(1);
+    expect(result.line_items).toHaveLength(1);
+    expect(result.earned_badges[0].badge_id).toBe('b1');
+    expect(result.posts[0].caption).toBe('score');
+  });
+
+  it('skips line items when the user has no receipts', async () => {
+    mockSupabase.from.mockImplementation((table: string) => {
+      if (table === 'users') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              single: jest.fn().mockResolvedValue({ data: { id: 'u1' }, error: null }),
+            }),
+          }),
+        } as any;
+      }
+      if (table === 'line_items') {
+        throw new Error('should not load line items');
+      }
+      return {
+        select: jest.fn().mockReturnValue({
+          eq: jest.fn().mockResolvedValue({ data: [], error: null }),
+        }),
+      } as any;
+    });
+
+    const result = await exportUserData('u1');
+    expect(result.line_items).toEqual([]);
+    expect(result.receipts).toEqual([]);
+  });
+
+  it('throws on error', async () => {
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({ data: null, error: { message: 'denied' } }),
+        }),
+      }),
+    } as any);
+
+    await expect(exportUserData('u1')).rejects.toThrow('Failed to export user data');
+  });
+});
+
+describe('deleteOwnAccount', () => {
+  it('calls the delete_own_account function', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
+    await expect(deleteOwnAccount()).resolves.toBeUndefined();
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('delete_own_account');
+  });
+
+  it('throws when the function fails', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'missing function' } });
+    await expect(deleteOwnAccount()).rejects.toThrow('Failed to delete account');
   });
 });
 

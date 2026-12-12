@@ -46,7 +46,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
-- [ ] Social sharing — export score card to Instagram/TikTok format
+- [ ] Social sharing — Instagram/TikTok image card (in-app post + phone share sheet landed; a capture package is not approved)
 
 ### Medium-term
 - [x] Real-time multi-user sync — leaderboard and badge subscriptions (broader table sync still open)
@@ -58,7 +58,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] Premium subscription tier — design feature gating
 - [ ] Personalized recommendations — ML-based scoring
 - [ ] API rate limiting on backend
-- [ ] GDPR data export and deletion flows (CCPA compliance) — deletion function landed; client export/delete UI still open
+- [x] GDPR data export and deletion flows (CCPA compliance) — client export/delete; deletion RPC is in the schema-gaps migration
 
 ---
 
@@ -151,11 +151,31 @@ The agent moves finished items here with date, commit hash, and notes.
   from the profile, then `addLineItems`. View mode lists saved items. A failed item
   insert still keeps the saved receipt total.
 
+- [x] **Post scores and export or delete account data** — 2026-12-11
+  Notes: Share writes a `posts` row (so share badges can count) and still opens the
+  phone share sheet if the insert fails. Home shows the latest community captions.
+  Profile exports the user's rows as JSON and calls `delete_own_account`. That
+  database function is in the schema-gaps migration and must be applied before
+  deletion succeeds. An image card for Instagram/TikTok needs a capture package
+  that is not approved.
+
 ---
 
 ## Blockers
 
 Agent documents anything that stopped progress here.
+
+**BLOCKER: OCR, Nutritionix, and maps are not approved**
+- Attempted: left them unwired
+- Error: ARCHITECTURE.md lists tesseract.js, nutritionix, and react-native-maps under Future (Not Yet Approved)
+- Needs from developer: approve the package and, for Nutritionix, provide an API key outside the repo
+- Workaround tried: local nutrition catalog plus manual calories
+
+**BLOCKER: Receipt images are not uploaded**
+- Attempted: `uploadReceiptImage` already exists in `lib/services/storage.ts`
+- Error: it imports `expo-file-system`, which is not in the approved dependency list and is not installed
+- Needs from developer: approve `expo-file-system`. `expo-image-manipulator` is already approved if compression should ship with the upload
+- Workaround tried: the scan screen stores the local image URI on the draft receipt
 
 <!--
 Format:
@@ -219,3 +239,11 @@ the scan flow still must not block on a remote lookup.
 [2026-12-11] — **Line-item calories do not block the receipt.** A missing catalog match
 leaves calories unknown and the total field editable. A failed `item_medians` read only
 drops the typical-price hint. OCR and Nutritionix remain unapproved.
+
+[2026-12-11] — **Account deletion depends on the schema migration being applied.** The
+profile calls `supabase.rpc('delete_own_account')`. The function is merged in the repo.
+Until it is applied on the Supabase project, the button fails closed and shows an error.
+The same migration's SELECT policy is what lets signed-in users read other people's posts.
+
+[2026-12-11] — **Still open after this pass:** item tag voting, premium gating, ML
+recommendations, backend rate limits, OCR, Nutritionix, maps, and a rendered share card.
