@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
+import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
 import {
   parseRating,
   restaurantKey,
@@ -75,6 +76,39 @@ export async function fetchRestaurantSpots(): Promise<RestaurantSpot[]> {
     }
     throw new Error(
       `Failed to fetch restaurant spots: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * The signed-in user's highest calories-per-dollar meals for the share card.
+ */
+export async function fetchBestMeals(userId: string): Promise<ShareMeal[]> {
+  const cacheKey = `cache:best-meals:${userId}`;
+  try {
+    const { data, error } = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('user_id', userId)
+      .gt('total', 0)
+      .order('calories_per_dollar', { ascending: false })
+      .limit(20);
+
+    if (error) throw error;
+    const meals = bestMeals((data ?? []) as Receipt[], SHARE_CARD_MEAL_LIMIT);
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(meals)).catch(() => {});
+    return meals;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as ShareMeal[];
+      } catch {
+        // The cache is unreadable. Surface the original failure.
+      }
+    }
+    throw new Error(
+      `Failed to fetch best meals: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

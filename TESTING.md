@@ -74,7 +74,9 @@ ships a web build (`react-native-web`, `npm run build:web`). There is no
 `android/` or `ios/` project. Detox needs a native binary. Maestro needs a
 simulator or emulator, which GitHub-hosted Linux runners do not provide.
 Playwright runs the same sign-up, gallery, leaderboard, and profile flows in
-headless Chromium on the CI runner, against the local stack.
+headless Chromium on the CI runner, against the local stack. The profile
+share card is captured in the browser and downloaded when the Web Share API
+cannot attach a file.
 
 The native camera capture path is not what web exercises. The scan screen
 offers a gallery fallback without camera permission, and the e2e test uses

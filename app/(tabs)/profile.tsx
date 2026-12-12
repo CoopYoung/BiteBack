@@ -12,11 +12,14 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
+import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount, fetchBestMeals } from '@/lib/api';
 import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtime';
 import { Badge } from '@/types';
 import { asNumber } from '@/lib/utils';
+import type { ShareMeal } from '@/lib/shareCard';
+import { captureShareCard, sharePng } from '@/lib/shareImage';
+import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
 
@@ -30,6 +33,10 @@ export default function ProfileScreen() {
   const [editName, setEditName] = useState(user?.display_name ?? '');
   const [editCity, setEditCity] = useState(user?.city ?? '');
   const [isSaving, setIsSaving] = useState(false);
+  const [meals, setMeals] = useState<ShareMeal[]>([]);
+  const [mealError, setMealError] = useState<string | null>(null);
+  const [isSharingCard, setIsSharingCard] = useState(false);
+  const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
   isEditingRef.current = isEditing;
 
@@ -72,6 +79,33 @@ export default function ProfileScreen() {
     setEditName(user?.display_name ?? '');
     setEditCity(user?.city ?? '');
   }, [user?.display_name, user?.city]);
+
+  const loadMeals = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setMeals(await fetchBestMeals(user.id));
+      setMealError(null);
+    } catch {
+      setMealError('Could not load your best meals');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadMeals();
+  }, [loadMeals]);
+
+  const handleShareCard = async () => {
+    if (meals.length === 0 || isSharingCard) return;
+    setIsSharingCard(true);
+    try {
+      const uri = await captureShareCard(cardRef);
+      await sharePng(uri);
+    } catch {
+      showAlert('Share', 'Could not create the share card');
+    } finally {
+      setIsSharingCard(false);
+    }
+  };
 
   const handleExport = async () => {
     if (!user?.id) return;
@@ -283,6 +317,23 @@ export default function ProfileScreen() {
 
   const renderFooter = () => (
     <View style={styles.footerSection}>
+      <View ref={cardRef} collapsable={false}>
+        <ShareCard displayName={user?.display_name || 'Friend'} meals={meals} />
+      </View>
+      {mealError ? <Text style={styles.mealError}>{mealError}</Text> : null}
+      <TouchableOpacity
+        testID="profile-share-card"
+        style={[styles.settingsButton, meals.length === 0 ? styles.shareDisabled : null]}
+        onPress={handleShareCard}
+        disabled={meals.length === 0 || isSharingCard}
+      >
+        {isSharingCard ? (
+          <ActivityIndicator color={COLORS.primary} />
+        ) : (
+          <Text style={styles.settingsText}>Share card</Text>
+        )}
+      </TouchableOpacity>
+
       <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
         <Settings size={20} color={COLORS.primary} />
         <Text style={styles.settingsText}>Edit Profile</Text>
@@ -518,6 +569,14 @@ const styles = StyleSheet.create({
   },
   footerSection: {
     marginTop: THEME.spacing.xl,
+  },
+  mealError: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  shareDisabled: {
+    opacity: 0.5,
   },
   settingsButton: {
     flexDirection: 'row',
