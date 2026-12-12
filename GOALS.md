@@ -219,6 +219,18 @@ The agent moves finished items here with date, commit hash, and notes.
   when the browser can attach a file, and otherwise downloads
   `bite-back-card.png`. Both packages are in the Expo Go SDK bundle.
   No migration and no API key.
+- [x] **Receipt photo upload** — 2026-12-12, commit 9d4046f
+  Notes: Captured photos are stored in the private
+  `receipt-images` bucket at `{userId}/{receiptId}/original.{ext}`.
+  `receipts.image_url` keeps that key so a later OCR step can download it.
+  The results screen shows the local preview, then a signed URL on the saved
+  receipt. The app deletes that object through the Storage API before the
+  receipt row or the account is deleted. Supabase rejects a SQL delete of
+  storage.objects, and that delete would leave the file bytes behind. Apply
+  `20261212200000_private_receipt_images.sql` on the hosted project. The
+  bucket row is in that migration; no separate dashboard bucket is required.
+  `expo-file-system` reads the captured photo. The camera and gallery
+  picker already save at quality 0.8.
 
 - [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
@@ -239,13 +251,7 @@ Agent documents anything that stopped progress here.
 - Attempted: left them unwired
 - Error: ARCHITECTURE.md lists tesseract.js and nutritionix under Future (Not Yet Approved)
 - Needs from developer: approve the package and, for Nutritionix, provide an API key outside the repo
-- Workaround tried: local nutrition catalog plus manual calories. Restaurant pins use coordinates already stored on receipts. There is no geocoding key.
-
-**BLOCKER: Receipt images are not uploaded**
-- Attempted: `uploadReceiptImage` already exists in `lib/services/storage.ts`
-- Error: it imports `expo-file-system`, which is not in the approved dependency list and is not installed
-- Needs from developer: approve `expo-file-system`. `expo-image-manipulator` is already approved if compression should ship with the upload
-- Workaround tried: the scan screen stores the local image URI on the draft receipt
+- Workaround tried: local nutrition catalog plus manual calories. Restaurant pins use coordinates already stored on receipts. There is no geocoding key. Receipt photos now land in private storage so OCR can read `{userId}/{receiptId}/original.{ext}` once a package is approved.
 
 <!--
 Format:
@@ -398,3 +404,12 @@ Maps key, which is not committed.
 react-native-view-shot 4.0.3 and expo-sharing are in the Expo Go bundle for
 SDK 54, so this does not need a custom dev client. Web downloads the PNG
 when `navigator.canShare({ files })` is false. No migration.
+
+[2026-12-12] — **Receipt photos are private object keys.** Apply
+`20261212200000_private_receipt_images.sql` before uploads succeed on a
+hosted project. `receipts.image_url` is `{userId}/{receiptId}/original.{ext}`,
+not a public URL. The results screen signs that key for an hour. A local
+file URI is no longer written onto the draft. The app deletes the object
+through the Storage API before the receipt or account row goes away.
+Supabase rejects a SQL delete of storage.objects. Image paths stay out of
+the realtime publication. OCR is still not installed.

@@ -18,6 +18,7 @@ describe('createDraftReceipt', () => {
     const mockId = 'receipt-uuid-123';
 
     // Configure the mock chain to resolve with our data
+    const insert = jest.fn();
     const mockBuilder = {
       select: jest.fn().mockReturnThis(),
       single: jest.fn().mockResolvedValue({
@@ -25,14 +26,21 @@ describe('createDraftReceipt', () => {
         error: null,
       }),
     };
+    insert.mockReturnValue(mockBuilder);
     mockSupabase.from.mockReturnValue({
-      insert: jest.fn().mockReturnValue(mockBuilder),
+      insert,
     } as any);
 
     const id = await createDraftReceipt('user-123', 'file:///photo.jpg');
 
     expect(id).toBe(mockId);
     expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'user-123',
+        image_url: null,
+      })
+    );
   });
 
   it('throws on insert error', async () => {
@@ -90,23 +98,42 @@ describe('finalizeReceipt', () => {
 });
 
 describe('deleteReceipt', () => {
-  it('calls delete on the receipts table', async () => {
-    const eqMock = jest.fn().mockResolvedValue({ error: null });
+  it('removes a stored photo and then the receipt row', async () => {
+    const remove = jest.fn().mockResolvedValue({ error: null });
+    mockSupabase.storage.from.mockReturnValue({
+      upload: jest.fn(),
+      remove,
+      createSignedUrl: jest.fn(),
+    });
+    const deleteEq = jest.fn().mockResolvedValue({ error: null });
     mockSupabase.from.mockReturnValue({
-      delete: jest.fn().mockReturnValue({ eq: eqMock }),
-    } as any);
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          maybeSingle: jest.fn().mockResolvedValue({
+            data: { image_url: 'user-1/receipt-123/original.jpg' },
+            error: null,
+          }),
+        }),
+      }),
+      delete: jest.fn().mockReturnValue({ eq: deleteEq }),
+    });
 
     await expect(deleteReceipt('receipt-123')).resolves.toBeUndefined();
-    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(remove).toHaveBeenCalledWith(['user-1/receipt-123/original.jpg']);
+    expect(deleteEq).toHaveBeenCalledWith('id', 'receipt-123');
   });
 
   it('throws on error', async () => {
-    const eqMock = jest.fn().mockResolvedValue({
-      error: { message: 'not found' },
-    });
     mockSupabase.from.mockReturnValue({
-      delete: jest.fn().mockReturnValue({ eq: eqMock }),
-    } as any);
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          maybeSingle: jest.fn().mockResolvedValue({ data: { image_url: null }, error: null }),
+        }),
+      }),
+      delete: jest.fn().mockReturnValue({
+        eq: jest.fn().mockResolvedValue({ error: { message: 'not found' } }),
+      }),
+    });
 
     await expect(deleteReceipt('bad-id')).rejects.toThrow('Failed to delete receipt');
   });

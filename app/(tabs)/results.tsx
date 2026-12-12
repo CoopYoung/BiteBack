@@ -7,19 +7,19 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
-  Image,
   TextInput,
   Share,
   FlatList,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
+import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
 import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
@@ -41,7 +41,8 @@ interface DraftLineItem {
 export default function ResultsScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const { receiptId, imageUri } = useLocalSearchParams();
+  const { receiptId, imageUri, imagePath } = useLocalSearchParams();
+  const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
 
   // View-only mode: navigated from dashboard with just receiptId, no imageUri
   const isViewMode = !!receiptId && !imageUri;
@@ -444,6 +445,16 @@ export default function ResultsScreen() {
       });
       await refreshUser();
 
+      let photoNote = '';
+      if (!storedPath && typeof imageUri === 'string' && imageUri.length > 0) {
+        try {
+          const path = await retryReceiptPhoto(user.id, receiptId as string, imageUri);
+          setStoredPath(path);
+        } catch {
+          photoNote = ' The photo could not be stored.';
+        }
+      }
+
       const goHome = () => router.replace('/(tabs)');
       const finish = (title: string, message: string) => {
         showAlert(title, message, [{ text: 'OK', onPress: goHome }]);
@@ -468,7 +479,7 @@ export default function ResultsScreen() {
         }
       }
 
-      finish('Success', 'Receipt saved!');
+      finish('Success', `Receipt saved!${photoNote}`);
     } catch (error) {
       showAlert('Error', 'Failed to save receipt');
     } finally {
@@ -553,13 +564,17 @@ export default function ResultsScreen() {
           <View style={styles.headerSpacer} />
         </View>
 
-        {!isViewMode && imageUri && (
-          <Image
-            source={{ uri: imageUri as string }}
-            style={styles.receiptImage}
-            resizeMode="contain"
-          />
-        )}
+        <ReceiptPhoto
+          localUri={!isViewMode && typeof imageUri === 'string' ? imageUri : undefined}
+          storagePath={
+            isViewMode ? receipt?.image_url ?? undefined : storedPath || undefined
+          }
+        />
+        {!isViewMode && !storedPath ? (
+          <Text testID="results-photo-missing" style={styles.photoMissing}>
+            The photo could not be stored yet. Saving will try again.
+          </Text>
+        ) : null}
 
         {isViewMode && receipt ? (
           // Read-only view of receipt data
@@ -858,12 +873,10 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 24,
   },
-  receiptImage: {
-    width: '100%',
-    height: 200,
-    borderRadius: THEME.borderRadius.lg,
-    marginBottom: THEME.spacing.lg,
-    backgroundColor: COLORS.gray800,
+  photoMissing: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginBottom: THEME.spacing.md,
   },
   viewSection: {
     backgroundColor: COLORS.gray800,

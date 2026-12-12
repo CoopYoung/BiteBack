@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
+import { getReceiptImageUrl, removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
@@ -241,6 +242,76 @@ export async function saveReceipt(
   } catch (error) {
     throw new Error(
       `Failed to save receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+interface ReceiptDraftModule {
+  createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;
+}
+
+interface ReceiptStorageModule {
+  uploadReceiptImage: (userId: string, receiptId: string, localUri: string) => Promise<string>;
+}
+
+function loadReceiptDraft(): ReceiptDraftModule {
+  // Loaded on use so integration tests of other API calls do not pull in
+  // expo-file-system. Jest cannot eval dynamic import() here.
+  return require('@/lib/services/receipt') as ReceiptDraftModule;
+}
+
+function loadReceiptStorage(): ReceiptStorageModule {
+  return require('@/lib/services/storage') as ReceiptStorageModule;
+}
+
+/**
+ * Create a draft receipt and store its photo in the private bucket.
+ * A failed upload still returns the draft so the scan flow can continue.
+ */
+export async function storeReceiptPhoto(
+  userId: string,
+  localUri: string
+): Promise<{ receiptId: string; imagePath: string | null }> {
+  try {
+    const receiptId = await loadReceiptDraft().createDraftReceipt(userId, localUri);
+    try {
+      const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+      return { receiptId, imagePath };
+    } catch {
+      return { receiptId, imagePath: null };
+    }
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Try the photo upload again for a draft that already exists. */
+export async function retryReceiptPhoto(
+  userId: string,
+  receiptId: string,
+  localUri: string
+): Promise<string> {
+  try {
+    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Signed URL for a private receipt photo. Screens call this, not storage. */
+export async function resolveReceiptImageUrl(imagePath: string): Promise<string> {
+  try {
+    return await getReceiptImageUrl(imagePath);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Failed to load receipt photo')) {
+      throw error;
+    }
+    throw new Error(
+      `Failed to load receipt photo: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -873,6 +944,9 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
  */
 export async function deleteOwnAccount(): Promise<void> {
   try {
+    // Storage rejects SQL deletes. Remove the files through the API first.
+    // A storage failure must not block deleting the account itself.
+    await removeUserReceiptImages().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {

@@ -304,8 +304,8 @@ export function getScoreColor(score: number): string {
 - Callbacks passed as props are wrapped in `useCallback`
 - Heavy computations (score ranking, list sorting) are wrapped in
   `useMemo`
-- Receipt images are compressed before upload via
-  `expo-image-manipulator` — never upload raw camera output
+- Receipt photos are stored from the camera or gallery file. The picker
+  already saves at quality 0.8. `expo-file-system` reads that file for upload
 - Realtime subscriptions are always cleaned up in `useEffect` return
 
 ---
