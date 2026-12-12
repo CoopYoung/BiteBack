@@ -224,7 +224,9 @@ The agent moves finished items here with date, commit hash, and notes.
   `receipt-images` bucket at `{userId}/{receiptId}/original.{ext}`.
   `receipts.image_url` keeps that key so a later OCR step can download it.
   The results screen shows the local preview, then a signed URL on the saved
-  receipt. Deleting the receipt or the account deletes the object. Apply
+  receipt. The app deletes that object through the Storage API before the
+  receipt row or the account is deleted. Supabase rejects a SQL delete of
+  storage.objects, and that delete would leave the file bytes behind. Apply
   `20261212200000_private_receipt_images.sql` on the hosted project. The
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` and `expo-image-manipulator` are the only new runtime
@@ -407,6 +409,7 @@ when `navigator.canShare({ files })` is false. No migration.
 `20261212200000_private_receipt_images.sql` before uploads succeed on a
 hosted project. `receipts.image_url` is `{userId}/{receiptId}/original.{ext}`,
 not a public URL. The results screen signs that key for an hour. A local
-file URI is no longer written onto the draft. Deleting one receipt removes
-only that folder; `delete_own_account` still clears the user's prefix.
-Image paths stay out of the realtime publication. OCR is still not installed.
+file URI is no longer written onto the draft. The app deletes the object
+through the Storage API before the receipt or account row goes away.
+Supabase rejects a SQL delete of storage.objects. Image paths stay out of
+the realtime publication. OCR is still not installed.

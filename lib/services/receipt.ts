@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { getNutritionData, batchGetNutrition } from '@/lib/api';
 import { isReceiptImagePath } from '@/lib/receiptImage';
+import { deleteReceiptImage } from '@/lib/receiptImageStore';
 import { Receipt, LineItem } from '@/types';
 import { calculateValueScore } from '@/lib/utils';
 
@@ -143,9 +144,23 @@ export async function getReceiptWithItems(receiptId: string): Promise<ProcessedR
 }
 
 /**
- * Delete a receipt (line items cascade via DB foreign key).
+ * Delete a receipt and its private photo. Line items cascade.
+ * The photo is removed through the Storage API. SQL deletes of
+ * storage.objects are rejected and would leave the file bytes behind.
  */
 export async function deleteReceipt(receiptId: string): Promise<void> {
+  const { data, error: readError } = await supabase
+    .from('receipts')
+    .select('image_url')
+    .eq('id', receiptId)
+    .maybeSingle();
+  if (readError) throw new Error(`Failed to delete receipt: ${readError.message}`);
+
+  const imageUrl = data?.image_url;
+  if (typeof imageUrl === 'string' && imageUrl.length > 0) {
+    await deleteReceiptImage(imageUrl);
+  }
+
   const { error } = await supabase.from('receipts').delete().eq('id', receiptId);
   if (error) throw new Error(`Failed to delete receipt: ${error.message}`);
 }

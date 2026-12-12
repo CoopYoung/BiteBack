@@ -65,3 +65,38 @@ export async function deleteReceiptImage(imagePath: string): Promise<void> {
   const { error } = await supabase.storage.from(RECEIPT_IMAGE_BUCKET).remove([filePath]);
   if (error) throw new Error(`Failed to delete receipt photo: ${error.message}`);
 }
+
+/** Remove every object under the signed-in user's folder. */
+export async function removeUserReceiptImages(): Promise<void> {
+  const { data, error: userError } = await supabase.auth.getUser();
+  if (userError) throw new Error(`Failed to delete receipt photo: ${userError.message}`);
+  const userId = data.user?.id;
+  if (!userId) return;
+
+  const { data: entries, error: listError } = await supabase.storage
+    .from(RECEIPT_IMAGE_BUCKET)
+    .list(userId);
+  if (listError) throw new Error(`Failed to delete receipt photo: ${listError.message}`);
+
+  const paths: string[] = [];
+  for (const entry of entries ?? []) {
+    if (!entry.name) continue;
+    const prefix = `${userId}/${entry.name}`;
+    const { data: nested, error: nestedError } = await supabase.storage
+      .from(RECEIPT_IMAGE_BUCKET)
+      .list(prefix);
+    if (nestedError) throw new Error(`Failed to delete receipt photo: ${nestedError.message}`);
+    const files = (nested ?? []).filter((file) => file.name);
+    if (files.length > 0) {
+      for (const file of files) {
+        paths.push(`${prefix}/${file.name}`);
+      }
+      continue;
+    }
+    if (entry.id) paths.push(prefix);
+  }
+
+  if (paths.length === 0) return;
+  const { error } = await supabase.storage.from(RECEIPT_IMAGE_BUCKET).remove(paths);
+  if (error) throw new Error(`Failed to delete receipt photo: ${error.message}`);
+}

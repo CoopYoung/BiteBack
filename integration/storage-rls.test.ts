@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { deleteOwnAccount } from '@/lib/api';
 import { RECEIPT_IMAGE_BUCKET } from '@/lib/receiptImage';
 import { getReceiptImageUrl, saveReceiptImageBytes } from '@/lib/receiptImageStore';
-import { createDraftReceipt } from '@/lib/services/receipt';
+import { createDraftReceipt, deleteReceipt } from '@/lib/services/receipt';
 import {
   createTestUser,
   removeUser,
@@ -93,8 +93,7 @@ describe('receipt image storage policies', () => {
     const firstPath = await saveReceiptImageBytes(owner.id, firstId, jpegBytes(), 'jpg');
     const secondPath = await saveReceiptImageBytes(owner.id, secondId, jpegBytes(), 'png');
 
-    const { error } = await owner.client.from('receipts').delete().eq('id', firstId);
-    expect(error).toBeNull();
+    await deleteReceipt(firstId);
 
     const { data: firstFolder } = await service.storage
       .from(RECEIPT_IMAGE_BUCKET)

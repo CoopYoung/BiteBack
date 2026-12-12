@@ -6,9 +6,11 @@
   step can download the same object with the owner's session.
 
   The bucket is private. Each user can read, write, and delete only the
-  first folder that matches auth.uid(). Deleting a receipt removes its
-  objects. delete_own_account() already removes every object in the
-  user's folder before the profile row is deleted.
+  first folder that matches auth.uid(). The app removes object bytes
+  through the Storage API before it deletes the receipt or the account.
+  SQL deletes of storage.objects are rejected, and they would leave the
+  file bytes behind. delete_own_account() still attempts a SQL cleanup
+  and ignores that rejection.
 
   Apply this file on the hosted project (supabase db push or the SQL
   editor). No separate dashboard bucket is required.
@@ -51,30 +53,3 @@ CREATE POLICY "Users can update own receipt images"
     bucket_id = 'receipt-images'
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
-
-CREATE OR REPLACE FUNCTION public.delete_receipt_image()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, storage, pg_temp
-AS $$
-BEGIN
-  DELETE FROM storage.objects
-  WHERE bucket_id = 'receipt-images'
-    AND (
-      name LIKE OLD.user_id::text || '/' || OLD.id::text || '/%'
-      OR name = OLD.image_url
-    );
-  RETURN OLD;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.delete_receipt_image() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.delete_receipt_image() FROM anon;
-REVOKE ALL ON FUNCTION public.delete_receipt_image() FROM authenticated;
-
-DROP TRIGGER IF EXISTS receipt_delete_image ON public.receipts;
-CREATE TRIGGER receipt_delete_image
-  BEFORE DELETE ON public.receipts
-  FOR EACH ROW
-  EXECUTE FUNCTION public.delete_receipt_image();

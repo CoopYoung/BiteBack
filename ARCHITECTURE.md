@@ -330,7 +330,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
 - `list_restaurant_spots()` returns restaurant name, city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. Migration: `20261212210000_restaurant_spots.sql`. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
-- `delete_receipt_image()` runs before a receipt row is deleted and removes `{userId}/{receiptId}/` from the private `receipt-images` bucket. `receipts.image_url` stores that object key so a later OCR step can download it with the owner's session. The results screen shows a signed URL, not a public one. Migration: `20261212200000_private_receipt_images.sql`.
+- `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---
 

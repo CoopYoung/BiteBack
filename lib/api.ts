@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
-import { getReceiptImageUrl } from '@/lib/receiptImageStore';
+import { getReceiptImageUrl, removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
@@ -944,6 +944,9 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
  */
 export async function deleteOwnAccount(): Promise<void> {
   try {
+    // Storage rejects SQL deletes. Remove the files through the API first.
+    // A storage failure must not block deleting the account itself.
+    await removeUserReceiptImages().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {
