@@ -16,10 +16,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview } from '@/lib/api';
+import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
+import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
@@ -57,6 +59,11 @@ export default function ResultsScreen() {
   const [itemQuantity, setItemQuantity] = useState('1');
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
+  const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
   const itemKey = useRef(0);
   const loadGeneration = useRef(0);
 
@@ -78,6 +85,69 @@ export default function ResultsScreen() {
     const summed = sumKnownCalories(draftItems);
     if (summed > 0) setCalories(String(summed));
   }, [draftItems, caloriesEdited, isViewMode]);
+
+  const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+
+  useEffect(() => {
+    if (reviewRestaurant.length < 2) {
+      setReviewBundle(null);
+      setReviewError(null);
+      setIsLoadingReviews(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingReviews(true);
+    setReviewError(null);
+    fetchRestaurantReviews(reviewRestaurant, user?.id)
+      .then((bundle) => {
+        if (!cancelled) setReviewBundle(bundle);
+      })
+      .catch(() => {
+        if (!cancelled) setReviewError('Could not load reviews');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingReviews(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewRestaurant, user?.id, reviewAttempt]);
+
+  const handleSaveReview = async (rating: number, body: string) => {
+    if (!user?.id || reviewRestaurant.length < 2) return;
+    setIsSavingReview(true);
+    try {
+      await saveRestaurantReview({
+        userId: user.id,
+        restaurantName: reviewRestaurant,
+        city: user.city,
+        rating,
+        body,
+        displayName: user.display_name || 'Diner',
+        receiptId: typeof receiptId === 'string' ? receiptId : undefined,
+      });
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      Alert.alert('Error', 'Could not save your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async () => {
+    if (!user?.id || !reviewBundle?.mine) return;
+    setIsSavingReview(true);
+    try {
+      await deleteRestaurantReview(reviewBundle.mine.id, user.id, reviewRestaurant);
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      Alert.alert('Error', 'Could not remove your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
 
   const loadReceipt = async (id: string, options?: { silent?: boolean }) => {
     const generation = ++loadGeneration.current;
@@ -519,6 +589,20 @@ export default function ResultsScreen() {
             </View>
           </View>
         )}
+
+        {reviewRestaurant.length >= 2 ? (
+          <RestaurantReviews
+            reviews={reviewBundle?.reviews ?? []}
+            summary={reviewBundle?.summary ?? { count: 0, averageRating: null, capped: false }}
+            mine={reviewBundle?.mine ?? null}
+            isLoading={isLoadingReviews}
+            isSaving={isSavingReview}
+            error={reviewError}
+            onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
+            onSubmit={handleSaveReview}
+            onDelete={handleDeleteReview}
+          />
+        ) : null}
 
         <View style={styles.buttonContainer}>
           {!isViewMode && (
