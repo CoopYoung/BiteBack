@@ -200,7 +200,7 @@ The agent moves finished items here with date, commit hash, and notes.
   delete_own_account, seed data), and Playwright against the Expo web build
   including profile export and account deletion. See TESTING.md.
 
-- [x] **Nearby restaurant map** — 2026-12-12
+- [x] **Nearby restaurant map** — 2026-12-12, commit 38ff9e9
   Notes: A Map tab lists the best calories-per-dollar score for each
   restaurant and city. Pins use `receipts.location_lat` and
   `location_lng`, which were already nullable, so this migration does not
