@@ -220,7 +220,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `bite-back-card.png`. Both packages are in the Expo Go SDK bundle.
   No migration and no API key.
 - [x] **Receipt photo upload** — 2026-12-12, commit 9d4046f
-  Notes: Captured photos are compressed and stored in the private
+  Notes: Captured photos are stored in the private
   `receipt-images` bucket at `{userId}/{receiptId}/original.{ext}`.
   `receipts.image_url` keeps that key so a later OCR step can download it.
   The results screen shows the local preview, then a signed URL on the saved
@@ -229,8 +229,8 @@ The agent moves finished items here with date, commit hash, and notes.
   storage.objects, and that delete would leave the file bytes behind. Apply
   `20261212200000_private_receipt_images.sql` on the hosted project. The
   bucket row is in that migration; no separate dashboard bucket is required.
-  `expo-file-system` and `expo-image-manipulator` are the only new runtime
-  pieces, and both ship in Expo Go.
+  `expo-file-system` reads the captured photo. The camera and gallery
+  picker already save at quality 0.8.
 
 - [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`

@@ -2,19 +2,18 @@ import '../../__mocks__/supabase-module-mock';
 import { mockSupabase } from '../../__mocks__/supabase';
 import { decode } from 'base64-arraybuffer';
 import { uploadReceiptImage } from '@/lib/services/storage';
-import { deleteReceiptImage, getReceiptImageUrl, saveReceiptImageBytes } from '@/lib/receiptImageStore';
+import {
+  deleteReceiptImage,
+  getReceiptImageUrl,
+  removeUserReceiptImages,
+  saveReceiptImageBytes,
+} from '@/lib/receiptImageStore';
 
 jest.mock('expo-file-system/legacy', () => ({
   readAsStringAsync: jest.fn().mockResolvedValue('aGVsbG8='),
 }));
 
-jest.mock('expo-image-manipulator', () => ({
-  SaveFormat: { JPEG: 'jpeg' },
-  manipulateAsync: jest.fn(),
-}));
-
 import * as FileSystem from 'expo-file-system/legacy';
-import { manipulateAsync } from 'expo-image-manipulator';
 
 const userId = 'user-1';
 const receiptId = 'receipt-1';
@@ -36,50 +35,26 @@ function storageBucket(overrides?: {
 beforeEach(() => {
   mockSupabase.storage.from.mockReset();
   mockSupabase.storage.from.mockReturnValue(storageBucket());
-  (manipulateAsync as jest.Mock).mockReset();
-  (manipulateAsync as jest.Mock).mockResolvedValue({ uri: 'file:///compressed.jpg' });
   (FileSystem.readAsStringAsync as jest.Mock).mockClear();
   (FileSystem.readAsStringAsync as jest.Mock).mockResolvedValue('aGVsbG8=');
 });
 
 describe('uploadReceiptImage', () => {
-  it('compresses to jpeg and links the OCR-readable object key', async () => {
+  it('stores the captured file under the OCR-readable object key', async () => {
     const path = await uploadReceiptImage(userId, receiptId, 'file:///receipts/meal.png');
-
-    expect(path).toBe(`${userId}/${receiptId}/original.jpg`);
-    expect(manipulateAsync).toHaveBeenCalledWith(
-      'file:///receipts/meal.png',
-      [{ resize: { width: 1600 } }],
-      { compress: 0.7, format: 'jpeg' }
-    );
-    const bucket = mockSupabase.storage.from.mock.results.at(-1)?.value as {
-      upload: jest.Mock;
-    };
-    expect(bucket.upload).toHaveBeenCalledWith(
-      path,
-      decode('aGVsbG8='),
-      { contentType: 'image/jpeg', upsert: true }
-    );
-    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
-  });
-
-  it('uploads the original file when compression fails', async () => {
-    (manipulateAsync as jest.Mock).mockRejectedValue(new Error('no canvas'));
-
-    const path = await uploadReceiptImage(userId, receiptId, 'file:///meal.png');
 
     expect(path).toBe(`${userId}/${receiptId}/original.png`);
     const bucket = mockSupabase.storage.from.mock.results.at(-1)?.value as {
       upload: jest.Mock;
     };
-    expect(bucket.upload.mock.calls[0]?.[2]).toEqual({
+    expect(bucket.upload).toHaveBeenCalledWith(path, decode('aGVsbG8='), {
       contentType: 'image/png',
       upsert: true,
     });
+    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
   });
 
   it('reads blob and data URIs without the native file system', async () => {
-    (manipulateAsync as jest.Mock).mockRejectedValue(new Error('skip'));
     const fetchMock = jest.fn(async () => new Response(decode('aGVsbG8=')));
     const originalFetch = global.fetch;
     global.fetch = fetchMock;
@@ -89,7 +64,6 @@ describe('uploadReceiptImage', () => {
       expect(fetchMock).toHaveBeenCalledWith('blob:http://localhost/photo');
       expect(FileSystem.readAsStringAsync).not.toHaveBeenCalled();
 
-      (manipulateAsync as jest.Mock).mockRejectedValue(new Error('skip'));
       const dataPath = await uploadReceiptImage(
         userId,
         receiptId,
@@ -102,7 +76,6 @@ describe('uploadReceiptImage', () => {
   });
 
   it('throws when the photo cannot be read or storage rejects it', async () => {
-    (manipulateAsync as jest.Mock).mockRejectedValue(new Error('skip'));
     const fetchMock = jest.fn(async () => new Response(null, { status: 404 }));
     const originalFetch = global.fetch;
     global.fetch = fetchMock;
@@ -171,5 +144,45 @@ describe('deleteReceiptImage', () => {
     await expect(
       deleteReceiptImage(`${userId}/${receiptId}/original.jpg`)
     ).rejects.toThrow('Failed to delete receipt photo: denied');
+  });
+});
+
+describe('removeUserReceiptImages', () => {
+  it('lists past the default page of 100 folders', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      name: `folder-${index}`,
+      id: null,
+    }));
+    const list = jest.fn(async (prefix: string, options?: { offset?: number }) => {
+      if (prefix === userId) {
+        const offset = options?.offset ?? 0;
+        if (offset === 0) return { data: firstPage, error: null };
+        if (offset === 100) return { data: [{ name: 'folder-100', id: null }], error: null };
+        return { data: [], error: null };
+      }
+      return { data: [{ name: 'original.jpg', id: 'file-1' }], error: null };
+    });
+    const remove = jest.fn().mockResolvedValue({ error: null });
+    mockSupabase.storage.from.mockReturnValue({
+      list,
+      remove,
+      upload: jest.fn(),
+      createSignedUrl: jest.fn(),
+    });
+    Object.assign(mockSupabase.auth, {
+      getUser: jest.fn().mockResolvedValue({
+        data: { user: { id: userId } },
+        error: null,
+      }),
+    });
+
+    await removeUserReceiptImages();
+
+    const removed = remove.mock.calls.flatMap((call) => call[0] as string[]);
+    expect(removed).toHaveLength(101);
+    expect(removed).toContain(`${userId}/folder-0/original.jpg`);
+    expect(removed).toContain(`${userId}/folder-100/original.jpg`);
+    expect(list).toHaveBeenCalledWith(userId, { limit: 100, offset: 0 });
+    expect(list).toHaveBeenCalledWith(userId, { limit: 100, offset: 100 });
   });
 });

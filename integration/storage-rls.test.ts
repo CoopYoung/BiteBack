@@ -128,4 +128,35 @@ describe('receipt image storage policies', () => {
       .list(owner.id);
     expect(folder ?? []).toEqual([]);
   });
+
+  it('removes more receipt folders than one storage list page', async () => {
+    const owner = await createTestUser();
+    created.push(owner);
+    const bytes = jpegBytes();
+    const folderCount = 101;
+    for (let start = 0; start < folderCount; start += 20) {
+      const batch = Array.from(
+        { length: Math.min(20, folderCount - start) },
+        (_, offset) => start + offset
+      );
+      await Promise.all(
+        batch.map((index) =>
+          owner.client.storage.from(RECEIPT_IMAGE_BUCKET).upload(
+            `${owner.id}/folder-${index}/original.jpg`,
+            bytes,
+            { contentType: 'image/jpeg', upsert: true }
+          )
+        )
+      );
+    }
+
+    await useApiAs(owner);
+    await deleteOwnAccount();
+
+    const { data: folder, error } = await service.storage
+      .from(RECEIPT_IMAGE_BUCKET)
+      .list(owner.id, { limit: 200 });
+    expect(error).toBeNull();
+    expect(folder ?? []).toEqual([]);
+  }, 120000);
 });

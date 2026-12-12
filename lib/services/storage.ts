@@ -1,43 +1,22 @@
 import { Platform } from 'react-native';
 import { decode } from 'base64-arraybuffer';
 import * as FileSystem from 'expo-file-system/legacy';
-import { SaveFormat, manipulateAsync } from 'expo-image-manipulator';
-import {
-  extensionFromUri,
-  type ReceiptImageExtension,
-} from '@/lib/receiptImage';
+import { extensionFromUri, type ReceiptImageExtension } from '@/lib/receiptImage';
 import { saveReceiptImageBytes } from '@/lib/receiptImageStore';
 
-const COMPRESSED_WIDTH = 1600;
-
 /**
- * Read a captured photo, compress it, and store it at
- * `{userId}/{receiptId}/original.jpg` (or the original extension if
- * compression is unavailable). Returns the object key saved on the receipt.
+ * Read a captured photo and store it at
+ * `{userId}/{receiptId}/original.{ext}`. The camera and gallery picker
+ * already save at quality 0.8. Returns the object key saved on the receipt.
  */
 export async function uploadReceiptImage(
   userId: string,
   receiptId: string,
   localUri: string
 ): Promise<string> {
-  const prepared = await compressForUpload(localUri);
-  const bytes = await readImageBytes(prepared.uri);
-  return saveReceiptImageBytes(userId, receiptId, bytes, prepared.ext);
-}
-
-async function compressForUpload(
-  localUri: string
-): Promise<{ uri: string; ext: ReceiptImageExtension }> {
-  try {
-    const result = await manipulateAsync(
-      localUri,
-      [{ resize: { width: COMPRESSED_WIDTH } }],
-      { compress: 0.7, format: SaveFormat.JPEG }
-    );
-    return { uri: result.uri, ext: 'jpg' };
-  } catch {
-    return { uri: localUri, ext: extensionFromUri(localUri) };
-  }
+  const ext: ReceiptImageExtension = extensionFromUri(localUri);
+  const bytes = await readImageBytes(localUri);
+  return saveReceiptImageBytes(userId, receiptId, bytes, ext);
 }
 
 async function readImageBytes(uri: string): Promise<ArrayBuffer> {

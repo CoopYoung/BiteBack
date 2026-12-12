@@ -9,6 +9,12 @@ import {
 } from '@/lib/receiptImage';
 
 const SIGNED_URL_SECONDS = 60 * 60;
+const STORAGE_PAGE_SIZE = 100;
+
+interface StorageEntry {
+  name: string;
+  id: string | null;
+}
 
 /**
  * Upload bytes to the private bucket and store the object key on the receipt.
@@ -73,22 +79,13 @@ export async function removeUserReceiptImages(): Promise<void> {
   const userId = data.user?.id;
   if (!userId) return;
 
-  const { data: entries, error: listError } = await supabase.storage
-    .from(RECEIPT_IMAGE_BUCKET)
-    .list(userId);
-  if (listError) throw new Error(`Failed to delete receipt photo: ${listError.message}`);
-
+  const entries = await listStoragePage(userId);
   const paths: string[] = [];
-  for (const entry of entries ?? []) {
-    if (!entry.name) continue;
+  for (const entry of entries) {
     const prefix = `${userId}/${entry.name}`;
-    const { data: nested, error: nestedError } = await supabase.storage
-      .from(RECEIPT_IMAGE_BUCKET)
-      .list(prefix);
-    if (nestedError) throw new Error(`Failed to delete receipt photo: ${nestedError.message}`);
-    const files = (nested ?? []).filter((file) => file.name);
-    if (files.length > 0) {
-      for (const file of files) {
+    const nested = await listStoragePage(prefix);
+    if (nested.length > 0) {
+      for (const file of nested) {
         paths.push(`${prefix}/${file.name}`);
       }
       continue;
@@ -96,7 +93,30 @@ export async function removeUserReceiptImages(): Promise<void> {
     if (entry.id) paths.push(prefix);
   }
 
-  if (paths.length === 0) return;
-  const { error } = await supabase.storage.from(RECEIPT_IMAGE_BUCKET).remove(paths);
-  if (error) throw new Error(`Failed to delete receipt photo: ${error.message}`);
+  for (let index = 0; index < paths.length; index += STORAGE_PAGE_SIZE) {
+    const chunk = paths.slice(index, index + STORAGE_PAGE_SIZE);
+    const { error } = await supabase.storage.from(RECEIPT_IMAGE_BUCKET).remove(chunk);
+    if (error) throw new Error(`Failed to delete receipt photo: ${error.message}`);
+  }
+}
+
+/** Storage list returns at most 100 rows unless limit and offset are set. */
+async function listStoragePage(prefix: string): Promise<StorageEntry[]> {
+  const entries: StorageEntry[] = [];
+  let offset = 0;
+  for (;;) {
+    const { data, error } = await supabase.storage.from(RECEIPT_IMAGE_BUCKET).list(prefix, {
+      limit: STORAGE_PAGE_SIZE,
+      offset,
+    });
+    if (error) throw new Error(`Failed to delete receipt photo: ${error.message}`);
+    const page = data ?? [];
+    for (const entry of page) {
+      if (!entry.name) continue;
+      entries.push({ name: entry.name, id: entry.id ?? null });
+    }
+    if (page.length < STORAGE_PAGE_SIZE) break;
+    offset += page.length;
+  }
+  return entries;
 }
