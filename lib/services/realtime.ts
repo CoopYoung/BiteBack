@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { isDemoMode } from '@/lib/demo';
 
 type ChangeHandler<T> = (payload: {
   eventType: 'INSERT' | 'UPDATE' | 'DELETE';
@@ -16,6 +17,7 @@ export function subscribeToUserTable<T extends Record<string, unknown>>(
   userId: string,
   onchange: ChangeHandler<T>
 ): () => void {
+  if (isDemoMode()) return () => undefined;
   const channel: RealtimeChannel = supabase
     .channel(`${table}:${userId}`)
     .on(
@@ -47,6 +49,7 @@ export function subscribeToUserTable<T extends Record<string, unknown>>(
 export function subscribeToLeaderboard(
   onchange: ChangeHandler<Record<string, unknown>>
 ): () => void {
+  if (isDemoMode()) return () => undefined;
   const channel = supabase
     .channel('leaderboard')
     .on(
@@ -78,6 +81,7 @@ export function subscribeToBadges(
   userId: string,
   onBadgeEarned: (badgeId: string) => void
 ): () => void {
+  if (isDemoMode()) return () => undefined;
   const channel = supabase
     .channel(`badges:${userId}`)
     .on(

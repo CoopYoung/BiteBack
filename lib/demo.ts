@@ -1,0 +1,426 @@
+import {
+  Badge,
+  ItemMedian,
+  LeaderboardEntry,
+  LineItem,
+  Post,
+  Receipt,
+  User,
+  UserDataExport,
+} from '@/types';
+import { calculateValueScore } from '@/lib/utils';
+
+/**
+ * Local sample session for the MVP.
+ * Active only when EXPO_PUBLIC_DEMO=1. Jest leaves that unset so mocked
+ * Supabase calls still run.
+ */
+export function isDemoMode(): boolean {
+  return process.env.EXPO_PUBLIC_DEMO === '1';
+}
+
+export const DEMO_USER_ID = 'demo-user';
+
+const SEEDED_AT = '2026-12-01T18:00:00.000Z';
+
+interface DemoState {
+  user: User;
+  others: User[];
+  receipts: Receipt[];
+  lineItems: LineItem[];
+  posts: Post[];
+  badges: Badge[];
+  medians: ItemMedian[];
+  seq: number;
+}
+
+function sampleUser(): User {
+  return {
+    id: DEMO_USER_ID,
+    username: 'ada',
+    display_name: 'Ada (sample)',
+    city: 'Austin',
+    total_scans: 2,
+    best_value_score: 180,
+    leaderboard_rank: 1,
+    is_premium: false,
+    created_at: SEEDED_AT,
+  };
+}
+
+function seed(): DemoState {
+  const user = sampleUser();
+  const others: User[] = [
+    {
+      id: 'demo-sam',
+      username: 'sam',
+      display_name: 'Sam (sample)',
+      city: 'Austin',
+      total_scans: 4,
+      best_value_score: 120,
+      leaderboard_rank: 2,
+      is_premium: false,
+      created_at: SEEDED_AT,
+    },
+    {
+      id: 'demo-riley',
+      username: 'riley',
+      display_name: 'Riley (sample)',
+      city: 'Chicago',
+      total_scans: 3,
+      best_value_score: 40,
+      leaderboard_rank: 3,
+      is_premium: false,
+      created_at: SEEDED_AT,
+    },
+  ];
+
+  const receipts: Receipt[] = [
+    {
+      id: 'demo-r1',
+      user_id: DEMO_USER_ID,
+      restaurant_name: 'Sample Burger (sample)',
+      location_city: 'Austin',
+      subtotal: 7.2,
+      tax: 0.8,
+      total: 8,
+      total_calories: 1440,
+      calories_per_dollar: 180,
+      value_score: 180,
+      created_at: '2026-12-10T18:00:00.000Z',
+    },
+    {
+      id: 'demo-r2',
+      user_id: DEMO_USER_ID,
+      restaurant_name: 'Sample Salad (sample)',
+      location_city: 'Austin',
+      subtotal: 12,
+      tax: 1,
+      total: 13,
+      total_calories: 390,
+      calories_per_dollar: 30,
+      value_score: 30,
+      created_at: '2026-12-09T18:00:00.000Z',
+    },
+  ];
+
+  const lineItems: LineItem[] = [
+    {
+      id: 'demo-li1',
+      receipt_id: 'demo-r1',
+      item_name: 'Big Mac (sample)',
+      price: 5.99,
+      quantity: 1,
+      calories: 550,
+    },
+  ];
+
+  const posts: Post[] = [
+    {
+      id: 'demo-p1',
+      user_id: DEMO_USER_ID,
+      receipt_id: 'demo-r1',
+      caption: 'Sample score: 180 cal/$ at Sample Burger',
+      likes_count: 0,
+      comments_count: 0,
+      created_at: '2026-12-10T19:00:00.000Z',
+      user,
+    },
+  ];
+
+  const badges: Badge[] = [
+    {
+      id: 'badge-first',
+      name: 'First Scan',
+      description: 'Sample badge for logging a receipt',
+      category: 'scans',
+      earned: true,
+      earned_at: SEEDED_AT,
+    },
+    {
+      id: 'badge-value',
+      name: 'Value Hunter',
+      description: 'Sample badge for a 150+ score',
+      category: 'value_score',
+      earned: true,
+      earned_at: SEEDED_AT,
+    },
+    {
+      id: 'badge-share',
+      name: 'Sharer',
+      description: 'Sample badge for posting a score',
+      category: 'shares',
+      earned: false,
+    },
+  ];
+
+  const medians: ItemMedian[] = [
+    {
+      id: 'demo-m1',
+      item_name: 'big mac',
+      restaurant_name: 'Sample Burger (sample)',
+      city: 'Austin',
+      median_price: 5.49,
+      average_price: 5.49,
+      median_calories: 550,
+      sample_count: 12,
+    },
+  ];
+
+  return { user, others, receipts, lineItems, posts, badges, medians, seq: 100 };
+}
+
+let state: DemoState = seed();
+
+export function resetDemoState(): void {
+  state = seed();
+}
+
+function nextId(prefix: string): string {
+  state.seq += 1;
+  return `${prefix}-${state.seq}`;
+}
+
+function copyUser(user: User): User {
+  return { ...user };
+}
+
+export function demoSignIn(email: string): User {
+  const local = email.split('@')[0]?.trim() || 'demo';
+  state.user.username = local;
+  state.user.display_name = `${local} (sample)`;
+  return copyUser(state.user);
+}
+
+export function demoSignUp(email: string, username: string): User {
+  const name = username.trim() || email.split('@')[0]?.trim() || 'demo';
+  state.user.username = name;
+  state.user.display_name = `${name} (sample)`;
+  return copyUser(state.user);
+}
+
+export function demoCurrentUser(): User {
+  return copyUser(state.user);
+}
+
+export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
+  return state.receipts
+    .filter((receipt) => receipt.user_id === userId)
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .slice(0, limit)
+    .map((receipt) => ({ ...receipt }));
+}
+
+export function demoLeaderboard(city?: string): LeaderboardEntry[] {
+  const people = [state.user, ...state.others].filter((person) => !city || person.city === city);
+  const ranked = [...people].sort((a, b) => b.best_value_score - a.best_value_score);
+  return ranked.map((person, index) => ({
+    rank: index + 1,
+    user: copyUser(person),
+    best_score: person.best_value_score,
+    total_scans: person.total_scans,
+  }));
+}
+
+export function demoUserBadges(): Badge[] {
+  return state.badges.map((badge) => ({ ...badge }));
+}
+
+export function demoSaveReceipt(
+  receiptId: string,
+  userId: string,
+  params: {
+    restaurantName: string;
+    subtotal: number;
+    total: number;
+    totalCalories: number;
+    currentTotalScans: number;
+    currentBestScore: number;
+    locationCity?: string;
+  }
+): Receipt {
+  const tax = Math.max(0, params.total - params.subtotal);
+  const caloriesPerDollar = calculateValueScore(params.totalCalories, params.total);
+  const valueScore = Math.round(caloriesPerDollar);
+  const existing = state.receipts.find((receipt) => receipt.id === receiptId);
+  const saved: Receipt = {
+    id: receiptId,
+    user_id: userId,
+    restaurant_name: params.restaurantName.trim(),
+    location_city: params.locationCity,
+    subtotal: params.subtotal,
+    tax,
+    total: params.total,
+    total_calories: params.totalCalories,
+    calories_per_dollar: parseFloat(caloriesPerDollar.toFixed(2)),
+    value_score: valueScore,
+    image_url: existing?.image_url,
+    created_at: existing?.created_at ?? new Date().toISOString(),
+  };
+  if (existing) {
+    Object.assign(existing, saved);
+  } else {
+    state.receipts.unshift(saved);
+  }
+  state.user.total_scans = params.currentTotalScans + 1;
+  state.user.best_value_score = Math.max(params.currentBestScore, valueScore);
+  return { ...saved };
+}
+
+export function demoUpdateProfile(
+  userId: string,
+  updates: { display_name?: string; city?: string }
+): User {
+  if (userId === state.user.id) {
+    if (updates.display_name !== undefined) state.user.display_name = updates.display_name;
+    if (updates.city !== undefined) state.user.city = updates.city;
+    return copyUser(state.user);
+  }
+  const other = state.others.find((person) => person.id === userId);
+  if (!other) {
+    throw new Error('Failed to update profile: sample user not found');
+  }
+  if (updates.display_name !== undefined) other.display_name = updates.display_name;
+  if (updates.city !== undefined) other.city = updates.city;
+  return copyUser(other);
+}
+
+export function demoFetchReceipt(receiptId: string): Receipt {
+  const receipt = state.receipts.find((row) => row.id === receiptId);
+  if (!receipt) throw new Error('Failed to fetch receipt: sample receipt not found');
+  return { ...receipt };
+}
+
+export function demoFetchLineItems(receiptId: string): LineItem[] {
+  return state.lineItems
+    .filter((item) => item.receipt_id === receiptId)
+    .map((item) => ({ ...item }));
+}
+
+export function demoFetchItemMedian(
+  itemName: string,
+  restaurantName?: string,
+  city?: string
+): ItemMedian | null {
+  const name = itemName.toLowerCase().trim();
+  const match = state.medians.find((median) => {
+    if (median.item_name !== name && !name.includes(median.item_name)) return false;
+    if (restaurantName?.trim() && median.restaurant_name !== restaurantName.trim()) return false;
+    if (city?.trim() && median.city !== city.trim()) return false;
+    return true;
+  });
+  return match ? { ...match } : null;
+}
+
+export function demoCreatePost(
+  userId: string,
+  params: { receiptId?: string; caption: string; imageUrl?: string }
+): Post {
+  const post: Post = {
+    id: nextId('demo-post'),
+    user_id: userId,
+    receipt_id: params.receiptId,
+    caption: params.caption,
+    image_url: params.imageUrl,
+    likes_count: 0,
+    comments_count: 0,
+    created_at: new Date().toISOString(),
+    user: userId === state.user.id ? copyUser(state.user) : undefined,
+  };
+  state.posts.unshift(post);
+  const shareBadge = state.badges.find((badge) => badge.id === 'badge-share');
+  if (shareBadge && !shareBadge.earned) {
+    shareBadge.earned = true;
+    shareBadge.earned_at = post.created_at;
+  }
+  return { ...post };
+}
+
+export function demoRecentPosts(limit: number): Post[] {
+  return state.posts.slice(0, limit).map((post) => ({ ...post }));
+}
+
+export function demoExport(userId: string): UserDataExport {
+  const user = userId === state.user.id ? copyUser(state.user) : demoUpdateProfile(userId, {});
+  const receipts = state.receipts.filter((receipt) => receipt.user_id === userId);
+  const ids = new Set(receipts.map((receipt) => receipt.id));
+  return {
+    exported_at: new Date().toISOString(),
+    user,
+    receipts: receipts.map((receipt) => ({ ...receipt })),
+    line_items: state.lineItems.filter((item) => ids.has(item.receipt_id)).map((item) => ({ ...item })),
+    earned_badges: state.badges
+      .filter((badge) => badge.earned && badge.earned_at)
+      .map((badge) => ({ badge_id: badge.id, earned_at: badge.earned_at as string })),
+    posts: state.posts.filter((post) => post.user_id === userId).map((post) => ({ ...post })),
+  };
+}
+
+export function demoDeleteAccount(): void {
+  const userId = state.user.id;
+  const receiptIds = new Set(
+    state.receipts.filter((receipt) => receipt.user_id === userId).map((receipt) => receipt.id)
+  );
+  state.receipts = state.receipts.filter((receipt) => receipt.user_id !== userId);
+  state.lineItems = state.lineItems.filter((item) => !receiptIds.has(item.receipt_id));
+  state.posts = state.posts.filter((post) => post.user_id !== userId);
+  state.badges = state.badges.map((badge) => ({
+    ...badge,
+    earned: false,
+    earned_at: undefined,
+  }));
+  state.user.total_scans = 0;
+  state.user.best_value_score = 0;
+}
+
+export function demoCreateDraftReceipt(userId: string, imageUri: string, ocrText?: string): string {
+  const id = nextId('demo-draft');
+  state.receipts.unshift({
+    id,
+    user_id: userId,
+    restaurant_name: 'New Receipt',
+    subtotal: 0,
+    tax: 0,
+    total: 0,
+    total_calories: 0,
+    calories_per_dollar: 0,
+    value_score: 0,
+    image_url: imageUri,
+    raw_ocr_text: ocrText || '',
+    created_at: new Date().toISOString(),
+  });
+  return id;
+}
+
+export function demoInsertLineItems(
+  receiptId: string,
+  rows: Array<{
+    receipt_id: string;
+    item_name: string;
+    price: number;
+    quantity: number;
+    calories: number | null;
+    protein_g?: number | null;
+    carbs_g?: number | null;
+    fat_g?: number | null;
+    matched_confidence?: number | null;
+  }>
+): LineItem[] {
+  const created = rows.map((row) => {
+    const item: LineItem = {
+      id: nextId('demo-li'),
+      receipt_id: receiptId,
+      item_name: row.item_name,
+      price: row.price,
+      quantity: row.quantity,
+      calories: row.calories ?? undefined,
+      protein_g: row.protein_g ?? undefined,
+      carbs_g: row.carbs_g ?? undefined,
+      fat_g: row.fat_g ?? undefined,
+      matched_confidence: row.matched_confidence ?? undefined,
+    };
+    state.lineItems.push(item);
+    return { ...item };
+  });
+  return created;
+}
