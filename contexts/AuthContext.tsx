@@ -99,55 +99,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, username: string) => {
-    setIsLoading(true);
-    try {
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-      });
+    const { data: authData, error: authError } = await supabase.auth.signUp({
+      email,
+      password,
+    });
 
-      if (authError) throw authError;
-      if (!authData.user) throw new Error('No user returned');
+    if (authError) throw authError;
+    if (!authData.user) throw new Error('No user returned');
 
-      // Create user profile row with chosen username
-      const { error: userError } = await supabase.from('users').insert({
-        id: authData.user.id,
-        username,
-        display_name: username,
-      });
+    // The auth listener may insert the profile first. A duplicate key is fine.
+    const { error: userError } = await supabase.from('users').insert({
+      id: authData.user.id,
+      username,
+      display_name: username,
+    });
 
-      if (userError) throw userError;
+    const isDuplicate =
+      userError?.code === '23505' ||
+      (userError?.message ?? '').includes('duplicate key');
+    if (userError && !isDuplicate) throw userError;
+    if (isDuplicate) {
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ username, display_name: username })
+        .eq('id', authData.user.id);
+      if (updateError) throw updateError;
+    }
 
-      const profile = await fetchOrCreateProfile(authData.user);
-      if (profile) {
-        setUser(profile);
-      } else {
-        throw new Error('Failed to load user profile after sign up');
-      }
-    } finally {
-      setIsLoading(false);
+    const profile = await fetchOrCreateProfile(authData.user);
+    if (profile) {
+      setUser(profile);
+    } else {
+      throw new Error('Failed to load user profile after sign up');
     }
   };
 
   const signIn = async (email: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
-      if (error) throw error;
-      if (!data.user) throw new Error('No user returned');
+    if (error) throw error;
+    if (!data.user) throw new Error('No user returned');
 
-      const profile = await fetchOrCreateProfile(data.user);
-      if (profile) {
-        setUser(profile);
-      } else {
-        throw new Error('Failed to load user profile');
-      }
-    } finally {
-      setIsLoading(false);
+    const profile = await fetchOrCreateProfile(data.user);
+    if (profile) {
+      setUser(profile);
+    } else {
+      throw new Error('Failed to load user profile');
     }
   };
 
@@ -158,14 +158,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async () => {
-    setIsLoading(true);
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
+    // Keep the navigator mounted. Toggling the root loading flag unmounts it
+    // and crashes Expo Router on web (reading `stale` from an empty state).
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    setUser(null);
   };
 
   return (

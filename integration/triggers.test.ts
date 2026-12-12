@@ -1,0 +1,108 @@
+import { saveReceipt } from '@/lib/api';
+import { addLineItems, createDraftReceipt } from '@/lib/services/receipt';
+import {
+  createTestUser,
+  removeUser,
+  signOutApi,
+  useApiAs,
+  type TestUser,
+} from './helpers';
+
+describe('receipt triggers', () => {
+  const created: TestUser[] = [];
+
+  afterEach(async () => {
+    await signOutApi();
+    await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
+  });
+
+  it('recalculates stats, awards badges, and upserts item medians', async () => {
+    const user = await createTestUser('Austin');
+    created.push(user);
+    await useApiAs(user);
+
+    const stamp = Date.now().toString(36);
+    const restaurantName = `Trigger Grill ${stamp}`;
+    const itemName = `zzq ${stamp}`;
+    const receiptId = await createDraftReceipt(user.id, 'file:///draft.jpg');
+
+    const { data: afterDraft } = await user.client
+      .from('users')
+      .select('total_scans, best_value_score')
+      .eq('id', user.id)
+      .single();
+    expect(Number(afterDraft?.total_scans)).toBe(0);
+
+    await saveReceipt(receiptId, user.id, {
+      restaurantName,
+      subtotal: 8,
+      total: 8,
+      totalCalories: 1600,
+      currentTotalScans: 0,
+      currentBestScore: 0,
+    });
+
+    const { data: afterSave } = await user.client
+      .from('users')
+      .select('total_scans, best_value_score')
+      .eq('id', user.id)
+      .single();
+    expect(Number(afterSave?.total_scans)).toBe(1);
+    expect(Number(afterSave?.best_value_score)).toBeCloseTo(200, 0);
+
+    const { data: earned } = await user.client
+      .from('user_badges')
+      .select('badges(name)')
+      .eq('user_id', user.id);
+    const names = (earned ?? []).map((row) => {
+      const badge = row.badges as { name?: string } | { name?: string }[] | null;
+      if (Array.isArray(badge)) return badge[0]?.name;
+      return badge?.name;
+    });
+    expect(names).toEqual(expect.arrayContaining(['First Bite', 'Deal Hunter']));
+    expect(names).not.toContain('Value Wolf');
+
+    await addLineItems(receiptId, [
+      { item_name: itemName, price: 3, quantity: 1 },
+      { item_name: ` ${itemName} `, price: 5, quantity: 1 },
+    ]);
+
+    const { data: medians, error } = await user.client
+      .from('item_medians')
+      .select('average_price, sample_count, restaurant_name, city')
+      .eq('item_name', itemName.toLowerCase())
+      .eq('restaurant_name', restaurantName);
+    expect(error).toBeNull();
+    expect(medians).toHaveLength(1);
+    expect(Number(medians?.[0]?.sample_count)).toBe(2);
+    expect(Number(medians?.[0]?.average_price)).toBeCloseTo(4, 5);
+    expect(medians?.[0]?.city).toBe('');
+  });
+
+  it('drops a user\'s scan count when their only scored receipt is deleted', async () => {
+    const user = await createTestUser();
+    created.push(user);
+    await useApiAs(user);
+
+    const receiptId = await createDraftReceipt(user.id, 'file:///draft.jpg');
+    await saveReceipt(receiptId, user.id, {
+      restaurantName: 'Gone Diner',
+      subtotal: 4,
+      total: 4,
+      totalCalories: 200,
+      currentTotalScans: 0,
+      currentBestScore: 0,
+    });
+
+    const { error } = await user.client.from('receipts').delete().eq('id', receiptId);
+    expect(error).toBeNull();
+
+    const { data: profile } = await user.client
+      .from('users')
+      .select('total_scans, best_value_score')
+      .eq('id', user.id)
+      .single();
+    expect(Number(profile?.total_scans)).toBe(0);
+    expect(Number(profile?.best_value_score)).toBe(0);
+  });
+});

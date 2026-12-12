@@ -26,7 +26,7 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
-(All completed — see Completed section below.)
+- [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 
 ### P1 — Important
 
@@ -159,6 +159,11 @@ The agent moves finished items here with date, commit hash, and notes.
   deletion succeeds. An image card for Instagram/TikTok needs a capture package
   that is not approved.
 
+- [x] **Unit, integration, and end-to-end test environment** — 2026-12-12
+  Notes: Jest coverage gates, local Supabase integration (RLS, triggers,
+  delete_own_account, seed data), and Playwright against the Expo web build
+  including profile export and account deletion. See TESTING.md.
+
 ---
 
 ## Blockers
@@ -247,3 +252,19 @@ The same migration's SELECT policy is what lets signed-in users read other peopl
 
 [2026-12-11] — **Still open after this pass:** item tag voting, premium gating, ML
 recommendations, backend rate limits, OCR, Nutritionix, maps, and a rendered share card.
+
+[2026-12-12] — **Test stack.** Unit tests mock Supabase. Integration tests hit
+the local CLI stack. Playwright drives the Expo web build because there is no
+android/ or ios/ project. Studio, analytics, edge functions, realtime, and
+inbucket stay off in the local config. Realtime helpers stay unit-tested.
+
+[2026-12-12] — **Fixes this test pass still needed after main.** Web Alert.alert
+does not navigate after a save, sign-out, or account deletion. PostgREST numeric
+strings crashed toFixed. Home did not refetch after returning from a save.
+Auth isLoading unmounted the navigator and crashed Expo Router on web sign-out.
+Signup could race the auth listener on the profile insert. Schema, gallery,
+fuzzy match, realtime, line items, and the export/delete UI were already on main.
+
+[2026-12-12] — **Still open.** saveReceipt increments total_scans on every save
+of the same receipt and overwrites the trigger. Validation Alert.alert calls
+are still silent on web.

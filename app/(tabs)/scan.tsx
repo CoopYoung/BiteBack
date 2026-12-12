@@ -138,6 +138,7 @@ export default function ScanScreen() {
 
             <View style={styles.buttonContainer}>
               <TouchableOpacity
+                testID="scan-gallery"
                 style={[styles.button, styles.galleryButton]}
                 onPress={handlePickImage}
                 disabled={isProcessing}

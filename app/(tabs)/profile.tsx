@@ -8,6 +8,7 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Alert,
+  Platform,
   TextInput,
   Share,
 } from 'react-native';
@@ -16,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
 import { subscribeToBadges } from '@/lib/services/realtime';
 import { Badge } from '@/types';
+import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
 
@@ -73,43 +75,64 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete account',
-      'This permanently deletes your scans, badges, and profile.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteOwnAccount();
-              await signOut();
-              router.replace('/(auth)');
-            } catch (err) {
-              Alert.alert('Error', 'Could not delete your account');
-            }
-          },
-        },
-      ]
-    );
+  const performDeleteAccount = async () => {
+    try {
+      await deleteOwnAccount();
+      await signOut();
+      router.replace('/(auth)');
+    } catch (err) {
+      Alert.alert('Error', 'Could not delete your account');
+    }
   };
 
-  const handleSignOut = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', onPress: () => {} },
+  const handleDeleteAccount = () => {
+    const message = 'This permanently deletes your scans, badges, and profile.';
+    // react-native-web's Alert.alert is a no-op, so the Delete callback never
+    // runs in the browser.
+    if (Platform.OS === 'web') {
+      const confirmed = typeof window === 'undefined' || window.confirm(message);
+      if (confirmed) {
+        void performDeleteAccount();
+      }
+      return;
+    }
+
+    Alert.alert('Delete account', message, [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Sign Out',
-        onPress: async () => {
-          try {
-            await signOut();
-            router.replace('/(auth)');
-          } catch (err) {
-            Alert.alert('Error', 'Failed to sign out');
-          }
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void performDeleteAccount();
         },
       },
+    ]);
+  };
+
+  const performSignOut = async () => {
+    try {
+      await signOut();
+      router.replace('/(auth)');
+    } catch (err) {
+      Alert.alert('Error', 'Failed to sign out');
+    }
+  };
+
+  const handleSignOut = () => {
+    // react-native-web's Alert.alert is a no-op, so the native confirm
+    // dialog never runs the sign-out callback in the browser.
+    if (Platform.OS === 'web') {
+      const confirmed =
+        typeof window === 'undefined' || window.confirm('Are you sure you want to sign out?');
+      if (confirmed) {
+        void performSignOut();
+      }
+      return;
+    }
+
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', onPress: () => {} },
+      { text: 'Sign Out', onPress: () => { void performSignOut(); } },
     ]);
   };
 
@@ -185,6 +208,7 @@ export default function ProfileScreen() {
         {isEditing ? (
           <View style={styles.editForm}>
             <TextInput
+              testID="profile-name-input"
               style={styles.editInput}
               value={editName}
               onChangeText={setEditName}
@@ -193,6 +217,7 @@ export default function ProfileScreen() {
               editable={!isSaving}
             />
             <TextInput
+              testID="profile-city-input"
               style={styles.editInput}
               value={editCity}
               onChangeText={setEditCity}
@@ -202,6 +227,7 @@ export default function ProfileScreen() {
             />
             <View style={styles.editActions}>
               <TouchableOpacity
+                testID="profile-save"
                 style={styles.editSaveButton}
                 onPress={handleSaveProfile}
                 disabled={isSaving}
@@ -227,7 +253,9 @@ export default function ProfileScreen() {
           </View>
         ) : (
           <>
-            <Text style={styles.username}>{user?.display_name || 'User'}</Text>
+            <Text testID="profile-display-name" style={styles.username}>
+              {user?.display_name || 'User'}
+            </Text>
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
             {user?.city ? (
               <Text style={styles.cityText}>{user.city}</Text>
@@ -242,7 +270,7 @@ export default function ProfileScreen() {
           <Text style={styles.statName}>Scans</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{(user?.best_value_score || 0).toFixed(0)}</Text>
+          <Text style={styles.statNumber}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
           <Text style={styles.statName}>Best Score</Text>
         </View>
         <View style={styles.statBox}>
@@ -268,7 +296,7 @@ export default function ProfileScreen() {
 
   const renderFooter = () => (
     <View style={styles.footerSection}>
-      <TouchableOpacity style={styles.settingsButton} onPress={handleEditToggle}>
+      <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
         <Settings size={20} color={COLORS.primary} />
         <Text style={styles.settingsText}>Edit Profile</Text>
       </TouchableOpacity>
@@ -290,6 +318,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
+        testID="profile-signout"
         style={[styles.settingsButton, styles.signOutButton]}
         onPress={handleSignOut}
       >

@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { fetchLeaderboard } from '@/lib/api';
 import { subscribeToLeaderboard } from '@/lib/services/realtime';
 import { LeaderboardEntry } from '@/types';
+import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 import { Trophy, Medal } from 'lucide-react-native';
 
@@ -74,14 +75,16 @@ export default function LeaderboardScreen() {
         </View>
 
         <View style={styles.userInfo}>
-          <Text style={styles.username}>{item.user.display_name}</Text>
+          <Text testID="leaderboard-name" style={styles.username}>
+            {item.user.display_name}
+          </Text>
           <Text style={styles.stat}>
             {item.total_scans} scans
           </Text>
         </View>
 
         <View style={styles.scoreContainer}>
-          <Text style={styles.score}>{item.best_score.toFixed(0)}</Text>
+          <Text style={styles.score}>{asNumber(item.best_score).toFixed(0)}</Text>
           <Text style={styles.scoreLabel}>cals/$</Text>
         </View>
       </View>
