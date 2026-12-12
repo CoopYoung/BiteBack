@@ -28,6 +28,8 @@ jest.mock('@/lib/api', () => ({
   fetchRestaurantReviews: jest.fn(),
   saveRestaurantReview: jest.fn(),
   deleteRestaurantReview: jest.fn(),
+  fetchItemTagContext: jest.fn().mockResolvedValue({ tags: [], tallies: [], votes: [] }),
+  fetchPriceOutlookData: jest.fn().mockResolvedValue({ history: [], medians: [] }),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

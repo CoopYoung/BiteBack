@@ -20,10 +20,24 @@ jest.mock('@/lib/api', () => ({
   getNutritionData: jest.fn(),
   createPost: jest.fn(),
   fetchPriceOutlookData: jest.fn(),
+  fetchRestaurantReviews: jest.fn().mockResolvedValue({
+    reviews: [],
+    summary: { count: 0, averageRating: null, capped: false },
+    mine: null,
+  }),
+  saveRestaurantReview: jest.fn(),
+  deleteRestaurantReview: jest.fn(),
+  fetchItemTagContext: jest.fn().mockResolvedValue({ tags: [], tallies: [], votes: [] }),
+  createItemTag: jest.fn(),
+  setItemTagVote: jest.fn(),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({
   addLineItems: jest.fn(),
+}));
+
+jest.mock('@/lib/services/realtime', () => ({
+  subscribeToReceiptDetail: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -66,7 +80,7 @@ describe('ResultsScreen price outlook', () => {
     await waitFor(() => {
       expect(fetchPriceOutlookData).toHaveBeenCalledWith('Taco Bell', 'Austin');
     });
-    expect(await screen.findByText('Taco')).toBeTruthy();
+    expect(await screen.findByTestId('price-outlook-item-Taco')).toBeTruthy();
     expect(screen.getByTestId('price-outlook-summary').props.children).toContain('Trending up');
     expect(screen.getByText(/under the expected price/)).toBeTruthy();
   });

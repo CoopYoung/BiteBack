@@ -29,6 +29,7 @@ jest.mock('@/lib/api', () => ({
   fetchItemTagContext: jest.fn(),
   createItemTag: jest.fn(),
   setItemTagVote: jest.fn(),
+  fetchPriceOutlookData: jest.fn().mockResolvedValue({ history: [], medians: [] }),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({
