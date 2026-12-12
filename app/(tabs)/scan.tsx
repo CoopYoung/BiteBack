@@ -6,12 +6,12 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   SafeAreaView,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/contexts/AuthContext';
+import { showAlert } from '@/lib/alert';
 import { createDraftReceipt } from '@/lib/services/receipt';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
@@ -34,7 +34,7 @@ export default function ScanScreen() {
         await processReceipt(photo.uri);
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to take photo');
+      showAlert('Error', 'Failed to take photo');
       console.error(error);
     } finally {
       setIsProcessing(false);
@@ -43,7 +43,7 @@ export default function ScanScreen() {
 
   const handlePickImage = async () => {
     if (!user?.id) {
-      Alert.alert('Error', 'Sign in to scan a receipt');
+      showAlert('Error', 'Sign in to scan a receipt');
       return;
     }
 
@@ -62,7 +62,7 @@ export default function ScanScreen() {
         }
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to open your photo library');
+      showAlert('Error', 'Failed to open your photo library');
     }
   };
 
@@ -76,7 +76,7 @@ export default function ScanScreen() {
         params: { receiptId, imageUri },
       });
     } catch (error) {
-      Alert.alert('Error', 'Failed to process receipt');
+      showAlert('Error', 'Failed to process receipt');
     }
   };
 

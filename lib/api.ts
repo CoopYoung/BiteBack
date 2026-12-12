@@ -132,8 +132,10 @@ export async function fetchUserBadges(userId: string): Promise<Badge[]> {
 }
 
 /**
- * Save/finalize a receipt and update user stats.
- * Returns the saved receipt.
+ * Save a receipt. total_scans and best_value_score are derived by
+ * recalculate_user_stats from receipts with total > 0, so each receipt
+ * counts once. Writing those columns here ran after the trigger and
+ * incremented the same receipt again.
  */
 export async function saveReceipt(
   receiptId: string,
@@ -143,21 +145,15 @@ export async function saveReceipt(
     subtotal: number;
     total: number;
     totalCalories: number;
-    currentTotalScans: number;
-    currentBestScore: number;
     locationCity?: string;
   }
 ): Promise<Receipt> {
   try {
-    const {
-      restaurantName,
-      subtotal,
-      total,
-      totalCalories,
-      currentTotalScans,
-      currentBestScore,
-      locationCity,
-    } = params;
+    if (!userId) {
+      throw new Error('missing user');
+    }
+
+    const { restaurantName, subtotal, total, totalCalories, locationCity } = params;
     const tax = Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
 
@@ -178,23 +174,6 @@ export async function saveReceipt(
       .single();
 
     if (error) throw error;
-
-    // Update user stats
-    const newTotalScans = currentTotalScans + 1;
-    const newBestScore = Math.max(currentBestScore, valueScore);
-    const { error: userError } = await supabase
-      .from('users')
-      .update({
-        total_scans: newTotalScans,
-        best_value_score: newBestScore,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (userError) {
-      throw new Error(`Failed to update user stats: ${userError.message}`);
-    }
-
     return data as Receipt;
   } catch (error) {
     throw new Error(
