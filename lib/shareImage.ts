@@ -4,16 +4,43 @@ import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
 export const SHARE_CARD_FILENAME = 'bite-back-card.png';
+export const SHARE_CARD_ELEMENT_ID = 'share-card-root';
+
+interface WebViewShot {
+  captureRef: (
+    view: HTMLElement,
+    options: { format: 'png'; quality: number; result: 'data-uri' }
+  ) => Promise<string>;
+}
 
 export async function captureShareCard(view: RefObject<View | null>): Promise<string> {
+  if (Platform.OS === 'web') return captureShareCardOnWeb();
+
   const node = view.current;
   if (!node) throw new Error('Share card is not ready');
 
   return captureRef(node, {
     format: 'png',
     quality: 1,
-    result: Platform.OS === 'web' ? 'data-uri' : 'tmpfile',
+    result: 'tmpfile',
   });
+}
+
+/**
+ * The package's public captureRef calls findNodeHandle, which react-native-web
+ * rejects. The web build of the same package captures an element with html2canvas.
+ */
+function captureShareCardOnWeb(): Promise<string> {
+  const root = globalThis.document?.getElementById(SHARE_CARD_ELEMENT_ID);
+  if (!root) throw new Error('Share card is not ready');
+
+  const loaded = require('react-native-view-shot/src/RNViewShot.web') as {
+    default?: WebViewShot;
+    captureRef?: WebViewShot['captureRef'];
+  };
+  const capture = loaded.default?.captureRef ?? loaded.captureRef;
+  if (!capture) throw new Error('Share card is not ready');
+  return capture(root, { format: 'png', quality: 1, result: 'data-uri' });
 }
 
 export async function sharePng(uri: string): Promise<'shared' | 'downloaded'> {

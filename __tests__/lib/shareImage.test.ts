@@ -6,6 +6,11 @@ jest.mock('react-native-view-shot', () => ({
   captureRef: jest.fn(),
 }));
 
+jest.mock('react-native-view-shot/src/RNViewShot.web', () => ({
+  __esModule: true,
+  default: { captureRef: jest.fn() },
+}));
+
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn(),
   shareAsync: jest.fn(),
@@ -13,6 +18,12 @@ jest.mock('expo-sharing', () => ({
 
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
+
+const webCapture = (
+  jest.requireMock('react-native-view-shot/src/RNViewShot.web') as {
+    default: { captureRef: jest.Mock };
+  }
+).default.captureRef;
 
 describe('captureShareCard', () => {
   it('captures a png file on native', async () => {
@@ -26,18 +37,39 @@ describe('captureShareCard', () => {
     );
   });
 
-  it('asks for a data uri on web', async () => {
+  it('asks the web capture for a data uri', async () => {
     const original = Platform.OS;
     Platform.OS = 'web';
-    (captureRef as jest.Mock).mockResolvedValue('data:image/png;base64,aaa');
+    (captureRef as jest.Mock).mockClear();
+    const element = { id: 'share-card-root' } as HTMLElement;
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { getElementById: () => element },
+    });
+    webCapture.mockResolvedValue('data:image/png;base64,aaa');
     const view = { current: {} as View };
 
     await expect(captureShareCard(view)).resolves.toBe('data:image/png;base64,aaa');
-    expect(captureRef).toHaveBeenCalledWith(
-      view.current,
+    expect(webCapture).toHaveBeenCalledWith(
+      element,
       expect.objectContaining({ result: 'data-uri' })
     );
+    expect(captureRef).not.toHaveBeenCalled();
     Platform.OS = original;
+    Reflect.deleteProperty(globalThis, 'document');
+  });
+
+  it('rejects a missing card on web', async () => {
+    const original = Platform.OS;
+    Platform.OS = 'web';
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { getElementById: () => null },
+    });
+    const view = { current: {} as View };
+    await expect(captureShareCard(view)).rejects.toThrow('Share card is not ready');
+    Platform.OS = original;
+    Reflect.deleteProperty(globalThis, 'document');
   });
 
   it('rejects a missing view', async () => {

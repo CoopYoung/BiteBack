@@ -90,6 +90,8 @@ test.describe('signed-in diner', () => {
 
   test('shares a branded card of the best meal', async ({ page }) => {
     await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    await expect(page.getByTestId('share-card-restaurant')).toHaveText('Gallery Grill');
     await page.evaluate(() => {
       const target = window as Window & { __sharedFile?: string };
       Object.defineProperty(navigator, 'canShare', {
@@ -103,8 +105,6 @@ test.describe('signed-in diner', () => {
         },
       });
     });
-    await openTab(page, 'tab-profile');
-    await expect(page.getByTestId('share-card-restaurant')).toHaveText('Gallery Grill');
     await page.getByTestId('profile-share-card').click();
     await expect
       .poll(async () =>

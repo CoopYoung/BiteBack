@@ -18,7 +18,7 @@ import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtim
 import { Badge } from '@/types';
 import { asNumber } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
-import { captureShareCard, sharePng } from '@/lib/shareImage';
+import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
 import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
@@ -317,7 +317,7 @@ export default function ProfileScreen() {
 
   const renderFooter = () => (
     <View style={styles.footerSection}>
-      <View ref={cardRef} collapsable={false}>
+      <View ref={cardRef} collapsable={false} nativeID={SHARE_CARD_ELEMENT_ID}>
         <ShareCard displayName={user?.display_name || 'Friend'} meals={meals} />
       </View>
       {mealError ? <Text style={styles.mealError}>{mealError}</Text> : null}
