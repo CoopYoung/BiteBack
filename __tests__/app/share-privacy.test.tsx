@@ -47,6 +47,9 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('@/lib/services/realtime', () => ({
   subscribeToBadges: jest.fn(() => jest.fn()),
+  subscribeToOwnProfile: jest.fn(() => jest.fn()),
+  subscribeToUserReceipts: jest.fn(() => jest.fn()),
+  subscribeToPosts: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({

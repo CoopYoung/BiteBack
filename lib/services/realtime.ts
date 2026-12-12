@@ -98,3 +98,76 @@ export function subscribeToBadges(
     supabase.removeChannel(channel);
   };
 }
+
+function subscribeToTable(
+  channelName: string,
+  table: string,
+  onchange: () => void,
+  filter?: string
+): () => void {
+  const options: {
+    event: '*';
+    schema: 'public';
+    table: string;
+    filter?: string;
+  } = {
+    event: '*',
+    schema: 'public',
+    table,
+  };
+  if (filter) options.filter = filter;
+
+  const channel = supabase
+    .channel(channelName)
+    .on('postgres_changes', options, () => {
+      onchange();
+    })
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
+ * Another device saved or changed this user's receipts.
+ */
+export function subscribeToUserReceipts(userId: string, onchange: () => void): () => void {
+  return subscribeToTable('receipts:' + userId, 'receipts', onchange, `user_id=eq.${userId}`);
+}
+
+/**
+ * Community posts from any diner.
+ */
+export function subscribeToPosts(onchange: () => void): () => void {
+  return subscribeToTable('posts:community', 'posts', onchange);
+}
+
+/**
+ * This user's profile row. The users table keys on id, not user_id.
+ */
+export function subscribeToOwnProfile(userId: string, onchange: () => void): () => void {
+  return subscribeToTable('profile:' + userId, 'users', onchange, `id=eq.${userId}`);
+}
+
+/**
+ * The open receipt and its line items, including edits from another device.
+ */
+export function subscribeToReceiptDetail(receiptId: string, onchange: () => void): () => void {
+  const unsubscribeReceipt = subscribeToTable(
+    'receipt:' + receiptId,
+    'receipts',
+    onchange,
+    `id=eq.${receiptId}`
+  );
+  const unsubscribeItems = subscribeToTable(
+    'receipt-items:' + receiptId,
+    'line_items',
+    onchange,
+    `receipt_id=eq.${receiptId}`
+  );
+  return () => {
+    unsubscribeReceipt();
+    unsubscribeItems();
+  };
+}

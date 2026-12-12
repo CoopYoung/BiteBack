@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
+import { subscribeToPosts, subscribeToUserReceipts } from '@/lib/services/realtime';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
 import { Post, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -19,25 +20,28 @@ import { Camera } from 'lucide-react-native';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
 
-  const loadReceipts = useCallback(async () => {
+  const loadReceipts = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
 
-    setIsLoading(true);
-    setError(null);
+    if (!options?.silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const data = await fetchRecentReceipts(user.id, 5);
       setReceipts(data);
+      if (options?.silent) setError(null);
     } catch (err) {
-      setError('Failed to load recent scans');
+      if (!options?.silent) setError('Failed to load recent scans');
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
   }, [user?.id]);
 
@@ -56,6 +60,21 @@ export default function HomeScreen() {
       void loadPosts();
     }, [loadReceipts, loadPosts])
   );
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const unsubscribeReceipts = subscribeToUserReceipts(user.id, () => {
+      void loadReceipts({ silent: true });
+      void refreshUser();
+    });
+    const unsubscribePosts = subscribeToPosts(() => {
+      void loadPosts();
+    });
+    return () => {
+      unsubscribeReceipts();
+      unsubscribePosts();
+    };
+  }, [user?.id, loadReceipts, loadPosts, refreshUser]);
 
   const renderPost = useCallback(
     ({ item }: { item: Post }) => (
@@ -147,7 +166,7 @@ export default function HomeScreen() {
       return (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity onPress={loadReceipts} style={styles.retryButton}>
+          <TouchableOpacity onPress={() => loadReceipts()} style={styles.retryButton}>
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>

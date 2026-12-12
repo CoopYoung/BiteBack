@@ -18,6 +18,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
+import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -65,14 +66,23 @@ export default function ResultsScreen() {
   }, [isViewMode, receiptId]);
 
   useEffect(() => {
+    if (!isViewMode || typeof receiptId !== 'string') return;
+    return subscribeToReceiptDetail(receiptId, () => {
+      loadReceipt(receiptId, { silent: true });
+    });
+  }, [isViewMode, receiptId]);
+
+  useEffect(() => {
     if (isViewMode || caloriesEdited) return;
     const summed = sumKnownCalories(draftItems);
     if (summed > 0) setCalories(String(summed));
   }, [draftItems, caloriesEdited, isViewMode]);
 
-  const loadReceipt = async (id: string) => {
-    setIsLoadingReceipt(true);
-    setLoadError(null);
+  const loadReceipt = async (id: string, options?: { silent?: boolean }) => {
+    if (!options?.silent) {
+      setIsLoadingReceipt(true);
+      setLoadError(null);
+    }
     setLineItemError(null);
     try {
       const data = await fetchReceipt(id);
@@ -84,9 +94,9 @@ export default function ResultsScreen() {
         setLineItemError('Could not load line items');
       }
     } catch (err) {
-      setLoadError('Failed to load receipt');
+      if (!options?.silent) setLoadError('Failed to load receipt');
     } finally {
-      setIsLoadingReceipt(false);
+      if (!options?.silent) setIsLoadingReceipt(false);
     }
   };
 

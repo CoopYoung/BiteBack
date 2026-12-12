@@ -1,0 +1,78 @@
+import React from 'react';
+import { render, waitFor } from '@testing-library/react-native';
+
+const mockUnsubscribe = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => ({ receiptId: 'r1' }),
+  useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
+}));
+
+jest.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', total_scans: 1, best_value_score: 80, city: 'Austin' },
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  saveReceipt: jest.fn(),
+  fetchReceipt: jest.fn(),
+  fetchLineItems: jest.fn(),
+  fetchItemMedian: jest.fn(),
+  getNutritionData: jest.fn(),
+  createPost: jest.fn(),
+}));
+
+jest.mock('@/lib/services/receipt', () => ({
+  addLineItems: jest.fn(),
+}));
+
+jest.mock('@/lib/services/realtime', () => ({
+  subscribeToReceiptDetail: jest.fn(() => mockUnsubscribe),
+}));
+
+jest.mock('lucide-react-native', () => ({
+  Check: () => null,
+  X: () => null,
+  Share2: () => null,
+  ArrowLeft: () => null,
+}));
+
+import ResultsScreen from '@/app/(tabs)/results';
+import { fetchLineItems, fetchReceipt } from '@/lib/api';
+import { subscribeToReceiptDetail } from '@/lib/services/realtime';
+
+describe('receipt detail realtime', () => {
+  beforeEach(() => {
+    mockUnsubscribe.mockClear();
+    (subscribeToReceiptDetail as jest.Mock).mockClear();
+    (fetchReceipt as jest.Mock).mockResolvedValue({
+      id: 'r1',
+      restaurant_name: 'Taco Bell',
+      total: 8,
+      total_calories: 800,
+      calories_per_dollar: 100,
+    });
+    (fetchLineItems as jest.Mock).mockResolvedValue([]);
+  });
+
+  it('reloads the open receipt when it changes and unsubscribes', async () => {
+    const screen = render(<ResultsScreen />);
+
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(1);
+    });
+    expect(subscribeToReceiptDetail).toHaveBeenCalledWith('r1', expect.any(Function));
+
+    const onChange = (subscribeToReceiptDetail as jest.Mock).mock.calls[0][1] as () => void;
+    onChange();
+
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getAllByText('Taco Bell').length).toBeGreaterThan(0);
+
+    screen.unmount();
+    expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+});
