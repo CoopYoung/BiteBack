@@ -212,7 +212,7 @@ The agent moves finished items here with date, commit hash, and notes.
   and Salad Bar now have coordinates. Expo Go includes react-native-maps.
   A standalone Android build would need a Google Maps key in app config;
   this repo does not add one. Expo Go supplies its own.
-- [x] **Instagram/TikTok share card** — 2026-12-12
+- [x] **Instagram/TikTok share card** — 2026-12-12, commit b6f3402
   Notes: Profile renders a branded card of the user's top three
   calories-per-dollar meals and captures it with react-native-view-shot.
   Native shares the PNG through expo-sharing. Web uses the Web Share API
