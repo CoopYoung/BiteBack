@@ -219,7 +219,7 @@ The agent moves finished items here with date, commit hash, and notes.
   when the browser can attach a file, and otherwise downloads
   `bite-back-card.png`. Both packages are in the Expo Go SDK bundle.
   No migration and no API key.
-- [x] **Receipt photo upload** — 2026-12-12
+- [x] **Receipt photo upload** — 2026-12-12, commit 9d4046f
   Notes: Captured photos are compressed and stored in the private
   `receipt-images` bucket at `{userId}/{receiptId}/original.{ext}`.
   `receipts.image_url` keeps that key so a later OCR step can download it.
