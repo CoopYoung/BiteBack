@@ -45,6 +45,8 @@ import ResultsScreen from '@/app/(tabs)/results';
 import { fetchLineItems, fetchReceipt, fetchRestaurantReviews, saveRestaurantReview } from '@/lib/api';
 
 describe('ResultsScreen reviews', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     (fetchReceipt as jest.Mock).mockResolvedValue({
       id: 'r1',

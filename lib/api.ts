@@ -312,7 +312,7 @@ export async function fetchRestaurantReviews(
     throw new Error('Failed to fetch reviews: restaurant name is required');
   }
 
-  const cacheKey = `cache:reviews:${key}`;
+  const cacheKey = `cache:reviews:${userId ?? 'anon'}:${key}`;
   try {
     const { data: ratingRows, error: ratingError } = await supabase
       .from('restaurant_reviews')
@@ -401,7 +401,7 @@ export async function saveRestaurantReview(input: {
           city: input.city?.trim() ?? '',
           rating,
           body,
-          display_name: input.displayName.trim(),
+          display_name: '',
           receipt_id: input.receiptId ?? null,
         },
         { onConflict: 'user_id,restaurant_key' }
@@ -410,7 +410,7 @@ export async function saveRestaurantReview(input: {
       .single();
 
     if (error) throw error;
-    await AsyncStorage.removeItem(`cache:reviews:${key}`).catch(() => {});
+    await AsyncStorage.removeItem(`cache:reviews:${input.userId}:${key}`).catch(() => {});
     return data as RestaurantReview;
   } catch (error) {
     throw new Error(
@@ -435,7 +435,7 @@ export async function deleteRestaurantReview(
       .eq('user_id', userId);
     if (error) throw error;
     const key = restaurantKey(restaurantName);
-    if (key) await AsyncStorage.removeItem(`cache:reviews:${key}`).catch(() => {});
+    if (key) await AsyncStorage.removeItem(`cache:reviews:${userId}:${key}`).catch(() => {});
   } catch (error) {
     throw new Error(
       `Failed to delete review: ${error instanceof Error ? error.message : String(error)}`

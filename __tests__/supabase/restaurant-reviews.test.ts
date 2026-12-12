@@ -24,4 +24,11 @@ describe('restaurant reviews migration', () => {
     expect(migration).toMatch(/SET search_path = public/);
     expect(migration).toMatch(/REFERENCES users\(id\) ON DELETE CASCADE/);
   });
+
+  it('copies the author name from users and rejects someone else\'s receipt', () => {
+    expect(migration).toMatch(/FROM users/);
+    expect(migration).toMatch(/NEW\.display_name := COALESCE\(author_name, ''\)/);
+    expect(migration).toMatch(/Receipt does not belong to you/);
+    expect(migration).toMatch(/receipts\.user_id = auth\.uid\(\)/);
+  });
 });

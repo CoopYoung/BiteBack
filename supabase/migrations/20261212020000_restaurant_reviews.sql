@@ -34,13 +34,33 @@ CREATE POLICY "Anyone can read restaurant reviews"
 CREATE POLICY "Users can insert own restaurant reviews"
   ON restaurant_reviews FOR INSERT
   TO authenticated
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND (
+      receipt_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM receipts
+        WHERE receipts.id = receipt_id
+          AND receipts.user_id = auth.uid()
+      )
+    )
+  );
 
 CREATE POLICY "Users can update own restaurant reviews"
   ON restaurant_reviews FOR UPDATE
   TO authenticated
   USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND (
+      receipt_id IS NULL
+      OR EXISTS (
+        SELECT 1 FROM receipts
+        WHERE receipts.id = receipt_id
+          AND receipts.user_id = auth.uid()
+      )
+    )
+  );
 
 CREATE POLICY "Users can delete own restaurant reviews"
   ON restaurant_reviews FOR DELETE
@@ -55,18 +75,34 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+  author_name TEXT;
 BEGIN
   NEW.restaurant_name := TRIM(NEW.restaurant_name);
   NEW.restaurant_key := LOWER(REGEXP_REPLACE(NEW.restaurant_name, '\s+', ' ', 'g'));
   NEW.city := COALESCE(TRIM(NEW.city), '');
   NEW.body := TRIM(COALESCE(NEW.body, ''));
-  NEW.display_name := TRIM(COALESCE(NEW.display_name, ''));
+
+  -- Ignore the client-supplied name. Profiles are readable, so this
+  -- copies the author's current display name.
+  SELECT COALESCE(TRIM(display_name), '')
+  INTO author_name
+  FROM users
+  WHERE id = NEW.user_id;
+  NEW.display_name := COALESCE(author_name, '');
 
   IF NEW.restaurant_key = '' THEN
     RAISE EXCEPTION 'Restaurant name is required';
   END IF;
   IF char_length(NEW.body) > 500 THEN
     RAISE EXCEPTION 'Review is too long';
+  END IF;
+  IF NEW.receipt_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM receipts
+    WHERE id = NEW.receipt_id
+      AND user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Receipt does not belong to you';
   END IF;
 
   RETURN NEW;

@@ -304,6 +304,8 @@ update while Edit Profile is open.
 absent until `20261212020000_restaurant_reviews.sql` is applied. The average
 on screen is the latest 500 ratings, not a lifetime aggregate, and the list
 is the latest 20. "Taco Bell" and "taco  bell" share one page because the
-key lowercases and collapses spaces. A renamed profile does not rewrite
-older reviews; the name is a snapshot. Account deletion already cascades
-these rows through `users`.
+key lowercases and collapses spaces. The author name is copied from
+`users.display_name` in a BEFORE trigger, so the client cannot choose it.
+A `receipt_id` must belong to the signed-in user. The offline cache key
+includes the user id. A renamed profile does not rewrite older reviews
+until that review is saved again. Account deletion cascades these rows.

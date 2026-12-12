@@ -54,7 +54,10 @@ describe('restaurant review queries', () => {
     expect(result.summary).toEqual({ count: 2, averageRating: 4, capped: false });
     expect(result.reviews).toEqual([review]);
     expect(result.mine?.id).toBe('rev-1');
-    expect(AsyncStorage.setItem).toHaveBeenCalled();
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      'cache:reviews:user-1:taco bell',
+      expect.any(String)
+    );
   });
 
   it('returns a cached bundle when the query fails', async () => {
@@ -95,7 +98,7 @@ describe('restaurant review queries', () => {
       }),
       { onConflict: 'user_id,restaurant_key' }
     );
-    expect(AsyncStorage.removeItem).toHaveBeenCalledWith('cache:reviews:taco bell');
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith('cache:reviews:user-1:taco bell');
   });
 
   it('rejects a rating outside 1 to 5', async () => {
