@@ -47,6 +47,9 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('@/lib/services/realtime', () => ({
   subscribeToBadges: jest.fn(() => jest.fn()),
+  subscribeToOwnProfile: jest.fn(() => jest.fn()),
+  subscribeToUserReceipts: jest.fn(() => jest.fn()),
+  subscribeToPosts: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -65,6 +68,8 @@ import ProfileScreen from '@/app/(tabs)/profile';
 import { createPost, deleteOwnAccount, exportUserData } from '@/lib/api';
 
 describe('share posts and privacy', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());

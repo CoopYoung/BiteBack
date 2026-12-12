@@ -49,7 +49,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] Social sharing — Instagram/TikTok image card (in-app post + phone share sheet landed; a capture package is not approved)
 
 ### Medium-term
-- [x] Real-time multi-user sync — leaderboard and badge subscriptions (broader table sync still open)
+- [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
 - [ ] Maps integration — location-based restaurant discovery
 - [ ] Predictive price analysis — trend data per restaurant/item
 - [ ] Crowdsourced restaurant reviews
@@ -150,6 +150,15 @@ The agent moves finished items here with date, commit hash, and notes.
   price when crowd data exists and does not block the add. Save writes `location_city`
   from the profile, then `addLineItems`. View mode lists saved items. A failed item
   insert still keeps the saved receipt total.
+
+- [x] **Broader realtime sync** — 2026-12-12, commit ae08c08
+  Notes: Home refreshes the signed-in user's receipts and the community posts
+  without a loading flash, and refreshes profile stats when a receipt changes.
+  Profile listens to that user's row and skips the refresh while a name edit
+  is open. An open receipt reloads itself and its line items. Leaderboard and
+  badge channels are unchanged. Apply
+  `20261212040000_realtime_publication.sql` or those events never arrive.
+  The users table is filtered on `id`, not `user_id`.
 
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
@@ -268,3 +277,16 @@ fuzzy match, realtime, line items, and the export/delete UI were already on main
 [2026-12-12] — **Still open.** saveReceipt increments total_scans on every save
 of the same receipt and overwrites the trigger. Validation Alert.alert calls
 are still silent on web.
+
+[2026-12-12] — **Realtime publication does not stream receipt contents to anon.**
+`20261212040000_realtime_publication.sql` adds `users`, `user_badges`, and
+`posts` in full. Receipts publish only `id, user_id`. Line items publish only
+`id, receipt_id`. OCR text, image paths, and coordinates are not in the
+publication. The old anon policies "Public can read receipts for leaderboards"
+and "Public can read line items" are dropped. The leaderboard reads `users`.
+The community feed reads `posts`. Signed-in owners still read their own rows. Receipts and line items keep
+their primary-key replica identity so saves and account deletion still work.
+A full replica identity would require every column in the publication list.
+A silent reload that fails leaves the open receipt's items on screen, and a
+slower response cannot overwrite a newer receipt. Profile still skips a live
+update while Edit Profile is open.

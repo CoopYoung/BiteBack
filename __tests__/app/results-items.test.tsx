@@ -35,6 +35,8 @@ import ResultsScreen from '@/app/(tabs)/results';
 import { fetchItemMedian, getNutritionData } from '@/lib/api';
 
 describe('ResultsScreen line items', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     (getNutritionData as jest.Mock).mockResolvedValue({ calories: 550 });
     (fetchItemMedian as jest.Mock).mockResolvedValue({

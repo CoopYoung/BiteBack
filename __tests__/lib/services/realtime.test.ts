@@ -3,6 +3,10 @@ import { mockSupabase } from '../../__mocks__/supabase';
 import {
   subscribeToBadges,
   subscribeToLeaderboard,
+  subscribeToOwnProfile,
+  subscribeToPosts,
+  subscribeToReceiptDetail,
+  subscribeToUserReceipts,
   subscribeToUserTable,
 } from '@/lib/services/realtime';
 
@@ -91,5 +95,78 @@ describe('subscribeToBadges', () => {
 
     unsubscribe();
     expect(mockSupabase.removeChannel).toHaveBeenCalled();
+  });
+});
+
+describe('broader realtime subscriptions', () => {
+  it('refreshes when one of the user receipts changes', () => {
+    const handlers: Array<() => void> = [];
+    const channel = {
+      on: jest.fn(),
+      subscribe: jest.fn().mockReturnThis(),
+    };
+    channel.on.mockImplementation((_event: string, _filter: unknown, callback: () => void) => {
+      handlers.push(callback);
+      return channel;
+    });
+    mockSupabase.channel.mockReturnValue(channel);
+    const onchange = jest.fn();
+
+    const unsubscribe = subscribeToUserReceipts('user-1', onchange);
+
+    expect(mockSupabase.channel).toHaveBeenCalledWith('receipts:user-1');
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'receipts', filter: 'user_id=eq.user-1' }),
+      expect.any(Function)
+    );
+    handlers[0]?.();
+    expect(onchange).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    expect(mockSupabase.removeChannel).toHaveBeenCalled();
+  });
+
+  it('listens to every community post and to this profile row', () => {
+    const channel = {
+      on: jest.fn().mockReturnThis(),
+      subscribe: jest.fn().mockReturnThis(),
+    };
+    mockSupabase.channel.mockReturnValue(channel);
+
+    subscribeToPosts(jest.fn());
+    expect(mockSupabase.channel).toHaveBeenCalledWith('posts:community');
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'posts' }),
+      expect.any(Function)
+    );
+
+    subscribeToOwnProfile('user-1', jest.fn());
+    expect(mockSupabase.channel).toHaveBeenCalledWith('profile:user-1');
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'users', filter: 'id=eq.user-1' }),
+      expect.any(Function)
+    );
+  });
+
+  it('subscribes to the open receipt and its line items', () => {
+    const channel = {
+      on: jest.fn().mockReturnThis(),
+      subscribe: jest.fn().mockReturnThis(),
+    };
+    mockSupabase.channel.mockReturnValue(channel);
+
+    const unsubscribe = subscribeToReceiptDetail('receipt-1', jest.fn());
+
+    expect(mockSupabase.channel).toHaveBeenCalledWith('receipt:receipt-1');
+    expect(mockSupabase.channel).toHaveBeenCalledWith('receipt-items:receipt-1');
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      expect.objectContaining({ table: 'line_items', filter: 'receipt_id=eq.receipt-1' }),
+      expect.any(Function)
+    );
+    unsubscribe();
+    expect(mockSupabase.removeChannel).toHaveBeenCalledTimes(2);
   });
 });

@@ -18,6 +18,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
+import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -57,6 +58,7 @@ export default function ResultsScreen() {
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const itemKey = useRef(0);
+  const loadGeneration = useRef(0);
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -65,28 +67,47 @@ export default function ResultsScreen() {
   }, [isViewMode, receiptId]);
 
   useEffect(() => {
+    if (!isViewMode || typeof receiptId !== 'string') return;
+    return subscribeToReceiptDetail(receiptId, () => {
+      loadReceipt(receiptId, { silent: true });
+    });
+  }, [isViewMode, receiptId]);
+
+  useEffect(() => {
     if (isViewMode || caloriesEdited) return;
     const summed = sumKnownCalories(draftItems);
     if (summed > 0) setCalories(String(summed));
   }, [draftItems, caloriesEdited, isViewMode]);
 
-  const loadReceipt = async (id: string) => {
-    setIsLoadingReceipt(true);
-    setLoadError(null);
-    setLineItemError(null);
+  const loadReceipt = async (id: string, options?: { silent?: boolean }) => {
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+    if (!options?.silent) {
+      setIsLoadingReceipt(true);
+      setLoadError(null);
+      setLineItemError(null);
+    }
     try {
       const data = await fetchReceipt(id);
+      if (!isCurrent()) return;
       setReceipt(data);
       try {
-        setSavedItems(await fetchLineItems(id));
+        const items = await fetchLineItems(id);
+        if (!isCurrent()) return;
+        setSavedItems(items);
+        setLineItemError(null);
       } catch (err) {
-        setSavedItems([]);
-        setLineItemError('Could not load line items');
+        if (!isCurrent()) return;
+        if (!options?.silent) {
+          setSavedItems([]);
+          setLineItemError('Could not load line items');
+        }
       }
     } catch (err) {
-      setLoadError('Failed to load receipt');
+      if (!isCurrent()) return;
+      if (!options?.silent) setLoadError('Failed to load receipt');
     } finally {
-      setIsLoadingReceipt(false);
+      if (isCurrent() && !options?.silent) setIsLoadingReceipt(false);
     }
   };
 

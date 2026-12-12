@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
-import { subscribeToBadges } from '@/lib/services/realtime';
+import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtime';
 import { Badge } from '@/types';
 import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
@@ -31,6 +31,8 @@ export default function ProfileScreen() {
   const [editName, setEditName] = useState(user?.display_name ?? '');
   const [editCity, setEditCity] = useState(user?.city ?? '');
   const [isSaving, setIsSaving] = useState(false);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
 
   const loadBadges = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -59,6 +61,13 @@ export default function ProfileScreen() {
     });
     return unsubscribe;
   }, [user?.id, loadBadges]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return subscribeToOwnProfile(user.id, () => {
+      if (!isEditingRef.current) refreshUser();
+    });
+  }, [user?.id]);
 
   useEffect(() => {
     setEditName(user?.display_name ?? '');
