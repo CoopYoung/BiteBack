@@ -200,7 +200,7 @@ The agent moves finished items here with date, commit hash, and notes.
   delete_own_account, seed data), and Playwright against the Expo web build
   including profile export and account deletion. See TESTING.md.
 
-- [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12
+- [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
   recounts receipts with `total > 0` and takes a per-user advisory lock first,
   so a re-save does not add a scan and a new scored receipt adds one.
