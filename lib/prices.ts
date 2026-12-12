@@ -68,6 +68,14 @@ export function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+/** True when two week-start dates are exactly one week apart. */
+export function areConsecutiveWeeks(earlier: string, later: string): boolean {
+  const start = Date.parse(`${earlier.slice(0, 10)}T00:00:00Z`);
+  const end = Date.parse(`${later.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+  return end - start === 7 * 24 * 60 * 60 * 1000;
+}
+
 export function priceHistorySince(now: Date = new Date()): string {
   const since = new Date(now.getTime());
   since.setUTCDate(since.getUTCDate() - PRICE_HISTORY_WEEKS * 7);
@@ -144,12 +152,16 @@ export function analyzePriceWeeks(
   let direction: TrendDirection = 'unknown';
   let predictedPrice: number | null = null;
 
-  if (sorted.length >= 2) {
+  if (sorted.length >= 1) {
     const last = sorted[sorted.length - 1];
-    const previous = sorted[sorted.length - 2];
     recentAverage = last.averagePrice;
-    previousAverage = previous.averagePrice;
-    if (previous.averagePrice > 0) {
+    const previous = sorted.length >= 2 ? sorted[sorted.length - 2] : null;
+    if (
+      previous
+      && areConsecutiveWeeks(previous.weekStart, last.weekStart)
+      && previous.averagePrice > 0
+    ) {
+      previousAverage = previous.averagePrice;
       changeRatio = (last.averagePrice - previous.averagePrice) / previous.averagePrice;
       if (Math.abs(changeRatio) < PRICE_TREND_STABLE_RATIO) {
         direction = 'stable';
@@ -160,8 +172,6 @@ export function analyzePriceWeeks(
         predictedPrice = roundCurrency(Math.max(0, last.averagePrice + slope));
       }
     }
-  } else if (sorted.length === 1) {
-    recentAverage = sorted[0].averagePrice;
   }
 
   const expected = predictedPrice ?? recentAverage ?? crowdAverage;

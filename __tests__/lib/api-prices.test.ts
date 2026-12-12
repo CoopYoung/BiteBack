@@ -48,6 +48,7 @@ describe('fetchPriceOutlookData', () => {
     expect(history.eq).toHaveBeenCalledWith('restaurant_name', 'Taco Bell');
     expect(history.in).toHaveBeenCalledWith('city', ['Austin', '']);
     expect(history.gte).toHaveBeenCalledWith('week_start', expect.any(String));
+    expect(history.order).toHaveBeenCalledWith('week_start', { ascending: false });
     expect(result.history).toEqual([
       { itemName: 'taco', weekStart: '2026-11-30', averagePrice: 4.5, sampleCount: 3 },
     ]);

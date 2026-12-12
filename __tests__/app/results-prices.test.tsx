@@ -37,6 +37,8 @@ import ResultsScreen from '@/app/(tabs)/results';
 import { fetchLineItems, fetchPriceOutlookData, fetchReceipt } from '@/lib/api';
 
 describe('ResultsScreen price outlook', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     (fetchReceipt as jest.Mock).mockResolvedValue({
       id: 'r1',

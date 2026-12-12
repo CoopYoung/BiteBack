@@ -654,7 +654,7 @@ export async function fetchPriceOutlookData(
 
     const { data: historyRows, error: historyError } = await historyQuery
       .gte('week_start', priceHistorySince())
-      .order('week_start', { ascending: true })
+      .order('week_start', { ascending: false })
       .limit(1000);
 
     if (historyError) throw historyError;
@@ -671,6 +671,8 @@ export async function fetchPriceOutlookData(
     const { data: medianRows, error: medianError } = await medianQuery.limit(200);
     if (medianError) throw medianError;
 
+    // Newest weeks are kept when a restaurant exceeds 1,000 item-weeks.
+    // Reverse so trend math still sees time in order.
     const history = ((historyRows ?? []) as PriceHistoryDbRow[]).flatMap((row) => {
       const averagePrice = toFiniteNumber(row.average_price);
       const sampleCount = toFiniteNumber(row.sample_count);
@@ -685,7 +687,7 @@ export async function fetchPriceOutlookData(
           sampleCount,
         },
       ];
-    });
+    }).reverse();
 
     const medians = ((medianRows ?? []) as MedianDbRow[]).flatMap((row) => {
       if (!row.item_name) return [];

@@ -123,6 +123,23 @@ describe('price trend analysis', () => {
     expect(trend.direction).toBe('unknown');
   });
 
+  it('does not treat a gap between populated weeks as next week', () => {
+    const trend = analyzePriceWeeks(
+      [
+        { weekStart: '2026-03-02', averagePrice: 4, sampleCount: 3 },
+        { weekStart: '2026-11-30', averagePrice: 8, sampleCount: 3 },
+      ],
+      [],
+      8
+    );
+
+    expect(trend.direction).toBe('unknown');
+    expect(trend.predictedPrice).toBeNull();
+    expect(trend.changeRatio).toBeNull();
+    expect(trend.recentAverage).toBe(8);
+    expect(trend.verdict).toBe('typical');
+  });
+
   it('ignores a previous price of zero', () => {
     const trend = analyzePriceWeeks(
       [

@@ -343,5 +343,6 @@ applied. Until then the results screen shows "Could not load price trends" and
 the receipt itself still saves. History is public weekly averages, not raw
 receipts. A week with a single scan still exposes that one price. Restaurant
 names match the trimmed receipt text, same as `fetchItemMedian`, so "Taco Bell"
-and "taco bell" stay separate rows. The outlook query is capped at 1,000 history
-rows and 200 medians over the last 26 weeks.
+and "taco bell" stay separate rows. The outlook keeps the newest 1,000
+item-weeks in the last 26 weeks. A slope is drawn only when those last two
+populated weeks are exactly seven days apart. Medians are capped at 200.
