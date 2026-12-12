@@ -169,6 +169,14 @@ The agent moves finished items here with date, commit hash, and notes.
   `20261212020000_restaurant_reviews.sql` before reviews can be saved.
   Deleting a user cascades their reviews.
 
+- [x] **Item tag voting** — 2026-12-12, commit b7e2b90
+  Notes: Saved receipts show suggested labels plus any crowd tally for that
+  dish. One vote per user per tag. A trigger rewrites `item_tags` counters and
+  a public `item_tag_tallies` row. Adding a new tag also casts an up vote.
+  Tapping the same direction again clears it. Apply
+  `20261212030000_item_tag_votes.sql` before votes will save. Tags are edited
+  on the saved receipt, where line items already have ids.
+
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
   phone share sheet if the insert fails. Home shows the latest community captions.
@@ -309,3 +317,13 @@ key lowercases and collapses spaces. The author name is copied from
 A `receipt_id` must belong to the signed-in user. The offline cache key
 includes the user id. A renamed profile does not rewrite older reviews
 until that review is saved again. Account deletion cascades these rows.
+
+[2026-12-12] — **Item tag votes need the new migration.**
+`20261212030000_item_tag_votes.sql` adds `item_tag_votes` and `item_tag_tallies`.
+Until it is applied, adding a vote fails. Tags stay on the diner's own line
+item. The public tally is what other people see for the same dish. Legacy
+`up_votes` counters were not converted into votes, because the old rows have
+no voter. The next vote rewrites that tag's counters from the vote table.
+Suggestions are spicy, fresh, fried, greasy, sweet, vegetarian, gluten-free,
+large portion, and small portion. Custom tags are 1–24 characters. Tagging
+is on the saved receipt, after line items exist.
