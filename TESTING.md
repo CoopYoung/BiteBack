@@ -75,8 +75,8 @@ ships a web build (`react-native-web`, `npm run build:web`). There is no
 simulator or emulator, which GitHub-hosted Linux runners do not provide.
 Playwright runs the same sign-up, gallery, leaderboard, and profile flows in
 headless Chromium on the CI runner, against the local stack. The profile
-share card is captured in the browser and downloaded when the Web Share API
-cannot attach a file.
+share card is captured in the browser. The e2e test stubs the Web Share API
+and checks the PNG file name. The download fallback is covered by unit tests.
 
 The native camera capture path is not what web exercises. The scan screen
 offers a gallery fallback without camera permission, and the e2e test uses

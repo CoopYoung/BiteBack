@@ -88,20 +88,29 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
   });
 
-  test('downloads a branded card of the best meal', async ({ page }) => {
+  test('shares a branded card of the best meal', async ({ page }) => {
     await signIn(page, email, password);
     await page.evaluate(() => {
+      const target = window as Window & { __sharedFile?: string };
       Object.defineProperty(navigator, 'canShare', {
         configurable: true,
-        value: () => false,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: { files?: Array<{ name?: string }> }) => {
+          target.__sharedFile = data.files?.[0]?.name;
+        },
       });
     });
     await openTab(page, 'tab-profile');
     await expect(page.getByTestId('share-card-restaurant')).toHaveText('Gallery Grill');
-    const downloadPromise = page.waitForEvent('download');
     await page.getByTestId('profile-share-card').click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('bite-back-card.png');
+    await expect
+      .poll(async () =>
+        page.evaluate(() => (window as Window & { __sharedFile?: string }).__sharedFile ?? '')
+      )
+      .toBe('bite-back-card.png');
   });
 
   test('lists the diner on the leaderboard', async ({ page }) => {
