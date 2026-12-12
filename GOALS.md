@@ -49,7 +49,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] Social sharing — Instagram/TikTok image card (in-app post + phone share sheet landed; a capture package is not approved)
 
 ### Medium-term
-- [x] Real-time multi-user sync — leaderboard and badge subscriptions (broader table sync still open)
+- [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
 - [ ] Maps integration — location-based restaurant discovery
 - [ ] Predictive price analysis — trend data per restaurant/item
 - [ ] Crowdsourced restaurant reviews
@@ -150,6 +150,15 @@ The agent moves finished items here with date, commit hash, and notes.
   price when crowd data exists and does not block the add. Save writes `location_city`
   from the profile, then `addLineItems`. View mode lists saved items. A failed item
   insert still keeps the saved receipt total.
+
+- [x] **Broader realtime sync** — 2026-12-12, commit ae08c08
+  Notes: Home refreshes the signed-in user's receipts and the community posts
+  without a loading flash, and refreshes profile stats when a receipt changes.
+  Profile listens to that user's row and skips the refresh while a name edit
+  is open. An open receipt reloads itself and its line items. Leaderboard and
+  badge channels are unchanged. Apply
+  `20261212040000_realtime_publication.sql` or those events never arrive.
+  The users table is filtered on `id`, not `user_id`.
 
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
@@ -268,3 +277,12 @@ fuzzy match, realtime, line items, and the export/delete UI were already on main
 [2026-12-12] — **Still open.** saveReceipt increments total_scans on every save
 of the same receipt and overwrites the trigger. Validation Alert.alert calls
 are still silent on web.
+
+[2026-12-12] — **Realtime for receipts, posts, and profile needs the publication migration.**
+`20261212040000_realtime_publication.sql` adds `users`, `user_badges`,
+`receipts`, `line_items`, and `posts` to `supabase_realtime` and sets replica
+identity full so delete filters still match. If the publication does not
+exist, the migration does nothing. Until it is applied, the new listeners
+stay quiet and the screens keep their initial fetch. A silent refresh does
+not replace a loaded list with an error. Profile does not apply a live
+profile update while Edit Profile is open.
