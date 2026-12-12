@@ -159,7 +159,7 @@ The agent moves finished items here with date, commit hash, and notes.
   deletion succeeds. An image card for Instagram/TikTok needs a capture package
   that is not approved.
 
-- [x] **Unit, integration, and end-to-end test environment** — 2026-12-12
+- [x] **Unit, integration, and end-to-end test environment** — 2026-12-12, commit 341680d
   Notes: Jest coverage gates, local Supabase integration (RLS, triggers,
   delete_own_account, seed data), and Playwright against the Expo web build
   including profile export and account deletion. See TESTING.md.
