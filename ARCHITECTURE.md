@@ -214,6 +214,20 @@ median_cals   int
 sample_count  int
 ```
 
+**item_price_history**
+```
+id              uuid  PK
+item_name       text   (lowercased)
+restaurant_name text
+city            text   (blank when unknown)
+week_start      date   (Monday, from the receipt date)
+average_price   numeric
+sample_count    int
+```
+Weekly crowd prices. A trigger on `line_items` insert maintains the row.
+Clients can read it. They cannot write it. `item_medians` remains the
+all-time running average used as a fallback when fewer than two weeks exist.
+
 ### Gamification & Social Tables
 
 **badges**

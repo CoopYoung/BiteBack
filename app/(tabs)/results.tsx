@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData } from '@/lib/api';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
@@ -25,6 +25,8 @@ import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
 import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
 import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tags';
+import { buildItemTrends, buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
+import { PriceOutlook } from '@/components/PriceOutlook';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
@@ -71,6 +73,11 @@ export default function ResultsScreen() {
   const [tagError, setTagError] = useState<string | null>(null);
   const [isLoadingTags, setIsLoadingTags] = useState(false);
   const [tagAttempt, setTagAttempt] = useState(0);
+  const [restaurantTrend, setRestaurantTrend] = useState<PriceTrend | null>(null);
+  const [itemTrends, setItemTrends] = useState<PriceTrend[]>([]);
+  const [outlookError, setOutlookError] = useState<string | null>(null);
+  const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
+  const [outlookAttempt, setOutlookAttempt] = useState(0);
   const itemKey = useRef(0);
   const loadGeneration = useRef(0);
 
@@ -213,6 +220,43 @@ export default function ResultsScreen() {
       cancelled = true;
     };
   }, [isViewMode, receipt?.restaurant_name, savedItems, user?.id, tagAttempt]);
+
+  const outlookName = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+  const outlookCity = isViewMode ? receipt?.location_city : user?.city;
+
+  useEffect(() => {
+    if (outlookName.length < 2) {
+      setRestaurantTrend(null);
+      setItemTrends((current) => (current.length === 0 ? current : []));
+      setOutlookError(null);
+      setIsLoadingOutlook(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingOutlook(true);
+    setOutlookError(null);
+    const quotes = isViewMode
+      ? savedItems.map((item) => ({ itemName: item.item_name, price: Number(item.price) }))
+      : draftItems.map((item) => ({ itemName: item.item_name, price: item.price }));
+
+    fetchPriceOutlookData(outlookName, outlookCity)
+      .then((data) => {
+        if (cancelled) return;
+        setRestaurantTrend(buildRestaurantTrend(data.history, data.medians));
+        setItemTrends(buildItemTrends(data.history, data.medians, quotes));
+      })
+      .catch(() => {
+        if (!cancelled) setOutlookError('Could not load price trends');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingOutlook(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [outlookName, outlookCity, outlookAttempt, isViewMode, savedItems, draftItems]);
 
   const handleTagVote = async (itemName: string, chip: TagChip, vote: 1 | -1) => {
     if (!user?.id || !receipt?.restaurant_name) return;
@@ -692,6 +736,16 @@ export default function ResultsScreen() {
             </View>
           </View>
         )}
+
+        {outlookName.length >= 2 ? (
+          <PriceOutlook
+            restaurantTrend={restaurantTrend}
+            itemTrends={itemTrends}
+            isLoading={isLoadingOutlook}
+            error={outlookError}
+            onRetry={() => setOutlookAttempt((attempt) => attempt + 1)}
+          />
+        ) : null}
 
         {reviewRestaurant.length >= 2 ? (
           <RestaurantReviews

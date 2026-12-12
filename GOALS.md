@@ -51,7 +51,7 @@ Ordered roughly by priority. Move items up when ready.
 ### Medium-term
 - [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
 - [ ] Maps integration — location-based restaurant discovery
-- [ ] Predictive price analysis — trend data per restaurant/item
+- [x] Predictive price analysis — weekly trend per restaurant/item on results
 - [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
 ### Long-term
@@ -176,6 +176,16 @@ The agent moves finished items here with date, commit hash, and notes.
   Tapping the same direction again clears it. Apply
   `20261212030000_item_tag_votes.sql` before votes will save. Tags are edited
   on the saved receipt, where line items already have ids.
+
+- [x] **Predictive price analysis** — 2026-12-12, commit 73b07ff
+  Notes: `item_price_history` stores a weekly average per item, restaurant, and
+  city. A security-definer trigger on `line_items` insert maintains it, and the
+  migration backfills from existing receipts. Results shows the outlook once the
+  restaurant name is known, in edit mode and on the saved receipt. A move under
+  5% is "holding steady". The next week continues the last week-to-week slope.
+  One week of data falls back to the `item_medians` average and does not invent
+  a direction. The typical-price hint on add-item is unchanged. Apply
+  `20261212010000_item_price_history.sql` before trends will load.
 
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
@@ -326,3 +336,13 @@ the tally row before it recounts, so two votes at once cannot leave a stale
 sum. Until the migration is applied, saving a vote fails. Suggestions are
 spicy, fresh, fried, greasy, sweet, vegetarian, gluten-free, large portion,
 and small portion. Custom tags are 1–24 characters.
+
+[2026-12-12] — **Price trends need the new migration.** `item_price_history` is
+not in the live database until `20261212010000_item_price_history.sql` is
+applied. Until then the results screen shows "Could not load price trends" and
+the receipt itself still saves. History is public weekly averages, not raw
+receipts. A week with a single scan still exposes that one price. Restaurant
+names match the trimmed receipt text, same as `fetchItemMedian`, so "Taco Bell"
+and "taco bell" stay separate rows. The outlook keeps the newest 1,000
+item-weeks in the last 26 weeks. A slope is drawn only when those last two
+populated weeks are exactly seven days apart. Medians are capped at 200.
