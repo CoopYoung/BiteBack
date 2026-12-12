@@ -45,7 +45,7 @@ Ordered roughly by priority. Move items up when ready.
 ### Near-term
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
-- [x] Advanced food item matching — fuzzy matching against the local nutrition catalog (crowdsourced medians still need line items)
+- [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
 - [ ] Social sharing — export score card to Instagram/TikTok format
 
 ### Medium-term
@@ -144,6 +144,13 @@ The agent moves finished items here with date, commit hash, and notes.
   Profile listens for `user_badges` inserts, alerts, refreshes, and unsubscribes
   on unmount. Other tables are still not synced live.
 
+- [x] **Line items, calorie lookup, and typical price on results** — 2026-12-11
+  Notes: Results edit mode can add items. Calories fill from `getNutritionData` via
+  `sumKnownCalories` until the user types a total. `fetchItemMedian` shows a typical
+  price when crowd data exists and does not block the add. Save writes `location_city`
+  from the profile, then `addLineItems`. View mode lists saved items. A failed item
+  insert still keeps the saved receipt total.
+
 ---
 
 ## Blockers
@@ -208,3 +215,7 @@ by setting `search_path = public` on the trigger functions and `delete_own_accou
 [2026-12-11] — **Nutrition lookup stays on the local catalog.** Fuzzy matching closes the
 misspelling gap. Nutritionix is listed as not-yet-approved and there is no API key, so
 the scan flow still must not block on a remote lookup.
+
+[2026-12-11] — **Line-item calories do not block the receipt.** A missing catalog match
+leaves calories unknown and the total field editable. A failed `item_medians` read only
+drops the typical-price hint. OCR and Nutritionix remain unapproved.

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,14 +11,24 @@ import {
   TextInput,
   Alert,
   Share,
+  FlatList,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt } from '@/lib/api';
-import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency } from '@/lib/utils';
-import { Receipt } from '@/types';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData } from '@/lib/api';
+import { addLineItems } from '@/lib/services/receipt';
+import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
+import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
+
+interface DraftLineItem {
+  key: string;
+  item_name: string;
+  price: number;
+  quantity: number;
+  calories: number | null;
+}
 
 export default function ResultsScreen() {
   const router = useRouter();
@@ -37,6 +47,15 @@ export default function ResultsScreen() {
   const [total, setTotal] = useState('');
   const [calories, setCalories] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [draftItems, setDraftItems] = useState<DraftLineItem[]>([]);
+  const [savedItems, setSavedItems] = useState<LineItem[]>([]);
+  const [lineItemError, setLineItemError] = useState<string | null>(null);
+  const [itemName, setItemName] = useState('');
+  const [itemPrice, setItemPrice] = useState('');
+  const [itemQuantity, setItemQuantity] = useState('1');
+  const [itemHint, setItemHint] = useState<string | null>(null);
+  const [caloriesEdited, setCaloriesEdited] = useState(false);
+  const itemKey = useRef(0);
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -44,18 +63,116 @@ export default function ResultsScreen() {
     }
   }, [isViewMode, receiptId]);
 
+  useEffect(() => {
+    if (isViewMode || caloriesEdited) return;
+    const summed = sumKnownCalories(draftItems);
+    if (summed > 0) setCalories(String(summed));
+  }, [draftItems, caloriesEdited, isViewMode]);
+
   const loadReceipt = async (id: string) => {
     setIsLoadingReceipt(true);
     setLoadError(null);
+    setLineItemError(null);
     try {
       const data = await fetchReceipt(id);
       setReceipt(data);
+      try {
+        setSavedItems(await fetchLineItems(id));
+      } catch (err) {
+        setSavedItems([]);
+        setLineItemError('Could not load line items');
+      }
     } catch (err) {
       setLoadError('Failed to load receipt');
     } finally {
       setIsLoadingReceipt(false);
     }
   };
+
+  const handleAddItem = async () => {
+    const name = itemName.trim();
+    const price = parseFloat(itemPrice);
+    const quantity = parseInt(itemQuantity, 10);
+    if (!name || !(price > 0) || !(quantity > 0)) {
+      Alert.alert('Error', 'Enter an item name, price, and quantity');
+      return;
+    }
+
+    const nutrition = await getNutritionData(name);
+    const itemCalories = nutrition ? nutrition.calories * quantity : null;
+    itemKey.current += 1;
+    setDraftItems((current) => [
+      ...current,
+      {
+        key: `item-${itemKey.current}`,
+        item_name: name,
+        price,
+        quantity,
+        calories: itemCalories,
+      },
+    ]);
+
+    let hint = nutrition
+      ? `Matched ${nutrition.calories} cal each`
+      : 'No calorie match yet — you can type the meal total below';
+    try {
+      const median = await fetchItemMedian(name, restaurantName, user?.city);
+      if (median?.average_price != null && median.sample_count > 0) {
+        hint = `${hint}. Typical price ${formatCurrency(Number(median.average_price))} (${median.sample_count} scans)`;
+      }
+    } catch (err) {
+      // Typical price is optional. The item is still added.
+    }
+
+    setItemHint(hint);
+    setItemName('');
+    setItemPrice('');
+    setItemQuantity('1');
+  };
+
+  const handleRemoveItem = useCallback((key: string) => {
+    setDraftItems((current) => current.filter((item) => item.key !== key));
+  }, []);
+
+  const renderDraftItem = useCallback(
+    ({ item }: { item: DraftLineItem }) => (
+      <View style={styles.itemRow}>
+        <View style={styles.itemCopy}>
+          <Text style={styles.itemName}>
+            {item.quantity}× {item.item_name}
+          </Text>
+          <Text style={styles.itemMeta}>
+            {formatCurrency(item.price)}
+            {item.calories != null ? ` · ${item.calories} cal` : ' · calories unknown'}
+          </Text>
+        </View>
+        <TouchableOpacity
+          testID={`results-remove-${item.key}`}
+          onPress={() => handleRemoveItem(item.key)}
+        >
+          <Text style={styles.removeText}>Remove</Text>
+        </TouchableOpacity>
+      </View>
+    ),
+    [handleRemoveItem]
+  );
+
+  const renderSavedItem = useCallback(
+    ({ item }: { item: LineItem }) => (
+      <View style={styles.itemRow}>
+        <View style={styles.itemCopy}>
+          <Text style={styles.itemName}>
+            {item.quantity}× {item.item_name}
+          </Text>
+          <Text style={styles.itemMeta}>
+            {formatCurrency(item.price)}
+            {item.calories != null ? ` · ${item.calories} cal` : ''}
+          </Text>
+        </View>
+      </View>
+    ),
+    []
+  );
 
   // In view mode, use the fetched receipt's score; in edit mode, compute live
   const viewScore = receipt?.calories_per_dollar ?? 0;
@@ -87,7 +204,28 @@ export default function ResultsScreen() {
         totalCalories: parseInt(calories),
         currentTotalScans: user.total_scans || 0,
         currentBestScore: user.best_value_score || 0,
+        locationCity: user.city,
       });
+
+      if (draftItems.length > 0) {
+        try {
+          await addLineItems(
+            receiptId as string,
+            draftItems.map((item) => ({
+              item_name: item.item_name,
+              price: item.price,
+              quantity: item.quantity,
+            }))
+          );
+        } catch (err) {
+          Alert.alert(
+            'Receipt saved',
+            'The total was saved, but the individual items could not be stored.',
+            [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+          );
+          return;
+        }
+      }
 
       Alert.alert('Success', 'Receipt saved!', [
         {
@@ -188,6 +326,15 @@ export default function ResultsScreen() {
               <Text style={styles.viewLabel}>Calories</Text>
               <Text style={styles.viewValue}>{receipt.total_calories} cal</Text>
             </View>
+            {lineItemError ? <Text style={styles.itemHint}>{lineItemError}</Text> : null}
+            {savedItems.length > 0 ? (
+              <FlatList
+                data={savedItems}
+                keyExtractor={(item) => item.id}
+                renderItem={renderSavedItem}
+                scrollEnabled={false}
+              />
+            ) : null}
           </View>
         ) : (
           // Edit form for new receipts
@@ -232,13 +379,67 @@ export default function ResultsScreen() {
             </View>
 
             <View style={styles.formGroup}>
+              <Text style={styles.label}>Items</Text>
+              <TextInput
+                testID="results-item-name"
+                style={styles.input}
+                placeholder="e.g., Big Mac"
+                placeholderTextColor={COLORS.gray400}
+                value={itemName}
+                onChangeText={setItemName}
+                editable={!isLoading}
+              />
+              <View style={styles.formRow}>
+                <TextInput
+                  testID="results-item-price"
+                  style={[styles.input, styles.itemField]}
+                  placeholder="Price"
+                  placeholderTextColor={COLORS.gray400}
+                  value={itemPrice}
+                  onChangeText={setItemPrice}
+                  keyboardType="decimal-pad"
+                  editable={!isLoading}
+                />
+                <TextInput
+                  testID="results-item-quantity"
+                  style={[styles.input, styles.itemField]}
+                  placeholder="Qty"
+                  placeholderTextColor={COLORS.gray400}
+                  value={itemQuantity}
+                  onChangeText={setItemQuantity}
+                  keyboardType="number-pad"
+                  editable={!isLoading}
+                />
+              </View>
+              <TouchableOpacity
+                testID="results-add-item"
+                style={styles.addItemButton}
+                onPress={handleAddItem}
+                disabled={isLoading}
+              >
+                <Text style={styles.addItemText}>Add Item</Text>
+              </TouchableOpacity>
+              {itemHint ? <Text style={styles.itemHint}>{itemHint}</Text> : null}
+              <FlatList
+                data={draftItems}
+                keyExtractor={(item) => item.key}
+                renderItem={renderDraftItem}
+                scrollEnabled={false}
+              />
+            </View>
+
+            <View style={styles.formGroup}>
               <Text style={styles.label}>Total Calories *</Text>
               <TextInput
+                testID="results-calories"
                 style={styles.input}
                 placeholder="0"
                 placeholderTextColor={COLORS.gray400}
                 value={calories}
-                onChangeText={setCalories}
+                onChangeText={(value) => {
+                  setCaloriesEdited(true);
+                  setCalories(value);
+                }}
                 keyboardType="number-pad"
                 editable={!isLoading}
               />
@@ -424,6 +625,54 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+  },
+  itemField: {
+    flex: 1,
+    marginTop: THEME.spacing.sm,
+  },
+  addItemButton: {
+    marginTop: THEME.spacing.sm,
+    alignSelf: 'flex-start',
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  addItemText: {
+    color: COLORS.primary,
+    fontWeight: '600',
+    fontSize: THEME.fonts.sm,
+  },
+  itemHint: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.sm,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  itemCopy: {
+    flex: 1,
+  },
+  itemName: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+  },
+  itemMeta: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
+  },
+  removeText: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   preview: {
     marginBottom: THEME.spacing.lg,

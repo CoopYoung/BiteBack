@@ -8,6 +8,8 @@ import {
   saveReceipt,
   updateUserProfile,
   fetchReceipt,
+  fetchLineItems,
+  fetchItemMedian,
 } from '@/lib/api';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -392,6 +394,89 @@ describe('fetchReceipt', () => {
     } as any);
 
     await expect(fetchReceipt('bad-id')).rejects.toThrow('Failed to fetch receipt');
+  });
+});
+
+describe('fetchLineItems', () => {
+  it('returns items for a receipt', async () => {
+    const items = [{ id: 'li1', item_name: 'Big Mac', price: 5.99, quantity: 1, calories: 550 }];
+    const orderMock = jest.fn().mockResolvedValue({ data: items, error: null });
+
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          order: orderMock,
+        }),
+      }),
+    } as any);
+
+    const result = await fetchLineItems('r1');
+
+    expect(result).toEqual(items);
+    expect(mockSupabase.from).toHaveBeenCalledWith('line_items');
+  });
+
+  it('throws on error', async () => {
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          order: jest.fn().mockResolvedValue({ data: null, error: { message: 'denied' } }),
+        }),
+      }),
+    } as any);
+
+    await expect(fetchLineItems('r1')).rejects.toThrow('Failed to fetch line items');
+  });
+});
+
+describe('fetchItemMedian', () => {
+  it('returns the first crowdsourced median', async () => {
+    const median = {
+      id: 'm1',
+      item_name: 'fries',
+      restaurant_name: 'McDonalds',
+      city: 'Austin',
+      average_price: 3.5,
+      sample_count: 4,
+    };
+    const limitMock = jest.fn().mockResolvedValue({ data: [median], error: null });
+    const eqCity = jest.fn().mockReturnValue({ limit: limitMock });
+    const eqRestaurant = jest.fn().mockReturnValue({ eq: eqCity });
+
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({ eq: eqRestaurant }),
+      }),
+    } as any);
+
+    const result = await fetchItemMedian('Fries', 'McDonalds', 'Austin');
+
+    expect(result?.average_price).toBe(3.5);
+    expect(mockSupabase.from).toHaveBeenCalledWith('item_medians');
+  });
+
+  it('returns null when no samples exist', async () => {
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue({ data: [], error: null }),
+        }),
+      }),
+    } as any);
+
+    expect(await fetchItemMedian('fries')).toBeNull();
+  });
+
+  it('throws on error', async () => {
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue({ data: null, error: { message: 'denied' } }),
+        }),
+      }),
+    } as any);
+
+    await expect(fetchItemMedian('fries')).rejects.toThrow('Failed to fetch item median');
   });
 });
 

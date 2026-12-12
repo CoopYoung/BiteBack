@@ -34,6 +34,12 @@ export function getValueCategory(caloriesPerDollar: number): 'excellent' | 'good
   return 'poor';
 }
 
+export function sumKnownCalories(
+  items: Array<{ calories?: number | null }>
+): number {
+  return items.reduce((total, item) => total + (item.calories ?? 0), 0);
+}
+
 export function formatCurrency(amount: number): string {
   return `$${amount.toFixed(2)}`;
 }
