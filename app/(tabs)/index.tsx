@@ -96,6 +96,7 @@ export default function HomeScreen() {
   const renderReceiptItem = useCallback(
     ({ item }: { item: Receipt }) => (
       <TouchableOpacity
+        testID="home-receipt-card"
         style={styles.receiptCard}
         onPress={() => handleReceiptPress(item.id)}
         activeOpacity={0.7}

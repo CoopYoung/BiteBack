@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { getNutritionData, batchGetNutrition } from '@/lib/api';
+import { isReceiptImagePath } from '@/lib/receiptImage';
 import { Receipt, LineItem } from '@/types';
 import { calculateValueScore } from '@/lib/utils';
 
@@ -15,12 +16,13 @@ interface ProcessedReceipt {
 }
 
 /**
- * Create a draft receipt from a scanned image.
- * Returns the receipt ID for the results/edit screen.
+ * Create a draft receipt.
+ * A local file URI is not stored. The photo upload writes the private
+ * storage key into image_url after this row exists.
  */
 export async function createDraftReceipt(
   userId: string,
-  imageUri: string,
+  imageUri?: string,
   ocrText?: string
 ): Promise<string> {
   const { data, error } = await supabase
@@ -34,7 +36,7 @@ export async function createDraftReceipt(
       total_calories: 0,
       calories_per_dollar: 0,
       value_score: 0,
-      image_url: imageUri,
+      image_url: imageUri && isReceiptImagePath(imageUri) ? imageUri : null,
       raw_ocr_text: ocrText || '',
     })
     .select()

@@ -18,6 +18,7 @@ describe('createDraftReceipt', () => {
     const mockId = 'receipt-uuid-123';
 
     // Configure the mock chain to resolve with our data
+    const insert = jest.fn();
     const mockBuilder = {
       select: jest.fn().mockReturnThis(),
       single: jest.fn().mockResolvedValue({
@@ -25,14 +26,21 @@ describe('createDraftReceipt', () => {
         error: null,
       }),
     };
+    insert.mockReturnValue(mockBuilder);
     mockSupabase.from.mockReturnValue({
-      insert: jest.fn().mockReturnValue(mockBuilder),
+      insert,
     } as any);
 
     const id = await createDraftReceipt('user-123', 'file:///photo.jpg');
 
     expect(id).toBe(mockId);
     expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'user-123',
+        image_url: null,
+      })
+    );
   });
 
   it('throws on insert error', async () => {

@@ -92,6 +92,7 @@ describe('function search_path', () => {
         'normalize_item_tag_vote',
         'sync_item_tag_vote_counts',
         'list_restaurant_spots',
+        'delete_receipt_image',
       ])
     );
 

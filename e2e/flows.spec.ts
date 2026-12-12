@@ -72,6 +72,8 @@ test.describe('signed-in diner', () => {
     await fileInput.setInputFiles(receiptImage);
 
     await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByTestId('results-receipt-image')).toBeVisible();
+    await expect(page.getByTestId('results-photo-missing')).toHaveCount(0);
     const validation = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
     expect(await validation).toContain('Please fill in all required fields');
@@ -86,6 +88,18 @@ test.describe('signed-in diner', () => {
     expect(await saved).toContain('Receipt saved');
 
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
+    await page.getByTestId('home-receipt-card').click();
+    const storedPhoto = page.getByTestId('results-receipt-image');
+    await expect(storedPhoto).toBeVisible();
+    await expect
+      .poll(async () =>
+        storedPhoto.evaluate((element) => {
+          const image =
+            element instanceof HTMLImageElement ? element : element.querySelector('img');
+          return image?.getAttribute('src') ?? '';
+        })
+      )
+      .toMatch(/original\.(jpg|png|webp)/);
   });
 
   test('shares a branded card of the best meal', async ({ page }) => {
