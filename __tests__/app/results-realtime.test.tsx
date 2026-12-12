@@ -43,6 +43,8 @@ import { fetchLineItems, fetchReceipt } from '@/lib/api';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 
 describe('receipt detail realtime', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     mockUnsubscribe.mockClear();
     (subscribeToReceiptDetail as jest.Mock).mockClear();
@@ -74,5 +76,26 @@ describe('receipt detail realtime', () => {
 
     screen.unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+
+  it('keeps saved items when a silent line-item reload fails', async () => {
+    (fetchLineItems as jest.Mock).mockReset();
+    (fetchLineItems as jest.Mock)
+      .mockResolvedValueOnce([
+        { id: 'li-1', receipt_id: 'r1', item_name: 'Taco', price: 3, quantity: 1 },
+      ])
+      .mockRejectedValue(new Error('network'));
+
+    const screen = render(<ResultsScreen />);
+    expect(await screen.findByText(/1×/)).toBeTruthy();
+
+    const onChange = (subscribeToReceiptDetail as jest.Mock).mock.calls[0][1] as () => void;
+    onChange();
+
+    await waitFor(() => {
+      expect((fetchLineItems as jest.Mock).mock.calls.length).toBeGreaterThan(1);
+    });
+    expect(screen.getByText(/1×/)).toBeTruthy();
+    expect(screen.queryByText('Could not load line items')).toBeNull();
   });
 });

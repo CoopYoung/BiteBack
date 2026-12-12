@@ -58,6 +58,7 @@ export default function ResultsScreen() {
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const itemKey = useRef(0);
+  const loadGeneration = useRef(0);
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -79,24 +80,34 @@ export default function ResultsScreen() {
   }, [draftItems, caloriesEdited, isViewMode]);
 
   const loadReceipt = async (id: string, options?: { silent?: boolean }) => {
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
     if (!options?.silent) {
       setIsLoadingReceipt(true);
       setLoadError(null);
+      setLineItemError(null);
     }
-    setLineItemError(null);
     try {
       const data = await fetchReceipt(id);
+      if (!isCurrent()) return;
       setReceipt(data);
       try {
-        setSavedItems(await fetchLineItems(id));
+        const items = await fetchLineItems(id);
+        if (!isCurrent()) return;
+        setSavedItems(items);
+        setLineItemError(null);
       } catch (err) {
-        setSavedItems([]);
-        setLineItemError('Could not load line items');
+        if (!isCurrent()) return;
+        if (!options?.silent) {
+          setSavedItems([]);
+          setLineItemError('Could not load line items');
+        }
       }
     } catch (err) {
+      if (!isCurrent()) return;
       if (!options?.silent) setLoadError('Failed to load receipt');
     } finally {
-      if (!options?.silent) setIsLoadingReceipt(false);
+      if (isCurrent() && !options?.silent) setIsLoadingReceipt(false);
     }
   };
 

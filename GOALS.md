@@ -278,11 +278,13 @@ fuzzy match, realtime, line items, and the export/delete UI were already on main
 of the same receipt and overwrites the trigger. Validation Alert.alert calls
 are still silent on web.
 
-[2026-12-12] — **Realtime for receipts, posts, and profile needs the publication migration.**
-`20261212040000_realtime_publication.sql` adds `users`, `user_badges`,
-`receipts`, `line_items`, and `posts` to `supabase_realtime` and sets replica
-identity full so delete filters still match. If the publication does not
-exist, the migration does nothing. Until it is applied, the new listeners
-stay quiet and the screens keep their initial fetch. A silent refresh does
-not replace a loaded list with an error. Profile does not apply a live
-profile update while Edit Profile is open.
+[2026-12-12] — **Realtime publication does not stream receipt contents to anon.**
+`20261212040000_realtime_publication.sql` adds `users`, `user_badges`, and
+`posts` in full. Receipts publish only `id, user_id`. Line items publish only
+`id, receipt_id`. OCR text, image paths, and coordinates are not in the
+publication. The old anon policies "Public can read receipts for leaderboards"
+and "Public can read line items" are dropped. The leaderboard reads `users`.
+The community feed reads `posts`. Signed-in owners still read their own rows.
+A silent reload that fails leaves the open receipt's items on screen, and a
+slower response cannot overwrite a newer receipt. Profile still skips a live
+update while Edit Profile is open.

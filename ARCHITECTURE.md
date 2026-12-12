@@ -160,7 +160,9 @@ Realtime, beyond the leaderboard and badge channels: the home screen
 listens for the signed-in user's receipts and for new posts, profile
 listens for that user's row, and an open receipt listens for that
 receipt and its line items. Those tables have to be in the
-`supabase_realtime` publication.
+`supabase_realtime` publication. Receipt and line-item events publish
+only ids. Anon cannot select those tables; the leaderboard reads
+`users` and the community feed reads `posts`.
 
 ---
 

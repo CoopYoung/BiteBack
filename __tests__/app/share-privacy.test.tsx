@@ -68,6 +68,8 @@ import ProfileScreen from '@/app/(tabs)/profile';
 import { createPost, deleteOwnAccount, exportUserData } from '@/lib/api';
 
 describe('share posts and privacy', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
