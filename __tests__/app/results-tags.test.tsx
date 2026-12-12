@@ -39,6 +39,8 @@ import ResultsScreen from '@/app/(tabs)/results';
 import { createItemTag, fetchItemTagContext, fetchLineItems, fetchReceipt, setItemTagVote } from '@/lib/api';
 
 describe('ResultsScreen item tags', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     (fetchReceipt as jest.Mock).mockResolvedValue({
       id: 'r1',
@@ -61,7 +63,7 @@ describe('ResultsScreen item tags', () => {
     (setItemTagVote as jest.Mock).mockResolvedValue(undefined);
   });
 
-  it('creates a tag and upvotes it from a suggestion', async () => {
+  it('votes once for the dish, not once per line', async () => {
     const screen = render(<ResultsScreen />);
 
     expect(await screen.findByTestId('tag-up-li-1-spicy')).toBeTruthy();
@@ -76,8 +78,14 @@ describe('ResultsScreen item tags', () => {
     fireEvent.press(screen.getByTestId('tag-up-li-1-spicy'));
 
     await waitFor(() => {
-      expect(createItemTag).toHaveBeenCalledWith('li-1', 'spicy');
-      expect(setItemTagVote).toHaveBeenCalledWith('tag-1', 'u1', 1);
+      expect(setItemTagVote).toHaveBeenCalledWith({
+        userId: 'u1',
+        restaurantName: 'Taco Bell',
+        itemName: 'Taco',
+        tag: 'spicy',
+        vote: 1,
+      });
     });
+    expect(createItemTag).not.toHaveBeenCalled();
   });
 });

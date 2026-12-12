@@ -9,7 +9,8 @@ const migration = readFileSync(
 describe('item tag vote migration', () => {
   it('records one vote per user and exposes a public tally', () => {
     expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS item_tag_votes/);
-    expect(migration).toMatch(/UNIQUE \(tag_id, user_id\)/);
+    expect(migration).toMatch(/UNIQUE \(user_id, item_name, restaurant_name, tag\)/);
+    expect(migration).toMatch(/COUNT\(DISTINCT user_id\)/);
     expect(migration).toMatch(/CHECK \(vote IN \(-1, 1\)\)/);
     expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS item_tag_tallies/);
     expect(migration).toMatch(/Anyone can read item tag tallies/);

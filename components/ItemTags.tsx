@@ -22,14 +22,14 @@ interface ItemTagsProps {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
-  onVote: (lineItemId: string, chip: TagChip, vote: 1 | -1) => void;
-  onAdd: (lineItemId: string, tag: string) => void;
+  onVote: (itemName: string, chip: TagChip, vote: 1 | -1) => void;
+  onAdd: (itemName: string, lineItemId: string, tag: string) => void;
 }
 
 export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: ItemTagsProps) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  const renderChip = (lineItemId: string, chip: TagChip) => (
+  const renderChip = (itemName: string, lineItemId: string, chip: TagChip) => (
     <View style={styles.chip} testID={`tag-chip-${lineItemId}-${chip.tag}`}>
       <Text style={styles.chipLabel}>{chip.tag}</Text>
       <Text style={styles.chipCount}>
@@ -37,14 +37,14 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
       </Text>
       <TouchableOpacity
         testID={`tag-up-${lineItemId}-${chip.tag}`}
-        onPress={() => onVote(lineItemId, chip, 1)}
+        onPress={() => onVote(itemName, chip, 1)}
         style={styles.voteButton}
       >
         <Text style={chip.myVote === 1 ? styles.voteUpOn : styles.voteUp}>Up</Text>
       </TouchableOpacity>
       <TouchableOpacity
         testID={`tag-down-${lineItemId}-${chip.tag}`}
-        onPress={() => onVote(lineItemId, chip, -1)}
+        onPress={() => onVote(itemName, chip, -1)}
         style={styles.voteButton}
       >
         <Text style={chip.myVote === -1 ? styles.voteDownOn : styles.voteDown}>Down</Text>
@@ -59,7 +59,7 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
         data={item.chips}
         scrollEnabled={false}
         keyExtractor={(chip) => chip.tag}
-        renderItem={({ item: chip }) => renderChip(item.lineItemId, chip)}
+        renderItem={({ item: chip }) => renderChip(item.itemName, item.lineItemId, chip)}
       />
       <View style={styles.addRow}>
         <TextInput
@@ -77,7 +77,7 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
           testID={`tag-add-${item.lineItemId}`}
           style={styles.addButton}
           onPress={() => {
-            onAdd(item.lineItemId, drafts[item.lineItemId] ?? '');
+            onAdd(item.itemName, item.lineItemId, drafts[item.lineItemId] ?? '');
             setDrafts((current) => ({ ...current, [item.lineItemId]: '' }));
           }}
         >

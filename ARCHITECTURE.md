@@ -266,17 +266,20 @@ tag           text   (normalized label, max 24)
 up_votes      int
 down_votes    int
 ```
-A diner can tag line items on their own receipt. Counters are rewritten
-from `item_tag_votes` and are not client-writable.
+A diner can tag line items on their own receipt. Clients cannot set the
+counters. The crowd score lives on `item_tag_tallies`.
 
 **item_tag_votes**
 ```
-id        uuid  PK
-tag_id    uuid  FK → item_tags.id
-user_id   uuid  FK → users.id
-vote      smallint  +1 or -1
+id               uuid  PK
+user_id          uuid  FK → users.id
+item_name        text
+restaurant_name  text
+tag              text
+vote             smallint  +1 or -1
 ```
-One vote per user per tag. The voter can read and change only their row.
+One vote per user per dish, restaurant, and tag. Two lines of the same
+dish do not count twice. The voter can read and change only their row.
 
 **item_tag_tallies**
 ```
@@ -286,8 +289,9 @@ tag              text
 up_votes         int
 down_votes       int
 ```
-Public sum for the same dish at the same restaurant. Maintained by the
-vote trigger so crowd labels are visible without opening private line items.
+Distinct-diner counts for the same dish at the same restaurant. The vote
+trigger locks the row, then recounts, so concurrent votes cannot overwrite
+each other with a partial sum.
 
 ### Heat Map Score Thresholds
 

@@ -44,7 +44,7 @@ describe('item tag queries', () => {
     });
     const votes = createQueryBuilder();
     votes._setResponse({
-      data: [{ id: 'v1', tag_id: 'tag-1', user_id: 'user-1', vote: 1 }],
+      data: [{ id: 'v1', user_id: 'user-1', item_name: 'taco', restaurant_name: 'taco bell', tag: 'spicy', vote: 1 }],
       error: null,
     });
     const builders = [tags, tallies, votes];
@@ -59,6 +59,8 @@ describe('item tag queries', () => {
     expect(tags.in).toHaveBeenCalledWith('line_item_id', ['li-1']);
     expect(tallies.eq).toHaveBeenCalledWith('restaurant_name', 'taco bell');
     expect(tallies.in).toHaveBeenCalledWith('item_name', ['taco']);
+    expect(votes.eq).toHaveBeenCalledWith('restaurant_name', 'taco bell');
+    expect(votes.in).toHaveBeenCalledWith('item_name', ['taco']);
     expect(result.tags).toEqual([tag]);
     expect(result.tallies).toHaveLength(1);
     expect(result.votes[0].vote).toBe(1);
@@ -88,15 +90,34 @@ describe('item tag queries', () => {
     builder._setResponse({ data: null, error: null });
     mockSupabase.from.mockReturnValue(builder);
 
-    await setItemTagVote('tag-1', 'user-1', 1);
+    await setItemTagVote({
+      userId: 'user-1',
+      restaurantName: 'Taco Bell',
+      itemName: 'Taco',
+      tag: 'Spicy',
+      vote: 1,
+    });
     expect(builder.upsert).toHaveBeenCalledWith(
-      { tag_id: 'tag-1', user_id: 'user-1', vote: 1 },
-      { onConflict: 'tag_id,user_id' }
+      {
+        user_id: 'user-1',
+        restaurant_name: 'taco bell',
+        item_name: 'taco',
+        tag: 'spicy',
+        vote: 1,
+      },
+      { onConflict: 'user_id,item_name,restaurant_name,tag' }
     );
 
-    await setItemTagVote('tag-1', 'user-1', 0);
+    await setItemTagVote({
+      userId: 'user-1',
+      restaurantName: 'Taco Bell',
+      itemName: 'Taco',
+      tag: 'Spicy',
+      vote: 0,
+    });
     expect(builder.delete).toHaveBeenCalled();
-    expect(builder.eq).toHaveBeenCalledWith('tag_id', 'tag-1');
     expect(builder.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(builder.eq).toHaveBeenCalledWith('item_name', 'taco');
+    expect(builder.eq).toHaveBeenCalledWith('tag', 'spicy');
   });
 });

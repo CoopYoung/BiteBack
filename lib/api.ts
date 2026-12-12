@@ -466,7 +466,7 @@ export async function fetchItemTagContext(
 
   const itemNames = [...new Set(lineItems.map((item) => normalizeTag(item.itemName)).filter(Boolean))];
   const restaurant = normalizeTag(restaurantName);
-  const cacheKey = `cache:item-tags:${restaurant}:${[...ids].sort().join(',')}`;
+  const cacheKey = `cache:item-tags:${userId ?? 'anon'}:${restaurant}:${[...ids].sort().join(',')}`;
 
   try {
     const { data: tagRows, error: tagError } = await supabase
@@ -489,15 +489,13 @@ export async function fetchItemTagContext(
     }
 
     let votes: ItemTagVote[] = [];
-    if (userId && tags.length > 0) {
+    if (userId && itemNames.length > 0) {
       const { data, error } = await supabase
         .from('item_tag_votes')
         .select('*')
         .eq('user_id', userId)
-        .in(
-          'tag_id',
-          tags.map((tag) => tag.id)
-        );
+        .eq('restaurant_name', restaurant)
+        .in('item_name', itemNames);
       if (error) throw error;
       votes = (data ?? []) as ItemTagVote[];
     }
@@ -555,32 +553,46 @@ export async function createItemTag(lineItemId: string, tag: string): Promise<It
 }
 
 /**
- * Set, change, or clear the signed-in user's vote. Zero deletes it.
- * Counters and the public tally are updated by a database trigger.
+ * Set, change, or clear the signed-in user's vote for a dish at a restaurant.
+ * One row per diner, dish, and tag. Zero deletes it. The tally trigger
+ * counts distinct diners after locking the tally row.
  */
-export async function setItemTagVote(
-  tagId: string,
-  userId: string,
-  vote: TagVoteValue
-): Promise<void> {
+export async function setItemTagVote(input: {
+  userId: string;
+  restaurantName: string;
+  itemName: string;
+  tag: string;
+  vote: TagVoteValue;
+}): Promise<void> {
+  const itemName = normalizeTag(input.itemName);
+  const restaurantName = normalizeTag(input.restaurantName);
+  const tag = normalizeTag(input.tag);
+  if (!itemName || !isValidTag(tag)) {
+    throw new Error('Failed to save tag vote: use 1 to 24 characters');
+  }
+
   try {
-    if (vote === 0) {
+    if (input.vote === 0) {
       const { error } = await supabase
         .from('item_tag_votes')
         .delete()
-        .eq('tag_id', tagId)
-        .eq('user_id', userId);
+        .eq('user_id', input.userId)
+        .eq('restaurant_name', restaurantName)
+        .eq('item_name', itemName)
+        .eq('tag', tag);
       if (error) throw error;
       return;
     }
 
     const { error } = await supabase.from('item_tag_votes').upsert(
       {
-        tag_id: tagId,
-        user_id: userId,
-        vote,
+        user_id: input.userId,
+        restaurant_name: restaurantName,
+        item_name: itemName,
+        tag,
+        vote: input.vote,
       },
-      { onConflict: 'tag_id,user_id' }
+      { onConflict: 'user_id,item_name,restaurant_name,tag' }
     );
     if (error) throw error;
   } catch (error) {

@@ -99,8 +99,10 @@ export interface ItemTag {
 
 export interface ItemTagVote {
   id: string;
-  tag_id: string;
   user_id: string;
+  item_name: string;
+  restaurant_name: string;
+  tag: string;
   vote: number;
 }
 

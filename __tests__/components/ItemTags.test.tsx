@@ -28,11 +28,11 @@ describe('ItemTags', () => {
 
     expect(screen.getByText('4 up · 1 down')).toBeTruthy();
     fireEvent.press(screen.getByTestId('tag-up-li-1-spicy'));
-    expect(onVote).toHaveBeenCalledWith('li-1', spicy, 1);
+    expect(onVote).toHaveBeenCalledWith('Taco', spicy, 1);
 
     fireEvent.changeText(screen.getByTestId('tag-input-li-1'), 'crispy');
     fireEvent.press(screen.getByTestId('tag-add-li-1'));
-    expect(onAdd).toHaveBeenCalledWith('li-1', 'crispy');
+    expect(onAdd).toHaveBeenCalledWith('Taco', 'li-1', 'crispy');
   });
 
   it('says when the receipt has no items to tag', () => {

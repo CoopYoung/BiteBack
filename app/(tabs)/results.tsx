@@ -175,16 +175,28 @@ export default function ResultsScreen() {
     )
       .then((context) => {
         if (cancelled) return;
+        const groups = new Map<string, { lineItemId: string; itemName: string; ids: string[] }>();
+        for (const item of items) {
+          const key = normalizeTag(item.item_name);
+          const existing = groups.get(key);
+          if (existing) {
+            existing.ids.push(item.id);
+          } else {
+            groups.set(key, { lineItemId: item.id, itemName: item.item_name, ids: [item.id] });
+          }
+        }
         setTagGroups(
-          items.map((item) => ({
-            lineItemId: item.id,
-            itemName: item.item_name,
+          [...groups.values()].map((group) => ({
+            lineItemId: group.lineItemId,
+            itemName: group.itemName,
             chips: mergeItemTags({
-              localTags: context.tags.filter((tag) => tag.line_item_id === item.id),
+              localTags: context.tags.filter((tag) => group.ids.includes(tag.line_item_id)),
               tallies: context.tallies.filter(
-                (tally) => normalizeTag(tally.item_name) === normalizeTag(item.item_name)
+                (tally) => normalizeTag(tally.item_name) === normalizeTag(group.itemName)
               ),
-              myVotes: context.votes,
+              myVotes: context.votes.filter(
+                (vote) => normalizeTag(vote.item_name) === normalizeTag(group.itemName)
+              ),
               suggestions: SUGGESTED_ITEM_TAGS,
             }),
           }))
@@ -202,27 +214,38 @@ export default function ResultsScreen() {
     };
   }, [isViewMode, receipt?.restaurant_name, savedItems, user?.id, tagAttempt]);
 
-  const handleTagVote = async (lineItemId: string, chip: TagChip, vote: 1 | -1) => {
-    if (!user?.id) return;
+  const handleTagVote = async (itemName: string, chip: TagChip, vote: 1 | -1) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
     try {
-      const tagId = chip.localTagId ?? (await createItemTag(lineItemId, chip.tag)).id;
       const next = chip.myVote === vote ? 0 : vote;
-      await setItemTagVote(tagId, user.id, next);
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag: chip.tag,
+        vote: next,
+      });
       setTagAttempt((attempt) => attempt + 1);
     } catch (err) {
       Alert.alert('Error', 'Could not save that vote');
     }
   };
 
-  const handleAddTag = async (lineItemId: string, tag: string) => {
-    if (!user?.id) return;
+  const handleAddTag = async (itemName: string, lineItemId: string, tag: string) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
     if (!isValidTag(tag)) {
       Alert.alert('Error', 'Tags need 1 to 24 characters');
       return;
     }
     try {
-      const created = await createItemTag(lineItemId, tag);
-      await setItemTagVote(created.id, user.id, 1);
+      await createItemTag(lineItemId, tag);
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag,
+        vote: 1,
+      });
       setTagAttempt((attempt) => attempt + 1);
     } catch (err) {
       Alert.alert('Error', 'Could not add that tag');

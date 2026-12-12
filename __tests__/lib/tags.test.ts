@@ -13,7 +13,7 @@ describe('item tags', () => {
     const chips = mergeItemTags({
       localTags: [{ id: 'tag-1', tag: 'Spicy', up_votes: 1, down_votes: 0 }],
       tallies: [{ tag: 'spicy', up_votes: 8, down_votes: 2 }],
-      myVotes: [{ tag_id: 'tag-1', vote: 1 }],
+      myVotes: [{ tag: 'spicy', vote: 1 }],
       suggestions: SUGGESTED_ITEM_TAGS,
     });
 

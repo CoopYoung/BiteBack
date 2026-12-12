@@ -320,10 +320,9 @@ until that review is saved again. Account deletion cascades these rows.
 
 [2026-12-12] — **Item tag votes need the new migration.**
 `20261212030000_item_tag_votes.sql` adds `item_tag_votes` and `item_tag_tallies`.
-Until it is applied, adding a vote fails. Tags stay on the diner's own line
-item. The public tally is what other people see for the same dish. Legacy
-`up_votes` counters were not converted into votes, because the old rows have
-no voter. The next vote rewrites that tag's counters from the vote table.
-Suggestions are spicy, fresh, fried, greasy, sweet, vegetarian, gluten-free,
-large portion, and small portion. Custom tags are 1–24 characters. Tagging
-is on the saved receipt, after line items exist.
+A diner has one vote per dish, restaurant, and tag, even if the receipt has
+that dish on two lines. The tally counts distinct diners. The trigger locks
+the tally row before it recounts, so two votes at once cannot leave a stale
+sum. Until the migration is applied, saving a vote fails. Suggestions are
+spicy, fresh, fried, greasy, sweet, vegetarian, gluten-free, large portion,
+and small portion. Custom tags are 1–24 characters.

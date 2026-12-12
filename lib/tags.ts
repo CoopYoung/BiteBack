@@ -25,13 +25,13 @@ export function asTagVote(value: number): TagVoteValue {
 }
 
 /**
- * Community tallies win when they exist. A local tag supplies the id the
- * diner can vote on. Suggestions stay visible at zero so a new label can start.
+ * Community tallies win when they exist. A diner's vote is one row per dish
+ * and tag, matched by the tag text, not by a line-item tag id.
  */
 export function mergeItemTags(input: {
   localTags: Array<{ id: string; tag: string; up_votes: number; down_votes: number }>;
   tallies: Array<{ tag: string; up_votes: number; down_votes: number }>;
-  myVotes: Array<{ tag_id: string; vote: number }>;
+  myVotes: Array<{ tag: string; vote: number }>;
   suggestions: readonly string[];
 }): TagChip[] {
   const chips = new Map<string, TagChip>();
@@ -61,12 +61,22 @@ export function mergeItemTags(input: {
     chip.downVotes = tally.down_votes;
   }
 
-  const voteByTagId = new Map(input.myVotes.map((vote) => [vote.tag_id, asTagVote(vote.vote)]));
+  for (const vote of input.myVotes) {
+    ensure(vote.tag);
+  }
+
+  const voteByTag = new Map(
+    input.myVotes.map((vote) => [normalizeTag(vote.tag), asTagVote(vote.vote)])
+  );
+
+  for (const [key, chip] of chips) {
+    chip.myVote = voteByTag.get(key) ?? 0;
+  }
 
   for (const tag of input.localTags) {
     const chip = ensure(tag.tag);
     chip.localTagId = tag.id;
-    chip.myVote = voteByTagId.get(tag.id) ?? 0;
+    chip.myVote = voteByTag.get(chip.tag) ?? 0;
     const hasTally = input.tallies.some((tally) => normalizeTag(tally.tag) === chip.tag);
     if (!hasTally) {
       chip.upVotes = tag.up_votes;
