@@ -74,6 +74,20 @@ export interface LeaderboardEntry {
   total_scans: number;
 }
 
+export interface RestaurantReview {
+  id: string;
+  user_id: string;
+  restaurant_name: string;
+  restaurant_key: string;
+  city: string;
+  rating: number;
+  body: string;
+  display_name: string;
+  receipt_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ItemMedian {
   id: string;
   item_name: string;

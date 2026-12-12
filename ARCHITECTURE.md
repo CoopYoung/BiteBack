@@ -242,6 +242,22 @@ caption       text
 created_at    timestamptz
 ```
 
+**restaurant_reviews**
+```
+id              uuid  PK
+user_id         uuid  FK → users.id
+restaurant_name text
+restaurant_key  text   (lowercased, collapsed spaces)
+city            text
+rating          smallint  1–5
+body            text      max 500
+display_name    text      snapshot at post time
+receipt_id      uuid      nullable
+```
+One review per user per restaurant key. Readable by anyone.
+Insert, update, and delete are limited to the author. Deleting the
+user cascades these rows.
+
 **item_tags**
 ```
 id            uuid  PK
