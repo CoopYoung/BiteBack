@@ -31,8 +31,12 @@ yarn-error.*
 .env*.local
 .env
 
-# test coverage
+# test coverage and e2e artifacts
 coverage/
+dist/
+playwright-report/
+test-results/
+blob-report/
 
 # typescript
 *.tsbuildinfo

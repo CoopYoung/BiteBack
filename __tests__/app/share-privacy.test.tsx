@@ -2,6 +2,15 @@ import React from 'react';
 import { Alert, Share } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
+jest.mock('@react-navigation/native', () => {
+  const React = require('react') as typeof import('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      React.useEffect(() => effect(), [effect]);
+    },
+  };
+});
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ receiptId: 'r1', imageUri: 'file://photo.jpg' }),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),

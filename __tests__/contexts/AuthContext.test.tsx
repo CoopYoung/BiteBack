@@ -104,6 +104,68 @@ describe('AuthContext', () => {
     expect(result.current.user).toBeNull();
   });
 
+  it('keeps the chosen username when a listener read finishes after signup', async () => {
+    let onAuthChange: (event: string, session: { user: { id: string; email: string } }) => void =
+      () => {};
+    (mockAuth.onAuthStateChange as jest.Mock).mockImplementation((callback) => {
+      onAuthChange = callback;
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    });
+
+    let releaseStaleRead: (value: { data: { id: string; username: string; display_name: string } }) => void =
+      () => {};
+    const staleRead = new Promise<{ data: { id: string; username: string; display_name: string } }>(
+      (resolve) => {
+        releaseStaleRead = resolve;
+      }
+    );
+    let selectCount = 0;
+
+    (mockAuth.signUp as jest.Mock).mockImplementation(async () => {
+      onAuthChange('SIGNED_IN', { user: { id: 'u1', email: 'ada@biteback.test' } });
+      return {
+        data: { user: { id: 'u1', email: 'ada@biteback.test' } },
+        error: null,
+      };
+    });
+
+    const chosen = { id: 'u1', username: 'chosenname', display_name: 'chosenname' };
+    mockFrom.mockImplementation(() => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () => {
+            selectCount += 1;
+            if (selectCount === 1) return staleRead;
+            return Promise.resolve({ data: chosen });
+          },
+        }),
+      }),
+      insert: () =>
+        Promise.resolve({
+          error: { code: '23505', message: 'duplicate key value violates unique constraint' },
+        }),
+      update: () => ({
+        eq: () => Promise.resolve({ error: null }),
+      }),
+    }));
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.signUp('ada@biteback.test', 'password123', 'chosenname');
+      releaseStaleRead({
+        data: { id: 'u1', username: 'ada', display_name: 'ada' },
+      });
+      await staleRead;
+    });
+
+    expect(result.current.user?.username).toBe('chosenname');
+    expect(result.current.user?.display_name).toBe('chosenname');
+  });
+
   it('signIn calls signInWithPassword', async () => {
     (mockAuth.signInWithPassword as jest.Mock).mockResolvedValue({
       data: { user: { id: 'u1' }, session: {} },

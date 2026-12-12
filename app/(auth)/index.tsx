@@ -53,6 +53,7 @@ export default function LoginScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Email</Text>
             <TextInput
+              testID="login-email"
               style={styles.input}
               placeholder="you@example.com"
               placeholderTextColor={COLORS.gray400}
@@ -67,6 +68,7 @@ export default function LoginScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Password</Text>
             <TextInput
+              testID="login-password"
               style={styles.input}
               placeholder="••••••••"
               placeholderTextColor={COLORS.gray400}
@@ -80,6 +82,7 @@ export default function LoginScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity
+            testID="login-submit"
             style={[styles.button, isLoading && styles.buttonDisabled]}
             onPress={handleLogin}
             disabled={isLoading}
@@ -93,7 +96,7 @@ export default function LoginScreen() {
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
+          <Text style={styles.footerText}>{"Don't have an account? "}</Text>
           <Link href="/signup" asChild>
             <TouchableOpacity>
               <Text style={styles.link}>Sign up</Text>

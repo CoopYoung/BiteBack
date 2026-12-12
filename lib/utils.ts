@@ -40,8 +40,22 @@ export function sumKnownCalories(
   return items.reduce((total, item) => total + (item.calories ?? 0), 0);
 }
 
-export function formatCurrency(amount: number): string {
-  return `$${amount.toFixed(2)}`;
+/**
+ * Coerce values that PostgREST returns as strings for Postgres numeric columns.
+ */
+export function asNumber(value: number | string | null | undefined): number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+export function formatCurrency(amount: number | string | null | undefined): string {
+  return `$${asNumber(amount).toFixed(2)}`;
 }
 
 export function formatDate(dateString: string): string {

@@ -73,8 +73,13 @@ BiteBack/
 ├── .env.example                 ← Committed template, no real values
 ├── package.json
 ├── tsconfig.json                ← strict: true
-├── babel.config.js
-└── jest.config.js
+├── jest.config.ts               ← unit tests and coverage thresholds
+├── integration/                 ← API + SQL tests against local Supabase
+├── e2e/                         ← Playwright tests against the Expo web build
+├── scripts/                     ← runners that load local Supabase env
+├── supabase/                    ← CLI config, migrations, seed.sql
+├── TESTING.md                   ← how to run each suite
+└── .github/workflows/ci.yml
 ```
 
 ---
@@ -248,6 +253,15 @@ FAIR:      50 <= score < 150  →  #F5A623 (amber)
 POOR:      score < 50     →  #E74C3C (red)
 ```
 
+### Database functions
+
+Defined in `supabase/migrations` and covered by `integration/`:
+
+- `recalculate_user_stats` updates `total_scans` and `best_value_score` after receipt changes. Drafts with `total = 0` do not count.
+- `check_and_award_badges` runs after that stats trigger. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans.
+- `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
+- `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
+
 ---
 
 ## Environment Variables
@@ -305,13 +319,23 @@ lucide-react-native            icons
 expo-linear-gradient           gradient UI elements (if used)
 ```
 
-### Testing
+### Testing (devDependencies only — not shipped in the app)
 ```
-jest                           test runner
+jest                           unit test runner
 @testing-library/react-native  component testing
 @testing-library/jest-native   custom matchers
 jest-expo                      Expo Jest preset
+ts-jest                        integration tests in Node
+@types/jest
+@types/node                    integration and e2e TypeScript
+@playwright/test               end-to-end tests against the Expo web build
+eslint                         `npm run lint` (expo lint)
+eslint-config-expo             Expo ESLint preset
 ```
+
+The Supabase CLI (`supabase` 3.6.0) is a local/CI binary, not an npm runtime
+dependency. Integration and e2e tests use it to boot Postgres, Auth, PostgREST,
+and Storage. See TESTING.md.
 
 ### Utilities
 ```

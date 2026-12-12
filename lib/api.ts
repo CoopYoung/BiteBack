@@ -403,7 +403,7 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
 export async function deleteOwnAccount(): Promise<void> {
   try {
     const { error } = await supabase.rpc('delete_own_account');
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   } catch (error) {
     throw new Error(
       `Failed to delete account: ${error instanceof Error ? error.message : String(error)}`

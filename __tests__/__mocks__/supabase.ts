@@ -102,6 +102,7 @@ export function resetSupabaseMocks() {
   mockAuth.signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: null });
   mockAuth.signOut.mockResolvedValue({ error: null });
   mockSupabase.from.mockImplementation(() => createQueryBuilder());
+  mockSupabase.rpc.mockReset();
   mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
 }
 

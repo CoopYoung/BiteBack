@@ -10,6 +10,7 @@ import {
   Image,
   TextInput,
   Alert,
+  Platform,
   Share,
   FlatList,
 } from 'react-native';
@@ -32,7 +33,7 @@ interface DraftLineItem {
 
 export default function ResultsScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { receiptId, imageUri } = useLocalSearchParams();
 
   // View-only mode: navigated from dashboard with just receiptId, no imageUri
@@ -206,6 +207,18 @@ export default function ResultsScreen() {
         currentBestScore: user.best_value_score || 0,
         locationCity: user.city,
       });
+      await refreshUser();
+
+      const goHome = () => router.replace('/(tabs)');
+      // react-native-web's Alert.alert is a no-op, so the OK callback never
+      // navigates in the browser. Leave the confirm dialog on native.
+      const finish = (title: string, message: string) => {
+        if (Platform.OS === 'web') {
+          goHome();
+          return;
+        }
+        Alert.alert(title, message, [{ text: 'OK', onPress: goHome }]);
+      };
 
       if (draftItems.length > 0) {
         try {
@@ -218,21 +231,15 @@ export default function ResultsScreen() {
             }))
           );
         } catch (err) {
-          Alert.alert(
+          finish(
             'Receipt saved',
-            'The total was saved, but the individual items could not be stored.',
-            [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+            'The total was saved, but the individual items could not be stored.'
           );
           return;
         }
       }
 
-      Alert.alert('Success', 'Receipt saved!', [
-        {
-          text: 'OK',
-          onPress: () => router.replace('/(tabs)'),
-        },
-      ]);
+      finish('Success', 'Receipt saved!');
     } catch (error) {
       Alert.alert('Error', 'Failed to save receipt');
     } finally {
@@ -356,6 +363,7 @@ export default function ResultsScreen() {
             <View style={styles.formGroup}>
               <Text style={styles.label}>Restaurant Name *</Text>
               <TextInput
+                testID="results-restaurant"
                 style={styles.input}
                 placeholder="e.g., McDonald's"
                 placeholderTextColor={COLORS.gray400}
@@ -369,6 +377,7 @@ export default function ResultsScreen() {
               <View style={[styles.formGroup, styles.formGroupHalf]}>
                 <Text style={styles.label}>Subtotal *</Text>
                 <TextInput
+                  testID="results-subtotal"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -381,6 +390,7 @@ export default function ResultsScreen() {
               <View style={[styles.formGroup, styles.formGroupHalf]}>
                 <Text style={styles.label}>Total *</Text>
                 <TextInput
+                  testID="results-total"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -492,6 +502,7 @@ export default function ResultsScreen() {
         <View style={styles.buttonContainer}>
           {!isViewMode && (
             <TouchableOpacity
+              testID="results-save"
               style={[styles.button, styles.saveButton, isLoading && styles.buttonDisabled]}
               onPress={handleSave}
               disabled={isLoading}

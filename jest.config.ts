@@ -11,6 +11,8 @@ const config: Config = {
     '^@/(.*)$': '<rootDir>/$1',
   },
   testMatch: ['**/__tests__/**/*.test.{ts,tsx}'],
+  // Coverage makes the large results screen slow on GitHub-hosted runners.
+  testTimeout: 20000,
   testPathIgnorePatterns: ['/node_modules/'],
   collectCoverageFrom: [
     'lib/**/*.{ts,tsx}',
@@ -19,13 +21,15 @@ const config: Config = {
     'constants/**/*.{ts,tsx}',
     '!**/*.d.ts',
     '!**/node_modules/**',
+    // Client bootstrap. Unit tests mock it; integration tests hit the real client.
+    '!lib/supabase.ts',
   ],
   coverageThreshold: {
     global: {
-      branches: 50,
-      functions: 50,
-      lines: 50,
-      statements: 50,
+      branches: 65,
+      functions: 75,
+      lines: 80,
+      statements: 75,
     },
   },
 };
