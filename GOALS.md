@@ -52,7 +52,7 @@ Ordered roughly by priority. Move items up when ready.
 - [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
 - [ ] Maps integration — location-based restaurant discovery
 - [ ] Predictive price analysis — trend data per restaurant/item
-- [ ] Crowdsourced restaurant reviews
+- [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
 ### Long-term
 - [ ] Premium subscription tier — design feature gating
@@ -159,6 +159,15 @@ The agent moves finished items here with date, commit hash, and notes.
   badge channels are unchanged. Apply
   `20261212040000_realtime_publication.sql` or those events never arrive.
   The users table is filtered on `id`, not `user_id`.
+
+- [x] **Crowdsourced restaurant reviews** — 2026-12-12, commit 64d6662
+  Notes: `restaurant_reviews` stores one 1–5 star review per user per
+  normalized restaurant name. City is display-only because `users.city` is
+  free text. `display_name` is copied at post time. Results shows the latest
+  20 reviews and an average of up to 500 ratings, in edit mode once the
+  restaurant is named and on a saved receipt. Apply
+  `20261212020000_restaurant_reviews.sql` before reviews can be saved.
+  Deleting a user cascades their reviews.
 
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
@@ -290,3 +299,11 @@ A full replica identity would require every column in the publication list.
 A silent reload that fails leaves the open receipt's items on screen, and a
 slower response cannot overwrite a newer receipt. Profile still skips a live
 update while Edit Profile is open.
+
+[2026-12-12] — **Reviews need the new migration.** `restaurant_reviews` is
+absent until `20261212020000_restaurant_reviews.sql` is applied. The average
+on screen is the latest 500 ratings, not a lifetime aggregate, and the list
+is the latest 20. "Taco Bell" and "taco  bell" share one page because the
+key lowercases and collapses spaces. A renamed profile does not rewrite
+older reviews; the name is a snapshot. Account deletion already cascades
+these rows through `users`.
