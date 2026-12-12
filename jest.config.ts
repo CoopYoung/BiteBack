@@ -11,6 +11,8 @@ const config: Config = {
     '^@/(.*)$': '<rootDir>/$1',
   },
   testMatch: ['**/__tests__/**/*.test.{ts,tsx}'],
+  // Coverage makes the large results screen slow on GitHub-hosted runners.
+  testTimeout: 20000,
   testPathIgnorePatterns: ['/node_modules/'],
   collectCoverageFrom: [
     'lib/**/*.{ts,tsx}',
