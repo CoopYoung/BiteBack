@@ -34,6 +34,10 @@ jest.mock('@/lib/services/receipt', () => ({
   addLineItems: jest.fn(),
 }));
 
+jest.mock('@/lib/services/realtime', () => ({
+  subscribeToReceiptDetail: jest.fn(() => jest.fn()),
+}));
+
 jest.mock('lucide-react-native', () => ({
   Check: () => null,
   X: () => null,

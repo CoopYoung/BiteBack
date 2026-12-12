@@ -19,6 +19,13 @@ jest.mock('@/lib/api', () => ({
   fetchItemMedian: jest.fn(),
   getNutritionData: jest.fn(),
   createPost: jest.fn(),
+  fetchRestaurantReviews: jest.fn().mockResolvedValue({
+    reviews: [],
+    summary: { count: 0, averageRating: null, capped: false },
+    mine: null,
+  }),
+  saveRestaurantReview: jest.fn(),
+  deleteRestaurantReview: jest.fn(),
   fetchItemTagContext: jest.fn(),
   createItemTag: jest.fn(),
   setItemTagVote: jest.fn(),
@@ -26,6 +33,10 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('@/lib/services/receipt', () => ({
   addLineItems: jest.fn(),
+}));
+
+jest.mock('@/lib/services/realtime', () => ({
+  subscribeToReceiptDetail: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({
