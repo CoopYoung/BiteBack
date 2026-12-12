@@ -34,6 +34,21 @@ describe('getNutritionData', () => {
     const result = await getNutritionData('  pizza  ');
     expect(result).not.toBeNull();
   });
+
+  it('returns null for a blank name', async () => {
+    expect(await getNutritionData('   ')).toBeNull();
+    expect(await getNutritionData('')).toBeNull();
+  });
+
+  it('fuzzy-matches a close misspelling', async () => {
+    const result = await getNutritionData('mcchickn');
+    expect(result).not.toBeNull();
+    expect(result!.calories).toBe(400);
+  });
+
+  it('does not fuzzy-match an unrelated dish', async () => {
+    expect(await getNutritionData('dragon fruit soufflé')).toBeNull();
+  });
 });
 
 describe('batchGetNutrition', () => {
@@ -62,5 +77,13 @@ describe('estimateCalories', () => {
 
   it('returns 0 for unknown item', () => {
     expect(estimateCalories('unicorn steak')).toBe(0);
+  });
+
+  it('uses the same fuzzy catalog match as getNutritionData', () => {
+    expect(estimateCalories('mcchickn', 2)).toBe(800);
+  });
+
+  it('returns 0 for a blank name', () => {
+    expect(estimateCalories(' ')).toBe(0);
   });
 });

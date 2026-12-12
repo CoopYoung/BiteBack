@@ -45,7 +45,7 @@ Ordered roughly by priority. Move items up when ready.
 ### Near-term
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
-- [ ] Advanced food item matching — fuzzy matching for crowdsourced items
+- [x] Advanced food item matching — fuzzy matching against the local nutrition catalog (crowdsourced medians still need line items)
 - [ ] Social sharing — export score card to Instagram/TikTok format
 
 ### Medium-term
@@ -133,6 +133,12 @@ The agent moves finished items here with date, commit hash, and notes.
   and includes an Upload from Gallery action. A library failure alerts without leaving the
   screen stuck. Test: `__tests__/app/scan.test.tsx`.
 
+- [x] **Fuzzy-match receipt items to the nutrition catalog** — 2026-12-11
+  Notes: `getNutritionData` and `estimateCalories` now share a matcher: exact, then
+  substring, then `fuzzyMatch` at 0.75 or better for names of 4+ characters. Blank
+  names return null so an empty string cannot hit the first catalog row. Nutritionix
+  is still not called.
+
 ---
 
 ## Blockers
@@ -193,3 +199,7 @@ repo at the workspace root. No files were moved.
 
 [2026-12-11] — **Search path warning from 2026-03-02 is addressed in the new migration**
 by setting `search_path = public` on the trigger functions and `delete_own_account()`.
+
+[2026-12-11] — **Nutrition lookup stays on the local catalog.** Fuzzy matching closes the
+misspelling gap. Nutritionix is listed as not-yet-approved and there is no API key, so
+the scan flow still must not block on a remote lookup.
