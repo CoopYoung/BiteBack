@@ -200,6 +200,15 @@ The agent moves finished items here with date, commit hash, and notes.
   delete_own_account, seed data), and Playwright against the Expo web build
   including profile export and account deletion. See TESTING.md.
 
+- [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
+  Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
+  recounts receipts with `total > 0` and takes a per-user advisory lock first,
+  so a re-save does not add a scan and a new scored receipt adds one.
+  `lib/alert.ts` uses `window.alert` / `window.confirm` on web and `Alert.alert`
+  on native, including delete-account and sign-out. Migration
+  `20261212193000_pin_function_search_path.sql` sets
+  `search_path = public, pg_temp` on every non-extension function in `public`.
+
 ---
 
 ## Blockers
@@ -304,6 +313,17 @@ fuzzy match, realtime, line items, and the export/delete UI were already on main
 [2026-12-12] — **Still open.** saveReceipt increments total_scans on every save
 of the same receipt and overwrites the trigger. Validation Alert.alert calls
 are still silent on web.
+
+[2026-12-12] — **Scan count, web alerts, and search_path.** `saveReceipt` no
+longer overwrites the trigger. `recalculate_user_stats` locks the user, then
+sets `total_scans` from the count of scored receipts. Saving the same receipt
+again leaves the count unchanged. A second scored receipt adds one. Alerts go
+through `lib/alert.ts`: `window.alert` for a notice and `window.confirm` when
+there is a cancel button (delete account, sign out). The OK callback still
+runs after a web alert, so a saved receipt navigates home. Migration
+`20261212193000_pin_function_search_path.sql` sets
+`search_path = public, pg_temp` on public functions, including the security
+definer ones. `search_path = public` alone still searched `pg_temp` first.
 
 [2026-12-12] — **Realtime publication does not stream receipt contents to anon.**
 `20261212040000_realtime_publication.sql` adds `users`, `user_badges`, and

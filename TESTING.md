@@ -44,7 +44,9 @@ What this suite checks:
   cannot rename another profile, and can read the leaderboard (including the
   seed profiles). Anonymous clients can read badges and cannot insert receipts.
 - `recalculate_user_stats`: a draft with total 0 does not count; saving sets
-  `total_scans` and `best_value_score`; deleting the receipt clears them.
+  `total_scans` and `best_value_score`; saving that receipt again leaves
+  `total_scans` unchanged; a second scored receipt increments it by one;
+  deleting the receipt clears the count.
 - `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
   Hunter, and does not award Value Wolf (10 scans).
 - `update_item_medians`: two line items with the same normalized name upsert
@@ -72,9 +74,10 @@ headless Chromium on the CI runner, against the local stack.
 
 The native camera capture path is not what web exercises. The scan screen
 offers a gallery fallback without camera permission, and the e2e test uses
-that file picker. `react-native-web`'s `Alert.alert` is a no-op, so the web
-build navigates home after a successful save and confirms sign-out with
-`window.confirm`.
+that file picker. Alerts go through `lib/alert.ts`. On web a validation
+message uses `window.alert`, and sign-out or account deletion uses
+`window.confirm`. A successful save alerts, then navigates home when that
+dialog is dismissed.
 
 Profile export uses the browser share sheet. The e2e test stubs
 `navigator.share` and checks that the JSON includes the username. Account
@@ -93,7 +96,7 @@ Lint, typecheck, unit, and integration run on `ubuntu-latest`. End-to-end runs o
 
 ## Known gaps
 
-- Saving the same receipt twice still increments `total_scans` in
-  `saveReceipt`, which overwrites the trigger's count. One save is correct.
-- `Alert.alert` validation messages (empty fields, failed save) do not appear
-  on web. Auth forms render their errors as text.
+Auth screens still render sign-in and sign-up errors as text on the form.
+Other alerts go through `lib/alert.ts`. Scan counts are derived by
+`recalculate_user_stats`, and public functions set
+`search_path = public, pg_temp`.

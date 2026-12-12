@@ -59,6 +59,7 @@ BiteBack/
 ├── lib/                         ← Services and utilities
 │   ├── supabase.ts              ← Supabase client (only import point)
 │   ├── api.ts                   ← All Supabase queries + badge logic
+│   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -322,7 +323,8 @@ POOR:      score < 50     →  #E74C3C (red)
 
 Defined in `supabase/migrations` and covered by `integration/`:
 
-- `recalculate_user_stats` updates `total_scans` and `best_value_score` after receipt changes. Drafts with `total = 0` do not count.
+- `recalculate_user_stats` sets `total_scans` to the count of that user's receipts with `total > 0`, and `best_value_score` to the max calories per dollar. A draft does not count. Saving the same receipt again does not add a scan. A per-user advisory lock runs before the recount. `saveReceipt` does not write these columns.
+- Public functions, including `SECURITY DEFINER` ones, set `search_path = public, pg_temp`.
 - `check_and_award_badges` runs after that stats trigger. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans.
 - `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.

@@ -9,14 +9,13 @@ import {
   ActivityIndicator,
   Image,
   TextInput,
-  Alert,
-  Platform,
   Share,
   FlatList,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData } from '@/lib/api';
+import { showAlert } from '@/lib/alert';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
@@ -144,7 +143,7 @@ export default function ResultsScreen() {
       });
       setReviewAttempt((attempt) => attempt + 1);
     } catch (err) {
-      Alert.alert('Error', 'Could not save your review');
+      showAlert('Error', 'Could not save your review');
     } finally {
       setIsSavingReview(false);
     }
@@ -157,7 +156,7 @@ export default function ResultsScreen() {
       await deleteRestaurantReview(reviewBundle.mine.id, user.id, reviewRestaurant);
       setReviewAttempt((attempt) => attempt + 1);
     } catch (err) {
-      Alert.alert('Error', 'Could not remove your review');
+      showAlert('Error', 'Could not remove your review');
     } finally {
       setIsSavingReview(false);
     }
@@ -271,14 +270,14 @@ export default function ResultsScreen() {
       });
       setTagAttempt((attempt) => attempt + 1);
     } catch (err) {
-      Alert.alert('Error', 'Could not save that vote');
+      showAlert('Error', 'Could not save that vote');
     }
   };
 
   const handleAddTag = async (itemName: string, lineItemId: string, tag: string) => {
     if (!user?.id || !receipt?.restaurant_name) return;
     if (!isValidTag(tag)) {
-      Alert.alert('Error', 'Tags need 1 to 24 characters');
+      showAlert('Error', 'Tags need 1 to 24 characters');
       return;
     }
     try {
@@ -292,7 +291,7 @@ export default function ResultsScreen() {
       });
       setTagAttempt((attempt) => attempt + 1);
     } catch (err) {
-      Alert.alert('Error', 'Could not add that tag');
+      showAlert('Error', 'Could not add that tag');
     }
   };
 
@@ -333,7 +332,7 @@ export default function ResultsScreen() {
     const price = parseFloat(itemPrice);
     const quantity = parseInt(itemQuantity, 10);
     if (!name || !(price > 0) || !(quantity > 0)) {
-      Alert.alert('Error', 'Enter an item name, price, and quantity');
+      showAlert('Error', 'Enter an item name, price, and quantity');
       return;
     }
 
@@ -423,12 +422,12 @@ export default function ResultsScreen() {
 
   const handleSave = async () => {
     if (!restaurantName.trim() || !total || !calories) {
-      Alert.alert('Error', 'Please fill in all required fields');
+      showAlert('Error', 'Please fill in all required fields');
       return;
     }
 
     if (parseFloat(total) <= 0 || parseInt(calories) <= 0) {
-      Alert.alert('Error', 'Total and calories must be positive numbers');
+      showAlert('Error', 'Total and calories must be positive numbers');
       return;
     }
 
@@ -441,21 +440,13 @@ export default function ResultsScreen() {
         subtotal: parseFloat(subtotal) || 0,
         total: parseFloat(total),
         totalCalories: parseInt(calories),
-        currentTotalScans: user.total_scans || 0,
-        currentBestScore: user.best_value_score || 0,
         locationCity: user.city,
       });
       await refreshUser();
 
       const goHome = () => router.replace('/(tabs)');
-      // react-native-web's Alert.alert is a no-op, so the OK callback never
-      // navigates in the browser. Leave the confirm dialog on native.
       const finish = (title: string, message: string) => {
-        if (Platform.OS === 'web') {
-          goHome();
-          return;
-        }
-        Alert.alert(title, message, [{ text: 'OK', onPress: goHome }]);
+        showAlert(title, message, [{ text: 'OK', onPress: goHome }]);
       };
 
       if (draftItems.length > 0) {
@@ -479,7 +470,7 @@ export default function ResultsScreen() {
 
       finish('Success', 'Receipt saved!');
     } catch (error) {
-      Alert.alert('Error', 'Failed to save receipt');
+      showAlert('Error', 'Failed to save receipt');
     } finally {
       setIsLoading(false);
     }
@@ -499,7 +490,7 @@ export default function ResultsScreen() {
           caption: message,
         });
       } catch (err) {
-        Alert.alert(
+        showAlert(
           'Share',
           'Could not post this score to Bite Back. You can still share it from your phone.'
         );

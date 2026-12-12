@@ -38,8 +38,6 @@ describe('receipt triggers', () => {
       subtotal: 8,
       total: 8,
       totalCalories: 1600,
-      currentTotalScans: 0,
-      currentBestScore: 0,
     });
 
     const { data: afterSave } = await user.client
@@ -90,8 +88,6 @@ describe('receipt triggers', () => {
       subtotal: 4,
       total: 4,
       totalCalories: 200,
-      currentTotalScans: 0,
-      currentBestScore: 0,
     });
 
     const { error } = await user.client.from('receipts').delete().eq('id', receiptId);
@@ -104,5 +100,55 @@ describe('receipt triggers', () => {
       .single();
     expect(Number(profile?.total_scans)).toBe(0);
     expect(Number(profile?.best_value_score)).toBe(0);
+  });
+
+  it('leaves total_scans unchanged when the same receipt is saved again and increments by one for a new receipt', async () => {
+    const user = await createTestUser();
+    created.push(user);
+    await useApiAs(user);
+
+    const firstId = await createDraftReceipt(user.id, 'file:///first.jpg');
+    const saved = {
+      restaurantName: 'Repeat Diner',
+      subtotal: 10,
+      total: 10,
+      totalCalories: 1000,
+    };
+    await saveReceipt(firstId, user.id, saved);
+
+    const { data: once } = await user.client
+      .from('users')
+      .select('total_scans')
+      .eq('id', user.id)
+      .single();
+    expect(Number(once?.total_scans)).toBe(1);
+
+    await saveReceipt(firstId, user.id, {
+      ...saved,
+      totalCalories: 1200,
+    });
+
+    const { data: again } = await user.client
+      .from('users')
+      .select('total_scans, best_value_score')
+      .eq('id', user.id)
+      .single();
+    expect(Number(again?.total_scans)).toBe(1);
+    expect(Number(again?.best_value_score)).toBeCloseTo(120, 0);
+
+    const secondId = await createDraftReceipt(user.id, 'file:///second.jpg');
+    await saveReceipt(secondId, user.id, {
+      restaurantName: 'Second Diner',
+      subtotal: 5,
+      total: 5,
+      totalCalories: 250,
+    });
+
+    const { data: both } = await user.client
+      .from('users')
+      .select('total_scans')
+      .eq('id', user.id)
+      .single();
+    expect(Number(both?.total_scans)).toBe(2);
   });
 });

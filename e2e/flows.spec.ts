@@ -15,6 +15,16 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(page.getByTestId('home-username')).toBeVisible();
 }
 
+/** Accept the next window.alert/confirm and return its text. Register before the click. */
+function nextDialogMessage(page: Page): Promise<string> {
+  return new Promise((resolve) => {
+    page.once('dialog', (dialog) => {
+      const text = dialog.message();
+      void dialog.accept().then(() => resolve(text));
+    });
+  });
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe('signed-in diner', () => {
@@ -62,12 +72,18 @@ test.describe('signed-in diner', () => {
     await fileInput.setInputFiles(receiptImage);
 
     await expect(page.getByText('Receipt Details')).toBeVisible();
+    const validation = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await validation).toContain('Please fill in all required fields');
+
     await page.getByTestId('results-restaurant').fill('Gallery Grill');
     await page.getByTestId('results-subtotal').fill('7');
     await page.getByTestId('results-total').fill('8');
     await page.getByTestId('results-calories').fill('1600');
     await expect(page.getByText('Excellent Deal')).toBeVisible();
+    const saved = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
+    expect(await saved).toContain('Receipt saved');
 
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
   });

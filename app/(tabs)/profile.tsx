@@ -7,14 +7,13 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
-  Platform,
   TextInput,
   Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
+import { showAlert } from '@/lib/alert';
 import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtime';
 import { Badge } from '@/types';
 import { asNumber } from '@/lib/utils';
@@ -56,7 +55,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!user?.id) return;
     const unsubscribe = subscribeToBadges(user.id, () => {
-      Alert.alert('New badge', 'You just earned a badge.');
+      showAlert('New badge', 'You just earned a badge.');
       loadBadges({ silent: true });
     });
     return unsubscribe;
@@ -80,7 +79,7 @@ export default function ProfileScreen() {
       const data = await exportUserData(user.id);
       await Share.share({ message: JSON.stringify(data, null, 2) });
     } catch (err) {
-      Alert.alert('Error', 'Could not export your data');
+      showAlert('Error', 'Could not export your data');
     }
   };
 
@@ -90,23 +89,13 @@ export default function ProfileScreen() {
       await signOut();
       router.replace('/(auth)');
     } catch (err) {
-      Alert.alert('Error', 'Could not delete your account');
+      showAlert('Error', 'Could not delete your account');
     }
   };
 
   const handleDeleteAccount = () => {
     const message = 'This permanently deletes your scans, badges, and profile.';
-    // react-native-web's Alert.alert is a no-op, so the Delete callback never
-    // runs in the browser.
-    if (Platform.OS === 'web') {
-      const confirmed = typeof window === 'undefined' || window.confirm(message);
-      if (confirmed) {
-        void performDeleteAccount();
-      }
-      return;
-    }
-
-    Alert.alert('Delete account', message, [
+    showAlert('Delete account', message, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -123,23 +112,12 @@ export default function ProfileScreen() {
       await signOut();
       router.replace('/(auth)');
     } catch (err) {
-      Alert.alert('Error', 'Failed to sign out');
+      showAlert('Error', 'Failed to sign out');
     }
   };
 
   const handleSignOut = () => {
-    // react-native-web's Alert.alert is a no-op, so the native confirm
-    // dialog never runs the sign-out callback in the browser.
-    if (Platform.OS === 'web') {
-      const confirmed =
-        typeof window === 'undefined' || window.confirm('Are you sure you want to sign out?');
-      if (confirmed) {
-        void performSignOut();
-      }
-      return;
-    }
-
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+    showAlert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', onPress: () => {} },
       { text: 'Sign Out', onPress: () => { void performSignOut(); } },
     ]);
@@ -158,7 +136,7 @@ export default function ProfileScreen() {
     if (!user?.id) return;
     const trimmedName = editName.trim();
     if (!trimmedName) {
-      Alert.alert('Error', 'Display name cannot be empty');
+      showAlert('Error', 'Display name cannot be empty');
       return;
     }
 
@@ -171,7 +149,7 @@ export default function ProfileScreen() {
       await refreshUser();
       setIsEditing(false);
     } catch (err) {
-      Alert.alert('Error', 'Failed to update profile');
+      showAlert('Error', 'Failed to update profile');
     } finally {
       setIsSaving(false);
     }
