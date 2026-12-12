@@ -53,6 +53,10 @@ What this suite checks:
   one median row and average the price.
 - `delete_own_account`: removes the caller's profile, receipts, and auth user,
   and leaves other accounts alone. Anonymous calls are rejected.
+- `list_restaurant_spots`: authenticated and anonymous clients can read
+  aggregate restaurant scores and coordinates. The rows do not include
+  receipt photos, OCR text, or user ids. A user still cannot select another
+  user's receipt.
 
 ## End-to-end
 

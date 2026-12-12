@@ -1,0 +1,74 @@
+import {
+  coordinate,
+  nearbyRestaurantSpots,
+  pinnedRestaurantSpots,
+  toRestaurantSpot,
+  type RestaurantSpot,
+} from '@/lib/restaurants';
+
+const taco: RestaurantSpot = {
+  restaurantName: 'Taco Stand',
+  city: 'Austin',
+  latitude: 30.2672,
+  longitude: -97.7431,
+  bestScore: 200,
+  scanCount: 1,
+};
+
+const salad: RestaurantSpot = {
+  restaurantName: 'Salad Bar',
+  city: 'New York',
+  latitude: 40.758,
+  longitude: -73.9855,
+  bestScore: 30,
+  scanCount: 1,
+};
+
+const unpinned: RestaurantSpot = {
+  restaurantName: 'Gallery Grill',
+  city: 'Austin',
+  latitude: null,
+  longitude: null,
+  bestScore: 80,
+  scanCount: 1,
+};
+
+describe('restaurant spots', () => {
+  it('keeps a missing coordinate empty and accepts numeric strings', () => {
+    expect(coordinate(null)).toBeNull();
+    expect(coordinate('')).toBeNull();
+    expect(coordinate('30.2672')).toBeCloseTo(30.2672);
+    expect(coordinate(0)).toBe(0);
+  });
+
+  it('maps a database row without turning a missing pin into the origin', () => {
+    const spot = toRestaurantSpot({
+      restaurant_name: 'Gallery Grill',
+      location_city: null,
+      location_lat: null,
+      location_lng: null,
+      best_score: '80.00',
+      scan_count: '2',
+    });
+    expect(spot.city).toBe('');
+    expect(spot.latitude).toBeNull();
+    expect(spot.longitude).toBeNull();
+    expect(spot.bestScore).toBe(80);
+    expect(spot.scanCount).toBe(2);
+  });
+
+  it('filters to the profile city with an exact match and ranks by score', () => {
+    const nearby = nearbyRestaurantSpots([salad, unpinned, taco], 'Austin');
+    expect(nearby.map((spot) => spot.restaurantName)).toEqual(['Taco Stand', 'Gallery Grill']);
+  });
+
+  it('shows every city when the profile city is blank', () => {
+    const nearby = nearbyRestaurantSpots([salad, taco], '  ');
+    expect(nearby.map((spot) => spot.restaurantName)).toEqual(['Taco Stand', 'Salad Bar']);
+  });
+
+  it('drops spots that have no coordinates from the pin list', () => {
+    const pinned = pinnedRestaurantSpots([taco, unpinned]);
+    expect(pinned).toEqual([taco]);
+  });
+});

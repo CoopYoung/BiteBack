@@ -115,6 +115,15 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Nia New York' })).toHaveCount(0);
   });
 
+  test('lists nearby best-value restaurants for the profile city', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-map');
+    await expect(page.getByTestId('map-city')).toHaveText('Austin');
+    await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Taco Stand' })).toBeVisible();
+    await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Salad Bar' })).toHaveCount(0);
+    await expect(page.getByTestId('restaurant-map')).toHaveCount(0);
+  });
+
   test('signs out and signs back in', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-profile');

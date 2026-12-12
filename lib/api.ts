@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
 import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
+import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import {
   parseRating,
   restaurantKey,
@@ -46,6 +47,34 @@ export async function fetchRecentReceipts(
     if (cached) return JSON.parse(cached) as Receipt[];
     throw new Error(
       `Failed to fetch receipts: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Aggregate restaurant locations and best scores.
+ * Coordinates are optional. Missing lat/lng stays null so the list can
+ * still show the restaurant without a map pin.
+ */
+export async function fetchRestaurantSpots(): Promise<RestaurantSpot[]> {
+  const cacheKey = 'cache:restaurant-spots';
+  try {
+    const { data, error } = await supabase.rpc('list_restaurant_spots');
+    if (error) throw error;
+    const spots = ((data ?? []) as RestaurantSpotRow[]).map(toRestaurantSpot);
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(spots)).catch(() => {});
+    return spots;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as RestaurantSpot[];
+      } catch {
+        // Unreadable cache. Surface the original failure.
+      }
+    }
+    throw new Error(
+      `Failed to fetch restaurant spots: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
