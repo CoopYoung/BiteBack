@@ -159,6 +159,15 @@ The agent moves finished items here with date, commit hash, and notes.
   deletion succeeds. An image card for Instagram/TikTok needs a capture package
   that is not approved.
 
+- [x] **MVP test loop: CI plus a sample web session** — 2026-12-11
+  Notes: `.github/workflows/test.yml` runs `tsc` and Jest on pushes to main and on pull
+  requests (Node 20, `npm ci`). `npm run dev:web:demo` sets `EXPO_PUBLIC_DEMO=1` and
+  serves Expo web with labeled sample receipts, posts, badges, and a leaderboard.
+  Any email and password signs into that sample account. The flag is off during Jest,
+  so tests still hit the Supabase mocks. Live Supabase is unchanged: apply
+  `20261211120000_fix_schema_gaps.sql` on the project before delete-account or
+  cross-user reads will succeed there.
+
 ---
 
 ## Blockers
@@ -247,3 +256,11 @@ The same migration's SELECT policy is what lets signed-in users read other peopl
 
 [2026-12-11] — **Still open after this pass:** item tag voting, premium gating, ML
 recommendations, backend rate limits, OCR, Nutritionix, maps, and a rendered share card.
+
+[2026-12-11] — **Click-through feedback does not need Supabase credentials.**
+`npm run dev:web:demo` (or `EXPO_PUBLIC_DEMO=1` with `npm run dev:web`) opens the
+sample session. Do not turn demo on just because the Supabase URL is empty — that
+would make Jest skip the mocked client. GitHub Actions now typechecks and tests
+every pull request once this workflow is on main. On web, the in-app back arrow
+on a receipt returns home. The browser Back button can throw in the tab router
+(`reading 'stale'`); that is the hidden results tab, not the sample data.

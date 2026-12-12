@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "EXPO_NO_TELEMETRY=1 expo start",
     "dev:web": "EXPO_NO_TELEMETRY=1 expo start --web --host lan",
+    "dev:web:demo": "EXPO_PUBLIC_DEMO=1 EXPO_NO_TELEMETRY=1 expo start --web --host lan",
     "dev:web:tunnel": "EXPO_NO_TELEMETRY=1 expo start --web --tunnel",
     "build:web": "expo export --platform web",
     "lint": "expo lint",

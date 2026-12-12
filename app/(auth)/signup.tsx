@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { COLORS, THEME } from '@/constants/colors';
+import { DemoBanner } from '@/components/DemoBanner';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -61,6 +62,7 @@ export default function SignupScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>BITE BACK</Text>
           <Text style={styles.tagline}>Create your account</Text>
+          <DemoBanner spaced />
         </View>
 
         <View style={styles.form}>

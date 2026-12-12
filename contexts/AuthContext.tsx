@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -57,6 +58,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    if (isDemoMode()) {
+      setIsLoading(false);
+      return;
+    }
+
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
     if (!supabaseUrl) {
       console.warn('Supabase not configured — skipping auth init');
@@ -99,6 +105,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, username: string) => {
+    if (isDemoMode()) {
+      setUser(demoSignUp(email, username));
+      return;
+    }
     setIsLoading(true);
     try {
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -130,6 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signIn = async (email: string, password: string) => {
+    if (isDemoMode()) {
+      setUser(demoSignIn(email));
+      return;
+    }
     setIsLoading(true);
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -152,12 +166,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshUser = async () => {
+    if (isDemoMode()) {
+      setUser(demoCurrentUser());
+      return;
+    }
     if (!user?.id) return;
     const profile = await fetchOrCreateProfile({ id: user.id, email: undefined });
     if (profile) setUser(profile);
   };
 
   const signOut = async () => {
+    if (isDemoMode()) {
+      setUser(null);
+      return;
+    }
     setIsLoading(true);
     try {
       const { error } = await supabase.auth.signOut();
