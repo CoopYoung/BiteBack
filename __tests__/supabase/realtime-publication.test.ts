@@ -19,7 +19,9 @@ describe('realtime publication migration', () => {
     expect(migration).not.toMatch(/location_lat/);
     expect(migration).toMatch(/ADD TABLE public\.posts/);
     expect(migration).toMatch(/ADD TABLE public\.users/);
-    expect(migration).toMatch(/REPLICA IDENTITY FULL/);
+    expect(migration).toMatch(/ALTER TABLE public\.users REPLICA IDENTITY FULL/);
+    expect(migration).not.toMatch(/ALTER TABLE public\.receipts REPLICA IDENTITY FULL/);
+    expect(migration).not.toMatch(/ALTER TABLE public\.line_items REPLICA IDENTITY FULL/);
     expect(migration).toMatch(/duplicate_object/);
   });
 });

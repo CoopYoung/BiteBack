@@ -44,6 +44,8 @@ BEGIN
   END;
 
   -- Identifiers only. The screen refetches through RLS after the event.
+  -- Replica identity stays the primary key. FULL would require every column
+  -- to be in this list, and a shorter list makes UPDATE and DELETE fail.
   BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.receipts (id, user_id);
   EXCEPTION WHEN duplicate_object THEN NULL;
@@ -56,6 +58,4 @@ BEGIN
   ALTER TABLE public.users REPLICA IDENTITY FULL;
   ALTER TABLE public.user_badges REPLICA IDENTITY FULL;
   ALTER TABLE public.posts REPLICA IDENTITY FULL;
-  ALTER TABLE public.receipts REPLICA IDENTITY FULL;
-  ALTER TABLE public.line_items REPLICA IDENTITY FULL;
 END $$;

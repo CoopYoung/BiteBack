@@ -284,7 +284,9 @@ are still silent on web.
 `id, receipt_id`. OCR text, image paths, and coordinates are not in the
 publication. The old anon policies "Public can read receipts for leaderboards"
 and "Public can read line items" are dropped. The leaderboard reads `users`.
-The community feed reads `posts`. Signed-in owners still read their own rows.
+The community feed reads `posts`. Signed-in owners still read their own rows. Receipts and line items keep
+their primary-key replica identity so saves and account deletion still work.
+A full replica identity would require every column in the publication list.
 A silent reload that fails leaves the open receipt's items on screen, and a
 slower response cannot overwrite a newer receipt. Profile still skips a live
 update while Edit Profile is open.
