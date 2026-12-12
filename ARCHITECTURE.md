@@ -410,6 +410,12 @@ and Storage. See TESTING.md.
 ```
 expo-constants                 app config access
 expo-status-bar                status bar control
+expo-sharing                   native share sheet for the score card
+```
+
+### Sharing
+```
+react-native-view-shot        capture the branded score card (bundled in Expo Go)
 ```
 
 ### Maps

@@ -43,6 +43,16 @@ jest.mock('@/lib/api', () => ({
   updateUserProfile: jest.fn(),
   exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' } }),
   deleteOwnAccount: jest.fn().mockResolvedValue(undefined),
+  fetchBestMeals: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock('react-native-view-shot', () => ({
+  captureRef: jest.fn(),
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  shareAsync: jest.fn(),
 }));
 
 jest.mock('@/lib/services/realtime', () => ({

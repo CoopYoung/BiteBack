@@ -88,6 +88,31 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
   });
 
+  test('shares a branded card of the best meal', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    await expect(page.getByTestId('share-card-restaurant')).toHaveText('Gallery Grill');
+    await page.evaluate(() => {
+      const target = window as Window & { __sharedFile?: string };
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: { files?: Array<{ name?: string }> }) => {
+          target.__sharedFile = data.files?.[0]?.name;
+        },
+      });
+    });
+    await page.getByTestId('profile-share-card').click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => (window as Window & { __sharedFile?: string }).__sharedFile ?? '')
+      )
+      .toBe('bite-back-card.png');
+  });
+
   test('lists the diner on the leaderboard', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-leaderboard');

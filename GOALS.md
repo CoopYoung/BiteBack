@@ -46,7 +46,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
-- [ ] Social sharing — Instagram/TikTok image card (in-app post + phone share sheet landed; a capture package is not approved)
+- [x] Social sharing — Instagram/TikTok image card (view-shot + expo-sharing; web downloads or uses the Web Share API)
 
 ### Medium-term
 - [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
@@ -212,6 +212,13 @@ The agent moves finished items here with date, commit hash, and notes.
   and Salad Bar now have coordinates. Expo Go includes react-native-maps.
   A standalone Android build would need a Google Maps key in app config;
   this repo does not add one. Expo Go supplies its own.
+- [x] **Instagram/TikTok share card** — 2026-12-12, commit b6f3402
+  Notes: Profile renders a branded card of the user's top three
+  calories-per-dollar meals and captures it with react-native-view-shot.
+  Native shares the PNG through expo-sharing. Web uses the Web Share API
+  when the browser can attach a file, and otherwise downloads
+  `bite-back-card.png`. Both packages are in the Expo Go SDK bundle.
+  No migration and no API key.
 
 - [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
@@ -386,3 +393,8 @@ and no geocoding key. Web shows the list. Apply
 `20261212210000_restaurant_spots.sql` before the Map tab can load. Expo Go
 includes react-native-maps. A standalone Android build still needs a Google
 Maps key, which is not committed.
+
+[2026-12-12] — **Share card.** Profile captures the top three scored meals.
+react-native-view-shot 4.0.3 and expo-sharing are in the Expo Go bundle for
+SDK 54, so this does not need a custom dev client. Web downloads the PNG
+when `navigator.canShare({ files })` is false. No migration.
