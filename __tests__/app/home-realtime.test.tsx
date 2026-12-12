@@ -4,6 +4,15 @@ import { render, waitFor } from '@testing-library/react-native';
 const mockRefreshUser = jest.fn();
 const mockUnsubscribe = jest.fn();
 
+jest.mock('@react-navigation/native', () => {
+  const ReactLib = require('react') as typeof import('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      ReactLib.useEffect(() => effect(), [effect]);
+    },
+  };
+});
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
