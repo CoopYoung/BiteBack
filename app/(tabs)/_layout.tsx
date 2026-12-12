@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, Camera, TrendingUp, User } from 'lucide-react-native';
+import { Home, Camera, TrendingUp, User, MapPin } from 'lucide-react-native';
 import { COLORS } from '@/constants/colors';
 
 export default function TabLayout() {
@@ -39,6 +39,14 @@ export default function TabLayout() {
           title: 'Leaderboard',
           tabBarButtonTestID: 'tab-leaderboard',
           tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Map',
+          tabBarButtonTestID: 'tab-map',
+          tabBarIcon: ({ color, size }) => <MapPin size={size} color={color} />,
         }}
       />
       <Tabs.Screen

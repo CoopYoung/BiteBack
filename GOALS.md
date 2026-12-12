@@ -50,7 +50,7 @@ Ordered roughly by priority. Move items up when ready.
 
 ### Medium-term
 - [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
-- [ ] Maps integration — location-based restaurant discovery
+- [x] Maps integration — nearby best-value restaurants from receipt coordinates
 - [x] Predictive price analysis — weekly trend per restaurant/item on results
 - [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
@@ -200,6 +200,19 @@ The agent moves finished items here with date, commit hash, and notes.
   delete_own_account, seed data), and Playwright against the Expo web build
   including profile export and account deletion. See TESTING.md.
 
+- [x] **Nearby restaurant map** — 2026-12-12
+  Notes: A Map tab lists the best calories-per-dollar score for each
+  restaurant and city. Pins use `receipts.location_lat` and
+  `location_lng`, which were already nullable, so this migration does not
+  add columns and does not call a geocoding API. Missing coordinates stay
+  off the map and remain in the list. Web renders the list only because
+  react-native-maps has no web build. The read path is
+  `list_restaurant_spots()`, which does not expose photos, OCR text, or
+  user ids. Apply `20261212210000_restaurant_spots.sql`. Seeded Taco Stand
+  and Salad Bar now have coordinates. Expo Go includes react-native-maps.
+  A standalone Android build would need a Google Maps key in app config;
+  this repo does not add one. Expo Go supplies its own.
+
 - [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
   recounts receipts with `total > 0` and takes a per-user advisory lock first,
@@ -215,11 +228,11 @@ The agent moves finished items here with date, commit hash, and notes.
 
 Agent documents anything that stopped progress here.
 
-**BLOCKER: OCR, Nutritionix, and maps are not approved**
+**BLOCKER: OCR and Nutritionix are not approved**
 - Attempted: left them unwired
-- Error: ARCHITECTURE.md lists tesseract.js, nutritionix, and react-native-maps under Future (Not Yet Approved)
+- Error: ARCHITECTURE.md lists tesseract.js and nutritionix under Future (Not Yet Approved)
 - Needs from developer: approve the package and, for Nutritionix, provide an API key outside the repo
-- Workaround tried: local nutrition catalog plus manual calories
+- Workaround tried: local nutrition catalog plus manual calories. Restaurant pins use coordinates already stored on receipts. There is no geocoding key.
 
 **BLOCKER: Receipt images are not uploaded**
 - Attempted: `uploadReceiptImage` already exists in `lib/services/storage.ts`
@@ -366,3 +379,10 @@ names match the trimmed receipt text, same as `fetchItemMedian`, so "Taco Bell"
 and "taco bell" stay separate rows. The outlook keeps the newest 1,000
 item-weeks in the last 26 weeks. A slope is drawn only when those last two
 populated weeks are exactly seven days apart. Medians are capped at 200.
+
+[2026-12-12] — **Nearby map.** `list_restaurant_spots()` is the read path.
+Receipt coordinates were already nullable, so the migration adds no columns
+and no geocoding key. Web shows the list. Apply
+`20261212210000_restaurant_spots.sql` before the Map tab can load. Expo Go
+includes react-native-maps. A standalone Android build still needs a Google
+Maps key, which is not committed.

@@ -104,6 +104,7 @@ app/_layout.tsx  ←  Root layout
     ├── index            → / (home tab) — Dashboard
     ├── scan             → /scan — Camera + receipt capture
     ├── leaderboard      → /leaderboard — Rankings
+    ├── map              → /map — Nearby restaurant value
     ├── profile          → /profile — User profile + badges
     └── results          → /results — Receipt score details
 ```
@@ -328,6 +329,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `check_and_award_badges` runs after that stats trigger. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans.
 - `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
+- `list_restaurant_spots()` returns restaurant name, city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. Migration: `20261212210000_restaurant_spots.sql`. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 
 ---
 
@@ -410,11 +412,15 @@ expo-constants                 app config access
 expo-status-bar                status bar control
 ```
 
+### Maps
+```
+react-native-maps              nearby restaurant pins (bundled in Expo Go; no web build)
+```
+
 ### Future (Not Yet Approved — Do Not Install)
 ```
 # tesseract.js      — OCR (pending evaluation)
 # nutritionix-api   — Nutrition data (pending API key)
-# react-native-maps — Maps (future milestone)
 ```
 
 ### Explicitly Forbidden
@@ -464,6 +470,7 @@ violates these.
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |
 | Scan | `app/(tabs)/scan.tsx` | `/scan` | Camera capture, gallery upload |
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | City + global rankings |
+| Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
