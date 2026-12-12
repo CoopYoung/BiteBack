@@ -126,6 +126,17 @@ export interface ItemMedian {
   sample_count: number;
 }
 
+export interface ItemPriceHistory {
+  id: string;
+  item_name: string;
+  restaurant_name: string;
+  city: string;
+  week_start: string;
+  average_price: number;
+  sample_count: number;
+  updated_at: string;
+}
+
 export interface EarnedBadgeExport {
   badge_id: string;
   earned_at: string;
