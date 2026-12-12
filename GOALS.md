@@ -58,7 +58,7 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] Premium subscription tier — design feature gating
 - [ ] Personalized recommendations — ML-based scoring
 - [ ] API rate limiting on backend
-- [ ] GDPR data export and deletion flows (CCPA compliance)
+- [ ] GDPR data export and deletion flows (CCPA compliance) — deletion function landed; client export/delete UI still open
 
 ---
 
@@ -119,6 +119,15 @@ The agent moves finished items here with date, commit hash, and notes.
   from cache on failure. Added global AsyncStorage mock for test suite. 5 new cache tests.
   Total: 73 tests, 7 suites.
 
+- [x] **Fix schema gaps for city, leaderboard reads, medians, and badges** — 2026-12-11
+  Notes: Migration `20261211120000_fix_schema_gaps.sql`. Adds `users.city` (the app already
+  writes it, but the column was never committed). Authenticated users can read profiles
+  and posts; anon policies already allowed that and logged-in leaderboard queries did not.
+  Item-median upsert matches a column unique index and stores blank city/restaurant as ''.
+  Receipt triggers update stats before awarding badges. Rank, streak, and share badges
+  are evaluated, including after a post insert. Trigger functions pin `search_path`.
+  Adds `delete_own_account()` for the caller's rows. Client export/delete UI is separate.
+
 - [x] **Wire leaderboard and badge realtime subscriptions** — 2026-12-11
   Notes: Leaderboard refreshes on user score updates without a loading flash.
   Profile listens for `user_badges` inserts, alerts, refreshes, and unsubscribes
@@ -177,3 +186,10 @@ https://supabase.com/docs/guides/database/database-linter?lint=0011_function_sea
 [2026-03-02] — **73 tests across 7 suites.** Up from 62 at session start. New tests cover
 updateUserProfile, fetchReceipt, city-filtered leaderboard, and 5 AsyncStorage cache fallback
 scenarios.
+
+[2026-12-11] — **Documented project path does not exist here.** CLAUDE.md and
+WORKFLOW.md require `/home/agentuser/projects/BiteBack/`. This checkout is the Bite Back
+repo at the workspace root. No files were moved.
+
+[2026-12-11] — **Search path warning from 2026-03-02 is addressed in the new migration**
+by setting `search_path = public` on the trigger functions and `delete_own_account()`.
