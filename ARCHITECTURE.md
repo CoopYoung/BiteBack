@@ -380,7 +380,6 @@ expo-router                    file-based routing
 ```
 expo-camera                    receipt capture
 expo-image-picker              gallery fallback
-expo-image-manipulator         image compression before upload
 expo-file-system               read the captured photo before upload
 ```
 
