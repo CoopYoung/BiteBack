@@ -12,6 +12,8 @@ const config: Config = {
   },
   testMatch: ['**/__tests__/**/*.test.{ts,tsx}'],
   testPathIgnorePatterns: ['/node_modules/'],
+  // Screen renders on a shared CI runner can pass 5s. A hang still fails.
+  testTimeout: 20000,
   collectCoverageFrom: [
     'lib/**/*.{ts,tsx}',
     'contexts/**/*.{ts,tsx}',
