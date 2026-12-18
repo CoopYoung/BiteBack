@@ -265,7 +265,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Dietary preferences** — 2026-12-17, commit pending
+- [x] **Dietary preferences** — 2026-12-17, commit 3b4e88f
   Notes: Profile edit saves vegan, vegetarian, keto, and a comma
   separated allergy list on the existing `users.dietary_preferences`
   column. Allergies are trimmed, unique, at most 12, and each name is
