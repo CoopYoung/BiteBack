@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { getNutritionData, batchGetNutrition } from '@/lib/api';
 import { demoCreateDraftReceipt, demoInsertLineItems, isDemoMode } from '@/lib/demo';
+import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { isReceiptImagePath } from '@/lib/receiptImage';
 import { deleteReceiptImage } from '@/lib/receiptImageStore';
 import { Receipt, LineItem } from '@/types';
@@ -32,7 +33,7 @@ export async function createDraftReceipt(
     .from('receipts')
     .insert({
       user_id: userId,
-      restaurant_name: 'New Receipt',
+      restaurant_name: DRAFT_RESTAURANT_NAME,
       subtotal: 0,
       tax: 0,
       total: 0,

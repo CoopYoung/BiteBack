@@ -151,4 +151,82 @@ describe('receipt triggers', () => {
       .single();
     expect(Number(both?.total_scans)).toBe(2);
   });
+
+  it('keeps an unfinished draft out of stats and crowd prices', async () => {
+    const user = await createTestUser('Austin');
+    created.push(user);
+    await useApiAs(user);
+
+    const stamp = Date.now().toString(36);
+    const itemName = `draftitem ${stamp}`;
+    const restaurantName = `Draft Grill ${stamp}`;
+    const receiptId = await createDraftReceipt(user.id);
+
+    const { error: draftItemError } = await user.client.from('line_items').insert({
+      receipt_id: receiptId,
+      item_name: itemName,
+      price: 4,
+    });
+    expect(draftItemError).toBeNull();
+
+    const { data: draftMedians, error: medianError } = await user.client
+      .from('item_medians')
+      .select('sample_count')
+      .eq('item_name', itemName.toLowerCase());
+    expect(medianError).toBeNull();
+    expect(draftMedians ?? []).toEqual([]);
+
+    const { data: draftHistory, error: historyError } = await user.client
+      .from('item_price_history')
+      .select('sample_count')
+      .eq('item_name', itemName.toLowerCase());
+    expect(historyError).toBeNull();
+    expect(draftHistory ?? []).toEqual([]);
+
+    const { data: profile } = await user.client
+      .from('users')
+      .select('total_scans, best_value_score')
+      .eq('id', user.id)
+      .single();
+    expect(Number(profile?.total_scans)).toBe(0);
+    expect(Number(profile?.best_value_score)).toBe(0);
+
+    const { data: earned } = await user.client
+      .from('user_badges')
+      .select('badge_id')
+      .eq('user_id', user.id);
+    expect(earned ?? []).toEqual([]);
+
+    await saveReceipt(receiptId, user.id, {
+      restaurantName,
+      subtotal: 4,
+      total: 4,
+      totalCalories: 400,
+    });
+
+    const { error: savedItemError } = await user.client.from('line_items').insert({
+      receipt_id: receiptId,
+      item_name: itemName,
+      price: 6,
+    });
+    expect(savedItemError).toBeNull();
+
+    const { data: medians } = await user.client
+      .from('item_medians')
+      .select('sample_count, average_price')
+      .eq('item_name', itemName.toLowerCase())
+      .eq('restaurant_name', restaurantName);
+    expect(medians).toHaveLength(1);
+    expect(Number(medians?.[0]?.sample_count)).toBe(1);
+    expect(Number(medians?.[0]?.average_price)).toBe(6);
+
+    const { data: history } = await user.client
+      .from('item_price_history')
+      .select('sample_count, average_price')
+      .eq('item_name', itemName.toLowerCase())
+      .eq('restaurant_name', restaurantName);
+    expect(history).toHaveLength(1);
+    expect(Number(history?.[0]?.sample_count)).toBe(1);
+    expect(Number(history?.[0]?.average_price)).toBe(6);
+  });
 });

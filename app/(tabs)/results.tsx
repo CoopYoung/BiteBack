@@ -13,8 +13,10 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
+import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
+import { storagePathFromReference } from '@/lib/receiptImage';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
 import { coalesceAsync } from '@/lib/coalesce';
@@ -44,9 +46,14 @@ export default function ResultsScreen() {
   const { user, refreshUser } = useAuth();
   const { receiptId, imageUri, imagePath } = useLocalSearchParams();
   const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
+  const [editingDraft, setEditingDraft] = useState(false);
+  const editingDraftRef = useRef(false);
 
-  // View-only mode: navigated from dashboard with just receiptId, no imageUri
-  const isViewMode = !!receiptId && !imageUri;
+  // History opens with a receipt id and no local photo. A saved receipt stays
+  // read-only. An unfinished draft (total not greater than 0) switches to the
+  // edit form so it can be finished or discarded.
+  const openedFromHistory = !!receiptId && !imageUri;
+  const isViewMode = openedFromHistory && !editingDraft;
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
@@ -57,6 +64,7 @@ export default function ResultsScreen() {
   const [total, setTotal] = useState('');
   const [calories, setCalories] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
   const [draftItems, setDraftItems] = useState<DraftLineItem[]>([]);
   const [savedItems, setSavedItems] = useState<LineItem[]>([]);
   const [lineItemError, setLineItemError] = useState<string | null>(null);
@@ -113,7 +121,7 @@ export default function ResultsScreen() {
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
 
   useEffect(() => {
-    if (reviewRestaurant.length < 2) {
+    if (!isViewMode || reviewRestaurant.length < 2) {
       setReviewBundle(null);
       setReviewError(null);
       setIsLoadingReviews(false);
@@ -137,7 +145,7 @@ export default function ResultsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [reviewRestaurant, user?.id, reviewAttempt]);
+  }, [isViewMode, reviewRestaurant, user?.id, reviewAttempt]);
 
   const handleSaveReview = async (rating: number, body: string) => {
     if (!user?.id || reviewRestaurant.length < 2) return;
@@ -317,6 +325,20 @@ export default function ResultsScreen() {
     try {
       const data = await fetchReceipt(id);
       if (!isCurrent()) return;
+      if (isUnfinishedDraft(data)) {
+        if (!editingDraftRef.current) {
+          editingDraftRef.current = true;
+          const photo =
+            typeof data.image_url === 'string' ? storagePathFromReference(data.image_url) : null;
+          if (photo) setStoredPath(photo);
+          setRestaurantName(draftRestaurantInput(data.restaurant_name));
+          setSubtotal(draftAmountInput(data.subtotal));
+          setTotal(draftAmountInput(data.total));
+          setCalories(draftAmountInput(data.total_calories));
+          setEditingDraft(true);
+        }
+        return;
+      }
       setReceipt(data);
       try {
         const items = await fetchLineItems(id);
@@ -499,6 +521,33 @@ export default function ResultsScreen() {
     }
   };
 
+  const handleDiscard = () => {
+    if (typeof receiptId !== 'string' || isDiscarding) return;
+    showAlert(
+      'Discard scan',
+      'This unfinished scan and its photo will be deleted.',
+      [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setIsDiscarding(true);
+              try {
+                await deleteOwnReceipt(receiptId);
+                router.replace('/(tabs)');
+              } catch {
+                showAlert('Error', 'Could not discard this scan');
+                setIsDiscarding(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
+
   const handleShare = async () => {
     const label = getScoreLabel(valueScore);
     const name = isViewMode
@@ -563,7 +612,7 @@ export default function ResultsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()}>
+          <TouchableOpacity testID="results-back" onPress={() => router.back()}>
             {isViewMode ? (
               <ArrowLeft size={24} color={COLORS.white} />
             ) : (
@@ -575,6 +624,12 @@ export default function ResultsScreen() {
           </Text>
           <View style={styles.headerSpacer} />
         </View>
+
+        {editingDraft ? (
+          <Text testID="results-draft-banner" style={styles.photoMissing}>
+            Unfinished scan. Save it to keep the score, or discard it and its photo.
+          </Text>
+        ) : null}
 
         <ReceiptPhoto
           localUri={!isViewMode && typeof imageUri === 'string' ? imageUri : undefined}
@@ -791,12 +846,22 @@ export default function ResultsScreen() {
         ) : null}
 
         <View style={styles.buttonContainer}>
+          {!isViewMode && typeof receiptId === 'string' ? (
+            <TouchableOpacity
+              testID="results-discard"
+              style={[styles.button, styles.discardButton, isDiscarding && styles.buttonDisabled]}
+              onPress={handleDiscard}
+              disabled={isDiscarding || isLoading}
+            >
+              <Text style={[styles.buttonText, styles.discardButtonText]}>Discard scan</Text>
+            </TouchableOpacity>
+          ) : null}
           {!isViewMode && (
             <TouchableOpacity
               testID="results-save"
               style={[styles.button, styles.saveButton, isLoading && styles.buttonDisabled]}
               onPress={handleSave}
-              disabled={isLoading}
+              disabled={isLoading || isDiscarding}
             >
               {isLoading ? (
                 <ActivityIndicator color={COLORS.dark} />
@@ -809,14 +874,16 @@ export default function ResultsScreen() {
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity
-            style={[styles.button, styles.shareButton]}
-            disabled={isLoading || !hasInput}
-            onPress={handleShare}
-          >
-            <Share2 size={20} color={COLORS.primary} />
-            <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
-          </TouchableOpacity>
+          {isViewMode ? (
+            <TouchableOpacity
+              style={[styles.button, styles.shareButton]}
+              disabled={isLoading || !hasInput}
+              onPress={handleShare}
+            >
+              <Share2 size={20} color={COLORS.primary} />
+              <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -1046,6 +1113,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     borderWidth: 2,
     borderColor: COLORS.primary,
+  },
+  discardButton: {
+    backgroundColor: 'transparent',
+    borderWidth: 2,
+    borderColor: COLORS.danger,
+  },
+  discardButtonText: {
+    color: COLORS.danger,
   },
   buttonText: {
     color: COLORS.dark,

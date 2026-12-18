@@ -11,8 +11,10 @@ import {
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
+import { deleteOwnReceipt, fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
+import { showAlert } from '@/lib/alert';
 import { coalesceAsync } from '@/lib/coalesce';
+import { isUnfinishedDraft } from '@/lib/drafts';
 import { subscribeToPosts, subscribeToUserReceipts } from '@/lib/services/realtime';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
 import { Post, Receipt } from '@/types';
@@ -103,36 +105,86 @@ export default function HomeScreen() {
     [router]
   );
 
+  const handleDiscard = useCallback(
+    (receiptId: string) => {
+      showAlert(
+        'Discard scan',
+        'This unfinished scan and its photo will be deleted.',
+        [
+          { text: 'Keep', style: 'cancel' },
+          {
+            text: 'Discard',
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                try {
+                  await deleteOwnReceipt(receiptId);
+                  await loadReceipts();
+                } catch {
+                  showAlert('Error', 'Could not discard this scan');
+                }
+              })();
+            },
+          },
+        ]
+      );
+    },
+    [loadReceipts]
+  );
+
   const renderReceiptItem = useCallback(
-    ({ item }: { item: Receipt }) => (
-      <TouchableOpacity
-        testID="home-receipt-card"
-        style={styles.receiptCard}
-        onPress={() => handleReceiptPress(item.id)}
-        activeOpacity={0.7}
-      >
-        <View style={styles.receiptHeader}>
-          <Text testID="home-receipt-name" style={styles.restaurantName}>
-            {item.restaurant_name}
-          </Text>
-          <Text
-            style={[
-              styles.value,
-              { color: getScoreColor(item.calories_per_dollar ?? 0) },
-            ]}
+    ({ item }: { item: Receipt }) => {
+      const unfinished = isUnfinishedDraft(item);
+      return (
+        <View style={[styles.receiptCard, unfinished && styles.draftCard]}>
+          <TouchableOpacity
+            testID="home-receipt-card"
+            onPress={() => handleReceiptPress(item.id)}
+            activeOpacity={0.7}
           >
-            {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
-          </Text>
+            <View style={styles.receiptHeader}>
+              <Text testID="home-receipt-name" style={styles.restaurantName}>
+                {unfinished ? 'Unfinished scan' : item.restaurant_name}
+              </Text>
+              {unfinished ? (
+                <Text testID="home-receipt-draft" style={styles.draftBadge}>
+                  Unfinished
+                </Text>
+              ) : (
+                <Text
+                  style={[
+                    styles.value,
+                    { color: getScoreColor(item.calories_per_dollar ?? 0) },
+                  ]}
+                >
+                  {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
+                </Text>
+              )}
+            </View>
+            <View style={styles.receiptFooter}>
+              <Text style={styles.stats}>
+                {unfinished
+                  ? 'Finish or discard this scan'
+                  : `${item.total_calories} cal · ${formatCurrency(item.total)}`}
+              </Text>
+              {unfinished ? null : (
+                <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+              )}
+            </View>
+          </TouchableOpacity>
+          {unfinished ? (
+            <TouchableOpacity
+              testID="home-receipt-discard"
+              onPress={() => handleDiscard(item.id)}
+              style={styles.discardButton}
+            >
+              <Text style={styles.discardText}>Discard</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
-        <View style={styles.receiptFooter}>
-          <Text style={styles.stats}>
-            {item.total_calories} cal · {formatCurrency(item.total)}
-          </Text>
-          <Text style={styles.date}>{formatDate(item.created_at)}</Text>
-        </View>
-      </TouchableOpacity>
-    ),
-    [handleReceiptPress]
+      );
+    },
+    [handleDiscard, handleReceiptPress]
   );
 
   const keyExtractor = useCallback((item: Receipt) => item.id, []);
@@ -306,6 +358,26 @@ const styles = StyleSheet.create({
     borderLeftColor: COLORS.primary,
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
+  },
+  draftCard: {
+    borderLeftColor: COLORS.warning,
+  },
+  draftBadge: {
+    color: COLORS.warning,
+    fontWeight: 'bold',
+    fontSize: THEME.fonts.sm,
+    marginLeft: THEME.spacing.sm,
+  },
+  discardButton: {
+    alignSelf: 'flex-end',
+    marginTop: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+  },
+  discardText: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   receiptHeader: {
     flexDirection: 'row',

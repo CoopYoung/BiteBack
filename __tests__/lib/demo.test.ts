@@ -1,3 +1,4 @@
+import { isUnfinishedDraft } from '@/lib/drafts';
 import {
   resetDemoState,
   demoRecentReceipts,
@@ -5,6 +6,9 @@ import {
   demoSaveReceipt,
   demoCreatePost,
   demoDeleteAccount,
+  demoDeleteReceipt,
+  demoCreateDraftReceipt,
+  demoCurrentUser,
   demoFetchItemMedian,
   demoExport,
   DEMO_USER_ID,
@@ -56,6 +60,20 @@ describe('demo sample session', () => {
     demoDeleteAccount();
     expect(demoRecentReceipts(DEMO_USER_ID, 5)).toEqual([]);
     expect(demoExport(DEMO_USER_ID).posts).toEqual([]);
+  });
+
+  it('lists an unfinished sample draft and discard removes it without changing scans', () => {
+    const before = demoCurrentUser().total_scans;
+    const id = demoCreateDraftReceipt(DEMO_USER_ID, 'demo-user/demo-draft/original.jpg');
+    const drafts = demoRecentReceipts(DEMO_USER_ID, 5).filter((receipt) => receipt.id === id);
+    expect(drafts).toHaveLength(1);
+    expect(isUnfinishedDraft(drafts[0])).toBe(true);
+    expect(demoCurrentUser().total_scans).toBe(before);
+
+    demoDeleteReceipt(id);
+
+    expect(demoRecentReceipts(DEMO_USER_ID, 5).some((receipt) => receipt.id === id)).toBe(false);
+    expect(demoCurrentUser().total_scans).toBe(before);
   });
 
   it('returns a typical price for a known sample item', () => {

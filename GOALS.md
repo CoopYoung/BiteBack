@@ -28,6 +28,7 @@ When writing goals, be specific about:
 
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
+- [x] **Unfinished draft lifecycle** — see Completed.
 
 ### P1 — Important
 
