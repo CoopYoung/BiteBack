@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, Share, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 jest.mock('@react-navigation/native', () => {
@@ -51,7 +51,12 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   createPost: jest.fn().mockResolvedValue({ id: 'p1' }),
   fetchRecentReceipts: jest.fn().mockResolvedValue([]),
   fetchRecentPosts: jest.fn().mockResolvedValue([
-    { id: 'p1', caption: 'I scored 150 cal/$', created_at: '2026-12-01T00:00:00.000Z' },
+    {
+      id: 'p1',
+      caption: 'I scored 150 cal/$',
+      calories_per_dollar: 150,
+      created_at: '2026-12-01T00:00:00.000Z',
+    },
   ]),
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),
@@ -96,7 +101,8 @@ jest.mock('lucide-react-native', () => ({
 import ResultsScreen from '@/app/(tabs)/results';
 import HomeScreen from '@/app/(tabs)/index';
 import ProfileScreen from '@/app/(tabs)/profile';
-import { createPost, deleteOwnAccount, exportUserData } from '@/lib/api';
+import { createPost, deleteOwnAccount, exportUserData, fetchRecentPosts } from '@/lib/api';
+import { COLORS } from '@/constants/colors';
 
 describe('share posts and privacy', () => {
   jest.setTimeout(20000);
@@ -126,6 +132,32 @@ describe('share posts and privacy', () => {
     await waitFor(() => {
       expect(screen.getByText('I scored 150 cal/$')).toBeTruthy();
     });
+    const score = screen.getByTestId('home-post-score');
+    expect(score.props.children).toEqual(['150', ' cals/$']);
+    expect(StyleSheet.flatten(score.props.style).color).toBe(COLORS.excellent);
+  });
+
+  it('leaves the score off a community post that has none', async () => {
+    const posts = fetchRecentPosts as jest.Mock;
+    posts.mockResolvedValue([
+      { id: 'p2', caption: 'Shared a meal', created_at: '2026-12-02T00:00:00.000Z' },
+    ]);
+    try {
+      const screen = render(<HomeScreen />);
+      await waitFor(() => {
+        expect(screen.getByText('Shared a meal')).toBeTruthy();
+      });
+      expect(screen.queryByTestId('home-post-score')).toBeNull();
+    } finally {
+      posts.mockResolvedValue([
+        {
+          id: 'p1',
+          caption: 'I scored 150 cal/$',
+          calories_per_dollar: 150,
+          created_at: '2026-12-01T00:00:00.000Z',
+        },
+      ]);
+    }
   });
 
   it('exports account data from the profile', async () => {

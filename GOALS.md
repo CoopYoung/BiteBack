@@ -36,6 +36,7 @@ When writing goals, be specific about:
 - [x] **Week in review** — see Completed.
 - [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
+- [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
 
 ### P1 — Important
@@ -58,7 +59,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Week in review** — see Completed.
 - [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
-- [ ] **Community scores** — home posts show a caption and a date. Show the shared calories-per-dollar score.
+- [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
@@ -272,6 +273,14 @@ The agent moves finished items here with date, commit hash, and notes.
   session and `needsPasswordReset` holds the diner on `/new-password`
   until `updatePassword` succeeds. The sample session skips the email.
   No migration and no new packages.
+
+- [x] **Community scores** — 2026-12-17, commit 6fd5537
+  Notes: Home shows the shared calories per dollar on a community post,
+  colored with the same thresholds as a receipt. The score is snapshotted
+  from the author's receipt when the post is inserted. A client-supplied
+  value is ignored. A draft or another diner's receipt leaves it empty.
+  The sample post for Sample Burger shows 180. Apply
+  `20261218040000_post_scores.sql` on the hosted project. No new packages.
 
 - [x] **Restaurant page** — 2026-12-17, commit 9beb368
   Notes: `/restaurant` is a hidden tab. It shows the best calories per
@@ -544,6 +553,10 @@ through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
 
+[2026-12-17] — **Community posts show the shared score.** Home colors
+the snapshotted calories per dollar. Receipts stay private. Apply
+`20261218040000_post_scores.sql` on the hosted project.
+
 [2026-12-17] — **Two meals can be compared.** All scans opens `/compare`.
 The diner picks two scored meals and sees calories per dollar side by
 side. The higher score is the better deal. Drafts stay off the list.
@@ -552,7 +565,7 @@ No migration.
 [2026-12-17] — **Password reset.** Login can request a reset email.
 The recovery link signs the diner in and keeps them on the new-password
 screen until the new password is saved. Auth stays in `AuthContext`.
-No migration. Next: community scores on posts, then comparing two meals.
+No migration.
 
 [2026-12-17] — **A restaurant has its own page.** The map and a saved
 receipt open `/restaurant`. It shows the crowd score, the diner's

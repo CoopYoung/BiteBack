@@ -29,6 +29,7 @@ describe('demo gate', () => {
 
     expect(receipts[0].restaurant_name).toContain('(sample)');
     expect(posts[0].caption).toContain('Sample');
+    expect(posts[0].calories_per_dollar).toBe(180);
   });
 
   it('creates a draft receipt in memory', async () => {
