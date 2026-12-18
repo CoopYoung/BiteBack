@@ -43,6 +43,8 @@ What this suite checks:
 - Row level security: a user cannot read or forge another user's receipts,
   cannot rename another profile, and can read the leaderboard (including the
   seed profiles). Anonymous clients can read badges and cannot insert receipts.
+  Another user and an anonymous client cannot delete an unfinished draft.
+  The owner can, and that delete also removes the draft's photo.
 - `recalculate_user_stats`: a draft with total 0 does not count; saving sets
   `total_scans` and `best_value_score`; saving that receipt again leaves
   `total_scans` unchanged; a second scored receipt increments it by one;
@@ -50,7 +52,9 @@ What this suite checks:
 - `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
   Hunter, and does not award Value Wolf (10 scans).
 - `update_item_medians`: two line items with the same normalized name upsert
-  one median row and average the price.
+  one median row and average the price. A line item on a draft with total 0
+  does not write `item_medians` or `item_price_history`. After the receipt
+  is saved, a new line item does.
 - `delete_own_account`: removes the caller's profile, receipts, and auth user,
   and leaves other accounts alone. Anonymous calls are rejected.
 - `list_restaurant_spots`: authenticated and anonymous clients can read
@@ -87,7 +91,9 @@ offers a gallery fallback without camera permission, and the e2e test uses
 that file picker. Alerts go through `lib/alert.ts`. On web a validation
 message uses `window.alert`, and sign-out or account deletion uses
 `window.confirm`. A successful save alerts, then navigates home when that
-dialog is dismissed.
+dialog is dismissed. Leaving the form keeps the unfinished draft on Home.
+Opening it returns the edit form. Discard confirms, deletes that scan, and
+returns home. A saved meal stays on the list.
 
 Profile export uses the browser share sheet. The e2e test stubs
 `navigator.share` and checks that the JSON includes the username. Account

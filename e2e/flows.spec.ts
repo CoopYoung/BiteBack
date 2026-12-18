@@ -7,6 +7,29 @@ async function openTab(page: Page, testId: string) {
   await page.getByTestId(testId).click();
 }
 
+async function chooseGalleryPhoto(page: Page) {
+  // expo-image-picker opens a file input with an untrusted click, which
+  // headless Chromium cancels immediately. Keep the input mounted and
+  // assign the fixture file ourselves.
+  await page.evaluate(() => {
+    const original = EventTarget.prototype.dispatchEvent;
+    EventTarget.prototype.dispatchEvent = function (event: Event) {
+      if (
+        this instanceof HTMLInputElement &&
+        this.type === 'file' &&
+        event.type === 'click'
+      ) {
+        return true;
+      }
+      return original.call(this, event);
+    };
+  });
+  await page.getByTestId('scan-gallery-fallback').click();
+  const fileInput = page.locator('input[type="file"]');
+  await expect(fileInput).toBeAttached();
+  await fileInput.setInputFiles(receiptImage);
+}
+
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/');
   await page.getByTestId('login-email').fill(email);
@@ -50,26 +73,7 @@ test.describe('signed-in diner', () => {
   test('saves a gallery receipt and shows it on home', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-scan');
-    // expo-image-picker opens a file input with an untrusted click, which
-    // headless Chromium cancels immediately. Keep the input mounted and
-    // assign the fixture file ourselves.
-    await page.evaluate(() => {
-      const original = EventTarget.prototype.dispatchEvent;
-      EventTarget.prototype.dispatchEvent = function (event: Event) {
-        if (
-          this instanceof HTMLInputElement &&
-          this.type === 'file' &&
-          event.type === 'click'
-        ) {
-          return true;
-        }
-        return original.call(this, event);
-      };
-    });
-    await page.getByTestId('scan-gallery-fallback').click();
-    const fileInput = page.locator('input[type="file"]');
-    await expect(fileInput).toBeAttached();
-    await fileInput.setInputFiles(receiptImage);
+    await chooseGalleryPhoto(page);
 
     await expect(page.getByText('Receipt Details')).toBeVisible();
     await expect(page.getByTestId('results-receipt-image')).toBeVisible();
@@ -161,6 +165,66 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Taco Stand' })).toBeVisible();
     await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Salad Bar' })).toHaveCount(0);
     await expect(page.getByTestId('restaurant-map')).toHaveCount(0);
+  });
+
+  test('resumes an unfinished draft and discards another', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await page.getByTestId('results-back').click();
+
+    await openTab(page, 'tab-home');
+    const unfinished = page.getByTestId('home-receipt-card').filter({ hasText: 'Unfinished' });
+    await expect(unfinished.getByTestId('home-receipt-draft')).toHaveText('Unfinished');
+    await unfinished.getByText('Unfinished scan').click();
+
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByTestId('results-draft-banner')).toBeVisible();
+    await expect(page.getByTestId('results-restaurant')).toHaveValue('');
+    await expect(page.getByTestId('results-save')).toBeVisible();
+    await expect(page.getByText('Share', { exact: true })).toHaveCount(0);
+    const storedPhoto = page.getByTestId('results-receipt-image');
+    await expect(storedPhoto).toBeVisible();
+    await expect
+      .poll(async () =>
+        storedPhoto.evaluate((element) => {
+          const image =
+            element instanceof HTMLImageElement ? element : element.querySelector('img');
+          return image?.getAttribute('src') ?? '';
+        })
+      )
+      .toMatch(/original\.(jpg|png|webp)/);
+
+    await page.getByTestId('results-restaurant').fill('Resumed Grill');
+    await page.getByTestId('results-subtotal').fill('4');
+    await page.getByTestId('results-total').fill('4');
+    await page.getByTestId('results-calories').fill('200');
+    const saved = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await saved).toContain('Receipt saved');
+
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Resumed Grill' })).toBeVisible();
+    await expect(page.getByTestId('home-receipt-draft')).toHaveCount(0);
+
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await page.getByTestId('results-back').click();
+    await openTab(page, 'tab-home');
+    const abandoned = page.getByTestId('home-receipt-card').filter({ hasText: 'Unfinished' });
+    await expect(abandoned.getByTestId('home-receipt-draft')).toBeVisible();
+    await abandoned.getByText('Unfinished scan').click();
+
+    await expect(page.getByTestId('results-discard')).toBeVisible();
+    const discarded = nextDialogMessage(page);
+    await page.getByTestId('results-discard').click();
+    expect(await discarded).toContain('This unfinished scan and its photo will be deleted.');
+
+    await expect(page.getByTestId('home-username')).toBeVisible();
+    await expect(page.getByTestId('home-receipt-draft')).toHaveCount(0);
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Resumed Grill' })).toBeVisible();
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Gallery Grill' })).toBeVisible();
   });
 
   test('signs out and signs back in', async ({ page }) => {

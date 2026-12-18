@@ -28,6 +28,7 @@ When writing goals, be specific about:
 
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
+- [x] **Unfinished draft lifecycle** — see Completed.
 
 ### P1 — Important
 
@@ -242,6 +243,16 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
+- [x] **Unfinished draft lifecycle** — 2026-12-17, commit 037a44b
+  Notes: An abandoned scan is a receipt whose total is not greater than 0,
+  the same rule stats already use. Home labels it unfinished. Opening it
+  returns the edit form with the stored photo, so it can be saved.
+  Discard calls `deleteOwnReceipt`, which removes the private photo and
+  then the row. Share and reviews stay on saved receipts. Line items on
+  a draft do not move item medians or weekly price history
+  (`20261218010000_drafts_skip_crowd_aggregates.sql`). The sample
+  session uses the same rule. No new packages.
+
 - [x] **Receipt spinner and coalesced realtime reloads** — 2026-12-17, commit 7a5e053
   Notes: The hypothesis was right. `loadReceipt` gives every fetch a
   generation, and the first load's `finally` cleared the spinner only
@@ -442,6 +453,14 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Unfinished drafts.** A draft is any receipt with a total
+that is not greater than 0. There is no status column. Home shows those
+rows as unfinished, and opening one leaves view mode for the edit form.
+Leaving the scan screen still keeps the draft. Discard deletes the
+photo through the Storage API before the row. Crowd price triggers skip
+line items while the parent total is not greater than 0. Apply
+`20261218010000_drafts_skip_crowd_aggregates.sql` on the hosted project.
 
 [2026-12-17] — **Receipt loading spinner.** A silent reload during the
 first `loadReceipt` is the current generation, so the visible load's

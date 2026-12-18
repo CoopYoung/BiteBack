@@ -61,6 +61,7 @@ BiteBack/
 │   ├── api.ts                   ← All Supabase queries + badge logic
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
+│   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -333,7 +334,9 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `recalculate_user_stats` sets `total_scans` to the count of that user's receipts with `total > 0`, and `best_value_score` to the max calories per dollar. A draft does not count. Saving the same receipt again does not add a scan. A per-user advisory lock runs before the recount. `saveReceipt` does not write these columns.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans.
-- `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
+- `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`. A line item on an unfinished draft (`total` not greater than 0) is ignored. Migration: `20261218010000_drafts_skip_crowd_aggregates.sql`.
+- `record_item_price_history` does the same for weekly public prices. An unfinished draft does not move the average.
+- An unfinished draft stays on the owner's receipt history, labeled unfinished. Opening it returns the edit form, including the stored photo. Discard calls `deleteOwnReceipt`, which removes the private photo and then the row. Share and reviews stay on saved receipts. The sample session (`EXPO_PUBLIC_DEMO=1`) uses the same total rule.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
 - `list_restaurant_spots()` returns restaurant name, city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. Migration: `20261212210000_restaurant_spots.sql`. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.

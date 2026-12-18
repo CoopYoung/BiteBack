@@ -17,6 +17,7 @@ import {
   demoRecentPosts,
   demoExport,
   demoDeleteAccount,
+  demoDeleteReceipt,
 } from '@/lib/demo';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
@@ -267,6 +268,7 @@ export async function saveReceipt(
 
 interface ReceiptDraftModule {
   createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;
+  deleteReceipt: (receiptId: string) => Promise<void>;
 }
 
 interface ReceiptStorageModule {
@@ -302,6 +304,28 @@ export async function storeReceiptPhoto(
   } catch (error) {
     throw new Error(
       `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Delete one of the signed-in user's receipts and its private photo.
+ * Screens use this for an unfinished draft. The storage object is removed
+ * before the row, matching deleteReceipt.
+ */
+export async function deleteOwnReceipt(receiptId: string): Promise<void> {
+  if (isDemoMode()) {
+    demoDeleteReceipt(receiptId);
+    return;
+  }
+  try {
+    await loadReceiptDraft().deleteReceipt(receiptId);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Failed to delete receipt')) {
+      throw error;
+    }
+    throw new Error(
+      `Failed to delete receipt: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

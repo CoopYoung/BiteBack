@@ -8,6 +8,7 @@ import {
   User,
   UserDataExport,
 } from '@/types';
+import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { calculateValueScore } from '@/lib/utils';
 
 /**
@@ -375,12 +376,30 @@ export function demoDeleteAccount(): void {
   state.user.best_value_score = 0;
 }
 
+export function demoDeleteReceipt(receiptId: string): void {
+  const existing = state.receipts.find((receipt) => receipt.id === receiptId);
+  if (!existing || existing.user_id !== state.user.id) {
+    throw new Error('Failed to delete receipt: sample receipt not found');
+  }
+  state.receipts = state.receipts.filter((receipt) => receipt.id !== receiptId);
+  state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
+  state.posts = state.posts.filter((post) => post.receipt_id !== receiptId);
+  const scored = state.receipts.filter(
+    (receipt) => receipt.user_id === state.user.id && receipt.total > 0
+  );
+  state.user.total_scans = scored.length;
+  state.user.best_value_score = scored.reduce(
+    (best, receipt) => Math.max(best, receipt.value_score),
+    0
+  );
+}
+
 export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrText?: string): string {
   const id = nextId('demo-draft');
   state.receipts.unshift({
     id,
     user_id: userId,
-    restaurant_name: 'New Receipt',
+    restaurant_name: DRAFT_RESTAURANT_NAME,
     subtotal: 0,
     tax: 0,
     total: 0,

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { deleteOwnAccount } from '@/lib/api';
+import { deleteOwnAccount, deleteOwnReceipt } from '@/lib/api';
 import { RECEIPT_IMAGE_BUCKET } from '@/lib/receiptImage';
 import { getReceiptImageUrl, saveReceiptImageBytes } from '@/lib/receiptImageStore';
 import { createDraftReceipt, deleteReceipt } from '@/lib/services/receipt';
@@ -111,6 +111,63 @@ describe('receipt image storage policies', () => {
     expect(signedError).toBeNull();
     expect(stillSigned?.signedUrl).toContain('original.png');
     expect(firstPath.endsWith('/original.jpg')).toBe(true);
+  });
+
+  it('lets only the owner delete an unfinished draft and its photo', async () => {
+    const owner = await createTestUser();
+    const stranger = await createTestUser();
+    created.push(owner, stranger);
+    await useApiAs(owner);
+
+    const receiptId = await createDraftReceipt(owner.id);
+    const path = await saveReceiptImageBytes(owner.id, receiptId, jpegBytes(), 'jpg');
+
+    const { data: hidden } = await stranger.client
+      .from('receipts')
+      .select('id')
+      .eq('id', receiptId);
+    expect(hidden).toEqual([]);
+
+    const { data: strangerDelete } = await stranger.client
+      .from('receipts')
+      .delete()
+      .eq('id', receiptId)
+      .select('id');
+    expect(strangerDelete ?? []).toEqual([]);
+
+    const anon = createClient(
+      process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+      { auth: { persistSession: false, autoRefreshToken: false } }
+    );
+    const { data: anonDelete } = await anon
+      .from('receipts')
+      .delete()
+      .eq('id', receiptId)
+      .select('id');
+    expect(anonDelete ?? []).toEqual([]);
+
+    await stranger.client.storage.from(RECEIPT_IMAGE_BUCKET).remove([path]);
+    const { data: stillStored } = await service.storage
+      .from(RECEIPT_IMAGE_BUCKET)
+      .list(`${owner.id}/${receiptId}`);
+    expect(stillStored?.map((file) => file.name)).toContain('original.jpg');
+
+    const { data: row } = await owner.client
+      .from('receipts')
+      .select('id')
+      .eq('id', receiptId)
+      .single();
+    expect(row?.id).toBe(receiptId);
+
+    await deleteOwnReceipt(receiptId);
+
+    const { data: gone } = await owner.client.from('receipts').select('id').eq('id', receiptId);
+    expect(gone).toEqual([]);
+    const { data: folder } = await service.storage
+      .from(RECEIPT_IMAGE_BUCKET)
+      .list(`${owner.id}/${receiptId}`);
+    expect(folder ?? []).toEqual([]);
   });
 
   it('removes the photo when the account is deleted', async () => {

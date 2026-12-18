@@ -12,7 +12,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ receiptId: 'r1', imageUri: 'file://photo.jpg' }),
+  useLocalSearchParams: () => ({ receiptId: 'r1' }),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
 }));
 
@@ -33,7 +33,21 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   saveReceipt: jest.fn(),
-  fetchReceipt: jest.fn(),
+  fetchReceipt: jest.fn().mockResolvedValue({
+    id: 'r1',
+    restaurant_name: 'Taco Bell',
+    total: 10,
+    total_calories: 1500,
+    calories_per_dollar: 150,
+  }),
+  fetchLineItems: jest.fn().mockResolvedValue([]),
+  fetchRestaurantReviews: jest.fn().mockResolvedValue({
+    reviews: [],
+    summary: { count: 0, averageRating: null, capped: false },
+    mine: null,
+  }),
+  fetchItemTagContext: jest.fn().mockResolvedValue({ tags: [], tallies: [], votes: [] }),
+  fetchPriceOutlookData: jest.fn().mockResolvedValue({ history: [], medians: [] }),
   createPost: jest.fn().mockResolvedValue({ id: 'p1' }),
   fetchRecentReceipts: jest.fn().mockResolvedValue([]),
   fetchRecentPosts: jest.fn().mockResolvedValue([
@@ -60,6 +74,7 @@ jest.mock('@/lib/services/realtime', () => ({
   subscribeToOwnProfile: jest.fn(() => jest.fn()),
   subscribeToUserReceipts: jest.fn(() => jest.fn()),
   subscribeToPosts: jest.fn(() => jest.fn()),
+  subscribeToReceiptDetail: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -85,11 +100,9 @@ describe('share posts and privacy', () => {
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
   });
 
-  it('posts the score before opening the share sheet', async () => {
+  it('posts a saved score before opening the share sheet', async () => {
     const screen = render(<ResultsScreen />);
-    const amounts = screen.getAllByPlaceholderText('0.00');
-    fireEvent.changeText(amounts[1], '10');
-    fireEvent.changeText(screen.getByPlaceholderText('0'), '1500');
+    expect((await screen.findAllByText('Taco Bell')).length).toBeGreaterThan(0);
 
     fireEvent.press(screen.getByText('Share'));
 
