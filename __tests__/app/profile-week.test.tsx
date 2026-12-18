@@ -21,6 +21,7 @@ jest.mock('@/lib/api', () => ({
   deleteOwnAccount: jest.fn(),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
   fetchWeekInReview: jest.fn(),
+  fetchScanStreak: jest.fn().mockResolvedValue(2),
 }));
 
 jest.mock('@/lib/services/realtime', () => ({
@@ -64,6 +65,7 @@ describe('profile week in review', () => {
     expect(await screen.findByText('$8.00')).toBeTruthy();
     expect(screen.getByText('Gallery Grill · 200 cals/$')).toBeTruthy();
     expect(screen.getByTestId('profile-week-score')).toBeTruthy();
+    expect((await screen.findByTestId('profile-streak')).props.children).toBe('2 scored days');
   });
 
   it('says when the week has no scored meals', async () => {

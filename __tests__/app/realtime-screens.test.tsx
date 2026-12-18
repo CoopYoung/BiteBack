@@ -14,6 +14,7 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
+  fetchScanStreak: jest.fn().mockResolvedValue(0),
   fetchWeekInReview: jest.fn().mockResolvedValue({
     spent: 0,
     caloriesPerDollar: 0,

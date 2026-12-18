@@ -19,6 +19,7 @@ import {
   exportUserData,
   deleteOwnAccount,
   fetchBestMeals,
+  fetchScanStreak,
   fetchWeekInReview,
   subscribeToBadges,
   subscribeToOwnProfile,
@@ -46,6 +47,8 @@ export default function ProfileScreen() {
   const [mealError, setMealError] = useState<string | null>(null);
   const [week, setWeek] = useState<WeekInReview | null>(null);
   const [weekError, setWeekError] = useState<string | null>(null);
+  const [streak, setStreak] = useState<number | null>(null);
+  const [streakError, setStreakError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
@@ -118,6 +121,20 @@ export default function ProfileScreen() {
   useEffect(() => {
     void loadWeek();
   }, [loadWeek]);
+
+  const loadStreak = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setStreak(await fetchScanStreak(user.id));
+      setStreakError(null);
+    } catch {
+      setStreakError('Could not load your streak');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadStreak();
+  }, [loadStreak]);
 
   const handleShareCard = async () => {
     if (meals.length === 0 || isSharingCard) return;
@@ -324,6 +341,22 @@ export default function ProfileScreen() {
           <Text style={styles.statName}>Badges</Text>
         </View>
       </View>
+
+      <Text style={styles.sectionTitle}>Streak</Text>
+      {streakError ? (
+        <View style={styles.errorState}>
+          <Text style={styles.errorText}>{streakError}</Text>
+          <TouchableOpacity testID="profile-streak-retry" onPress={() => { void loadStreak(); }} style={styles.retryButton}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : streak == null ? (
+        <ActivityIndicator color={COLORS.primary} style={styles.weekSpinner} />
+      ) : (
+        <Text testID="profile-streak" style={styles.weekBest}>
+          {streak === 1 ? '1 scored day' : `${streak} scored days`}
+        </Text>
+      )}
 
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
