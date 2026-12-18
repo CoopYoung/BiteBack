@@ -258,7 +258,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Compare two meals** — 2026-12-17
+- [x] **Compare two meals** — 2026-12-17, commit 8089a11
   Notes: All scans links to `/compare`. The diner picks two scored meals.
   Drafts stay off the list. The higher calories per dollar is the better
   deal, and a matching score is a tie. A third pick replaces the older
