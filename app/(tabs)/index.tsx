@@ -16,10 +16,12 @@ import {
   deleteOwnReceipt,
   createPostComment,
   deleteOwnPostComment,
+  fetchFollowing,
   fetchMyPostLikes,
   fetchPostComments,
   fetchRecentReceipts,
   fetchRecentPosts,
+  setFollow,
   setPostLike,
   subscribeToPosts,
   subscribeToUserReceipts,
@@ -47,6 +49,8 @@ export default function HomeScreen() {
   const { user, refreshUser } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [feed, setFeed] = useState<'everyone' | 'following'>('everyone');
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const pendingLikes = useRef(new Set<string>());
   const [openPostId, setOpenPostId] = useState<string | null>(null);
@@ -77,14 +81,29 @@ export default function HomeScreen() {
     }
   }, [user?.id]);
 
+  const loadFollowing = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setFollowingIds(await fetchFollowing(user.id));
+    } catch {
+      setFollowingIds([]);
+    }
+  }, [user?.id]);
+
   const loadPosts = useCallback(async () => {
     setPostError(null);
     try {
+      if (feed === 'following') {
+        const ids = user?.id ? await fetchFollowing(user.id) : [];
+        setFollowingIds(ids);
+        setPosts(await fetchRecentPosts(5, { authorIds: ids }));
+        return;
+      }
       setPosts(await fetchRecentPosts(5));
     } catch (err) {
       setPostError('Could not load community scores');
     }
-  }, []);
+  }, [feed, user?.id]);
 
   const loadLikes = useCallback(async () => {
     if (!user?.id) return;
@@ -100,7 +119,8 @@ export default function HomeScreen() {
       void loadReceipts();
       void loadPosts();
       void loadLikes();
-    }, [loadLikes, loadReceipts, loadPosts])
+      void loadFollowing();
+    }, [loadFollowing, loadLikes, loadReceipts, loadPosts])
   );
 
   useEffect(() => {
@@ -144,6 +164,22 @@ export default function HomeScreen() {
       })();
     },
     [likedIds, loadLikes, loadPosts, user?.id]
+  );
+
+  const handleFollow = useCallback(
+    (item: Post) => {
+      if (!user?.id || !item.user_id || item.user_id === user.id) return;
+      const next = !followingIds.includes(item.user_id);
+      void (async () => {
+        try {
+          await setFollow(user.id, item.user_id, next);
+          await Promise.all([loadFollowing(), loadPosts()]);
+        } catch {
+          showAlert('Error', 'Could not update this follow');
+        }
+      })();
+    },
+    [followingIds, loadFollowing, loadPosts, user?.id]
   );
 
   const openThread = useCallback((postId: string) => {
@@ -210,9 +246,18 @@ export default function HomeScreen() {
       const open = openPostId === item.id;
       return (
         <View style={styles.postCard}>
-          <Text testID="home-post-author" style={styles.postAuthor}>
-            {item.author_name?.trim() || 'Diner'}
-          </Text>
+          <View style={styles.authorRow}>
+            <Text testID="home-post-author" style={styles.postAuthor}>
+              {item.author_name?.trim() || 'Diner'}
+            </Text>
+            {item.user_id && item.user_id !== user?.id ? (
+              <TouchableOpacity testID="home-post-follow" onPress={() => handleFollow(item)}>
+                <Text style={[styles.likeText, followingIds.includes(item.user_id) && styles.likeTextOn]}>
+                  {followingIds.includes(item.user_id) ? 'Following' : 'Follow'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
           <View style={styles.receiptHeader}>
             <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
             {score == null ? null : (
@@ -303,7 +348,7 @@ export default function HomeScreen() {
         </View>
       );
     },
-    [draft, handleDeleteComment, handleLike, handleSendComment, likedIds, openPostId, openThread, sendingComment, thread, threadError, user?.id]
+    [draft, followingIds, handleDeleteComment, handleFollow, handleLike, handleSendComment, likedIds, openPostId, openThread, sendingComment, thread, threadError, user?.id]
   );
 
   const handleReceiptPress = useCallback(
@@ -469,6 +514,22 @@ export default function HomeScreen() {
         ListFooterComponent={
           <View style={styles.community}>
             <Text style={styles.sectionTitle}>Community</Text>
+            <View style={styles.feedRow}>
+              <TouchableOpacity
+                testID="home-feed-everyone"
+                onPress={() => setFeed('everyone')}
+                style={[styles.feedChip, feed === 'everyone' && styles.feedChipOn]}
+              >
+                <Text style={[styles.feedText, feed === 'everyone' && styles.feedTextOn]}>Everyone</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="home-feed-following"
+                onPress={() => setFeed('following')}
+                style={[styles.feedChip, feed === 'following' && styles.feedChipOn]}
+              >
+                <Text style={[styles.feedText, feed === 'following' && styles.feedTextOn]}>Following</Text>
+              </TouchableOpacity>
+            </View>
             {postError ? <Text style={styles.emptyText}>{postError}</Text> : null}
             <FlatList
               data={posts}
@@ -476,7 +537,16 @@ export default function HomeScreen() {
               keyExtractor={(item) => item.id}
               scrollEnabled={false}
               ListEmptyComponent={
-                postError ? null : <Text style={styles.emptyText}>No shared scores yet</Text>
+                postError ? null : (
+                  <Text
+                    testID={feed === 'following' ? 'home-feed-empty' : 'home-feed-empty-everyone'}
+                    style={styles.emptyText}
+                  >
+                    {feed === 'following'
+                      ? 'Follow a diner to see their scores'
+                      : 'No shared scores yet'}
+                  </Text>
+                )
               }
             />
           </View>
@@ -574,11 +644,37 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md,
     marginTop: THEME.spacing.sm,
   },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: THEME.spacing.xs,
+  },
+  feedRow: {
+    flexDirection: 'row',
+    gap: THEME.spacing.sm,
+  },
+  feedChip: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.gray800,
+  },
+  feedChipOn: {
+    backgroundColor: COLORS.primary,
+  },
+  feedText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  feedTextOn: {
+    color: COLORS.dark,
+  },
   postAuthor: {
     color: COLORS.gray300,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
-    marginBottom: THEME.spacing.xs,
   },
   postActions: {
     flexDirection: 'row',

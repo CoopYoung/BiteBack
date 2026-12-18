@@ -150,6 +150,10 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-post-comment-count').first()).toHaveText('1');
     await page.getByTestId('home-comment-delete').click();
     await expect(page.getByTestId('home-post-comment-count').first()).toHaveText('0');
+    await page.getByTestId('home-feed-following').click();
+    await expect(page.getByTestId('home-feed-empty')).toHaveText('Follow a diner to see their scores');
+    await page.getByTestId('home-feed-everyone').click();
+    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
   });
 
   test('finds the saved receipt from scan history', async ({ page }) => {

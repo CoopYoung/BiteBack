@@ -13,9 +13,11 @@ import {
   createPost,
   createPostComment,
   deleteOwnPostComment,
+  fetchFollowing,
   fetchMyPostLikes,
   fetchPostComments,
   fetchRecentPosts,
+  setFollow,
   setPostLike,
   exportUserData,
   deleteOwnAccount,
@@ -576,6 +578,50 @@ describe('post likes', () => {
   });
 });
 
+describe('follows', () => {
+  it('rejects following yourself', async () => {
+    mockSupabase.from.mockClear();
+    await expect(setFollow('u1', 'u1', true)).rejects.toThrow('cannot follow yourself');
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+  });
+
+  it('inserts a follow and treats a duplicate as already following', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: { code: '23505', message: 'duplicate' } });
+    mockSupabase.from.mockReturnValue({ insert } as any);
+    await expect(setFollow('u1', 'u2', true)).resolves.toBeUndefined();
+    expect(insert).toHaveBeenCalledWith({ follower_id: 'u1', following_id: 'u2' });
+  });
+
+  it('reads who the diner follows', async () => {
+    const eq = jest.fn().mockResolvedValue({
+      data: [{ following_id: 'u2' }],
+      error: null,
+    });
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({ eq }),
+    } as any);
+    await expect(fetchFollowing('u1')).resolves.toEqual(['u2']);
+    expect(eq).toHaveBeenCalledWith('follower_id', 'u1');
+  });
+
+  it('loads a following feed with its own cache key', async () => {
+    const limit = jest.fn().mockResolvedValue({ data: [{ id: 'p1', caption: 'Shared' }], error: null });
+    const filter = jest.fn().mockReturnValue({ limit });
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        order: jest.fn().mockReturnValue({ in: filter }),
+      }),
+    } as any);
+
+    await fetchRecentPosts(5, { authorIds: ['u2', 'u3'] });
+    expect(filter).toHaveBeenCalledWith('user_id', ['u2', 'u3']);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      'cache:posts:5:following:u2,u3',
+      expect.any(String)
+    );
+  });
+});
+
 describe('post comments', () => {
   it('rejects a blank comment before writing', async () => {
     mockSupabase.from.mockClear();
@@ -683,6 +729,16 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'user_follows') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ following_id: 'u2', created_at: '2026-12-17' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
       if (table === 'post_comments') {
         return {
           select: jest.fn().mockReturnValue({
@@ -722,6 +778,7 @@ describe('exportUserData', () => {
     expect(result.posts[0].caption).toBe('score');
     expect(result.post_likes).toEqual([{ post_id: 'p1' }]);
     expect(result.post_comments[0]?.body).toBe('Worth it');
+    expect(result.user_follows).toEqual([{ following_id: 'u2', created_at: '2026-12-17' }]);
     expect(result.restaurant_favorites[0]?.restaurant_key).toBe('taco bell');
   });
 

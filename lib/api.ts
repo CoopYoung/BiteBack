@@ -45,9 +45,11 @@ export {
   createPost,
   createPostComment,
   deleteOwnPostComment,
+  fetchFollowing,
   fetchMyPostLikes,
   fetchPostComments,
   fetchRecentPosts,
+  setFollow,
   setPostLike,
 } from '@/lib/api/social';
 export { updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api/account';

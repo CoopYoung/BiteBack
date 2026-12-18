@@ -3,9 +3,11 @@ import {
   demoCreatePost,
   demoCreatePostComment,
   demoDeletePostComment,
+  demoFollowing,
   demoMyPostLikes,
   demoPostComments,
   demoRecentPosts,
+  demoSetFollow,
   demoSetPostLike,
   isDemoMode,
 } from '@/lib/demo';
@@ -55,27 +57,83 @@ export async function createPost(
 }
 
 /**
- * Recent community posts. Falls back to the AsyncStorage cache.
+ * Recent community posts. Pass authorIds to keep a following feed.
+ * An empty author list is an empty feed. Falls back to the AsyncStorage cache.
  */
-export async function fetchRecentPosts(limit: number = 20): Promise<Post[]> {
-  if (isDemoMode()) return demoRecentPosts(limit);
-  const cacheKey = `cache:posts:${limit}`;
+export async function fetchRecentPosts(
+  limit: number = 20,
+  options?: { authorIds?: string[] }
+): Promise<Post[]> {
+  const authors = options?.authorIds;
+  if (isDemoMode()) return demoRecentPosts(limit, authors);
+  if (authors && authors.length === 0) return [];
+  const cacheKey = authors
+    ? `cache:posts:${limit}:following:${[...authors].sort().join(',')}`
+    : `cache:posts:${limit}`;
   return withOfflineCache(
     cacheKey,
     async () => {
-      const { data, error } = await supabase
+      const ordered = supabase
         .from('posts')
         .select(
           'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, author:users!posts_user_id_fkey(display_name)'
         )
-        .order('created_at', { ascending: false })
-        .limit(limit);
+        .order('created_at', { ascending: false });
+      const filtered = authors ? ordered.in('user_id', authors) : ordered;
+      const { data, error } = await filtered.limit(limit);
 
       if (error) throw error;
       return ((data ?? []) as PostRow[]).map(attachAuthor);
     },
     'Failed to fetch posts',
   );
+}
+
+/** User ids the diner follows. */
+export async function fetchFollowing(userId: string): Promise<string[]> {
+  if (isDemoMode()) return demoFollowing(userId);
+  try {
+    const { data, error } = await supabase
+      .from('user_follows')
+      .select('following_id')
+      .eq('follower_id', userId);
+    if (error) throw error;
+    return (data ?? []).map((row) => String((row as { following_id: string }).following_id));
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch follows: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Follow or unfollow a diner. Following yourself is rejected. A second follow is a no-op. */
+export async function setFollow(userId: string, targetId: string, following: boolean): Promise<void> {
+  if (userId === targetId) throw new Error('Failed to update follow: cannot follow yourself');
+  if (isDemoMode()) {
+    demoSetFollow(userId, targetId, following);
+    return;
+  }
+  try {
+    if (following) {
+      const { error } = await supabase.from('user_follows').insert({
+        follower_id: userId,
+        following_id: targetId,
+      });
+      const duplicate = (error as { code?: string } | null)?.code === '23505';
+      if (error && !duplicate) throw error;
+      return;
+    }
+    const { error } = await supabase
+      .from('user_follows')
+      .delete()
+      .eq('follower_id', userId)
+      .eq('following_id', targetId);
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to update follow: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }
 
 /** Post ids the signed-in diner has liked. */

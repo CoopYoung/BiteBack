@@ -325,6 +325,18 @@ only their own. There is no update. The database recounts
 Account export includes the diner's comments. Deleting the post or the
 account removes them.
 
+**user_follows**
+```
+follower_id   uuid  PK, FK → users.id
+following_id  uuid  PK, FK → users.id
+created_at    timestamptz
+```
+A diner cannot follow themselves. Signed-in diners can read every
+follow. They can insert and delete only rows where they are the
+follower. Migration: `20261218080000_user_follows.sql`. Account export
+includes the people the diner follows. Deleting either account removes
+the row. The home feed can show everyone or only people you follow.
+
 **post_likes**
 ```
 post_id     uuid  PK, FK → posts.id

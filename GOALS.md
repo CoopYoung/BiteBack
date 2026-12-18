@@ -68,7 +68,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Favorite restaurants** — see Completed.
 - [x] **Dietary preferences** — see Completed.
 - [x] **Comments on community posts** — see Completed.
-- [ ] **Follow diners** — follow from a post and filter the feed to people you follow.
+- [x] **Follow diners** — see Completed.
 - [ ] **Own posts** — delete your post, and pull to refresh the home feed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
@@ -267,6 +267,14 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Follow diners** — 2026-12-17, commit b33beeb
+  Notes: A post by someone else has Follow. Home can show Everyone
+  or Following. A diner cannot follow themselves. Signed-in diners
+  can read the follow list. They can change only their own follows.
+  Account export includes them. Apply
+  `20261218080000_user_follows.sql` on the hosted project.
+  No new packages.
 
 - [x] **Comments on community posts** — 2026-12-17, commit 0f7b7aa
   Notes: Home shows the author's name and a comment thread. A comment
@@ -608,6 +616,11 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Diners can follow each other.** Home filters the feed
+to people you follow. Apply `20261218080000_user_follows.sql`. Next:
+delete your own post and pull to refresh. OCR and Nutritionix stay
+blocked.
 
 [2026-12-17] — **Community posts have comments.** Home shows the author
 and a short thread. The database owns the count and the display name.

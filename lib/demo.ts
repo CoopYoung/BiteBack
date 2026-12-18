@@ -50,6 +50,12 @@ interface DemoComment {
   createdAt: string;
 }
 
+interface DemoFollow {
+  followerId: string;
+  followingId: string;
+  createdAt: string;
+}
+
 interface DemoFavorite extends RestaurantFavorite {
   userId: string;
 }
@@ -62,6 +68,7 @@ interface DemoState {
   posts: Post[];
   likes: DemoLike[];
   comments: DemoComment[];
+  follows: DemoFollow[];
   favorites: DemoFavorite[];
   badges: Badge[];
   medians: ItemMedian[];
@@ -210,6 +217,7 @@ function seed(): DemoState {
     posts,
     likes: [],
     comments: [],
+    follows: [],
     favorites: [],
     badges,
     medians,
@@ -538,11 +546,37 @@ function demoAuthorName(userId: string): string {
   return other?.display_name || other?.username || 'Diner';
 }
 
-export function demoRecentPosts(limit: number): Post[] {
-  return state.posts.slice(0, limit).map((post) => ({
-    ...post,
-    author_name: demoAuthorName(post.user_id),
-  }));
+export function demoRecentPosts(limit: number, authorIds?: string[]): Post[] {
+  const allowed = authorIds ? new Set(authorIds) : null;
+  return state.posts
+    .filter((post) => (allowed ? allowed.has(post.user_id) : true))
+    .slice(0, limit)
+    .map((post) => ({
+      ...post,
+      author_name: demoAuthorName(post.user_id),
+    }));
+}
+
+export function demoFollowing(userId: string): string[] {
+  return state.follows
+    .filter((follow) => follow.followerId === userId)
+    .map((follow) => follow.followingId);
+}
+
+export function demoSetFollow(userId: string, targetId: string, following: boolean): void {
+  if (userId === targetId) throw new Error('Failed to update follow: cannot follow yourself');
+  const index = state.follows.findIndex(
+    (follow) => follow.followerId === userId && follow.followingId === targetId
+  );
+  if (following && index === -1) {
+    state.follows.push({
+      followerId: userId,
+      followingId: targetId,
+      createdAt: new Date().toISOString(),
+    });
+  } else if (!following && index !== -1) {
+    state.follows.splice(index, 1);
+  }
 }
 
 export function demoPostComments(postId: string): PostComment[] {
@@ -654,6 +688,9 @@ export function demoExport(userId: string): UserDataExport {
     post_likes: state.likes
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
+    user_follows: state.follows
+      .filter((follow) => follow.followerId === userId)
+      .map((follow) => ({ following_id: follow.followingId, created_at: follow.createdAt })),
     post_comments: state.comments
       .filter((comment) => comment.userId === userId)
       .map((comment) => ({
@@ -690,6 +727,9 @@ export function demoDeleteAccount(): void {
   );
   state.comments = state.comments.filter(
     (comment) => comment.userId !== userId && !removedPostIds.has(comment.postId)
+  );
+  state.follows = state.follows.filter(
+    (follow) => follow.followerId !== userId && follow.followingId !== userId
   );
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
   state.badges = state.badges.map((badge) => ({

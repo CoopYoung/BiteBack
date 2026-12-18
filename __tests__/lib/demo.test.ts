@@ -12,6 +12,8 @@ import {
   demoSaveReceipt,
   demoCreatePost,
   demoCreatePostComment,
+  demoSetFollow,
+  demoFollowing,
   demoDeletePostComment,
   demoMyPostLikes,
   demoPostComments,
@@ -41,6 +43,19 @@ describe('demo sample session', () => {
     process.env.EXPO_PUBLIC_DEMO = '1';
     expect(isDemoMode()).toBe(true);
     delete process.env.EXPO_PUBLIC_DEMO;
+  });
+
+  it('follows another sample diner and filters their posts', () => {
+    expect(() => demoSetFollow(DEMO_USER_ID, DEMO_USER_ID, true)).toThrow(/yourself/);
+    demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
+    const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
+    expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-sam']);
+    expect(demoRecentPosts(5, demoFollowing(DEMO_USER_ID)).map((post) => post.id)).toEqual([
+      samPost.id,
+    ]);
+    expect(demoExport(DEMO_USER_ID).user_follows[0]?.following_id).toBe('demo-sam');
+    demoSetFollow(DEMO_USER_ID, 'demo-sam', false);
+    expect(demoFollowing(DEMO_USER_ID)).toEqual([]);
   });
 
   it('names the author on a sample post and stores a comment', () => {
