@@ -11,7 +11,10 @@ import {
   fetchLineItems,
   fetchItemMedian,
   createPost,
+  createPostComment,
+  deleteOwnPostComment,
   fetchMyPostLikes,
+  fetchPostComments,
   fetchRecentPosts,
   setPostLike,
   exportUserData,
@@ -573,6 +576,58 @@ describe('post likes', () => {
   });
 });
 
+describe('post comments', () => {
+  it('rejects a blank comment before writing', async () => {
+    mockSupabase.from.mockClear();
+    await expect(createPostComment('u1', 'p1', '   ')).rejects.toThrow('comment body required');
+    expect(mockSupabase.from).not.toHaveBeenCalled();
+  });
+
+  it('inserts a trimmed comment', async () => {
+    const single = jest.fn().mockResolvedValue({
+      data: { id: 'c1', body: 'Worth it', display_name: 'Ada' },
+      error: null,
+    });
+    const insert = jest.fn().mockReturnValue({
+      select: jest.fn().mockReturnValue({ single }),
+    });
+    mockSupabase.from.mockReturnValue({ insert } as any);
+
+    await expect(createPostComment('u1', 'p1', '  Worth it  ')).resolves.toMatchObject({
+      id: 'c1',
+    });
+    expect(insert).toHaveBeenCalledWith({ user_id: 'u1', post_id: 'p1', body: 'Worth it' });
+  });
+
+  it('loads a thread oldest first', async () => {
+    const limit = jest.fn().mockResolvedValue({
+      data: [{ id: 'c1', body: 'Hi' }],
+      error: null,
+    });
+    const order = jest.fn().mockReturnValue({ limit });
+    const eq = jest.fn().mockReturnValue({ order });
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({ eq }),
+    } as any);
+
+    await expect(fetchPostComments('p1')).resolves.toEqual([{ id: 'c1', body: 'Hi' }]);
+    expect(eq).toHaveBeenCalledWith('post_id', 'p1');
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: true });
+  });
+
+  it('deletes the diner comment', async () => {
+    const eqUser = jest.fn().mockResolvedValue({ error: null });
+    const eqId = jest.fn().mockReturnValue({ eq: eqUser });
+    mockSupabase.from.mockReturnValue({
+      delete: jest.fn().mockReturnValue({ eq: eqId }),
+    } as any);
+
+    await deleteOwnPostComment('u1', 'c1');
+    expect(eqId).toHaveBeenCalledWith('id', 'c1');
+    expect(eqUser).toHaveBeenCalledWith('user_id', 'u1');
+  });
+});
+
 describe('exportUserData', () => {
   it('bundles the user, receipts, items, badges, and posts', async () => {
     mockSupabase.from.mockImplementation((table: string) => {
@@ -628,6 +683,16 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'post_comments') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ id: 'c1', post_id: 'p1', body: 'Worth it', display_name: 'Ada' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
       if (table === 'post_likes') {
         return {
           select: jest.fn().mockReturnValue({
@@ -656,6 +721,7 @@ describe('exportUserData', () => {
     expect(result.earned_badges[0].badge_id).toBe('b1');
     expect(result.posts[0].caption).toBe('score');
     expect(result.post_likes).toEqual([{ post_id: 'p1' }]);
+    expect(result.post_comments[0]?.body).toBe('Worth it');
     expect(result.restaurant_favorites[0]?.restaurant_key).toBe('taco bell');
   });
 

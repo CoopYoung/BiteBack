@@ -142,6 +142,14 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-post-like').first()).toContainText('Liked');
     await page.getByTestId('home-post-like').first().click();
     await expect(page.getByTestId('home-post-likes').first()).toHaveText('0');
+    await expect(page.getByTestId('home-post-author').first()).toHaveText(username);
+    await page.getByTestId('home-post-comments').first().click();
+    await page.getByTestId('home-comment-input').fill('Worth it');
+    await page.getByTestId('home-comment-send').click();
+    await expect(page.getByTestId('home-comment')).toContainText('Worth it');
+    await expect(page.getByTestId('home-post-comment-count').first()).toHaveText('1');
+    await page.getByTestId('home-comment-delete').click();
+    await expect(page.getByTestId('home-post-comment-count').first()).toHaveText('0');
   });
 
   test('finds the saved receipt from scan history', async ({ page }) => {

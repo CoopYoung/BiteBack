@@ -306,6 +306,24 @@ created_at           timestamptz
 the author's receipt when `total > 0`. A client-supplied score is ignored.
 The community feed reads this column. It does not read the receipt.
 `likes_count` starts at 0 on insert. A client-supplied count is ignored.
+`comments_count` starts at 0 on insert. A client-supplied count is ignored.
+The feed reads `author.display_name` from the post's user. It does not
+read the receipt.
+
+**post_comments**
+```
+id            uuid  PK
+post_id       uuid  FK → posts.id
+user_id       uuid  FK → users.id
+body          text  trimmed, 1–280 characters
+display_name  text  copied from the author, client value ignored
+created_at    timestamptz
+```
+Signed-in diners can read every comment. They can insert and delete
+only their own. There is no update. The database recounts
+`posts.comments_count`. Migration: `20261218070000_post_comments.sql`.
+Account export includes the diner's comments. Deleting the post or the
+account removes them.
 
 **post_likes**
 ```

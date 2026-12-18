@@ -76,7 +76,10 @@ What this suite checks:
   cannot read or insert that row. A blank name is rejected.
 - Community posts: the score is copied from the author's scored receipt.
   A like is one row per diner. The count ignores a client-supplied number.
-  A diner cannot read or delete someone else's like.
+  A diner cannot read or delete someone else's like. A comment is trimmed,
+  capped at 280 characters, and stores the author's display name. The
+  comment count ignores a client-supplied number. A diner can read every
+  comment and can delete only their own.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

@@ -41,7 +41,15 @@ export type { ItemTagContext } from '@/lib/api/tags';
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
 
-export { createPost, fetchMyPostLikes, fetchRecentPosts, setPostLike } from '@/lib/api/social';
+export {
+  createPost,
+  createPostComment,
+  deleteOwnPostComment,
+  fetchMyPostLikes,
+  fetchPostComments,
+  fetchRecentPosts,
+  setPostLike,
+} from '@/lib/api/social';
 export { updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api/account';
 export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api/nutrition';
 

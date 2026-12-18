@@ -74,7 +74,18 @@ export interface Post {
   likes_count: number;
   comments_count: number;
   created_at: string;
+  /** Name shown on the feed. Receipts stay private. */
+  author_name?: string | null;
   user?: User;
+}
+
+export interface PostComment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  display_name: string;
+  created_at: string;
 }
 
 /** Fields the leaderboard is allowed to show. Profile fields stay off this type. */
@@ -173,5 +184,6 @@ export interface UserDataExport {
   earned_badges: EarnedBadgeExport[];
   posts: Post[];
   post_likes: Array<{ post_id: string }>;
+  post_comments: PostComment[];
   restaurant_favorites: RestaurantFavorite[];
 }
