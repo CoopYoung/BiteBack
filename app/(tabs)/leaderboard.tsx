@@ -34,9 +34,9 @@ export default function LeaderboardScreen() {
     try {
       const apiFilter = filter === 'city' ? 'alltime' : filter;
       const city = filter === 'city' ? user?.city : undefined;
-      const data = await fetchLeaderboard(apiFilter, 50, city);
+      const data = await fetchLeaderboard(apiFilter, 50, city, 0);
       setEntries(data);
-    } catch (err) {
+    } catch {
       setError('Failed to load leaderboard');
     } finally {
       if (!options?.silent) setIsLoading(false);

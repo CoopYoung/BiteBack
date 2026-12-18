@@ -30,6 +30,7 @@ When writing goals, be specific about:
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
 - [x] **Unfinished draft lifecycle** — see Completed.
 - [x] **Saved receipt edits** — see Completed.
+- [x] **Leaderboard ranks at read time** — see Completed.
 
 ### P1 — Important
 
@@ -243,6 +244,18 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Leaderboard ranks at read time** — 2026-12-17, commit 9125a9a
+  Notes: A receipt change updates that diner's scan count and best score
+  only. `refresh_leaderboard_ranks` no longer rewrites every rank.
+  `list_leaderboard` returns rank, display name, city, score, and scan
+  count for one page. It does not return bio, dietary preferences, or
+  premium status. Weekly rank uses scored receipts from the last 7 days.
+  The screen still shows the top 50, and a users change still refreshes
+  the board, with the published row limited to `id`. Rank badges use the
+  same all-time order for the diner on that receipt. Apply
+  `20261218030000_leaderboard_read_ranks.sql` on the hosted project.
+  The sample session uses the same filters. No new packages.
 
 - [x] **Saved receipt edits** — 2026-12-17, commit 0bf2b09
   Notes: A saved receipt opens read-only. Edit changes the restaurant,
@@ -466,6 +479,17 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Leaderboard ranks are computed when the board is read.**
+`recalculate_user_stats` updates the diner whose receipt changed and
+clears `leaderboard_rank`. `list_leaderboard` ranks that filtered board
+before applying limit and offset. Weekly rank is the max calories per
+dollar of receipts with total > 0 created in the last 7 days. The
+realtime publication for `users` lists only `id`, so a live refresh
+does not ship the rest of the profile. Apply
+`20261218030000_leaderboard_read_ranks.sql` on the hosted project.
+The owner's own profile read is unchanged, and the existing public
+profile policies still allow a direct select of `users`.
 
 [2026-12-17] — **Saved receipt edits.** The owner can edit a saved receipt's
 restaurant, subtotal, total, calories, and line items from the results

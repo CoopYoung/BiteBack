@@ -66,7 +66,7 @@ describe('saved receipt edits', () => {
       .single();
     expect(Number(ranked?.total_scans)).toBe(1);
     expect(Number(ranked?.best_value_score)).toBeCloseTo(200, 0);
-    expect(ranked?.leaderboard_rank).not.toBeNull();
+    expect(ranked?.leaderboard_rank).toBeNull();
 
     const { data: earned } = await user.client
       .from('user_badges')

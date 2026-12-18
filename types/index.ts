@@ -67,9 +67,16 @@ export interface Post {
   user?: User;
 }
 
+/** Fields the leaderboard is allowed to show. Profile fields stay off this type. */
+export interface LeaderboardUser {
+  id: string;
+  display_name: string;
+  city?: string;
+}
+
 export interface LeaderboardEntry {
   rank: number;
-  user: User;
+  user: LeaderboardUser;
   best_score: number;
   total_scans: number;
 }

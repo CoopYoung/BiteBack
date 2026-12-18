@@ -132,41 +132,46 @@ export async function fetchBestMeals(userId: string): Promise<ShareMeal[]> {
   }
 }
 
+interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  display_name: string;
+  city: string | null;
+  best_score: number;
+  total_scans: number;
+}
+
 /**
- * Fetch leaderboard entries ranked by best value score.
+ * Fetch leaderboard entries. All-time uses each diner's best score.
+ * Weekly uses scored receipts from the last 7 days. Rank is computed
+ * for the whole filtered board, then the page is applied.
  */
 export async function fetchLeaderboard(
   filter: 'weekly' | 'alltime' = 'alltime',
   limit: number = 50,
-  city?: string
+  city?: string,
+  offset: number = 0,
 ): Promise<LeaderboardEntry[]> {
-  if (isDemoMode()) return demoLeaderboard(city);
-  const cacheKey = `cache:leaderboard:${filter}:${city ?? 'all'}`;
+  if (isDemoMode()) return demoLeaderboard(city, { period: filter, limit, offset });
+  const cacheKey = `cache:leaderboard:${filter}:${city ?? 'all'}:${limit}:${offset}`;
   try {
-    let query = supabase
-      .from('users')
-      .select('*')
-      .order('best_value_score', { ascending: false })
-      .limit(limit);
+    const { data, error } = await supabase.rpc('list_leaderboard', {
+      p_period: filter,
+      p_city: city ?? '',
+      p_limit: limit,
+      p_offset: offset,
+    });
+    if (error) throw new Error(error.message);
 
-    if (filter === 'weekly') {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      query = query.gte('updated_at', weekAgo.toISOString());
-    }
-
-    if (city) {
-      query = query.eq('city', city);
-    }
-
-    const { data, error } = await query;
-    if (error) throw error;
-
-    const entries = (data ?? []).map((userData, index) => ({
-      rank: index + 1,
-      user: userData as User,
-      best_score: (userData as User).best_value_score,
-      total_scans: (userData as User).total_scans,
+    const entries = ((data ?? []) as LeaderboardRow[]).map((row) => ({
+      rank: Number(row.rank),
+      user: {
+        id: row.user_id,
+        display_name: row.display_name,
+        ...(row.city ? { city: row.city } : {}),
+      },
+      best_score: Number(row.best_score),
+      total_scans: Number(row.total_scans),
     }));
     await AsyncStorage.setItem(cacheKey, JSON.stringify(entries)).catch(() => {});
     return entries;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockUnsubscribe = jest.fn();
 
@@ -101,6 +101,25 @@ describe('realtime screen wiring', () => {
       pending[1]?.([]);
     });
     expect(fetchLeaderboard).toHaveBeenCalledTimes(3);
+
+    screen.unmount();
+  });
+
+  it('loads the top 50 and switches weekly and city filters', async () => {
+    const screen = render(<LeaderboardScreen />);
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledWith('alltime', 50, undefined, 0);
+    });
+
+    fireEvent.press(screen.getByText('Weekly'));
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledWith('weekly', 50, undefined, 0);
+    });
+
+    fireEvent.press(screen.getByText('My City'));
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledWith('alltime', 50, 'Austin', 0);
+    });
 
     screen.unmount();
   });
