@@ -106,6 +106,15 @@ test.describe('signed-in diner', () => {
       .toMatch(/original\.(jpg|png|webp)/);
   });
 
+  test('finds the saved receipt from scan history', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-home');
+    await page.getByTestId('home-see-history').click();
+    await page.getByTestId('history-search').fill('Gallery');
+    await page.getByTestId('history-search-submit').click();
+    await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
+  });
+
   test('shares a branded card of the best meal', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-profile');

@@ -222,7 +222,15 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>Recent Scans</Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Recent Scans</Text>
+        <TouchableOpacity
+          testID="home-see-history"
+          onPress={() => router.push('/(tabs)/history')}
+        >
+          <Text style={styles.seeAll}>All scans</Text>
+        </TouchableOpacity>
+      </View>
     </>
   );
 
@@ -338,10 +346,20 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     marginTop: THEME.spacing.xs,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   sectionTitle: {
     fontSize: THEME.fonts.xl,
     fontWeight: 'bold',
     color: COLORS.white,
+  },
+  seeAll: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   community: {
     marginTop: THEME.spacing.lg,

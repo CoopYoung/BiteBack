@@ -9,6 +9,7 @@ import {
   UserDataExport,
 } from '@/types';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
+import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 
 /**
@@ -213,6 +214,21 @@ export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
     .filter((receipt) => receipt.user_id === userId)
     .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
     .slice(0, limit)
+    .map((receipt) => ({ ...receipt }));
+}
+
+export function demoReceiptHistory(
+  userId: string,
+  options: { query?: string; limit?: number; offset?: number } = {},
+): Receipt[] {
+  const needle = normalizeReceiptSearch(options.query).toLowerCase();
+  const limit = options.limit ?? 20;
+  const offset = options.offset ?? 0;
+  return state.receipts
+    .filter((receipt) => receipt.user_id === userId)
+    .filter((receipt) => needle.length === 0 || receipt.restaurant_name.toLowerCase().includes(needle))
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .slice(offset, offset + limit)
     .map((receipt) => ({ ...receipt }));
 }
 

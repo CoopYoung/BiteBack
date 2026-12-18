@@ -2,6 +2,7 @@ import { isUnfinishedDraft } from '@/lib/drafts';
 import {
   resetDemoState,
   demoRecentReceipts,
+  demoReceiptHistory,
   demoLeaderboard,
   demoSaveReceipt,
   demoCreatePost,
@@ -33,6 +34,9 @@ describe('demo sample session', () => {
   it('labels seeded receipts and posts as sample data', () => {
     const receipts = demoRecentReceipts(DEMO_USER_ID, 5);
     expect(receipts[0].restaurant_name).toContain('(sample)');
+    expect(demoReceiptHistory(DEMO_USER_ID, { query: 'salad%' }).map((receipt) => receipt.id)).toEqual([
+      'demo-r2',
+    ]);
     expect(receipts[0].value_score).toBe(180);
     const board = demoLeaderboard('Austin');
     expect(board.every((entry) => entry.user.display_name.includes('(sample)'))).toBe(true);

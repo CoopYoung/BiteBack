@@ -5,6 +5,7 @@ import {
   demoFetchLineItems,
   demoFetchReceipt,
   demoRecentReceipts,
+  demoReceiptHistory,
   demoReplaceLineItems,
   demoSaveReceipt,
   isDemoMode,
@@ -12,6 +13,7 @@ import {
 import { getReceiptImageUrl } from '@/lib/receiptImageStore';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
 import { ItemMedian, LineItem, Receipt } from '@/types';
+import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
@@ -39,6 +41,49 @@ export async function fetchRecentReceipts(
       return (data ?? []) as Receipt[];
     },
     'Failed to fetch receipts',
+  );
+}
+
+const HISTORY_LIMIT_DEFAULT = 20;
+const HISTORY_LIMIT_MAX = 50;
+
+function historyWindow(limit: number | undefined, offset: number | undefined): { limit: number; offset: number } {
+  const rawLimit = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : HISTORY_LIMIT_DEFAULT;
+  const rawOffset = typeof offset === 'number' && Number.isFinite(offset) ? Math.floor(offset) : 0;
+  return {
+    limit: Math.min(HISTORY_LIMIT_MAX, Math.max(1, rawLimit)),
+    offset: Math.max(0, rawOffset),
+  };
+}
+
+/**
+ * The signed-in user's scans, newest first. A query matches the restaurant name.
+ * Home still uses fetchRecentReceipts for the latest five. This cache key is separate.
+ */
+export async function fetchReceiptHistory(
+  userId: string,
+  options: { query?: string; limit?: number; offset?: number } = {},
+): Promise<Receipt[]> {
+  const needle = normalizeReceiptSearch(options.query);
+  const page = historyWindow(options.limit, options.offset);
+  if (isDemoMode()) {
+    return demoReceiptHistory(userId, { query: needle, limit: page.limit, offset: page.offset });
+  }
+  const cacheKey = `cache:receipt-history:${userId}:${needle}:${page.limit}:${page.offset}`;
+  return withOfflineCache(
+    cacheKey,
+    async () => {
+      let query = supabase
+        .from('receipts')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+      if (needle) query = query.ilike('restaurant_name', `%${needle}%`);
+      const { data, error } = await query.range(page.offset, page.offset + page.limit - 1);
+      if (error) throw error;
+      return (data ?? []) as Receipt[];
+    },
+    'Failed to fetch receipt history',
   );
 }
 

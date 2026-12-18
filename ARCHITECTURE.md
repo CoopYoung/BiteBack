@@ -47,7 +47,8 @@ BiteBack/
 │       ├── scan.tsx             ← Receipt camera / capture
 │       ├── leaderboard.tsx      ← City + global rankings
 │       ├── profile.tsx          ← User profile + badges
-│       └── results.tsx          ← Receipt details + score
+│       ├── results.tsx          ← Receipt details + score
+│       └── history.tsx          ← Searchable scan history, hidden from the tab bar
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -124,7 +125,8 @@ app/_layout.tsx  ←  Root layout
     ├── leaderboard      → /leaderboard — Rankings
     ├── map              → /map — Nearby restaurant value
     ├── profile          → /profile — User profile + badges
-    └── results          → /results — Receipt score details
+    ├── results          → /results — Receipt score details
+    └── history          → /history — All scans, hidden from the tab bar
 ```
 
 **Auth gate:** `app/_layout.tsx` checks `AuthContext.user`. If null,
