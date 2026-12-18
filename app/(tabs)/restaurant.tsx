@@ -17,9 +17,11 @@ import {
   deleteRestaurantReview,
   fetchPriceOutlookData,
   fetchReceiptHistory,
+  fetchRestaurantFavorites,
   fetchRestaurantReviews,
   fetchRestaurantSpots,
   saveRestaurantReview,
+  setRestaurantFavorite,
   type RestaurantReviewBundle,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
@@ -59,6 +61,38 @@ export default function RestaurantScreen() {
   const [outlookError, setOutlookError] = useState<string | null>(null);
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(true);
   const [outlookAttempt, setOutlookAttempt] = useState(0);
+  const [isFavorite, setIsFavorite] = useState(false);
+  const [isSavingFavorite, setIsSavingFavorite] = useState(false);
+
+  const loadFavorite = useCallback(async () => {
+    if (!user?.id || name.length < 2) return;
+    try {
+      const favorites = await fetchRestaurantFavorites(user.id);
+      setIsFavorite(favorites.some((favorite) => favorite.restaurant_key === restaurantKey(name)));
+    } catch {
+      setIsFavorite(false);
+    }
+  }, [name, user?.id]);
+
+  useEffect(() => {
+    void loadFavorite();
+  }, [loadFavorite]);
+
+  const handleFavorite = useCallback(() => {
+    if (!user?.id || name.length < 2 || isSavingFavorite) return;
+    const next = !isFavorite;
+    setIsSavingFavorite(true);
+    void (async () => {
+      try {
+        await setRestaurantFavorite(user.id, name, next);
+        setIsFavorite(next);
+      } catch {
+        showAlert('Error', 'Could not update this favorite');
+      } finally {
+        setIsSavingFavorite(false);
+      }
+    })();
+  }, [isFavorite, isSavingFavorite, name, user?.id]);
 
   const loadCrowd = useCallback(async () => {
     if (name.length < 2) return;
@@ -207,6 +241,15 @@ export default function RestaurantScreen() {
           </Text>
           {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
         </View>
+        {name.length < 2 ? null : (
+          <TouchableOpacity
+            testID="restaurant-favorite"
+            onPress={handleFavorite}
+            style={styles.favorite}
+          >
+            <Text style={styles.favoriteText}>{isFavorite ? 'Saved' : 'Save'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {name.length < 2 ? (
@@ -318,6 +361,17 @@ const styles = StyleSheet.create({
   },
   headerCopy: {
     flex: 1,
+  },
+  favorite: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.primary,
+  },
+  favoriteText: {
+    color: COLORS.dark,
+    fontWeight: '700',
+    fontSize: THEME.fonts.sm,
   },
   title: {
     color: COLORS.white,

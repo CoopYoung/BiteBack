@@ -5,9 +5,11 @@ import {
   LineItem,
   Post,
   Receipt,
+  RestaurantFavorite,
   User,
   UserDataExport,
 } from '@/types';
+import { restaurantKey } from '@/lib/reviews';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
@@ -37,6 +39,10 @@ interface DemoLike {
   postId: string;
 }
 
+interface DemoFavorite extends RestaurantFavorite {
+  userId: string;
+}
+
 interface DemoState {
   user: User;
   others: User[];
@@ -44,6 +50,7 @@ interface DemoState {
   lineItems: LineItem[];
   posts: Post[];
   likes: DemoLike[];
+  favorites: DemoFavorite[];
   badges: Badge[];
   medians: ItemMedian[];
   seq: number;
@@ -183,7 +190,18 @@ function seed(): DemoState {
     },
   ];
 
-  return { user, others, receipts, lineItems, posts, likes: [], badges, medians, seq: 100 };
+  return {
+    user,
+    others,
+    receipts,
+    lineItems,
+    posts,
+    likes: [],
+    favorites: [],
+    badges,
+    medians,
+    seq: 100,
+  };
 }
 
 let state: DemoState = seed();
@@ -505,6 +523,36 @@ export function demoMyPostLikes(userId: string): string[] {
   return state.likes.filter((like) => like.userId === userId).map((like) => like.postId);
 }
 
+export function demoRestaurantFavorites(userId: string): RestaurantFavorite[] {
+  return state.favorites
+    .filter((favorite) => favorite.userId === userId)
+    .map((favorite) => ({
+      restaurant_key: favorite.restaurant_key,
+      restaurant_name: favorite.restaurant_name,
+      created_at: favorite.created_at,
+    }));
+}
+
+export function demoSetRestaurantFavorite(userId: string, restaurantName: string, saved: boolean): void {
+  const key = restaurantKey(restaurantName);
+  if (key.length === 0) {
+    throw new Error('Failed to update favorite: Restaurant name is required');
+  }
+  const index = state.favorites.findIndex(
+    (favorite) => favorite.userId === userId && favorite.restaurant_key === key,
+  );
+  if (saved && index === -1) {
+    state.favorites.unshift({
+      userId,
+      restaurant_key: key,
+      restaurant_name: restaurantName.trim().replace(/\s+/g, ' '),
+      created_at: new Date().toISOString(),
+    });
+  } else if (!saved && index !== -1) {
+    state.favorites.splice(index, 1);
+  }
+}
+
 export function demoSetPostLike(userId: string, postId: string, liked: boolean): void {
   const post = state.posts.find((row) => row.id === postId);
   if (!post) throw new Error('Failed to update like: post not found');
@@ -534,6 +582,13 @@ export function demoExport(userId: string): UserDataExport {
     post_likes: state.likes
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
+    restaurant_favorites: state.favorites
+      .filter((favorite) => favorite.userId === userId)
+      .map((favorite) => ({
+        restaurant_key: favorite.restaurant_key,
+        restaurant_name: favorite.restaurant_name,
+        created_at: favorite.created_at,
+      })),
   };
 }
 
@@ -551,6 +606,7 @@ export function demoDeleteAccount(): void {
   state.likes = state.likes.filter(
     (like) => like.userId !== userId && !removedPostIds.has(like.postId)
   );
+  state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
   state.badges = state.badges.map((badge) => ({
     ...badge,
     earned: false,

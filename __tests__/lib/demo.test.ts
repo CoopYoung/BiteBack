@@ -2,6 +2,8 @@ import { isUnfinishedDraft } from '@/lib/drafts';
 import {
   resetDemoState,
   demoScanStreak,
+  demoRestaurantFavorites,
+  demoSetRestaurantFavorite,
   demoRecentReceipts,
   demoReceiptHistory,
   demoWeekInReview,
@@ -49,6 +51,13 @@ describe('demo sample session', () => {
     ]);
     expect(demoReceiptHistory(DEMO_USER_ID, { sort: 'score' })[0]?.id).toBe('demo-r1');
     expect(demoScanStreak(DEMO_USER_ID, new Date())).toBe(2);
+    demoSetRestaurantFavorite(DEMO_USER_ID, 'Taco  Bell', true);
+    demoSetRestaurantFavorite(DEMO_USER_ID, 'taco bell', true);
+    expect(demoRestaurantFavorites(DEMO_USER_ID).map((favorite) => favorite.restaurant_key)).toEqual([
+      'taco bell',
+    ]);
+    demoSetRestaurantFavorite(DEMO_USER_ID, 'Taco Bell', false);
+    expect(demoRestaurantFavorites(DEMO_USER_ID)).toEqual([]);
     const week = demoWeekInReview(DEMO_USER_ID, new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString());
     expect(week.spent).toBe(21);
     expect(week.bestMeal?.restaurantName).toContain('Burger');

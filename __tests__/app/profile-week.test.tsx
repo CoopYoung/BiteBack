@@ -22,6 +22,7 @@ jest.mock('@/lib/api', () => ({
   fetchBestMeals: jest.fn().mockResolvedValue([]),
   fetchWeekInReview: jest.fn(),
   fetchScanStreak: jest.fn().mockResolvedValue(2),
+  fetchRestaurantFavorites: jest.fn().mockResolvedValue([]),
 }));
 
 jest.mock('@/lib/services/realtime', () => ({
