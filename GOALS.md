@@ -64,7 +64,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Compare two meals** — see Completed.
 - [x] **Like a community post** — see Completed.
 - [x] **Sort scan history** — see Completed.
-- [ ] **Current streak** — consecutive scored days on the profile.
+- [x] **Current streak** — see Completed.
 - [ ] **Favorite restaurants** — save a restaurant and open it again.
 - [ ] **Dietary preferences** — edit the preferences already stored on the profile.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
@@ -264,6 +264,12 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Current streak** — 2026-12-17, commit f4501fb
+  Notes: Profile shows consecutive UTC days with a scored receipt,
+  ending today or yesterday. A missed day ends it. Drafts are skipped.
+  The cache key is `cache:streak`. The sample session uses the same
+  rule. No migration and no new packages.
 
 - [x] **Sort scan history** — 2026-12-17, commit c00592d
   Notes: All scans can order by newest, best deal, or highest spend.
@@ -574,6 +580,9 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **The profile shows the current streak.** Consecutive
+UTC days with a scored receipt, ending today or yesterday. No migration.
 
 [2026-12-17] — **Scan history can be sorted.** Newest, best deal, or
 highest spend. A tie keeps the newer scan. No migration.

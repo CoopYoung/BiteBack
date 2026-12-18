@@ -12,6 +12,7 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
+import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
 
 /**
@@ -216,6 +217,15 @@ export function demoSignUp(email: string, username: string): User {
 
 export function demoCurrentUser(): User {
   return copyUser(state.user);
+}
+
+export function demoScanStreak(userId: string, now: Date = new Date()): number {
+  return currentStreak(
+    state.receipts
+      .filter((receipt) => receipt.user_id === userId && receipt.total > 0)
+      .map((receipt) => receipt.created_at),
+    now,
+  );
 }
 
 export function demoWeekInReview(userId: string, sinceIso: string): WeekInReview {

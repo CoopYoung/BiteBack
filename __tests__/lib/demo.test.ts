@@ -1,6 +1,7 @@
 import { isUnfinishedDraft } from '@/lib/drafts';
 import {
   resetDemoState,
+  demoScanStreak,
   demoRecentReceipts,
   demoReceiptHistory,
   demoWeekInReview,
@@ -47,6 +48,7 @@ describe('demo sample session', () => {
       'demo-r1',
     ]);
     expect(demoReceiptHistory(DEMO_USER_ID, { sort: 'score' })[0]?.id).toBe('demo-r1');
+    expect(demoScanStreak(DEMO_USER_ID, new Date())).toBe(2);
     const week = demoWeekInReview(DEMO_USER_ID, new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString());
     expect(week.spent).toBe(21);
     expect(week.bestMeal?.restaurantName).toContain('Burger');

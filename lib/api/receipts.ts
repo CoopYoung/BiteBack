@@ -6,6 +6,7 @@ import {
   demoFetchReceipt,
   demoRecentReceipts,
   demoReceiptHistory,
+  demoScanStreak,
   demoWeekInReview,
   demoReplaceLineItems,
   demoSaveReceipt,
@@ -17,6 +18,7 @@ import { ItemMedian, LineItem, Receipt } from '@/types';
 import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
+import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
@@ -92,6 +94,30 @@ export async function fetchReceiptHistory(
       return (data ?? []) as Receipt[];
     },
     'Failed to fetch receipt history',
+  );
+}
+
+/**
+ * Consecutive UTC days with a scored receipt, ending today or yesterday.
+ * Drafts are skipped. The same day rule the streak badge uses.
+ */
+export async function fetchScanStreak(userId: string): Promise<number> {
+  if (isDemoMode()) return demoScanStreak(userId);
+  const cacheKey = `cache:streak:${userId}`;
+  return withOfflineCache(
+    cacheKey,
+    async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select('created_at')
+        .eq('user_id', userId)
+        .gt('total', 0);
+      if (error) throw error;
+      return currentStreak(
+        ((data ?? []) as Array<{ created_at: string }>).map((row) => row.created_at),
+      );
+    },
+    'Failed to fetch streak',
   );
 }
 
