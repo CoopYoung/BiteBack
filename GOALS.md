@@ -265,7 +265,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Sort scan history** — 2026-12-17
+- [x] **Sort scan history** — 2026-12-17, commit c00592d
   Notes: All scans can order by newest, best deal, or highest spend.
   Best deal is calories per dollar. Highest spend is the receipt total.
   A tie keeps the newer scan. Drafts with a zero score or total fall
