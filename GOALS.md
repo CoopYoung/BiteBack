@@ -268,7 +268,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Comments on community posts** — 2026-12-17, commit pending
+- [x] **Comments on community posts** — 2026-12-17, commit 0f7b7aa
   Notes: Home shows the author's name and a comment thread. A comment
   is trimmed and capped at 280 characters. The display name is copied
   from the profile, so a client-supplied name is ignored. The database
