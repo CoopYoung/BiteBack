@@ -11,7 +11,10 @@ import {
   demoLeaderboard,
   demoSaveReceipt,
   demoCreatePost,
+  demoCreatePostComment,
+  demoDeletePostComment,
   demoMyPostLikes,
+  demoPostComments,
   demoRecentPosts,
   demoSetPostLike,
   demoDeleteAccount,
@@ -38,6 +41,20 @@ describe('demo sample session', () => {
     process.env.EXPO_PUBLIC_DEMO = '1';
     expect(isDemoMode()).toBe(true);
     delete process.env.EXPO_PUBLIC_DEMO;
+  });
+
+  it('names the author on a sample post and stores a comment', () => {
+    expect(demoRecentPosts(5)[0]?.author_name).toBe('Ada (sample)');
+    const postId = demoRecentPosts(1)[0]?.id as string;
+    const saved = demoCreatePostComment(DEMO_USER_ID, postId, '  Worth it  ');
+    expect(saved.display_name).toBe('Ada (sample)');
+    expect(saved.body).toBe('Worth it');
+    expect(demoPostComments(postId)).toHaveLength(1);
+    expect(demoRecentPosts(1)[0]?.comments_count).toBe(1);
+    demoDeletePostComment(DEMO_USER_ID, saved.id);
+    expect(demoPostComments(postId)).toEqual([]);
+    expect(demoRecentPosts(1)[0]?.comments_count).toBe(0);
+    expect(demoExport(DEMO_USER_ID).post_comments).toEqual([]);
   });
 
   it('labels seeded receipts and posts as sample data', () => {

@@ -7,13 +7,17 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   SafeAreaView,
+  TextInput,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
+  createPostComment,
+  deleteOwnPostComment,
   fetchMyPostLikes,
+  fetchPostComments,
   fetchRecentReceipts,
   fetchRecentPosts,
   setPostLike,
@@ -21,10 +25,11 @@ import {
   subscribeToUserReceipts,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
+import { commentBody } from '@/lib/comments';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
-import { Post, Receipt } from '@/types';
+import { Post, PostComment, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
 
@@ -44,6 +49,12 @@ export default function HomeScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const pendingLikes = useRef(new Set<string>());
+  const [openPostId, setOpenPostId] = useState<string | null>(null);
+  const [thread, setThread] = useState<PostComment[]>([]);
+  const [threadError, setThreadError] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [sendingComment, setSendingComment] = useState(false);
+  const threadRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
@@ -135,12 +146,73 @@ export default function HomeScreen() {
     [likedIds, loadLikes, loadPosts, user?.id]
   );
 
+  const openThread = useCallback((postId: string) => {
+    if (openPostId === postId) {
+      setOpenPostId(null);
+      return;
+    }
+    const request = threadRequest.current + 1;
+    threadRequest.current = request;
+    setOpenPostId(postId);
+    setDraft('');
+    setThread([]);
+    setThreadError(null);
+    void (async () => {
+      try {
+        const rows = await fetchPostComments(postId);
+        if (threadRequest.current !== request) return;
+        setThread(rows);
+      } catch {
+        if (threadRequest.current !== request) return;
+        setThreadError('Could not load comments');
+      }
+    })();
+  }, [openPostId]);
+
+  const handleSendComment = useCallback(() => {
+    const text = commentBody(draft);
+    if (!user?.id || !openPostId || !text || sendingComment) return;
+    setSendingComment(true);
+    void (async () => {
+      try {
+        await createPostComment(user.id, openPostId, text);
+        setDraft('');
+        const [rows] = await Promise.all([fetchPostComments(openPostId), loadPosts()]);
+        setThread(rows);
+      } catch {
+        showAlert('Error', 'Could not post this comment');
+      } finally {
+        setSendingComment(false);
+      }
+    })();
+  }, [draft, loadPosts, openPostId, sendingComment, user?.id]);
+
+  const handleDeleteComment = useCallback(
+    (commentId: string) => {
+      if (!user?.id || !openPostId) return;
+      void (async () => {
+        try {
+          await deleteOwnPostComment(user.id, commentId);
+          const [rows] = await Promise.all([fetchPostComments(openPostId), loadPosts()]);
+          setThread(rows);
+        } catch {
+          showAlert('Error', 'Could not delete this comment');
+        }
+      })();
+    },
+    [loadPosts, openPostId, user?.id]
+  );
+
   const renderPost = useCallback(
     ({ item }: { item: Post }) => {
       const score = sharedScore(item.calories_per_dollar);
       const liked = likedIds.has(item.id);
+      const open = openPostId === item.id;
       return (
         <View style={styles.postCard}>
+          <Text testID="home-post-author" style={styles.postAuthor}>
+            {item.author_name?.trim() || 'Diner'}
+          </Text>
           <View style={styles.receiptHeader}>
             <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
             {score == null ? null : (
@@ -154,23 +226,84 @@ export default function HomeScreen() {
           </View>
           <View style={styles.receiptFooter}>
             <Text style={styles.date}>{formatDate(item.created_at)}</Text>
-            <TouchableOpacity
-              testID="home-post-like"
-              onPress={() => handleLike(item)}
-              style={styles.likeButton}
-            >
-              <Text style={[styles.likeText, liked && styles.likeTextOn]}>
-                {liked ? 'Liked' : 'Like'}
-              </Text>
-              <Text testID="home-post-likes" style={styles.likeCount}>
-                {asNumber(item.likes_count)}
-              </Text>
-            </TouchableOpacity>
+            <View style={styles.postActions}>
+              <TouchableOpacity
+                testID="home-post-like"
+                onPress={() => handleLike(item)}
+                style={styles.likeButton}
+              >
+                <Text style={[styles.likeText, liked && styles.likeTextOn]}>
+                  {liked ? 'Liked' : 'Like'}
+                </Text>
+                <Text testID="home-post-likes" style={styles.likeCount}>
+                  {asNumber(item.likes_count)}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="home-post-comments"
+                onPress={() => openThread(item.id)}
+                style={styles.likeButton}
+              >
+                <Text style={[styles.likeText, open && styles.likeTextOn]}>
+                  {open ? 'Hide' : 'Comment'}
+                </Text>
+                <Text testID="home-post-comment-count" style={styles.likeCount}>
+                  {asNumber(item.comments_count)}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
+          {open ? (
+            <View style={styles.thread}>
+              {threadError ? (
+                <Text style={styles.threadError}>{threadError}</Text>
+              ) : thread.length === 0 ? (
+                <Text testID="home-comments-empty" style={styles.threadEmpty}>
+                  No comments yet
+                </Text>
+              ) : (
+                thread.map((comment) => (
+                  <View key={comment.id} style={styles.commentRow}>
+                    <Text testID="home-comment" style={styles.commentBody}>
+                      <Text style={styles.commentName}>{comment.display_name} </Text>
+                      {comment.body}
+                    </Text>
+                    {comment.user_id === user?.id ? (
+                      <TouchableOpacity
+                        testID="home-comment-delete"
+                        onPress={() => handleDeleteComment(comment.id)}
+                      >
+                        <Text style={styles.discardText}>Delete</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
+                ))
+              )}
+              <View style={styles.commentComposer}>
+                <TextInput
+                  testID="home-comment-input"
+                  value={draft}
+                  onChangeText={setDraft}
+                  placeholder="Add a comment"
+                  placeholderTextColor={COLORS.gray500}
+                  maxLength={280}
+                  style={styles.commentInput}
+                />
+                <TouchableOpacity
+                  testID="home-comment-send"
+                  onPress={handleSendComment}
+                  disabled={sendingComment || commentBody(draft).length === 0}
+                  style={styles.commentSend}
+                >
+                  <Text style={styles.commentSendText}>{sendingComment ? '...' : 'Post'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
         </View>
       );
     },
-    [handleLike, likedIds]
+    [draft, handleDeleteComment, handleLike, handleSendComment, likedIds, openPostId, openThread, sendingComment, thread, threadError, user?.id]
   );
 
   const handleReceiptPress = useCallback(
@@ -440,6 +573,66 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
     marginTop: THEME.spacing.sm,
+  },
+  postAuthor: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+    marginBottom: THEME.spacing.xs,
+  },
+  postActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  thread: {
+    marginTop: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  threadEmpty: {
+    color: COLORS.gray500,
+    fontSize: THEME.fonts.sm,
+  },
+  threadError: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+  },
+  commentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: THEME.spacing.sm,
+  },
+  commentBody: {
+    flex: 1,
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
+  },
+  commentName: {
+    color: COLORS.gray300,
+    fontWeight: '600',
+  },
+  commentComposer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+  },
+  commentInput: {
+    flex: 1,
+    backgroundColor: COLORS.gray900,
+    color: COLORS.white,
+    borderRadius: THEME.borderRadius.md,
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.sm,
+    fontSize: THEME.fonts.sm,
+  },
+  commentSend: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+  },
+  commentSendText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   postCaption: {
     flex: 1,

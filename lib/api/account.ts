@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
-import { LineItem, Post, Receipt, User, UserDataExport } from '@/types';
+import { LineItem, Post, PostComment, Receipt, User, UserDataExport } from '@/types';
 
 /**
  * Update a user's profile fields (display_name, city, dietary preferences).
@@ -79,6 +79,12 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       .eq('user_id', userId);
     if (likeError) throw likeError;
 
+    const { data: postComments, error: commentError } = await supabase
+      .from('post_comments')
+      .select('id, post_id, user_id, body, display_name, created_at')
+      .eq('user_id', userId);
+    if (commentError) throw commentError;
+
     const { data: favorites, error: favoriteError } = await supabase
       .from('restaurant_favorites')
       .select('restaurant_key, restaurant_name, created_at')
@@ -93,6 +99,7 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       earned_badges: (earnedBadges ?? []) as UserDataExport['earned_badges'],
       posts: (posts ?? []) as Post[],
       post_likes: (postLikes ?? []) as UserDataExport['post_likes'],
+      post_comments: (postComments ?? []) as PostComment[],
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
     };
   } catch (error) {

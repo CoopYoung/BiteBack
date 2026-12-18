@@ -4,11 +4,13 @@ import {
   LeaderboardEntry,
   LineItem,
   Post,
+  PostComment,
   Receipt,
   RestaurantFavorite,
   User,
   UserDataExport,
 } from '@/types';
+import { commentBody } from '@/lib/comments';
 import { restaurantKey } from '@/lib/reviews';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
@@ -39,6 +41,15 @@ interface DemoLike {
   postId: string;
 }
 
+interface DemoComment {
+  id: string;
+  postId: string;
+  userId: string;
+  body: string;
+  displayName: string;
+  createdAt: string;
+}
+
 interface DemoFavorite extends RestaurantFavorite {
   userId: string;
 }
@@ -50,6 +61,7 @@ interface DemoState {
   lineItems: LineItem[];
   posts: Post[];
   likes: DemoLike[];
+  comments: DemoComment[];
   favorites: DemoFavorite[];
   badges: Badge[];
   medians: ItemMedian[];
@@ -197,6 +209,7 @@ function seed(): DemoState {
     lineItems,
     posts,
     likes: [],
+    comments: [],
     favorites: [],
     badges,
     medians,
@@ -519,8 +532,63 @@ export function demoCreatePost(
   return { ...post };
 }
 
+function demoAuthorName(userId: string): string {
+  if (userId === state.user.id) return state.user.display_name || state.user.username;
+  const other = state.others.find((person) => person.id === userId);
+  return other?.display_name || other?.username || 'Diner';
+}
+
 export function demoRecentPosts(limit: number): Post[] {
-  return state.posts.slice(0, limit).map((post) => ({ ...post }));
+  return state.posts.slice(0, limit).map((post) => ({
+    ...post,
+    author_name: demoAuthorName(post.user_id),
+  }));
+}
+
+export function demoPostComments(postId: string): PostComment[] {
+  return state.comments
+    .filter((comment) => comment.postId === postId)
+    .map((comment) => ({
+      id: comment.id,
+      post_id: comment.postId,
+      user_id: comment.userId,
+      body: comment.body,
+      display_name: comment.displayName,
+      created_at: comment.createdAt,
+    }));
+}
+
+export function demoCreatePostComment(userId: string, postId: string, body: string): PostComment {
+  const text = commentBody(body);
+  if (!text) throw new Error('Failed to create comment: comment body required');
+  const post = state.posts.find((row) => row.id === postId);
+  if (!post) throw new Error('Failed to create comment: post not found');
+  const comment: DemoComment = {
+    id: nextId('demo-comment'),
+    postId,
+    userId,
+    body: text,
+    displayName: demoAuthorName(userId),
+    createdAt: new Date().toISOString(),
+  };
+  state.comments.push(comment);
+  post.comments_count += 1;
+  return {
+    id: comment.id,
+    post_id: postId,
+    user_id: userId,
+    body: text,
+    display_name: comment.displayName,
+    created_at: comment.createdAt,
+  };
+}
+
+export function demoDeletePostComment(userId: string, commentId: string): void {
+  const comment = state.comments.find((row) => row.id === commentId && row.userId === userId);
+  if (!comment) throw new Error('Failed to delete comment: comment not found');
+  state.comments = state.comments.filter((row) => row.id !== commentId);
+  const post = state.posts.find((row) => row.id === comment.postId);
+  if (post) post.comments_count = Math.max(0, post.comments_count - 1);
 }
 
 export function demoMyPostLikes(userId: string): string[] {
@@ -586,6 +654,16 @@ export function demoExport(userId: string): UserDataExport {
     post_likes: state.likes
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
+    post_comments: state.comments
+      .filter((comment) => comment.userId === userId)
+      .map((comment) => ({
+        id: comment.id,
+        post_id: comment.postId,
+        user_id: comment.userId,
+        body: comment.body,
+        display_name: comment.displayName,
+        created_at: comment.createdAt,
+      })),
     restaurant_favorites: state.favorites
       .filter((favorite) => favorite.userId === userId)
       .map((favorite) => ({
@@ -610,6 +688,9 @@ export function demoDeleteAccount(): void {
   state.likes = state.likes.filter(
     (like) => like.userId !== userId && !removedPostIds.has(like.postId)
   );
+  state.comments = state.comments.filter(
+    (comment) => comment.userId !== userId && !removedPostIds.has(comment.postId)
+  );
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
   state.badges = state.badges.map((badge) => ({
     ...badge,
@@ -632,6 +713,7 @@ export function demoDeleteReceipt(receiptId: string): void {
   );
   state.posts = state.posts.filter((post) => post.receipt_id !== receiptId);
   state.likes = state.likes.filter((like) => !removedPosts.has(like.postId));
+  state.comments = state.comments.filter((comment) => !removedPosts.has(comment.postId));
   const scored = state.receipts.filter(
     (receipt) => receipt.user_id === state.user.id && receipt.total > 0
   );
