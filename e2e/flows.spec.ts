@@ -115,6 +115,14 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
   });
 
+  test('shows this week spend and best meal on the profile', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    await expect(page.getByTestId('profile-week-spent')).toHaveText('$8.00');
+    await expect(page.getByTestId('profile-week-score')).toHaveText('200');
+    await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill · 200 cals/$');
+  });
+
   test('shares a branded card of the best meal', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-profile');

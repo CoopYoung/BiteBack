@@ -6,6 +6,7 @@ import {
   demoFetchReceipt,
   demoRecentReceipts,
   demoReceiptHistory,
+  demoWeekInReview,
   demoReplaceLineItems,
   demoSaveReceipt,
   isDemoMode,
@@ -15,6 +16,7 @@ import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCar
 import { ItemMedian, LineItem, Receipt } from '@/types';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
+import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 
@@ -84,6 +86,47 @@ export async function fetchReceiptHistory(
       return (data ?? []) as Receipt[];
     },
     'Failed to fetch receipt history',
+  );
+}
+
+/**
+ * This week's scored receipts for the signed-in user.
+ * The window matches the weekly leaderboard: total > 0 and created in the last 7 days.
+ * Calories per dollar is total calories divided by total spend.
+ */
+export async function fetchWeekInReview(userId: string): Promise<WeekInReview> {
+  const since = weekStartsAt();
+  if (isDemoMode()) return demoWeekInReview(userId, since);
+  const cacheKey = `cache:week-review:${userId}`;
+  return withOfflineCache(
+    cacheKey,
+    async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select('id, restaurant_name, total, total_calories, calories_per_dollar, created_at')
+        .eq('user_id', userId)
+        .gt('total', 0)
+        .gte('created_at', since);
+      if (error) throw error;
+      return summarizeWeek(
+        ((data ?? []) as Array<{
+          id: string;
+          restaurant_name: string;
+          total: number | string | null;
+          total_calories: number | string | null;
+          calories_per_dollar: number | string | null;
+          created_at: string;
+        }>).map((row) => ({
+          id: row.id,
+          restaurantName: row.restaurant_name,
+          total: row.total,
+          totalCalories: row.total_calories,
+          caloriesPerDollar: row.calories_per_dollar,
+          createdAt: row.created_at,
+        })),
+      );
+    },
+    'Failed to fetch week in review',
   );
 }
 

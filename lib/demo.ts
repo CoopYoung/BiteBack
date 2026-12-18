@@ -11,6 +11,7 @@ import {
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
+import { summarizeWeek, type WeekInReview } from '@/lib/week';
 
 /**
  * Local sample session for the MVP.
@@ -207,6 +208,21 @@ export function demoSignUp(email: string, username: string): User {
 
 export function demoCurrentUser(): User {
   return copyUser(state.user);
+}
+
+export function demoWeekInReview(userId: string, sinceIso: string): WeekInReview {
+  return summarizeWeek(
+    state.receipts
+      .filter((receipt) => receipt.user_id === userId && receipt.created_at >= sinceIso)
+      .map((receipt) => ({
+        id: receipt.id,
+        restaurantName: receipt.restaurant_name,
+        total: receipt.total,
+        totalCalories: receipt.total_calories,
+        caloriesPerDollar: receipt.calories_per_dollar,
+        createdAt: receipt.created_at,
+      })),
+  );
 }
 
 export function demoRecentReceipts(userId: string, limit: number): Receipt[] {

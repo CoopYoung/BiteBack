@@ -3,6 +3,7 @@ import {
   resetDemoState,
   demoRecentReceipts,
   demoReceiptHistory,
+  demoWeekInReview,
   demoLeaderboard,
   demoSaveReceipt,
   demoCreatePost,
@@ -37,6 +38,9 @@ describe('demo sample session', () => {
     expect(demoReceiptHistory(DEMO_USER_ID, { query: 'salad%' }).map((receipt) => receipt.id)).toEqual([
       'demo-r2',
     ]);
+    const week = demoWeekInReview(DEMO_USER_ID, new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString());
+    expect(week.spent).toBe(21);
+    expect(week.bestMeal?.restaurantName).toContain('Burger');
     expect(receipts[0].value_score).toBe(180);
     const board = demoLeaderboard('Austin');
     expect(board.every((entry) => entry.user.display_name.includes('(sample)'))).toBe(true);
