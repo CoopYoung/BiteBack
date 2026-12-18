@@ -1,0 +1,134 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { COLORS } from '@/constants/colors';
+
+jest.mock('@react-navigation/native', () => {
+  const ReactNative = require('react') as typeof import('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      ReactNative.useEffect(() => effect(), [effect]);
+    },
+  };
+});
+
+const mockBack = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+}));
+
+jest.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', display_name: 'Ada' },
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  fetchReceiptHistory: jest.fn(),
+}));
+
+jest.mock('lucide-react-native', () => ({
+  ArrowLeft: () => null,
+}));
+
+import CompareScreen from '@/app/(tabs)/compare';
+import { fetchReceiptHistory } from '@/lib/api';
+
+const grill = {
+  id: 'grill',
+  user_id: 'u1',
+  restaurant_name: 'Gallery Grill',
+  subtotal: 7,
+  tax: 1,
+  total: 8,
+  total_calories: 1600,
+  calories_per_dollar: 200,
+  value_score: 200,
+  created_at: '2026-12-17T18:00:00.000Z',
+};
+
+const salad = {
+  id: 'salad',
+  user_id: 'u1',
+  restaurant_name: 'Salad Stop',
+  subtotal: 9,
+  tax: 1,
+  total: 10,
+  total_calories: 400,
+  calories_per_dollar: 40,
+  value_score: 40,
+  created_at: '2026-12-16T18:00:00.000Z',
+};
+
+const draft = {
+  id: 'draft',
+  user_id: 'u1',
+  restaurant_name: 'New Receipt',
+  subtotal: 0,
+  tax: 0,
+  total: 0,
+  total_calories: 0,
+  calories_per_dollar: 0,
+  value_score: 0,
+  created_at: '2026-12-17T19:00:00.000Z',
+};
+
+beforeEach(() => {
+  mockBack.mockClear();
+  (fetchReceiptHistory as jest.Mock).mockReset();
+});
+
+describe('CompareScreen', () => {
+  it('shows the better deal after two scored meals are picked', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([grill, salad, draft]);
+    const screen = render(<CompareScreen />);
+
+    expect(await screen.findByText('Gallery Grill')).toBeTruthy();
+    expect(screen.queryByText('New Receipt')).toBeNull();
+
+    const meals = screen.getAllByTestId('compare-meal');
+    fireEvent.press(meals[0]);
+    fireEvent.press(meals[1]);
+
+    expect(screen.getByTestId('compare-winner').props.children).toBe('Better deal');
+    const scores = screen.getAllByTestId('compare-score');
+    expect(scores[0].props.children).toEqual(['200', ' cals/$']);
+    expect(StyleSheet.flatten(scores[0].props.style).color).toBe(COLORS.excellent);
+    expect(scores[1].props.children).toEqual(['40', ' cals/$']);
+    expect(StyleSheet.flatten(scores[1].props.style).color).toBe(COLORS.poor);
+    expect(screen.getByTestId('compare-gap').props.children).toEqual(['160', ' more cals/$']);
+  });
+
+  it('calls a matching score a tie', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([
+      grill,
+      { ...salad, calories_per_dollar: 200 },
+    ]);
+    const screen = render(<CompareScreen />);
+    await screen.findByText('Salad Stop');
+    const meals = screen.getAllByTestId('compare-meal');
+    fireEvent.press(meals[0]);
+    fireEvent.press(meals[1]);
+    expect(screen.getByTestId('compare-tie').props.children).toBe('Same value');
+    expect(screen.queryByTestId('compare-winner')).toBeNull();
+  });
+
+  it('asks for two meals when none are saved', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([]);
+    const screen = render(<CompareScreen />);
+    expect(await screen.findByTestId('compare-empty')).toBeTruthy();
+  });
+
+  it('shows an error and retries', async () => {
+    (fetchReceiptHistory as jest.Mock)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([grill, salad]);
+    const screen = render(<CompareScreen />);
+    expect(await screen.findByText('Failed to load scans')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('compare-retry'));
+    await waitFor(() => {
+      expect(screen.getByText('Gallery Grill')).toBeTruthy();
+    });
+  });
+});

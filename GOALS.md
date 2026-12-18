@@ -36,6 +36,7 @@ When writing goals, be specific about:
 - [x] **Week in review** — see Completed.
 - [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
+- [x] **Compare two meals** — see Completed.
 
 ### P1 — Important
 
@@ -58,7 +59,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
 - [ ] **Community scores** — home posts show a caption and a date. Show the shared calories-per-dollar score.
-- [ ] **Compare two meals** — pick two of the diner's receipts and show calories per dollar side by side.
+- [x] **Compare two meals** — see Completed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
@@ -256,6 +257,12 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Compare two meals** — 2026-12-17
+  Notes: All scans links to `/compare`. The diner picks two scored meals.
+  Drafts stay off the list. The higher calories per dollar is the better
+  deal, and a matching score is a tie. A third pick replaces the older
+  one. No migration and no new packages.
 
 - [x] **Password reset** — 2026-12-17, commit 26e5468
   Notes: Login links to `/reset`. `requestPasswordReset` sends the
@@ -536,6 +543,11 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Two meals can be compared.** All scans opens `/compare`.
+The diner picks two scored meals and sees calories per dollar side by
+side. The higher score is the better deal. Drafts stay off the list.
+No migration.
 
 [2026-12-17] — **Password reset.** Login can request a reset email.
 The recovery link signs the diner in and keeps them on the new-password
