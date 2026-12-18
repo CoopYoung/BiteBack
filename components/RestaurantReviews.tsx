@@ -1,0 +1,228 @@
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { COLORS, THEME } from '@/constants/colors';
+import { REVIEW_BODY_MAX, formatReviewSummary, type ReviewSummary } from '@/lib/reviews';
+import { formatDate } from '@/lib/utils';
+import type { RestaurantReview } from '@/types';
+
+interface RestaurantReviewsProps {
+  reviews: RestaurantReview[];
+  summary: ReviewSummary;
+  mine: RestaurantReview | null;
+  isLoading: boolean;
+  isSaving: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onSubmit: (rating: number, body: string) => void;
+  onDelete: () => void;
+}
+
+const STARS = [1, 2, 3, 4, 5];
+
+export function RestaurantReviews({
+  reviews,
+  summary,
+  mine,
+  isLoading,
+  isSaving,
+  error,
+  onRetry,
+  onSubmit,
+  onDelete,
+}: RestaurantReviewsProps) {
+  const [rating, setRating] = useState(mine?.rating ?? 0);
+  const [body, setBody] = useState(mine?.body ?? '');
+
+  useEffect(() => {
+    setRating(mine?.rating ?? 0);
+    setBody(mine?.body ?? '');
+  }, [mine?.id, mine?.rating, mine?.body]);
+
+  const renderReview = ({ item }: { item: RestaurantReview }) => (
+    <View style={styles.review} testID={`review-${item.id}`}>
+      <Text style={styles.reviewMeta}>
+        {item.display_name || 'Diner'} · {item.rating}/5
+      </Text>
+      {item.body ? <Text style={styles.reviewBody}>{item.body}</Text> : null}
+      <Text style={styles.reviewDate}>{formatDate(item.created_at)}</Text>
+    </View>
+  );
+
+  return (
+    <View style={styles.card} testID="restaurant-reviews">
+      <Text style={styles.title}>Reviews</Text>
+      {isLoading ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {error ? (
+        <View style={styles.errorBlock}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity onPress={onRetry} style={styles.retryButton} testID="reviews-retry">
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {!isLoading && !error ? (
+        <Text style={styles.summary} testID="reviews-summary">
+          {formatReviewSummary(summary)}
+        </Text>
+      ) : null}
+
+      <FlatList
+        data={STARS}
+        horizontal
+        scrollEnabled={false}
+        keyExtractor={(star) => String(star)}
+        renderItem={({ item: star }) => (
+          <TouchableOpacity
+            testID={`review-star-${star}`}
+            onPress={() => setRating(star)}
+            disabled={isSaving}
+            style={styles.starButton}
+          >
+            <Text style={[styles.star, star <= rating ? styles.starOn : styles.starOff]}>★</Text>
+          </TouchableOpacity>
+        )}
+      />
+
+      <TextInput
+        testID="review-body"
+        style={styles.input}
+        placeholder="How was the value?"
+        placeholderTextColor={COLORS.gray400}
+        value={body}
+        onChangeText={setBody}
+        editable={!isSaving}
+        maxLength={REVIEW_BODY_MAX}
+        multiline
+      />
+
+      <TouchableOpacity
+        testID="review-submit"
+        style={[styles.submit, (isSaving || rating < 1) && styles.disabled]}
+        disabled={isSaving || rating < 1}
+        onPress={() => onSubmit(rating, body)}
+      >
+        <Text style={styles.submitText}>{mine ? 'Update review' : 'Post review'}</Text>
+      </TouchableOpacity>
+
+      {mine ? (
+        <TouchableOpacity testID="review-delete" onPress={onDelete} disabled={isSaving}>
+          <Text style={styles.deleteText}>Remove review</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {reviews.length > 0 ? (
+        <FlatList
+          data={reviews}
+          keyExtractor={(item) => item.id}
+          renderItem={renderReview}
+          scrollEnabled={false}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.lg,
+    gap: THEME.spacing.sm,
+  },
+  title: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.lg,
+    fontWeight: '700',
+  },
+  summary: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+  },
+  errorBlock: {
+    gap: THEME.spacing.sm,
+  },
+  errorText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+  },
+  retryButton: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  retryText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  starButton: {
+    paddingRight: THEME.spacing.sm,
+  },
+  star: {
+    fontSize: THEME.fonts.xl,
+  },
+  starOn: {
+    color: COLORS.good,
+  },
+  starOff: {
+    color: COLORS.gray600,
+  },
+  input: {
+    backgroundColor: COLORS.gray900,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
+    borderRadius: THEME.borderRadius.md,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    minHeight: THEME.spacing.xxl,
+  },
+  submit: {
+    backgroundColor: COLORS.primary,
+    borderRadius: THEME.borderRadius.md,
+    paddingVertical: THEME.spacing.sm,
+    alignItems: 'center',
+  },
+  submitText: {
+    color: COLORS.dark,
+    fontWeight: '700',
+    fontSize: THEME.fonts.base,
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+  deleteText: {
+    color: COLORS.poor,
+    fontSize: THEME.fonts.sm,
+  },
+  review: {
+    paddingTop: THEME.spacing.sm,
+    gap: THEME.spacing.xs,
+  },
+  reviewMeta: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+  },
+  reviewBody: {
+    color: COLORS.gray200,
+    fontSize: THEME.fonts.base,
+  },
+  reviewDate: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+  },
+});

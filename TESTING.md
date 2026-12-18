@@ -1,0 +1,112 @@
+# Testing
+
+Bite Back has three suites. Unit tests mock Supabase. Integration tests run
+`lib/api.ts` and the SQL in `supabase/migrations` against a local Supabase
+stack. End-to-end tests drive the Expo web build in a browser.
+
+## Unit
+
+```bash
+npm run test:unit
+```
+
+Covers `lib/` (score math, API queries, receipt/storage/realtime services),
+`contexts/AuthContext.tsx`, and shared components. `lib/supabase.ts` is mocked
+and excluded from the coverage gate; the real client is exercised by the
+integration suite.
+
+Coverage gates (statements / branches / functions / lines): **75 / 60 / 75 / 80**.
+
+## Integration
+
+Requires Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.6.0.
+
+```bash
+npx supabase start
+npm run test:integration
+```
+
+`npm run test:integration` reads `supabase status` and points the app client at
+the local API. It does not use production keys.
+
+The local stack in `supabase/config.jsonc` runs API, Auth, Postgres, and
+Storage. Studio, analytics, edge functions, realtime, vector, and the email
+inbox are off so CI stays smaller. Realtime subscriptions are covered with
+mocks in the unit suite.
+
+`supabase/seed.sql` loads two public profiles (Ada Austin, Nia New York) and
+their receipts after every `supabase db reset`. They are not login accounts.
+Tests that need a session sign up their own users.
+
+What this suite checks:
+
+- Row level security: a user cannot read or forge another user's receipts,
+  cannot rename another profile, and can read the leaderboard (including the
+  seed profiles). Anonymous clients can read badges and cannot insert receipts.
+- `recalculate_user_stats`: a draft with total 0 does not count; saving sets
+  `total_scans` and `best_value_score`; saving that receipt again leaves
+  `total_scans` unchanged; a second scored receipt increments it by one;
+  deleting the receipt clears the count.
+- `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
+  Hunter, and does not award Value Wolf (10 scans).
+- `update_item_medians`: two line items with the same normalized name upsert
+  one median row and average the price.
+- `delete_own_account`: removes the caller's profile, receipts, and auth user,
+  and leaves other accounts alone. Anonymous calls are rejected.
+- `list_restaurant_spots`: authenticated and anonymous clients can read
+  aggregate restaurant scores and coordinates. The rows do not include
+  receipt photos, OCR text, or user ids. A user still cannot select another
+  user's receipt.
+- Receipt photos: the `receipt-images` bucket is private. The owner can upload
+  and open a signed URL. Another user and the anonymous key cannot. Deleting
+  one receipt removes that object and leaves the owner's other photos. Account
+  deletion removes the folder.
+
+## End-to-end
+
+```bash
+npx supabase start
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright runs against `expo export --platform web`, served on
+http://127.0.0.1:8089. The export bakes in the local Supabase URL and anon key.
+
+Why Playwright, not Detox or Maestro: this app is Expo managed and already
+ships a web build (`react-native-web`, `npm run build:web`). There is no
+`android/` or `ios/` project. Detox needs a native binary. Maestro needs a
+simulator or emulator, which GitHub-hosted Linux runners do not provide.
+Playwright runs the same sign-up, gallery, leaderboard, and profile flows in
+headless Chromium on the CI runner, against the local stack. The profile
+share card is captured in the browser. The e2e test stubs the Web Share API
+and checks the PNG file name. The download fallback is covered by unit tests.
+
+The native camera capture path is not what web exercises. The scan screen
+offers a gallery fallback without camera permission, and the e2e test uses
+that file picker. Alerts go through `lib/alert.ts`. On web a validation
+message uses `window.alert`, and sign-out or account deletion uses
+`window.confirm`. A successful save alerts, then navigates home when that
+dialog is dismissed.
+
+Profile export uses the browser share sheet. The e2e test stubs
+`navigator.share` and checks that the JSON includes the username. Account
+deletion confirms with `window.confirm`, then a later sign-in fails. The same
+deletion is also covered by the integration suite.
+
+## CI
+
+`.github/workflows/ci.yml` runs, on every pull request and on pushes to `main`:
+
+1. **unit** — `npm run lint`, `npm run typecheck`, `npm run test:unit`
+2. **integration** — `supabase start`, then `npm run test:integration`
+3. **e2e** — `supabase start`, Playwright Chromium, then `npm run test:e2e`
+
+Lint, typecheck, unit, and integration run on `ubuntu-latest`. End-to-end runs on `ubuntu-24.04` because Playwright 1.57 cannot install Chromium on the current `ubuntu-latest` image (26.04).
+
+## Known gaps
+
+Auth screens still render sign-in and sign-up errors as text on the form.
+Other alerts go through `lib/alert.ts`. Scan counts are derived by
+`recalculate_user_stats`, and public functions set
+`search_path = public, pg_temp`.

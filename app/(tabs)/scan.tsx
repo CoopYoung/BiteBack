@@ -6,13 +6,13 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   SafeAreaView,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/contexts/AuthContext';
-import { createDraftReceipt } from '@/lib/services/receipt';
+import { showAlert } from '@/lib/alert';
+import { storeReceiptPhoto } from '@/lib/api';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
 
@@ -33,9 +33,8 @@ export default function ScanScreen() {
       if (photo?.uri) {
         await processReceipt(photo.uri);
       }
-    } catch (error) {
-      Alert.alert('Error', 'Failed to take photo');
-      console.error(error);
+    } catch {
+      showAlert('Error', 'Failed to take photo');
     } finally {
       setIsProcessing(false);
     }
@@ -43,7 +42,7 @@ export default function ScanScreen() {
 
   const handlePickImage = async () => {
     if (!user?.id) {
-      Alert.alert('Error', 'Sign in to scan a receipt');
+      showAlert('Error', 'Sign in to scan a receipt');
       return;
     }
 
@@ -62,7 +61,7 @@ export default function ScanScreen() {
         }
       }
     } catch (error) {
-      Alert.alert('Error', 'Failed to open your photo library');
+      showAlert('Error', 'Failed to open your photo library');
     }
   };
 
@@ -70,13 +69,17 @@ export default function ScanScreen() {
     if (!user?.id) return;
 
     try {
-      const receiptId = await createDraftReceipt(user.id, imageUri);
+      const stored = await storeReceiptPhoto(user.id, imageUri);
       router.push({
         pathname: '/(tabs)/results',
-        params: { receiptId, imageUri },
+        params: {
+          receiptId: stored.receiptId,
+          imageUri,
+          imagePath: stored.imagePath ?? '',
+        },
       });
-    } catch (error) {
-      Alert.alert('Error', 'Failed to process receipt');
+    } catch {
+      showAlert('Error', 'Failed to process receipt');
     }
   };
 
@@ -138,6 +141,7 @@ export default function ScanScreen() {
 
             <View style={styles.buttonContainer}>
               <TouchableOpacity
+                testID="scan-gallery"
                 style={[styles.button, styles.galleryButton]}
                 onPress={handlePickImage}
                 disabled={isProcessing}

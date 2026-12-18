@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Home, Camera, TrendingUp, User } from 'lucide-react-native';
+import { Home, Camera, TrendingUp, User, MapPin } from 'lucide-react-native';
 import { COLORS } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 
@@ -25,6 +25,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
+          tabBarButtonTestID: 'tab-home',
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
         }}
       />
@@ -32,6 +33,7 @@ export default function TabLayout() {
         name="scan"
         options={{
           title: 'Scan',
+          tabBarButtonTestID: 'tab-scan',
           tabBarIcon: ({ color, size }) => <Camera size={size} color={color} />,
         }}
       />
@@ -39,13 +41,23 @@ export default function TabLayout() {
         name="leaderboard"
         options={{
           title: 'Leaderboard',
+          tabBarButtonTestID: 'tab-leaderboard',
           tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Map',
+          tabBarButtonTestID: 'tab-map',
+          tabBarIcon: ({ color, size }) => <MapPin size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
+          tabBarButtonTestID: 'tab-profile',
           tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />

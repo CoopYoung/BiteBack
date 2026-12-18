@@ -59,6 +59,7 @@ BiteBack/
 ├── lib/                         ← Services and utilities
 │   ├── supabase.ts              ← Supabase client (only import point)
 │   ├── api.ts                   ← All Supabase queries + badge logic
+│   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -73,8 +74,13 @@ BiteBack/
 ├── .env.example                 ← Committed template, no real values
 ├── package.json
 ├── tsconfig.json                ← strict: true
-├── babel.config.js
-└── jest.config.js
+├── jest.config.ts               ← unit tests and coverage thresholds
+├── integration/                 ← API + SQL tests against local Supabase
+├── e2e/                         ← Playwright tests against the Expo web build
+├── scripts/                     ← runners that load local Supabase env
+├── supabase/                    ← CLI config, migrations, seed.sql
+├── TESTING.md                   ← how to run each suite
+└── .github/workflows/ci.yml
 ```
 
 ---
@@ -98,6 +104,7 @@ app/_layout.tsx  ←  Root layout
     ├── index            → / (home tab) — Dashboard
     ├── scan             → /scan — Camera + receipt capture
     ├── leaderboard      → /leaderboard — Rankings
+    ├── map              → /map — Nearby restaurant value
     ├── profile          → /profile — User profile + badges
     └── results          → /results — Receipt score details
 ```
@@ -151,6 +158,14 @@ UI render
 **Key rule:** Screens never import from `lib/supabase.ts` directly.
 All database operations go through `lib/api.ts`.
 
+Realtime, beyond the leaderboard and badge channels: the home screen
+listens for the signed-in user's receipts and for new posts, profile
+listens for that user's row, and an open receipt listens for that
+receipt and its line items. Those tables have to be in the
+`supabase_realtime` publication. Receipt and line-item events publish
+only ids. Anon cannot select those tables; the leaderboard reads
+`users` and the community feed reads `posts`.
+
 ---
 
 ## Supabase Database Schema
@@ -180,7 +195,7 @@ total_spent   numeric
 total_calories int
 score         float  (calories / total_spent)
 scanned_at    timestamptz
-image_url     text   (Supabase Storage path)
+image_url     text   (private storage key: {userId}/{receiptId}/original.{jpg|png|webp})
 ```
 
 **line_items**
@@ -200,6 +215,20 @@ median_price  numeric
 median_cals   int
 sample_count  int
 ```
+
+**item_price_history**
+```
+id              uuid  PK
+item_name       text   (lowercased)
+restaurant_name text
+city            text   (blank when unknown)
+week_start      date   (Monday, from the receipt date)
+average_price   numeric
+sample_count    int
+```
+Weekly crowd prices. A trigger on `line_items` insert maintains the row.
+Clients can read it. They cannot write it. `item_medians` remains the
+all-time running average used as a fallback when fewer than two weeks exist.
 
 ### Gamification & Social Tables
 
@@ -229,13 +258,56 @@ caption       text
 created_at    timestamptz
 ```
 
+**restaurant_reviews**
+```
+id              uuid  PK
+user_id         uuid  FK → users.id
+restaurant_name text
+restaurant_key  text   (lowercased, collapsed spaces)
+city            text
+rating          smallint  1–5
+body            text      max 500
+display_name    text      snapshot at post time
+receipt_id      uuid      nullable
+```
+One review per user per restaurant key. Readable by anyone.
+Insert, update, and delete are limited to the author. Deleting the
+user cascades these rows.
+
 **item_tags**
 ```
 id            uuid  PK
-item_name     text
-tag           text   (crowdsourced ingredient label)
-submitted_by  uuid  FK → users.id
+line_item_id  uuid  FK → line_items.id
+tag           text   (normalized label, max 24)
+up_votes      int
+down_votes    int
 ```
+A diner can tag line items on their own receipt. Clients cannot set the
+counters. The crowd score lives on `item_tag_tallies`.
+
+**item_tag_votes**
+```
+id               uuid  PK
+user_id          uuid  FK → users.id
+item_name        text
+restaurant_name  text
+tag              text
+vote             smallint  +1 or -1
+```
+One vote per user per dish, restaurant, and tag. Two lines of the same
+dish do not count twice. The voter can read and change only their row.
+
+**item_tag_tallies**
+```
+item_name        text
+restaurant_name  text
+tag              text
+up_votes         int
+down_votes       int
+```
+Distinct-diner counts for the same dish at the same restaurant. The vote
+trigger locks the row, then recounts, so concurrent votes cannot overwrite
+each other with a partial sum.
 
 ### Heat Map Score Thresholds
 
@@ -247,6 +319,18 @@ EXCELLENT: score >= 150   →  #00D9A3 (teal / green)
 FAIR:      50 <= score < 150  →  #F5A623 (amber)
 POOR:      score < 50     →  #E74C3C (red)
 ```
+
+### Database functions
+
+Defined in `supabase/migrations` and covered by `integration/`:
+
+- `recalculate_user_stats` sets `total_scans` to the count of that user's receipts with `total > 0`, and `best_value_score` to the max calories per dollar. A draft does not count. Saving the same receipt again does not add a scan. A per-user advisory lock runs before the recount. `saveReceipt` does not write these columns.
+- Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
+- `check_and_award_badges` runs after that stats trigger. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans.
+- `update_item_medians` upserts crowdsourced price rows when line items are inserted. A missing city is stored as `''`.
+- `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
+- `list_restaurant_spots()` returns restaurant name, city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. Migration: `20261212210000_restaurant_spots.sql`. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
+- `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---
 
@@ -296,7 +380,7 @@ expo-router                    file-based routing
 ```
 expo-camera                    receipt capture
 expo-image-picker              gallery fallback
-expo-image-manipulator         image compression before upload
+expo-file-system               read the captured photo before upload
 ```
 
 ### UI
@@ -305,25 +389,45 @@ lucide-react-native            icons
 expo-linear-gradient           gradient UI elements (if used)
 ```
 
-### Testing
+### Testing (devDependencies only — not shipped in the app)
 ```
-jest                           test runner
+jest                           unit test runner
 @testing-library/react-native  component testing
 @testing-library/jest-native   custom matchers
 jest-expo                      Expo Jest preset
+ts-jest                        integration tests in Node
+@types/jest
+@types/node                    integration and e2e TypeScript
+@playwright/test               end-to-end tests against the Expo web build
+eslint                         `npm run lint` (expo lint)
+eslint-config-expo             Expo ESLint preset
 ```
+
+The Supabase CLI (`supabase` 3.6.0) is a local/CI binary, not an npm runtime
+dependency. Integration and e2e tests use it to boot Postgres, Auth, PostgREST,
+and Storage. See TESTING.md.
 
 ### Utilities
 ```
 expo-constants                 app config access
 expo-status-bar                status bar control
+expo-sharing                   native share sheet for the score card
+```
+
+### Sharing
+```
+react-native-view-shot        capture the branded score card (bundled in Expo Go)
+```
+
+### Maps
+```
+react-native-maps              nearby restaurant pins (bundled in Expo Go; no web build)
 ```
 
 ### Future (Not Yet Approved — Do Not Install)
 ```
 # tesseract.js      — OCR (pending evaluation)
 # nutritionix-api   — Nutrition data (pending API key)
-# react-native-maps — Maps (future milestone)
 ```
 
 ### Explicitly Forbidden
@@ -373,6 +477,7 @@ violates these.
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |
 | Scan | `app/(tabs)/scan.tsx` | `/scan` | Camera capture, gallery upload |
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | City + global rankings |
+| Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

@@ -39,8 +39,6 @@ describe('demo sample session', () => {
       subtotal: 10,
       total: 10,
       totalCalories: 2000,
-      currentTotalScans: 2,
-      currentBestScore: 180,
       locationCity: 'Austin',
     });
     expect(saved.calories_per_dollar).toBe(200);

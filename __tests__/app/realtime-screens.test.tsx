@@ -6,6 +6,7 @@ const mockUnsubscribe = jest.fn();
 jest.mock('@/lib/services/realtime', () => ({
   subscribeToLeaderboard: jest.fn(() => mockUnsubscribe),
   subscribeToBadges: jest.fn(() => mockUnsubscribe),
+  subscribeToOwnProfile: jest.fn(() => mockUnsubscribe),
 }));
 
 jest.mock('@/lib/api', () => ({
@@ -37,13 +38,14 @@ jest.mock('lucide-react-native', () => ({
 
 import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import ProfileScreen from '@/app/(tabs)/profile';
-import { subscribeToBadges, subscribeToLeaderboard } from '@/lib/services/realtime';
+import { subscribeToBadges, subscribeToLeaderboard, subscribeToOwnProfile } from '@/lib/services/realtime';
 
 describe('realtime screen wiring', () => {
   beforeEach(() => {
     mockUnsubscribe.mockClear();
     (subscribeToLeaderboard as jest.Mock).mockClear();
     (subscribeToBadges as jest.Mock).mockClear();
+    (subscribeToOwnProfile as jest.Mock).mockClear();
   });
 
   it('subscribes to leaderboard updates and unsubscribes on unmount', () => {
@@ -58,6 +60,7 @@ describe('realtime screen wiring', () => {
     const screen = render(<ProfileScreen />);
 
     expect(subscribeToBadges).toHaveBeenCalledWith('user-1', expect.any(Function));
+    expect(subscribeToOwnProfile).toHaveBeenCalledWith('user-1', expect.any(Function));
     screen.unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
   });

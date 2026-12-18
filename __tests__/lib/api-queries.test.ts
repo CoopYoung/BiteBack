@@ -211,87 +211,85 @@ describe('fetchUserBadges', () => {
 });
 
 describe('saveReceipt', () => {
-  it('updates receipt and user stats', async () => {
-    const mockReceipt = {
-      id: 'r1',
-      restaurant_name: 'McDonalds',
-      total: 10,
-      total_calories: 1500,
-    };
-
-    let callCount = 0;
+  function mockReceiptSave(receipt: { id: string; restaurant_name: string }) {
+    const userUpdates: Array<Record<string, unknown>> = [];
+    const receiptUpdates: Array<Record<string, unknown>> = [];
     mockSupabase.from.mockImplementation((table: string) => {
-      callCount++;
-      if (table === 'receipts') {
+      if (table === 'users') {
         return {
-          update: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              select: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: mockReceipt,
-                  error: null,
-                }),
+          update: (payload: Record<string, unknown>) => {
+            userUpdates.push(payload);
+            return { eq: () => Promise.resolve({ error: null }) };
+          },
+        };
+      }
+      return {
+        update: (payload: Record<string, unknown>) => {
+          receiptUpdates.push(payload);
+          return {
+            eq: () => ({
+              select: () => ({
+                single: () => Promise.resolve({ data: receipt, error: null }),
               }),
             }),
-          }),
-        } as any;
-      }
-      // users table
-      return {
-        update: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({ error: null }),
-        }),
-      } as any;
+          };
+        },
+      };
+    });
+    return { userUpdates, receiptUpdates };
+  }
+
+  it('updates the receipt and does not write total_scans for a new receipt', async () => {
+    const { userUpdates, receiptUpdates } = mockReceiptSave({
+      id: 'r-new',
+      restaurant_name: 'McDonalds',
     });
 
-    const result = await saveReceipt('r1', 'user-123', {
+    const result = await saveReceipt('r-new', 'user-123', {
       restaurantName: 'McDonalds',
       subtotal: 9.0,
       total: 10.0,
       totalCalories: 1500,
-      currentTotalScans: 5,
-      currentBestScore: 100,
+      locationCity: 'Austin',
     });
 
     expect(result.restaurant_name).toBe('McDonalds');
+    expect(receiptUpdates).toHaveLength(1);
+    expect(receiptUpdates[0]?.location_city).toBe('Austin');
+    expect(receiptUpdates[0]?.total_scans).toBeUndefined();
+    expect(userUpdates).toEqual([]);
   });
 
-  it('throws when user stats update fails', async () => {
-    let callCount = 0;
-    mockSupabase.from.mockImplementation((table: string) => {
-      callCount++;
-      if (table === 'receipts') {
-        return {
-          update: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              select: jest.fn().mockReturnValue({
-                single: jest.fn().mockResolvedValue({
-                  data: { id: 'r1', restaurant_name: 'Test' },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-        } as any;
-      }
-      // users table — fail
-      return {
-        update: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({ error: { message: 'user update failed' } }),
-        }),
-      } as any;
+  it('leaves total_scans unchanged when the same receipt is saved again', async () => {
+    const { userUpdates } = mockReceiptSave({
+      id: 'r1',
+      restaurant_name: 'Diner',
     });
+    mockSupabase.from.mockClear();
+    const params = {
+      restaurantName: 'Diner',
+      subtotal: 8,
+      total: 8,
+      totalCalories: 800,
+    };
 
+    await saveReceipt('r1', 'user-123', params);
+    await saveReceipt('r1', 'user-123', params);
+
+    expect(userUpdates).toEqual([]);
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('users');
+    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+  });
+
+  it('throws when the user id is missing', async () => {
     await expect(
-      saveReceipt('r1', 'user-123', {
+      saveReceipt('r1', '', {
         restaurantName: 'Test',
         subtotal: 0,
         total: 10,
         totalCalories: 500,
-        currentTotalScans: 0,
-        currentBestScore: 0,
       })
-    ).rejects.toThrow('Failed to save receipt');
+    ).rejects.toThrow('missing user');
   });
 
   it('throws when receipt update fails', async () => {
@@ -306,7 +304,7 @@ describe('saveReceipt', () => {
           }),
         }),
       }),
-    } as any);
+    });
 
     await expect(
       saveReceipt('r1', 'user-123', {
@@ -314,8 +312,6 @@ describe('saveReceipt', () => {
         subtotal: 0,
         total: 10,
         totalCalories: 500,
-        currentTotalScans: 0,
-        currentBestScore: 0,
       })
     ).rejects.toThrow('Failed to save receipt');
   });

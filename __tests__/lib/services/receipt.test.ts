@@ -1,9 +1,11 @@
 import '../../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../../__mocks__/supabase';
 import {
+  addLineItems,
   createDraftReceipt,
-  finalizeReceipt,
   deleteReceipt,
+  finalizeReceipt,
+  getReceiptWithItems,
   getUserReceipts,
 } from '@/lib/services/receipt';
 
@@ -16,6 +18,7 @@ describe('createDraftReceipt', () => {
     const mockId = 'receipt-uuid-123';
 
     // Configure the mock chain to resolve with our data
+    const insert = jest.fn();
     const mockBuilder = {
       select: jest.fn().mockReturnThis(),
       single: jest.fn().mockResolvedValue({
@@ -23,14 +26,21 @@ describe('createDraftReceipt', () => {
         error: null,
       }),
     };
+    insert.mockReturnValue(mockBuilder);
     mockSupabase.from.mockReturnValue({
-      insert: jest.fn().mockReturnValue(mockBuilder),
+      insert,
     } as any);
 
     const id = await createDraftReceipt('user-123', 'file:///photo.jpg');
 
     expect(id).toBe(mockId);
     expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user_id: 'user-123',
+        image_url: null,
+      })
+    );
   });
 
   it('throws on insert error', async () => {
@@ -88,25 +98,92 @@ describe('finalizeReceipt', () => {
 });
 
 describe('deleteReceipt', () => {
-  it('calls delete on the receipts table', async () => {
-    const eqMock = jest.fn().mockResolvedValue({ error: null });
+  it('removes a stored photo and then the receipt row', async () => {
+    const remove = jest.fn().mockResolvedValue({ error: null });
+    mockSupabase.storage.from.mockReturnValue({
+      upload: jest.fn(),
+      remove,
+      createSignedUrl: jest.fn(),
+    });
+    const deleteEq = jest.fn().mockResolvedValue({ error: null });
     mockSupabase.from.mockReturnValue({
-      delete: jest.fn().mockReturnValue({ eq: eqMock }),
-    } as any);
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          maybeSingle: jest.fn().mockResolvedValue({
+            data: { image_url: 'user-1/receipt-123/original.jpg' },
+            error: null,
+          }),
+        }),
+      }),
+      delete: jest.fn().mockReturnValue({ eq: deleteEq }),
+    });
 
     await expect(deleteReceipt('receipt-123')).resolves.toBeUndefined();
-    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(remove).toHaveBeenCalledWith(['user-1/receipt-123/original.jpg']);
+    expect(deleteEq).toHaveBeenCalledWith('id', 'receipt-123');
   });
 
   it('throws on error', async () => {
-    const eqMock = jest.fn().mockResolvedValue({
-      error: { message: 'not found' },
-    });
     mockSupabase.from.mockReturnValue({
-      delete: jest.fn().mockReturnValue({ eq: eqMock }),
-    } as any);
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          maybeSingle: jest.fn().mockResolvedValue({ data: { image_url: null }, error: null }),
+        }),
+      }),
+      delete: jest.fn().mockReturnValue({
+        eq: jest.fn().mockResolvedValue({ error: { message: 'not found' } }),
+      }),
+    });
 
     await expect(deleteReceipt('bad-id')).rejects.toThrow('Failed to delete receipt');
+  });
+});
+
+describe('addLineItems', () => {
+  it('inserts items with nutrition when the mock database knows them', async () => {
+    const select = jest.fn().mockResolvedValue({
+      data: [{ id: 'line-1', item_name: 'taco', calories: 170 }],
+      error: null,
+    });
+    mockSupabase.from.mockReturnValue({
+      insert: jest.fn().mockReturnValue({ select }),
+    } as never);
+
+    const rows = await addLineItems('receipt-1', [
+      { item_name: 'taco', price: 2.5, quantity: 2 },
+    ]);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.calories).toBe(170);
+  });
+
+  it('throws when the insert fails', async () => {
+    mockSupabase.from.mockReturnValue({
+      insert: jest.fn().mockReturnValue({
+        select: jest.fn().mockResolvedValue({
+          data: null,
+          error: { message: 'RLS' },
+        }),
+      }),
+    } as never);
+
+    await expect(
+      addLineItems('receipt-1', [{ item_name: 'mystery stew', price: 4, quantity: 1 }])
+    ).rejects.toThrow('Failed to add line items: RLS');
+  });
+});
+
+describe('getReceiptWithItems', () => {
+  it('returns null when the receipt cannot be loaded', async () => {
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({ data: null, error: { message: 'missing' } }),
+        }),
+      }),
+    } as never);
+
+    await expect(getReceiptWithItems('missing')).resolves.toBeNull();
   });
 });
 

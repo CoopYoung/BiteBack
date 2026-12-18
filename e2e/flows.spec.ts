@@ -1,0 +1,208 @@
+import path from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
+
+const receiptImage = path.join(process.cwd(), 'assets/images/icon.png');
+
+async function openTab(page: Page, testId: string) {
+  await page.getByTestId(testId).click();
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto('/');
+  await page.getByTestId('login-email').fill(email);
+  await page.getByTestId('login-password').fill(password);
+  await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('home-username')).toBeVisible();
+}
+
+/** Accept the next window.alert/confirm and return its text. Register before the click. */
+function nextDialogMessage(page: Page): Promise<string> {
+  return new Promise((resolve) => {
+    page.once('dialog', (dialog) => {
+      const text = dialog.message();
+      void dialog.accept().then(() => resolve(text));
+    });
+  });
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('signed-in diner', () => {
+  const stamp = Date.now().toString(36);
+  const username = `diner${stamp}`.slice(0, 20);
+  const email = `${username}@biteback.test`;
+  const password = 'password123';
+
+  test('signs up and lands on the home tab', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('login-email')).toBeVisible();
+    await page.getByText('Sign up', { exact: true }).click();
+
+    await page.getByTestId('signup-username').fill(username);
+    await page.getByTestId('signup-email').fill(email);
+    await page.getByTestId('signup-password').fill(password);
+    await page.getByTestId('signup-confirm').fill(password);
+    await page.getByTestId('signup-submit').click();
+
+    await expect(page.getByTestId('home-username')).toHaveText(username);
+  });
+
+  test('saves a gallery receipt and shows it on home', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-scan');
+    // expo-image-picker opens a file input with an untrusted click, which
+    // headless Chromium cancels immediately. Keep the input mounted and
+    // assign the fixture file ourselves.
+    await page.evaluate(() => {
+      const original = EventTarget.prototype.dispatchEvent;
+      EventTarget.prototype.dispatchEvent = function (event: Event) {
+        if (
+          this instanceof HTMLInputElement &&
+          this.type === 'file' &&
+          event.type === 'click'
+        ) {
+          return true;
+        }
+        return original.call(this, event);
+      };
+    });
+    await page.getByTestId('scan-gallery-fallback').click();
+    const fileInput = page.locator('input[type="file"]');
+    await expect(fileInput).toBeAttached();
+    await fileInput.setInputFiles(receiptImage);
+
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByTestId('results-receipt-image')).toBeVisible();
+    await expect(page.getByTestId('results-photo-missing')).toHaveCount(0);
+    const validation = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await validation).toContain('Please fill in all required fields');
+
+    await page.getByTestId('results-restaurant').fill('Gallery Grill');
+    await page.getByTestId('results-subtotal').fill('7');
+    await page.getByTestId('results-total').fill('8');
+    await page.getByTestId('results-calories').fill('1600');
+    await expect(page.getByText('Excellent Deal')).toBeVisible();
+    const saved = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await saved).toContain('Receipt saved');
+
+    await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
+    await page.getByTestId('home-receipt-card').click();
+    const storedPhoto = page.getByTestId('results-receipt-image');
+    await expect(storedPhoto).toBeVisible();
+    await expect
+      .poll(async () =>
+        storedPhoto.evaluate((element) => {
+          const image =
+            element instanceof HTMLImageElement ? element : element.querySelector('img');
+          return image?.getAttribute('src') ?? '';
+        })
+      )
+      .toMatch(/original\.(jpg|png|webp)/);
+  });
+
+  test('shares a branded card of the best meal', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    await expect(page.getByTestId('share-card-restaurant')).toHaveText('Gallery Grill');
+    await page.evaluate(() => {
+      const target = window as Window & { __sharedFile?: string };
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: { files?: Array<{ name?: string }> }) => {
+          target.__sharedFile = data.files?.[0]?.name;
+        },
+      });
+    });
+    await page.getByTestId('profile-share-card').click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => (window as Window & { __sharedFile?: string }).__sharedFile ?? '')
+      )
+      .toBe('bite-back-card.png');
+  });
+
+  test('lists the diner on the leaderboard', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-leaderboard');
+    await expect(page.getByText('Leaderboard', { exact: true }).first()).toBeVisible();
+    await page.getByText('All Time', { exact: true }).click();
+    await expect(page.getByTestId('leaderboard-name').filter({ hasText: username })).toBeVisible();
+    await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Ada Austin' })).toBeVisible();
+  });
+
+  test('edits the profile city and filters the leaderboard', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    await page.getByTestId('profile-edit').click();
+    await page.getByTestId('profile-name-input').fill(`${username} eats`);
+    await page.getByTestId('profile-city-input').fill('Austin');
+    await page.getByTestId('profile-save').click();
+
+    await expect(page.getByTestId('profile-display-name')).toHaveText(`${username} eats`);
+    await expect(page.getByText('Austin')).toBeVisible();
+
+    await openTab(page, 'tab-leaderboard');
+    await page.getByText('My City', { exact: true }).click();
+    await expect(page.getByTestId('leaderboard-name').filter({ hasText: `${username} eats` })).toBeVisible();
+    await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Ada Austin' })).toBeVisible();
+    await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Nia New York' })).toHaveCount(0);
+  });
+
+  test('lists nearby best-value restaurants for the profile city', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-map');
+    await expect(page.getByTestId('map-city')).toHaveText('Austin');
+    await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Taco Stand' })).toBeVisible();
+    await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Salad Bar' })).toHaveCount(0);
+    await expect(page.getByTestId('restaurant-map')).toHaveCount(0);
+  });
+
+  test('signs out and signs back in', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-profile');
+    page.once('dialog', (dialog) => {
+      void dialog.accept();
+    });
+    await page.getByTestId('profile-signout').click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
+
+    await page.getByTestId('login-email').fill(email);
+    await page.getByTestId('login-password').fill(password);
+    await page.getByTestId('login-submit').click();
+    await expect(page.getByTestId('home-username')).toHaveText(`${username} eats`);
+  });
+
+  test('exports account data and deletes the account', async ({ page }) => {
+    await signIn(page, email, password);
+    await page.evaluate(() => {
+      Object.defineProperty(window.navigator, 'share', {
+        configurable: true,
+        value: async (data: { text?: string }) => {
+          (window as Window & { __shared?: string }).__shared = data.text;
+        },
+      });
+    });
+    await openTab(page, 'tab-profile');
+    await page.getByTestId('profile-export').click();
+    await expect
+      .poll(async () => page.evaluate(() => (window as Window & { __shared?: string }).__shared ?? ''))
+      .toContain(username);
+
+    page.once('dialog', (dialog) => {
+      void dialog.accept();
+    });
+    await page.getByTestId('profile-delete').click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
+
+    await page.getByTestId('login-email').fill(email);
+    await page.getByTestId('login-password').fill(password);
+    await page.getByTestId('login-submit').click();
+    await expect(page.getByText(/invalid|failed|not found|credentials/i)).toBeVisible();
+  });
+});

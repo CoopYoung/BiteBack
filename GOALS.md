@@ -26,7 +26,7 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
-(All completed — see Completed section below.)
+- [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 
 ### P1 — Important
 
@@ -46,13 +46,13 @@ Ordered roughly by priority. Move items up when ready.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
 - [ ] Nutritionix API — replace manual calorie entry with API lookup
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
-- [ ] Social sharing — Instagram/TikTok image card (in-app post + phone share sheet landed; a capture package is not approved)
+- [x] Social sharing — Instagram/TikTok image card (view-shot + expo-sharing; web downloads or uses the Web Share API)
 
 ### Medium-term
-- [x] Real-time multi-user sync — leaderboard and badge subscriptions (broader table sync still open)
-- [ ] Maps integration — location-based restaurant discovery
-- [ ] Predictive price analysis — trend data per restaurant/item
-- [ ] Crowdsourced restaurant reviews
+- [x] Real-time multi-user sync — leaderboard, badges, receipts, posts, profile, and open receipt
+- [x] Maps integration — nearby best-value restaurants from receipt coordinates
+- [x] Predictive price analysis — weekly trend per restaurant/item on results
+- [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
 ### Long-term
 - [ ] Premium subscription tier — design feature gating
@@ -151,6 +151,42 @@ The agent moves finished items here with date, commit hash, and notes.
   from the profile, then `addLineItems`. View mode lists saved items. A failed item
   insert still keeps the saved receipt total.
 
+- [x] **Broader realtime sync** — 2026-12-12, commit ae08c08
+  Notes: Home refreshes the signed-in user's receipts and the community posts
+  without a loading flash, and refreshes profile stats when a receipt changes.
+  Profile listens to that user's row and skips the refresh while a name edit
+  is open. An open receipt reloads itself and its line items. Leaderboard and
+  badge channels are unchanged. Apply
+  `20261212040000_realtime_publication.sql` or those events never arrive.
+  The users table is filtered on `id`, not `user_id`.
+
+- [x] **Crowdsourced restaurant reviews** — 2026-12-12, commit 64d6662
+  Notes: `restaurant_reviews` stores one 1–5 star review per user per
+  normalized restaurant name. City is display-only because `users.city` is
+  free text. `display_name` is copied at post time. Results shows the latest
+  20 reviews and an average of up to 500 ratings, in edit mode once the
+  restaurant is named and on a saved receipt. Apply
+  `20261212020000_restaurant_reviews.sql` before reviews can be saved.
+  Deleting a user cascades their reviews.
+
+- [x] **Item tag voting** — 2026-12-12, commit b7e2b90
+  Notes: Saved receipts show suggested labels plus any crowd tally for that
+  dish. One vote per user per tag. A trigger rewrites `item_tags` counters and
+  a public `item_tag_tallies` row. Adding a new tag also casts an up vote.
+  Tapping the same direction again clears it. Apply
+  `20261212030000_item_tag_votes.sql` before votes will save. Tags are edited
+  on the saved receipt, where line items already have ids.
+
+- [x] **Predictive price analysis** — 2026-12-12, commit 73b07ff
+  Notes: `item_price_history` stores a weekly average per item, restaurant, and
+  city. A security-definer trigger on `line_items` insert maintains it, and the
+  migration backfills from existing receipts. Results shows the outlook once the
+  restaurant name is known, in edit mode and on the saved receipt. A move under
+  5% is "holding steady". The next week continues the last week-to-week slope.
+  One week of data falls back to the `item_medians` average and does not invent
+  a direction. The typical-price hint on add-item is unchanged. Apply
+  `20261212010000_item_price_history.sql` before trends will load.
+
 - [x] **Post scores and export or delete account data** — 2026-12-11
   Notes: Share writes a `posts` row (so share badges can count) and still opens the
   phone share sheet if the insert fails. Home shows the latest community captions.
@@ -168,23 +204,63 @@ The agent moves finished items here with date, commit hash, and notes.
   `20261211120000_fix_schema_gaps.sql` on the project before delete-account or
   cross-user reads will succeed there.
 
+- [x] **Unit, integration, and end-to-end test environment** — 2026-12-12, commit 341680d
+  Notes: Jest coverage gates, local Supabase integration (RLS, triggers,
+  delete_own_account, seed data), and Playwright against the Expo web build
+  including profile export and account deletion. See TESTING.md.
+
+- [x] **Nearby restaurant map** — 2026-12-12, commit 38ff9e9
+  Notes: A Map tab lists the best calories-per-dollar score for each
+  restaurant and city. Pins use `receipts.location_lat` and
+  `location_lng`, which were already nullable, so this migration does not
+  add columns and does not call a geocoding API. Missing coordinates stay
+  off the map and remain in the list. Web renders the list only because
+  react-native-maps has no web build. The read path is
+  `list_restaurant_spots()`, which does not expose photos, OCR text, or
+  user ids. Apply `20261212210000_restaurant_spots.sql`. Seeded Taco Stand
+  and Salad Bar now have coordinates. Expo Go includes react-native-maps.
+  A standalone Android build would need a Google Maps key in app config;
+  this repo does not add one. Expo Go supplies its own.
+- [x] **Instagram/TikTok share card** — 2026-12-12, commit b6f3402
+  Notes: Profile renders a branded card of the user's top three
+  calories-per-dollar meals and captures it with react-native-view-shot.
+  Native shares the PNG through expo-sharing. Web uses the Web Share API
+  when the browser can attach a file, and otherwise downloads
+  `bite-back-card.png`. Both packages are in the Expo Go SDK bundle.
+  No migration and no API key.
+- [x] **Receipt photo upload** — 2026-12-12, commit 9d4046f
+  Notes: Captured photos are stored in the private
+  `receipt-images` bucket at `{userId}/{receiptId}/original.{ext}`.
+  `receipts.image_url` keeps that key so a later OCR step can download it.
+  The results screen shows the local preview, then a signed URL on the saved
+  receipt. The app deletes that object through the Storage API before the
+  receipt row or the account is deleted. Supabase rejects a SQL delete of
+  storage.objects, and that delete would leave the file bytes behind. Apply
+  `20261212200000_private_receipt_images.sql` on the hosted project. The
+  bucket row is in that migration; no separate dashboard bucket is required.
+  `expo-file-system` reads the captured photo. The camera and gallery
+  picker already save at quality 0.8.
+
+- [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
+  Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
+  recounts receipts with `total > 0` and takes a per-user advisory lock first,
+  so a re-save does not add a scan and a new scored receipt adds one.
+  `lib/alert.ts` uses `window.alert` / `window.confirm` on web and `Alert.alert`
+  on native, including delete-account and sign-out. Migration
+  `20261212193000_pin_function_search_path.sql` sets
+  `search_path = public, pg_temp` on every non-extension function in `public`.
+
 ---
 
 ## Blockers
 
 Agent documents anything that stopped progress here.
 
-**BLOCKER: OCR, Nutritionix, and maps are not approved**
+**BLOCKER: OCR and Nutritionix are not approved**
 - Attempted: left them unwired
-- Error: ARCHITECTURE.md lists tesseract.js, nutritionix, and react-native-maps under Future (Not Yet Approved)
+- Error: ARCHITECTURE.md lists tesseract.js and nutritionix under Future (Not Yet Approved)
 - Needs from developer: approve the package and, for Nutritionix, provide an API key outside the repo
-- Workaround tried: local nutrition catalog plus manual calories
-
-**BLOCKER: Receipt images are not uploaded**
-- Attempted: `uploadReceiptImage` already exists in `lib/services/storage.ts`
-- Error: it imports `expo-file-system`, which is not in the approved dependency list and is not installed
-- Needs from developer: approve `expo-file-system`. `expo-image-manipulator` is already approved if compression should ship with the upload
-- Workaround tried: the scan screen stores the local image URI on the draft receipt
+- Workaround tried: local nutrition catalog plus manual calories. Restaurant pins use coordinates already stored on receipts. There is no geocoding key. Receipt photos now land in private storage so OCR can read `{userId}/{receiptId}/original.{ext}` once a package is approved.
 
 <!--
 Format:
@@ -264,3 +340,93 @@ would make Jest skip the mocked client. GitHub Actions now typechecks and tests
 every pull request once this workflow is on main. On web, the in-app back arrow
 on a receipt returns home. The browser Back button can throw in the tab router
 (`reading 'stale'`); that is the hidden results tab, not the sample data.
+
+[2026-12-12] — **Test stack.** Unit tests mock Supabase. Integration tests hit
+the local CLI stack. Playwright drives the Expo web build because there is no
+android/ or ios/ project. Studio, analytics, edge functions, realtime, and
+inbucket stay off in the local config. Realtime helpers stay unit-tested.
+
+[2026-12-12] — **Fixes this test pass still needed after main.** Web Alert.alert
+does not navigate after a save, sign-out, or account deletion. PostgREST numeric
+strings crashed toFixed. Home did not refetch after returning from a save.
+Auth isLoading unmounted the navigator and crashed Expo Router on web sign-out.
+Signup could race the auth listener on the profile insert. Schema, gallery,
+fuzzy match, realtime, line items, and the export/delete UI were already on main.
+
+[2026-12-12] — **Still open.** saveReceipt increments total_scans on every save
+of the same receipt and overwrites the trigger. Validation Alert.alert calls
+are still silent on web.
+
+[2026-12-12] — **Scan count, web alerts, and search_path.** `saveReceipt` no
+longer overwrites the trigger. `recalculate_user_stats` locks the user, then
+sets `total_scans` from the count of scored receipts. Saving the same receipt
+again leaves the count unchanged. A second scored receipt adds one. Alerts go
+through `lib/alert.ts`: `window.alert` for a notice and `window.confirm` when
+there is a cancel button (delete account, sign out). The OK callback still
+runs after a web alert, so a saved receipt navigates home. Migration
+`20261212193000_pin_function_search_path.sql` sets
+`search_path = public, pg_temp` on public functions, including the security
+definer ones. `search_path = public` alone still searched `pg_temp` first.
+
+[2026-12-12] — **Realtime publication does not stream receipt contents to anon.**
+`20261212040000_realtime_publication.sql` adds `users`, `user_badges`, and
+`posts` in full. Receipts publish only `id, user_id`. Line items publish only
+`id, receipt_id`. OCR text, image paths, and coordinates are not in the
+publication. The old anon policies "Public can read receipts for leaderboards"
+and "Public can read line items" are dropped. The leaderboard reads `users`.
+The community feed reads `posts`. Signed-in owners still read their own rows. Receipts and line items keep
+their primary-key replica identity so saves and account deletion still work.
+A full replica identity would require every column in the publication list.
+A silent reload that fails leaves the open receipt's items on screen, and a
+slower response cannot overwrite a newer receipt. Profile still skips a live
+update while Edit Profile is open.
+
+[2026-12-12] — **Reviews need the new migration.** `restaurant_reviews` is
+absent until `20261212020000_restaurant_reviews.sql` is applied. The average
+on screen is the latest 500 ratings, not a lifetime aggregate, and the list
+is the latest 20. "Taco Bell" and "taco  bell" share one page because the
+key lowercases and collapses spaces. The author name is copied from
+`users.display_name` in a BEFORE trigger, so the client cannot choose it.
+A `receipt_id` must belong to the signed-in user. The offline cache key
+includes the user id. A renamed profile does not rewrite older reviews
+until that review is saved again. Account deletion cascades these rows.
+
+[2026-12-12] — **Item tag votes need the new migration.**
+`20261212030000_item_tag_votes.sql` adds `item_tag_votes` and `item_tag_tallies`.
+A diner has one vote per dish, restaurant, and tag, even if the receipt has
+that dish on two lines. The tally counts distinct diners. The trigger locks
+the tally row before it recounts, so two votes at once cannot leave a stale
+sum. Until the migration is applied, saving a vote fails. Suggestions are
+spicy, fresh, fried, greasy, sweet, vegetarian, gluten-free, large portion,
+and small portion. Custom tags are 1–24 characters.
+
+[2026-12-12] — **Price trends need the new migration.** `item_price_history` is
+not in the live database until `20261212010000_item_price_history.sql` is
+applied. Until then the results screen shows "Could not load price trends" and
+the receipt itself still saves. History is public weekly averages, not raw
+receipts. A week with a single scan still exposes that one price. Restaurant
+names match the trimmed receipt text, same as `fetchItemMedian`, so "Taco Bell"
+and "taco bell" stay separate rows. The outlook keeps the newest 1,000
+item-weeks in the last 26 weeks. A slope is drawn only when those last two
+populated weeks are exactly seven days apart. Medians are capped at 200.
+
+[2026-12-12] — **Nearby map.** `list_restaurant_spots()` is the read path.
+Receipt coordinates were already nullable, so the migration adds no columns
+and no geocoding key. Web shows the list. Apply
+`20261212210000_restaurant_spots.sql` before the Map tab can load. Expo Go
+includes react-native-maps. A standalone Android build still needs a Google
+Maps key, which is not committed.
+
+[2026-12-12] — **Share card.** Profile captures the top three scored meals.
+react-native-view-shot 4.0.3 and expo-sharing are in the Expo Go bundle for
+SDK 54, so this does not need a custom dev client. Web downloads the PNG
+when `navigator.canShare({ files })` is false. No migration.
+
+[2026-12-12] — **Receipt photos are private object keys.** Apply
+`20261212200000_private_receipt_images.sql` before uploads succeed on a
+hosted project. `receipts.image_url` is `{userId}/{receiptId}/original.{ext}`,
+not a public URL. The results screen signs that key for an hour. A local
+file URI is no longer written onto the draft. The app deletes the object
+through the Storage API before the receipt or account row goes away.
+Supabase rejects a SQL delete of storage.objects. Image paths stay out of
+the realtime publication. OCR is still not installed.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,50 +9,72 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
-import { getScoreColor, formatCurrency, formatDate } from '@/lib/utils';
+import { subscribeToPosts, subscribeToUserReceipts } from '@/lib/services/realtime';
+import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
 import { Post, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
 
-  useEffect(() => {
-    loadReceipts();
-    loadPosts();
-  }, [user?.id]);
-
-  const loadReceipts = async () => {
+  const loadReceipts = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
 
-    setIsLoading(true);
-    setError(null);
+    if (!options?.silent) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const data = await fetchRecentReceipts(user.id, 5);
       setReceipts(data);
+      if (options?.silent) setError(null);
     } catch (err) {
-      setError('Failed to load recent scans');
+      if (!options?.silent) setError('Failed to load recent scans');
     } finally {
-      setIsLoading(false);
+      if (!options?.silent) setIsLoading(false);
     }
-  };
+  }, [user?.id]);
 
-  const loadPosts = async () => {
+  const loadPosts = useCallback(async () => {
     setPostError(null);
     try {
       setPosts(await fetchRecentPosts(5));
     } catch (err) {
       setPostError('Could not load community scores');
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadReceipts();
+      void loadPosts();
+    }, [loadReceipts, loadPosts])
+  );
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const unsubscribeReceipts = subscribeToUserReceipts(user.id, () => {
+      void loadReceipts({ silent: true });
+      void refreshUser();
+    });
+    const unsubscribePosts = subscribeToPosts(() => {
+      void loadPosts();
+    });
+    return () => {
+      unsubscribeReceipts();
+      unsubscribePosts();
+    };
+  }, [user?.id, loadReceipts, loadPosts, refreshUser]);
 
   const renderPost = useCallback(
     ({ item }: { item: Post }) => (
@@ -74,19 +96,22 @@ export default function HomeScreen() {
   const renderReceiptItem = useCallback(
     ({ item }: { item: Receipt }) => (
       <TouchableOpacity
+        testID="home-receipt-card"
         style={styles.receiptCard}
         onPress={() => handleReceiptPress(item.id)}
         activeOpacity={0.7}
       >
         <View style={styles.receiptHeader}>
-          <Text style={styles.restaurantName}>{item.restaurant_name}</Text>
+          <Text testID="home-receipt-name" style={styles.restaurantName}>
+            {item.restaurant_name}
+          </Text>
           <Text
             style={[
               styles.value,
               { color: getScoreColor(item.calories_per_dollar ?? 0) },
             ]}
           >
-            {item.calories_per_dollar?.toFixed(0) || 0} cals/$
+            {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
           </Text>
         </View>
         <View style={styles.receiptFooter}>
@@ -106,7 +131,9 @@ export default function HomeScreen() {
     <>
       <View style={styles.header}>
         <Text style={styles.welcome}>Welcome back,</Text>
-        <Text style={styles.username}>{user?.display_name || 'Friend'}</Text>
+        <Text testID="home-username" style={styles.username}>
+          {user?.display_name || 'Friend'}
+        </Text>
       </View>
 
       <TouchableOpacity
@@ -123,7 +150,7 @@ export default function HomeScreen() {
           <Text style={styles.statLabel}>Scans</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statValue}>{(user?.best_value_score || 0).toFixed(0)}</Text>
+          <Text style={styles.statValue}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
           <Text style={styles.statLabel}>Best Score</Text>
         </View>
       </View>
@@ -140,7 +167,7 @@ export default function HomeScreen() {
       return (
         <View style={styles.emptyState}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity onPress={loadReceipts} style={styles.retryButton}>
+          <TouchableOpacity onPress={() => loadReceipts()} style={styles.retryButton}>
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>

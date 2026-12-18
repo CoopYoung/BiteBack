@@ -5,6 +5,7 @@ import {
   getScoreLabel,
   SCORE_EXCELLENT,
   SCORE_FAIR_MIN,
+  asNumber,
   formatCurrency,
   formatDate,
   calculateMacroPercentages,
@@ -48,11 +49,33 @@ describe('getValueCategory', () => {
   });
 });
 
+describe('asNumber', () => {
+  it('keeps finite numbers', () => {
+    expect(asNumber(12.5)).toBe(12.5);
+  });
+
+  it('parses numeric strings from Postgres', () => {
+    expect(asNumber('200.00')).toBe(200);
+  });
+
+  it('returns 0 for empty or non-numeric values', () => {
+    expect(asNumber(null)).toBe(0);
+    expect(asNumber(undefined)).toBe(0);
+    expect(asNumber('')).toBe(0);
+    expect(asNumber('nope')).toBe(0);
+    expect(asNumber(Number.NaN)).toBe(0);
+  });
+});
+
 describe('formatCurrency', () => {
   it('formats with $ and 2 decimal places', () => {
     expect(formatCurrency(10)).toBe('$10.00');
     expect(formatCurrency(9.5)).toBe('$9.50');
     expect(formatCurrency(0)).toBe('$0.00');
+  });
+
+  it('formats numeric strings', () => {
+    expect(formatCurrency('8.5')).toBe('$8.50');
   });
 });
 

@@ -7,17 +7,25 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
-  Image,
   TextInput,
-  Alert,
   Share,
   FlatList,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto } from '@/lib/api';
+import { showAlert } from '@/lib/alert';
+import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
+import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
+import { ReceiptPhoto } from '@/components/ReceiptPhoto';
+import { RestaurantReviews } from '@/components/RestaurantReviews';
+import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
+import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
+import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tags';
+import { buildItemTrends, buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
+import { PriceOutlook } from '@/components/PriceOutlook';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
@@ -32,8 +40,9 @@ interface DraftLineItem {
 
 export default function ResultsScreen() {
   const router = useRouter();
-  const { user } = useAuth();
-  const { receiptId, imageUri } = useLocalSearchParams();
+  const { user, refreshUser } = useAuth();
+  const { receiptId, imageUri, imagePath } = useLocalSearchParams();
+  const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
 
   // View-only mode: navigated from dashboard with just receiptId, no imageUri
   const isViewMode = !!receiptId && !imageUri;
@@ -55,7 +64,22 @@ export default function ResultsScreen() {
   const [itemQuantity, setItemQuantity] = useState('1');
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
+  const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(false);
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [tagGroups, setTagGroups] = useState<ItemTagGroup[]>([]);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [isLoadingTags, setIsLoadingTags] = useState(false);
+  const [tagAttempt, setTagAttempt] = useState(0);
+  const [restaurantTrend, setRestaurantTrend] = useState<PriceTrend | null>(null);
+  const [itemTrends, setItemTrends] = useState<PriceTrend[]>([]);
+  const [outlookError, setOutlookError] = useState<string | null>(null);
+  const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
+  const [outlookAttempt, setOutlookAttempt] = useState(0);
   const itemKey = useRef(0);
+  const loadGeneration = useRef(0);
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -64,28 +88,243 @@ export default function ResultsScreen() {
   }, [isViewMode, receiptId]);
 
   useEffect(() => {
+    if (!isViewMode || typeof receiptId !== 'string') return;
+    return subscribeToReceiptDetail(receiptId, () => {
+      loadReceipt(receiptId, { silent: true });
+    });
+  }, [isViewMode, receiptId]);
+
+  useEffect(() => {
     if (isViewMode || caloriesEdited) return;
     const summed = sumKnownCalories(draftItems);
     if (summed > 0) setCalories(String(summed));
   }, [draftItems, caloriesEdited, isViewMode]);
 
-  const loadReceipt = async (id: string) => {
-    setIsLoadingReceipt(true);
-    setLoadError(null);
-    setLineItemError(null);
+  const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+
+  useEffect(() => {
+    if (reviewRestaurant.length < 2) {
+      setReviewBundle(null);
+      setReviewError(null);
+      setIsLoadingReviews(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingReviews(true);
+    setReviewError(null);
+    fetchRestaurantReviews(reviewRestaurant, user?.id)
+      .then((bundle) => {
+        if (!cancelled) setReviewBundle(bundle);
+      })
+      .catch(() => {
+        if (!cancelled) setReviewError('Could not load reviews');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingReviews(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reviewRestaurant, user?.id, reviewAttempt]);
+
+  const handleSaveReview = async (rating: number, body: string) => {
+    if (!user?.id || reviewRestaurant.length < 2) return;
+    setIsSavingReview(true);
+    try {
+      await saveRestaurantReview({
+        userId: user.id,
+        restaurantName: reviewRestaurant,
+        city: user.city,
+        rating,
+        body,
+        displayName: user.display_name || 'Diner',
+        receiptId: typeof receiptId === 'string' ? receiptId : undefined,
+      });
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      showAlert('Error', 'Could not save your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async () => {
+    if (!user?.id || !reviewBundle?.mine) return;
+    setIsSavingReview(true);
+    try {
+      await deleteRestaurantReview(reviewBundle.mine.id, user.id, reviewRestaurant);
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      showAlert('Error', 'Could not remove your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isViewMode || savedItems.length === 0 || !receipt?.restaurant_name) {
+      setTagGroups((current) => (current.length === 0 ? current : []));
+      setTagError(null);
+      setIsLoadingTags(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingTags(true);
+    setTagError(null);
+    const items = savedItems;
+    fetchItemTagContext(
+      receipt.restaurant_name,
+      items.map((item) => ({ id: item.id, itemName: item.item_name })),
+      user?.id
+    )
+      .then((context) => {
+        if (cancelled) return;
+        const groups = new Map<string, { lineItemId: string; itemName: string; ids: string[] }>();
+        for (const item of items) {
+          const key = normalizeTag(item.item_name);
+          const existing = groups.get(key);
+          if (existing) {
+            existing.ids.push(item.id);
+          } else {
+            groups.set(key, { lineItemId: item.id, itemName: item.item_name, ids: [item.id] });
+          }
+        }
+        setTagGroups(
+          [...groups.values()].map((group) => ({
+            lineItemId: group.lineItemId,
+            itemName: group.itemName,
+            chips: mergeItemTags({
+              localTags: context.tags.filter((tag) => group.ids.includes(tag.line_item_id)),
+              tallies: context.tallies.filter(
+                (tally) => normalizeTag(tally.item_name) === normalizeTag(group.itemName)
+              ),
+              myVotes: context.votes.filter(
+                (vote) => normalizeTag(vote.item_name) === normalizeTag(group.itemName)
+              ),
+              suggestions: SUGGESTED_ITEM_TAGS,
+            }),
+          }))
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setTagError('Could not load item tags');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingTags(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewMode, receipt?.restaurant_name, savedItems, user?.id, tagAttempt]);
+
+  const outlookName = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+  const outlookCity = isViewMode ? receipt?.location_city : user?.city;
+
+  useEffect(() => {
+    if (outlookName.length < 2) {
+      setRestaurantTrend(null);
+      setItemTrends((current) => (current.length === 0 ? current : []));
+      setOutlookError(null);
+      setIsLoadingOutlook(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingOutlook(true);
+    setOutlookError(null);
+    const quotes = isViewMode
+      ? savedItems.map((item) => ({ itemName: item.item_name, price: Number(item.price) }))
+      : draftItems.map((item) => ({ itemName: item.item_name, price: item.price }));
+
+    fetchPriceOutlookData(outlookName, outlookCity)
+      .then((data) => {
+        if (cancelled) return;
+        setRestaurantTrend(buildRestaurantTrend(data.history, data.medians));
+        setItemTrends(buildItemTrends(data.history, data.medians, quotes));
+      })
+      .catch(() => {
+        if (!cancelled) setOutlookError('Could not load price trends');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingOutlook(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [outlookName, outlookCity, outlookAttempt, isViewMode, savedItems, draftItems]);
+
+  const handleTagVote = async (itemName: string, chip: TagChip, vote: 1 | -1) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
+    try {
+      const next = chip.myVote === vote ? 0 : vote;
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag: chip.tag,
+        vote: next,
+      });
+      setTagAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      showAlert('Error', 'Could not save that vote');
+    }
+  };
+
+  const handleAddTag = async (itemName: string, lineItemId: string, tag: string) => {
+    if (!user?.id || !receipt?.restaurant_name) return;
+    if (!isValidTag(tag)) {
+      showAlert('Error', 'Tags need 1 to 24 characters');
+      return;
+    }
+    try {
+      await createItemTag(lineItemId, tag);
+      await setItemTagVote({
+        userId: user.id,
+        restaurantName: receipt.restaurant_name,
+        itemName,
+        tag,
+        vote: 1,
+      });
+      setTagAttempt((attempt) => attempt + 1);
+    } catch (err) {
+      showAlert('Error', 'Could not add that tag');
+    }
+  };
+
+  const loadReceipt = async (id: string, options?: { silent?: boolean }) => {
+    const generation = ++loadGeneration.current;
+    const isCurrent = () => generation === loadGeneration.current;
+    if (!options?.silent) {
+      setIsLoadingReceipt(true);
+      setLoadError(null);
+      setLineItemError(null);
+    }
     try {
       const data = await fetchReceipt(id);
+      if (!isCurrent()) return;
       setReceipt(data);
       try {
-        setSavedItems(await fetchLineItems(id));
+        const items = await fetchLineItems(id);
+        if (!isCurrent()) return;
+        setSavedItems(items);
+        setLineItemError(null);
       } catch (err) {
-        setSavedItems([]);
-        setLineItemError('Could not load line items');
+        if (!isCurrent()) return;
+        if (!options?.silent) {
+          setSavedItems([]);
+          setLineItemError('Could not load line items');
+        }
       }
     } catch (err) {
-      setLoadError('Failed to load receipt');
+      if (!isCurrent()) return;
+      if (!options?.silent) setLoadError('Failed to load receipt');
     } finally {
-      setIsLoadingReceipt(false);
+      if (isCurrent() && !options?.silent) setIsLoadingReceipt(false);
     }
   };
 
@@ -94,7 +333,7 @@ export default function ResultsScreen() {
     const price = parseFloat(itemPrice);
     const quantity = parseInt(itemQuantity, 10);
     if (!name || !(price > 0) || !(quantity > 0)) {
-      Alert.alert('Error', 'Enter an item name, price, and quantity');
+      showAlert('Error', 'Enter an item name, price, and quantity');
       return;
     }
 
@@ -184,12 +423,12 @@ export default function ResultsScreen() {
 
   const handleSave = async () => {
     if (!restaurantName.trim() || !total || !calories) {
-      Alert.alert('Error', 'Please fill in all required fields');
+      showAlert('Error', 'Please fill in all required fields');
       return;
     }
 
     if (parseFloat(total) <= 0 || parseInt(calories) <= 0) {
-      Alert.alert('Error', 'Total and calories must be positive numbers');
+      showAlert('Error', 'Total and calories must be positive numbers');
       return;
     }
 
@@ -202,10 +441,24 @@ export default function ResultsScreen() {
         subtotal: parseFloat(subtotal) || 0,
         total: parseFloat(total),
         totalCalories: parseInt(calories),
-        currentTotalScans: user.total_scans || 0,
-        currentBestScore: user.best_value_score || 0,
         locationCity: user.city,
       });
+      await refreshUser();
+
+      let photoNote = '';
+      if (!storedPath && typeof imageUri === 'string' && imageUri.length > 0) {
+        try {
+          const path = await retryReceiptPhoto(user.id, receiptId as string, imageUri);
+          setStoredPath(path);
+        } catch {
+          photoNote = ' The photo could not be stored.';
+        }
+      }
+
+      const goHome = () => router.replace('/(tabs)');
+      const finish = (title: string, message: string) => {
+        showAlert(title, message, [{ text: 'OK', onPress: goHome }]);
+      };
 
       if (draftItems.length > 0) {
         try {
@@ -218,23 +471,17 @@ export default function ResultsScreen() {
             }))
           );
         } catch (err) {
-          Alert.alert(
+          finish(
             'Receipt saved',
-            'The total was saved, but the individual items could not be stored.',
-            [{ text: 'OK', onPress: () => router.replace('/(tabs)') }]
+            'The total was saved, but the individual items could not be stored.'
           );
           return;
         }
       }
 
-      Alert.alert('Success', 'Receipt saved!', [
-        {
-          text: 'OK',
-          onPress: () => router.replace('/(tabs)'),
-        },
-      ]);
+      finish('Success', `Receipt saved!${photoNote}`);
     } catch (error) {
-      Alert.alert('Error', 'Failed to save receipt');
+      showAlert('Error', 'Failed to save receipt');
     } finally {
       setIsLoading(false);
     }
@@ -254,7 +501,7 @@ export default function ResultsScreen() {
           caption: message,
         });
       } catch (err) {
-        Alert.alert(
+        showAlert(
           'Share',
           'Could not post this score to Bite Back. You can still share it from your phone.'
         );
@@ -317,13 +564,17 @@ export default function ResultsScreen() {
           <View style={styles.headerSpacer} />
         </View>
 
-        {!isViewMode && imageUri && (
-          <Image
-            source={{ uri: imageUri as string }}
-            style={styles.receiptImage}
-            resizeMode="contain"
-          />
-        )}
+        <ReceiptPhoto
+          localUri={!isViewMode && typeof imageUri === 'string' ? imageUri : undefined}
+          storagePath={
+            isViewMode ? receipt?.image_url ?? undefined : storedPath || undefined
+          }
+        />
+        {!isViewMode && !storedPath ? (
+          <Text testID="results-photo-missing" style={styles.photoMissing}>
+            The photo could not be stored yet. Saving will try again.
+          </Text>
+        ) : null}
 
         {isViewMode && receipt ? (
           // Read-only view of receipt data
@@ -356,6 +607,7 @@ export default function ResultsScreen() {
             <View style={styles.formGroup}>
               <Text style={styles.label}>Restaurant Name *</Text>
               <TextInput
+                testID="results-restaurant"
                 style={styles.input}
                 placeholder="e.g., McDonald's"
                 placeholderTextColor={COLORS.gray400}
@@ -369,6 +621,7 @@ export default function ResultsScreen() {
               <View style={[styles.formGroup, styles.formGroupHalf]}>
                 <Text style={styles.label}>Subtotal *</Text>
                 <TextInput
+                  testID="results-subtotal"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -381,6 +634,7 @@ export default function ResultsScreen() {
               <View style={[styles.formGroup, styles.formGroupHalf]}>
                 <Text style={styles.label}>Total *</Text>
                 <TextInput
+                  testID="results-total"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -489,9 +743,45 @@ export default function ResultsScreen() {
           </View>
         )}
 
+        {outlookName.length >= 2 ? (
+          <PriceOutlook
+            restaurantTrend={restaurantTrend}
+            itemTrends={itemTrends}
+            isLoading={isLoadingOutlook}
+            error={outlookError}
+            onRetry={() => setOutlookAttempt((attempt) => attempt + 1)}
+          />
+        ) : null}
+
+        {reviewRestaurant.length >= 2 ? (
+          <RestaurantReviews
+            reviews={reviewBundle?.reviews ?? []}
+            summary={reviewBundle?.summary ?? { count: 0, averageRating: null, capped: false }}
+            mine={reviewBundle?.mine ?? null}
+            isLoading={isLoadingReviews}
+            isSaving={isSavingReview}
+            error={reviewError}
+            onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
+            onSubmit={handleSaveReview}
+            onDelete={handleDeleteReview}
+          />
+        ) : null}
+
+        {isViewMode ? (
+          <ItemTags
+            groups={tagGroups}
+            isLoading={isLoadingTags}
+            error={tagError}
+            onRetry={() => setTagAttempt((attempt) => attempt + 1)}
+            onVote={handleTagVote}
+            onAdd={handleAddTag}
+          />
+        ) : null}
+
         <View style={styles.buttonContainer}>
           {!isViewMode && (
             <TouchableOpacity
+              testID="results-save"
               style={[styles.button, styles.saveButton, isLoading && styles.buttonDisabled]}
               onPress={handleSave}
               disabled={isLoading}
@@ -583,12 +873,10 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 24,
   },
-  receiptImage: {
-    width: '100%',
-    height: 200,
-    borderRadius: THEME.borderRadius.lg,
-    marginBottom: THEME.spacing.lg,
-    backgroundColor: COLORS.gray800,
+  photoMissing: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginBottom: THEME.spacing.md,
   },
   viewSection: {
     backgroundColor: COLORS.gray800,

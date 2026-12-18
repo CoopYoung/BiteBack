@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,15 +7,19 @@ import {
   TouchableOpacity,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
   TextInput,
   Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api';
-import { subscribeToBadges } from '@/lib/services/realtime';
+import { showAlert } from '@/lib/alert';
+import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount, fetchBestMeals } from '@/lib/api';
+import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtime';
 import { Badge } from '@/types';
+import { asNumber } from '@/lib/utils';
+import type { ShareMeal } from '@/lib/shareCard';
+import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
+import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
 
@@ -29,6 +33,12 @@ export default function ProfileScreen() {
   const [editName, setEditName] = useState(user?.display_name ?? '');
   const [editCity, setEditCity] = useState(user?.city ?? '');
   const [isSaving, setIsSaving] = useState(false);
+  const [meals, setMeals] = useState<ShareMeal[]>([]);
+  const [mealError, setMealError] = useState<string | null>(null);
+  const [isSharingCard, setIsSharingCard] = useState(false);
+  const cardRef = useRef<View>(null);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
 
   const loadBadges = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -52,16 +62,50 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (!user?.id) return;
     const unsubscribe = subscribeToBadges(user.id, () => {
-      Alert.alert('New badge', 'You just earned a badge.');
+      showAlert('New badge', 'You just earned a badge.');
       loadBadges({ silent: true });
     });
     return unsubscribe;
   }, [user?.id, loadBadges]);
 
   useEffect(() => {
+    if (!user?.id) return;
+    return subscribeToOwnProfile(user.id, () => {
+      if (!isEditingRef.current) refreshUser();
+    });
+  }, [user?.id]);
+
+  useEffect(() => {
     setEditName(user?.display_name ?? '');
     setEditCity(user?.city ?? '');
   }, [user?.display_name, user?.city]);
+
+  const loadMeals = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setMeals(await fetchBestMeals(user.id));
+      setMealError(null);
+    } catch {
+      setMealError('Could not load your best meals');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadMeals();
+  }, [loadMeals]);
+
+  const handleShareCard = async () => {
+    if (meals.length === 0 || isSharingCard) return;
+    setIsSharingCard(true);
+    try {
+      const uri = await captureShareCard(cardRef);
+      await sharePng(uri);
+    } catch {
+      showAlert('Share', 'Could not create the share card');
+    } finally {
+      setIsSharingCard(false);
+    }
+  };
 
   const handleExport = async () => {
     if (!user?.id) return;
@@ -69,47 +113,47 @@ export default function ProfileScreen() {
       const data = await exportUserData(user.id);
       await Share.share({ message: JSON.stringify(data, null, 2) });
     } catch (err) {
-      Alert.alert('Error', 'Could not export your data');
+      showAlert('Error', 'Could not export your data');
+    }
+  };
+
+  const performDeleteAccount = async () => {
+    try {
+      await deleteOwnAccount();
+      await signOut();
+      router.replace('/(auth)');
+    } catch (err) {
+      showAlert('Error', 'Could not delete your account');
     }
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete account',
-      'This permanently deletes your scans, badges, and profile.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteOwnAccount();
-              await signOut();
-              router.replace('/(auth)');
-            } catch (err) {
-              Alert.alert('Error', 'Could not delete your account');
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleSignOut = async () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', onPress: () => {} },
+    const message = 'This permanently deletes your scans, badges, and profile.';
+    showAlert('Delete account', message, [
+      { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Sign Out',
-        onPress: async () => {
-          try {
-            await signOut();
-            router.replace('/(auth)');
-          } catch (err) {
-            Alert.alert('Error', 'Failed to sign out');
-          }
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void performDeleteAccount();
         },
       },
+    ]);
+  };
+
+  const performSignOut = async () => {
+    try {
+      await signOut();
+      router.replace('/(auth)');
+    } catch (err) {
+      showAlert('Error', 'Failed to sign out');
+    }
+  };
+
+  const handleSignOut = () => {
+    showAlert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', onPress: () => {} },
+      { text: 'Sign Out', onPress: () => { void performSignOut(); } },
     ]);
   };
 
@@ -126,7 +170,7 @@ export default function ProfileScreen() {
     if (!user?.id) return;
     const trimmedName = editName.trim();
     if (!trimmedName) {
-      Alert.alert('Error', 'Display name cannot be empty');
+      showAlert('Error', 'Display name cannot be empty');
       return;
     }
 
@@ -139,7 +183,7 @@ export default function ProfileScreen() {
       await refreshUser();
       setIsEditing(false);
     } catch (err) {
-      Alert.alert('Error', 'Failed to update profile');
+      showAlert('Error', 'Failed to update profile');
     } finally {
       setIsSaving(false);
     }
@@ -185,6 +229,7 @@ export default function ProfileScreen() {
         {isEditing ? (
           <View style={styles.editForm}>
             <TextInput
+              testID="profile-name-input"
               style={styles.editInput}
               value={editName}
               onChangeText={setEditName}
@@ -193,6 +238,7 @@ export default function ProfileScreen() {
               editable={!isSaving}
             />
             <TextInput
+              testID="profile-city-input"
               style={styles.editInput}
               value={editCity}
               onChangeText={setEditCity}
@@ -202,6 +248,7 @@ export default function ProfileScreen() {
             />
             <View style={styles.editActions}>
               <TouchableOpacity
+                testID="profile-save"
                 style={styles.editSaveButton}
                 onPress={handleSaveProfile}
                 disabled={isSaving}
@@ -227,7 +274,9 @@ export default function ProfileScreen() {
           </View>
         ) : (
           <>
-            <Text style={styles.username}>{user?.display_name || 'User'}</Text>
+            <Text testID="profile-display-name" style={styles.username}>
+              {user?.display_name || 'User'}
+            </Text>
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
             {user?.city ? (
               <Text style={styles.cityText}>{user.city}</Text>
@@ -242,7 +291,7 @@ export default function ProfileScreen() {
           <Text style={styles.statName}>Scans</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{(user?.best_value_score || 0).toFixed(0)}</Text>
+          <Text style={styles.statNumber}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
           <Text style={styles.statName}>Best Score</Text>
         </View>
         <View style={styles.statBox}>
@@ -268,7 +317,24 @@ export default function ProfileScreen() {
 
   const renderFooter = () => (
     <View style={styles.footerSection}>
-      <TouchableOpacity style={styles.settingsButton} onPress={handleEditToggle}>
+      <View ref={cardRef} collapsable={false} nativeID={SHARE_CARD_ELEMENT_ID}>
+        <ShareCard displayName={user?.display_name || 'Friend'} meals={meals} />
+      </View>
+      {mealError ? <Text style={styles.mealError}>{mealError}</Text> : null}
+      <TouchableOpacity
+        testID="profile-share-card"
+        style={[styles.settingsButton, meals.length === 0 ? styles.shareDisabled : null]}
+        onPress={handleShareCard}
+        disabled={meals.length === 0 || isSharingCard}
+      >
+        {isSharingCard ? (
+          <ActivityIndicator color={COLORS.primary} />
+        ) : (
+          <Text style={styles.settingsText}>Share card</Text>
+        )}
+      </TouchableOpacity>
+
+      <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
         <Settings size={20} color={COLORS.primary} />
         <Text style={styles.settingsText}>Edit Profile</Text>
       </TouchableOpacity>
@@ -290,6 +356,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
+        testID="profile-signout"
         style={[styles.settingsButton, styles.signOutButton]}
         onPress={handleSignOut}
       >
@@ -502,6 +569,14 @@ const styles = StyleSheet.create({
   },
   footerSection: {
     marginTop: THEME.spacing.xl,
+  },
+  mealError: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  shareDisabled: {
+    opacity: 0.5,
   },
   settingsButton: {
     flexDirection: 'row',

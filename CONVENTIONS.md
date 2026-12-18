@@ -304,8 +304,8 @@ export function getScoreColor(score: number): string {
 - Callbacks passed as props are wrapped in `useCallback`
 - Heavy computations (score ranking, list sorting) are wrapped in
   `useMemo`
-- Receipt images are compressed before upload via
-  `expo-image-manipulator` — never upload raw camera output
+- Receipt photos are stored from the camera or gallery file. The picker
+  already saves at quality 0.8. `expo-file-system` reads that file for upload
 - Realtime subscriptions are always cleaned up in `useEffect` return
 
 ---
@@ -373,8 +373,11 @@ describe('getScoreColor', () => {
 ```
 
 ### Test Rules
-- Mock `lib/supabase.ts` in all tests — no real database calls
-- Mock `@react-native-async-storage/async-storage` in all tests
+- Unit tests mock `lib/supabase.ts` — no real database calls
+- Unit tests mock `@react-native-async-storage/async-storage`
+- Integration tests in `integration/` are the exception: they call `lib/api.ts`
+  against the local Supabase stack. See `TESTING.md`
+- End-to-end tests live in `e2e/` and drive the Expo web build
 - Tests are independent and deterministic
 - Use `testID` props on interactive elements for reliable queries
 - Test fixtures live in `__tests__/fixtures/`

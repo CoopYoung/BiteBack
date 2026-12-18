@@ -69,6 +69,7 @@ export default function SignupScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Username</Text>
             <TextInput
+              testID="signup-username"
               style={styles.input}
               placeholder="Pick a username"
               placeholderTextColor={COLORS.gray400}
@@ -82,6 +83,7 @@ export default function SignupScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Email</Text>
             <TextInput
+              testID="signup-email"
               style={styles.input}
               placeholder="you@example.com"
               placeholderTextColor={COLORS.gray400}
@@ -96,6 +98,7 @@ export default function SignupScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Password</Text>
             <TextInput
+              testID="signup-password"
               style={styles.input}
               placeholder="••••••••"
               placeholderTextColor={COLORS.gray400}
@@ -109,6 +112,7 @@ export default function SignupScreen() {
           <View style={styles.inputContainer}>
             <Text style={styles.label}>Confirm Password</Text>
             <TextInput
+              testID="signup-confirm"
               style={styles.input}
               placeholder="••••••••"
               placeholderTextColor={COLORS.gray400}
@@ -122,6 +126,7 @@ export default function SignupScreen() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity
+            testID="signup-submit"
             style={[styles.button, isLoading && styles.buttonDisabled]}
             onPress={handleSignup}
             disabled={isLoading}

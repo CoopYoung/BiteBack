@@ -1,0 +1,75 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+jest.mock('react-native-maps', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  const MapView = ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
+    React.createElement(View, { testID }, children);
+  return { __esModule: true, default: MapView, Marker: () => null };
+});
+
+jest.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', city: 'Austin', display_name: 'Ada' },
+  }),
+}));
+
+jest.mock('@/lib/api', () => ({
+  fetchRestaurantSpots: jest.fn(),
+}));
+
+import MapScreen from '@/app/(tabs)/map';
+import { fetchRestaurantSpots } from '@/lib/api';
+
+const spots = [
+  {
+    restaurantName: 'Taco Stand',
+    city: 'Austin',
+    latitude: 30.2672,
+    longitude: -97.7431,
+    bestScore: 200,
+    scanCount: 1,
+  },
+  {
+    restaurantName: 'Salad Bar',
+    city: 'New York',
+    latitude: 40.758,
+    longitude: -73.9855,
+    bestScore: 30,
+    scanCount: 1,
+  },
+];
+
+describe('MapScreen', () => {
+  beforeEach(() => {
+    (fetchRestaurantSpots as jest.Mock).mockReset();
+  });
+
+  it('lists the profile city and shows a map when pins exist', async () => {
+    (fetchRestaurantSpots as jest.Mock).mockResolvedValue(spots);
+    const screen = render(<MapScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('restaurant-spot-name').props.children).toBe('Taco Stand');
+    });
+    expect(screen.queryByText('Salad Bar')).toBeNull();
+    expect(screen.getByTestId('map-city').props.children).toBe('Austin');
+    expect(screen.getByTestId('restaurant-map')).toBeTruthy();
+  });
+
+  it('shows an error and retries', async () => {
+    (fetchRestaurantSpots as jest.Mock)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(spots);
+    const screen = render(<MapScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Could not load restaurants')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('map-retry'));
+    await waitFor(() => {
+      expect(screen.getByText('Taco Stand')).toBeTruthy();
+    });
+  });
+});

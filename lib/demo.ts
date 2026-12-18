@@ -234,8 +234,6 @@ export function demoSaveReceipt(
     subtotal: number;
     total: number;
     totalCalories: number;
-    currentTotalScans: number;
-    currentBestScore: number;
     locationCity?: string;
   }
 ): Receipt {
@@ -262,8 +260,12 @@ export function demoSaveReceipt(
   } else {
     state.receipts.unshift(saved);
   }
-  state.user.total_scans = params.currentTotalScans + 1;
-  state.user.best_value_score = Math.max(params.currentBestScore, valueScore);
+  const scored = state.receipts.filter((receipt) => receipt.user_id === userId && receipt.total > 0);
+  state.user.total_scans = scored.length;
+  state.user.best_value_score = scored.reduce(
+    (best, receipt) => Math.max(best, receipt.value_score),
+    0
+  );
   return { ...saved };
 }
 
@@ -373,7 +375,7 @@ export function demoDeleteAccount(): void {
   state.user.best_value_score = 0;
 }
 
-export function demoCreateDraftReceipt(userId: string, imageUri: string, ocrText?: string): string {
+export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrText?: string): string {
   const id = nextId('demo-draft');
   state.receipts.unshift({
     id,

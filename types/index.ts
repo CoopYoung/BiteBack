@@ -74,6 +74,47 @@ export interface LeaderboardEntry {
   total_scans: number;
 }
 
+export interface RestaurantReview {
+  id: string;
+  user_id: string;
+  restaurant_name: string;
+  restaurant_key: string;
+  city: string;
+  rating: number;
+  body: string;
+  display_name: string;
+  receipt_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ItemTag {
+  id: string;
+  line_item_id: string;
+  tag: string;
+  up_votes: number;
+  down_votes: number;
+  created_at: string;
+}
+
+export interface ItemTagVote {
+  id: string;
+  user_id: string;
+  item_name: string;
+  restaurant_name: string;
+  tag: string;
+  vote: number;
+}
+
+export interface ItemTagTally {
+  id: string;
+  item_name: string;
+  restaurant_name: string;
+  tag: string;
+  up_votes: number;
+  down_votes: number;
+}
+
 export interface ItemMedian {
   id: string;
   item_name: string;
@@ -83,6 +124,17 @@ export interface ItemMedian {
   average_price: number | null;
   median_calories: number | null;
   sample_count: number;
+}
+
+export interface ItemPriceHistory {
+  id: string;
+  item_name: string;
+  restaurant_name: string;
+  city: string;
+  week_start: string;
+  average_price: number;
+  sample_count: number;
+  updated_at: string;
 }
 
 export interface EarnedBadgeExport {

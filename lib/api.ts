@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '@/lib/supabase';
-import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport } from '@/types';
+import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
+import { getReceiptImageUrl, removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
 import {
   isDemoMode,
@@ -17,6 +18,24 @@ import {
   demoExport,
   demoDeleteAccount,
 } from '@/lib/demo';
+import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
+import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
+import {
+  parseRating,
+  restaurantKey,
+  REVIEW_BODY_MAX,
+  REVIEW_LIST_LIMIT,
+  REVIEW_SUMMARY_LIMIT,
+  summarizeReviews,
+  type ReviewSummary,
+} from '@/lib/reviews';
+import { isValidTag, normalizeTag, type TagVoteValue } from '@/lib/tags';
+import {
+  priceHistorySince,
+  toFiniteNumber,
+  type MedianBaseline,
+  type PriceHistoryPoint,
+} from '@/lib/prices';
 
 // ── Supabase Query Functions ───────────────────────────────────────
 
@@ -46,6 +65,67 @@ export async function fetchRecentReceipts(
     if (cached) return JSON.parse(cached) as Receipt[];
     throw new Error(
       `Failed to fetch receipts: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Aggregate restaurant locations and best scores.
+ * Coordinates are optional. Missing lat/lng stays null so the list can
+ * still show the restaurant without a map pin.
+ */
+export async function fetchRestaurantSpots(): Promise<RestaurantSpot[]> {
+  const cacheKey = 'cache:restaurant-spots';
+  try {
+    const { data, error } = await supabase.rpc('list_restaurant_spots');
+    if (error) throw error;
+    const spots = ((data ?? []) as RestaurantSpotRow[]).map(toRestaurantSpot);
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(spots)).catch(() => {});
+    return spots;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as RestaurantSpot[];
+      } catch {
+        // Unreadable cache. Surface the original failure.
+      }
+    }
+    throw new Error(
+      `Failed to fetch restaurant spots: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * The signed-in user's highest calories-per-dollar meals for the share card.
+ */
+export async function fetchBestMeals(userId: string): Promise<ShareMeal[]> {
+  const cacheKey = `cache:best-meals:${userId}`;
+  try {
+    const { data, error } = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('user_id', userId)
+      .gt('total', 0)
+      .order('calories_per_dollar', { ascending: false })
+      .limit(20);
+
+    if (error) throw error;
+    const meals = bestMeals((data ?? []) as Receipt[], SHARE_CARD_MEAL_LIMIT);
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(meals)).catch(() => {});
+    return meals;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as ShareMeal[];
+      } catch {
+        // The cache is unreadable. Surface the original failure.
+      }
+    }
+    throw new Error(
+      `Failed to fetch best meals: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -134,8 +214,10 @@ export async function fetchUserBadges(userId: string): Promise<Badge[]> {
 }
 
 /**
- * Save/finalize a receipt and update user stats.
- * Returns the saved receipt.
+ * Save a receipt. total_scans and best_value_score are derived by
+ * recalculate_user_stats from receipts with total > 0, so each receipt
+ * counts once. Writing those columns here ran after the trigger and
+ * incremented the same receipt again.
  */
 export async function saveReceipt(
   receiptId: string,
@@ -145,22 +227,16 @@ export async function saveReceipt(
     subtotal: number;
     total: number;
     totalCalories: number;
-    currentTotalScans: number;
-    currentBestScore: number;
     locationCity?: string;
   }
 ): Promise<Receipt> {
   if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
   try {
-    const {
-      restaurantName,
-      subtotal,
-      total,
-      totalCalories,
-      currentTotalScans,
-      currentBestScore,
-      locationCity,
-    } = params;
+    if (!userId) {
+      throw new Error('missing user');
+    }
+
+    const { restaurantName, subtotal, total, totalCalories, locationCity } = params;
     const tax = Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
 
@@ -181,27 +257,80 @@ export async function saveReceipt(
       .single();
 
     if (error) throw error;
-
-    // Update user stats
-    const newTotalScans = currentTotalScans + 1;
-    const newBestScore = Math.max(currentBestScore, valueScore);
-    const { error: userError } = await supabase
-      .from('users')
-      .update({
-        total_scans: newTotalScans,
-        best_value_score: newBestScore,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', userId);
-
-    if (userError) {
-      throw new Error(`Failed to update user stats: ${userError.message}`);
-    }
-
     return data as Receipt;
   } catch (error) {
     throw new Error(
       `Failed to save receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+interface ReceiptDraftModule {
+  createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;
+}
+
+interface ReceiptStorageModule {
+  uploadReceiptImage: (userId: string, receiptId: string, localUri: string) => Promise<string>;
+}
+
+function loadReceiptDraft(): ReceiptDraftModule {
+  // Loaded on use so integration tests of other API calls do not pull in
+  // expo-file-system. Jest cannot eval dynamic import() here.
+  return require('@/lib/services/receipt') as ReceiptDraftModule;
+}
+
+function loadReceiptStorage(): ReceiptStorageModule {
+  return require('@/lib/services/storage') as ReceiptStorageModule;
+}
+
+/**
+ * Create a draft receipt and store its photo in the private bucket.
+ * A failed upload still returns the draft so the scan flow can continue.
+ */
+export async function storeReceiptPhoto(
+  userId: string,
+  localUri: string
+): Promise<{ receiptId: string; imagePath: string | null }> {
+  try {
+    const receiptId = await loadReceiptDraft().createDraftReceipt(userId, localUri);
+    try {
+      const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+      return { receiptId, imagePath };
+    } catch {
+      return { receiptId, imagePath: null };
+    }
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Try the photo upload again for a draft that already exists. */
+export async function retryReceiptPhoto(
+  userId: string,
+  receiptId: string,
+  localUri: string
+): Promise<string> {
+  try {
+    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Signed URL for a private receipt photo. Screens call this, not storage. */
+export async function resolveReceiptImageUrl(imagePath: string): Promise<string> {
+  try {
+    return await getReceiptImageUrl(imagePath);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Failed to load receipt photo')) {
+      throw error;
+    }
+    throw new Error(
+      `Failed to load receipt photo: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -303,6 +432,419 @@ export async function fetchItemMedian(
   } catch (error) {
     throw new Error(
       `Failed to fetch item median: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+export interface RestaurantReviewBundle {
+  reviews: RestaurantReview[];
+  summary: ReviewSummary;
+  mine: RestaurantReview | null;
+}
+
+/**
+ * Latest reviews for a restaurant, plus a rating summary.
+ * The summary uses up to 500 recent ratings. The list shows 20.
+ */
+export async function fetchRestaurantReviews(
+  restaurantName: string,
+  userId?: string
+): Promise<RestaurantReviewBundle> {
+  const key = restaurantKey(restaurantName);
+  if (!key) {
+    throw new Error('Failed to fetch reviews: restaurant name is required');
+  }
+
+  const cacheKey = `cache:reviews:${userId ?? 'anon'}:${key}`;
+  try {
+    const { data: ratingRows, error: ratingError } = await supabase
+      .from('restaurant_reviews')
+      .select('rating')
+      .eq('restaurant_key', key)
+      .order('created_at', { ascending: false })
+      .limit(REVIEW_SUMMARY_LIMIT);
+
+    if (ratingError) throw ratingError;
+
+    const { data: reviewRows, error: reviewError } = await supabase
+      .from('restaurant_reviews')
+      .select('*')
+      .eq('restaurant_key', key)
+      .order('created_at', { ascending: false })
+      .limit(REVIEW_LIST_LIMIT);
+
+    if (reviewError) throw reviewError;
+
+    let mine: RestaurantReview | null = null;
+    if (userId) {
+      const { data, error } = await supabase
+        .from('restaurant_reviews')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('restaurant_key', key)
+        .maybeSingle();
+      if (error) throw error;
+      mine = (data as RestaurantReview | null) ?? null;
+    }
+
+    const ratings = ((ratingRows ?? []) as Array<{ rating: unknown }>).flatMap((row) => {
+      const rating = typeof row.rating === 'number' ? row.rating : Number(row.rating);
+      return Number.isFinite(rating) ? [rating] : [];
+    });
+
+    const payload: RestaurantReviewBundle = {
+      reviews: (reviewRows ?? []) as RestaurantReview[],
+      summary: summarizeReviews(ratings, ratings.length >= REVIEW_SUMMARY_LIMIT),
+      mine,
+    };
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(payload)).catch(() => {});
+    return payload;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) return JSON.parse(cached) as RestaurantReviewBundle;
+    throw new Error(
+      `Failed to fetch reviews: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Create or replace the signed-in user's review for a restaurant.
+ */
+export async function saveRestaurantReview(input: {
+  userId: string;
+  restaurantName: string;
+  city?: string;
+  rating: number;
+  body: string;
+  displayName: string;
+  receiptId?: string;
+}): Promise<RestaurantReview> {
+  const key = restaurantKey(input.restaurantName);
+  const rating = parseRating(input.rating);
+  const body = input.body.trim();
+  if (!key) {
+    throw new Error('Failed to save review: restaurant name is required');
+  }
+  if (rating == null) {
+    throw new Error('Failed to save review: rating must be 1 to 5');
+  }
+  if (body.length > REVIEW_BODY_MAX) {
+    throw new Error('Failed to save review: review is too long');
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('restaurant_reviews')
+      .upsert(
+        {
+          user_id: input.userId,
+          restaurant_name: input.restaurantName.trim(),
+          restaurant_key: key,
+          city: input.city?.trim() ?? '',
+          rating,
+          body,
+          display_name: '',
+          receipt_id: input.receiptId ?? null,
+        },
+        { onConflict: 'user_id,restaurant_key' }
+      )
+      .select()
+      .single();
+
+    if (error) throw error;
+    await AsyncStorage.removeItem(`cache:reviews:${input.userId}:${key}`).catch(() => {});
+    return data as RestaurantReview;
+  } catch (error) {
+    throw new Error(
+      `Failed to save review: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Remove the signed-in user's review.
+ */
+export async function deleteRestaurantReview(
+  reviewId: string,
+  userId: string,
+  restaurantName: string
+): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from('restaurant_reviews')
+      .delete()
+      .eq('id', reviewId)
+      .eq('user_id', userId);
+    if (error) throw error;
+    const key = restaurantKey(restaurantName);
+    if (key) await AsyncStorage.removeItem(`cache:reviews:${userId}:${key}`).catch(() => {});
+  } catch (error) {
+    throw new Error(
+      `Failed to delete review: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+export interface ItemTagContext {
+  tags: ItemTag[];
+  tallies: ItemTagTally[];
+  votes: ItemTagVote[];
+}
+
+/**
+ * Tags on the receipt's line items, the crowd tally for those dishes,
+ * and the signed-in user's votes.
+ */
+export async function fetchItemTagContext(
+  restaurantName: string,
+  lineItems: Array<{ id: string; itemName: string }>,
+  userId?: string
+): Promise<ItemTagContext> {
+  const ids = lineItems.map((item) => item.id).filter((id) => id.length > 0);
+  if (ids.length === 0) {
+    return { tags: [], tallies: [], votes: [] };
+  }
+
+  const itemNames = [...new Set(lineItems.map((item) => normalizeTag(item.itemName)).filter(Boolean))];
+  const restaurant = normalizeTag(restaurantName);
+  const cacheKey = `cache:item-tags:${userId ?? 'anon'}:${restaurant}:${[...ids].sort().join(',')}`;
+
+  try {
+    const { data: tagRows, error: tagError } = await supabase
+      .from('item_tags')
+      .select('*')
+      .in('line_item_id', ids);
+    if (tagError) throw tagError;
+
+    const tags = (tagRows ?? []) as ItemTag[];
+
+    let tallies: ItemTagTally[] = [];
+    if (itemNames.length > 0) {
+      const { data, error } = await supabase
+        .from('item_tag_tallies')
+        .select('*')
+        .eq('restaurant_name', restaurant)
+        .in('item_name', itemNames);
+      if (error) throw error;
+      tallies = (data ?? []) as ItemTagTally[];
+    }
+
+    let votes: ItemTagVote[] = [];
+    if (userId && itemNames.length > 0) {
+      const { data, error } = await supabase
+        .from('item_tag_votes')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('restaurant_name', restaurant)
+        .in('item_name', itemNames);
+      if (error) throw error;
+      votes = (data ?? []) as ItemTagVote[];
+    }
+
+    const payload = { tags, tallies, votes };
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(payload)).catch(() => {});
+    return payload;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) return JSON.parse(cached) as ItemTagContext;
+    throw new Error(
+      `Failed to fetch item tags: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Add a tag on the diner's own line item. A repeat insert returns the existing row.
+ */
+export async function createItemTag(lineItemId: string, tag: string): Promise<ItemTag> {
+  const normalized = normalizeTag(tag);
+  if (!isValidTag(normalized)) {
+    throw new Error('Failed to add tag: use 1 to 24 characters');
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('item_tags')
+      .insert({
+        line_item_id: lineItemId,
+        tag: normalized,
+        up_votes: 0,
+        down_votes: 0,
+      })
+      .select()
+      .single();
+
+    if (!error) return data as ItemTag;
+
+    const { data: existing, error: existingError } = await supabase
+      .from('item_tags')
+      .select('*')
+      .eq('line_item_id', lineItemId)
+      .eq('tag', normalized)
+      .maybeSingle();
+
+    if (existingError) throw existingError;
+    if (!existing) throw error;
+    return existing as ItemTag;
+  } catch (error) {
+    throw new Error(
+      `Failed to add tag: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Set, change, or clear the signed-in user's vote for a dish at a restaurant.
+ * One row per diner, dish, and tag. Zero deletes it. The tally trigger
+ * counts distinct diners after locking the tally row.
+ */
+export async function setItemTagVote(input: {
+  userId: string;
+  restaurantName: string;
+  itemName: string;
+  tag: string;
+  vote: TagVoteValue;
+}): Promise<void> {
+  const itemName = normalizeTag(input.itemName);
+  const restaurantName = normalizeTag(input.restaurantName);
+  const tag = normalizeTag(input.tag);
+  if (!itemName || !isValidTag(tag)) {
+    throw new Error('Failed to save tag vote: use 1 to 24 characters');
+  }
+
+  try {
+    if (input.vote === 0) {
+      const { error } = await supabase
+        .from('item_tag_votes')
+        .delete()
+        .eq('user_id', input.userId)
+        .eq('restaurant_name', restaurantName)
+        .eq('item_name', itemName)
+        .eq('tag', tag);
+      if (error) throw error;
+      return;
+    }
+
+    const { error } = await supabase.from('item_tag_votes').upsert(
+      {
+        user_id: input.userId,
+        restaurant_name: restaurantName,
+        item_name: itemName,
+        tag,
+        vote: input.vote,
+      },
+      { onConflict: 'user_id,item_name,restaurant_name,tag' }
+    );
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to save tag vote: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+
+export interface PriceOutlookData {
+  history: PriceHistoryPoint[];
+  medians: MedianBaseline[];
+}
+
+interface PriceHistoryDbRow {
+  item_name: string;
+  week_start: string;
+  average_price: unknown;
+  sample_count: unknown;
+}
+
+interface MedianDbRow {
+  item_name: string;
+  average_price: unknown;
+  median_price: unknown;
+  sample_count: unknown;
+}
+
+/**
+ * Weekly crowd prices for a restaurant, plus the current item_medians baseline.
+ * History is the last 26 weeks. A city also includes scans stored with no city.
+ */
+export async function fetchPriceOutlookData(
+  restaurantName: string,
+  city?: string
+): Promise<PriceOutlookData> {
+  const restaurant = restaurantName.trim();
+  if (!restaurant) {
+    throw new Error('Failed to fetch price trends: restaurant name is required');
+  }
+
+  const cacheKey = `cache:price-outlook:${restaurant}:${city?.trim() ?? ''}`;
+  try {
+    let historyQuery = supabase
+      .from('item_price_history')
+      .select('item_name, week_start, average_price, sample_count')
+      .eq('restaurant_name', restaurant);
+
+    if (city?.trim()) {
+      historyQuery = historyQuery.in('city', [city.trim(), '']);
+    }
+
+    const { data: historyRows, error: historyError } = await historyQuery
+      .gte('week_start', priceHistorySince())
+      .order('week_start', { ascending: false })
+      .limit(1000);
+
+    if (historyError) throw historyError;
+
+    let medianQuery = supabase
+      .from('item_medians')
+      .select('item_name, average_price, median_price, sample_count')
+      .eq('restaurant_name', restaurant);
+
+    if (city?.trim()) {
+      medianQuery = medianQuery.in('city', [city.trim(), '']);
+    }
+
+    const { data: medianRows, error: medianError } = await medianQuery.limit(200);
+    if (medianError) throw medianError;
+
+    // Newest weeks are kept when a restaurant exceeds 1,000 item-weeks.
+    // Reverse so trend math still sees time in order.
+    const history = ((historyRows ?? []) as PriceHistoryDbRow[]).flatMap((row) => {
+      const averagePrice = toFiniteNumber(row.average_price);
+      const sampleCount = toFiniteNumber(row.sample_count);
+      if (averagePrice == null || sampleCount == null || !row.item_name || !row.week_start) {
+        return [];
+      }
+      return [
+        {
+          itemName: row.item_name,
+          weekStart: row.week_start,
+          averagePrice,
+          sampleCount,
+        },
+      ];
+    }).reverse();
+
+    const medians = ((medianRows ?? []) as MedianDbRow[]).flatMap((row) => {
+      if (!row.item_name) return [];
+      return [
+        {
+          itemName: row.item_name,
+          averagePrice: toFiniteNumber(row.average_price),
+          medianPrice: toFiniteNumber(row.median_price),
+          sampleCount: toFiniteNumber(row.sample_count) ?? 0,
+        },
+      ];
+    });
+
+    const payload = { history, medians };
+    await AsyncStorage.setItem(cacheKey, JSON.stringify(payload)).catch(() => {});
+    return payload;
+  } catch (error) {
+    const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
+    if (cached) return JSON.parse(cached) as PriceOutlookData;
+    throw new Error(
+      `Failed to fetch price trends: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
@@ -432,8 +974,11 @@ export async function deleteOwnAccount(): Promise<void> {
     return;
   }
   try {
+    // Storage rejects SQL deletes. Remove the files through the API first.
+    // A storage failure must not block deleting the account itself.
+    await removeUserReceiptImages().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   } catch (error) {
     throw new Error(
       `Failed to delete account: ${error instanceof Error ? error.message : String(error)}`

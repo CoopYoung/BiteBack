@@ -2,6 +2,15 @@ import React from 'react';
 import { Alert, Share } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
+jest.mock('@react-navigation/native', () => {
+  const React = require('react') as typeof import('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      React.useEffect(() => effect(), [effect]);
+    },
+  };
+});
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ receiptId: 'r1', imageUri: 'file://photo.jpg' }),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
@@ -34,10 +43,23 @@ jest.mock('@/lib/api', () => ({
   updateUserProfile: jest.fn(),
   exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' } }),
   deleteOwnAccount: jest.fn().mockResolvedValue(undefined),
+  fetchBestMeals: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock('react-native-view-shot', () => ({
+  captureRef: jest.fn(),
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn().mockResolvedValue(true),
+  shareAsync: jest.fn(),
 }));
 
 jest.mock('@/lib/services/realtime', () => ({
   subscribeToBadges: jest.fn(() => jest.fn()),
+  subscribeToOwnProfile: jest.fn(() => jest.fn()),
+  subscribeToUserReceipts: jest.fn(() => jest.fn()),
+  subscribeToPosts: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -56,6 +78,8 @@ import ProfileScreen from '@/app/(tabs)/profile';
 import { createPost, deleteOwnAccount, exportUserData } from '@/lib/api';
 
 describe('share posts and privacy', () => {
+  jest.setTimeout(20000);
+
   beforeEach(() => {
     jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
