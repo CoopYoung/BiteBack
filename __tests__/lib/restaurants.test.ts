@@ -1,5 +1,6 @@
 import {
   coordinate,
+  matchRestaurantCrowd,
   nearbyRestaurantSpots,
   pinnedRestaurantSpots,
   toRestaurantSpot,
@@ -70,5 +71,15 @@ describe('restaurant spots', () => {
   it('drops spots that have no coordinates from the pin list', () => {
     const pinned = pinnedRestaurantSpots([taco, unpinned]);
     expect(pinned).toEqual([taco]);
+  });
+
+  it('sums scans for one restaurant and keeps the best score', () => {
+    const second = { ...taco, latitude: null, longitude: null, bestScore: 90, scanCount: 2 };
+    expect(matchRestaurantCrowd([taco, second, salad], 'taco   stand', 'Austin')).toEqual({
+      bestScore: 200,
+      scanCount: 3,
+      city: 'Austin',
+    });
+    expect(matchRestaurantCrowd([taco, salad], 'Taco Stand', 'New York')).toBeNull();
   });
 });

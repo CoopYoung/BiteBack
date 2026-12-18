@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isDemoMode } from '@/lib/demo';
 import { withOfflineCache } from '@/lib/api/cache';
 import {
   priceHistorySince,
@@ -38,6 +39,7 @@ export async function fetchPriceOutlookData(
   if (!restaurant) {
     throw new Error('Failed to fetch price trends: restaurant name is required');
   }
+  if (isDemoMode()) return { history: [], medians: [] };
 
   const cacheKey = `cache:price-outlook:${restaurant}:${city?.trim() ?? ''}`;
   return withOfflineCache(

@@ -225,6 +225,52 @@ export function demoWeekInReview(userId: string, sinceIso: string): WeekInReview
   );
 }
 
+export function demoRestaurantSpots(): Array<{
+  restaurant_name: string;
+  location_city: string | null;
+  location_lat: number | null;
+  location_lng: number | null;
+  best_score: number;
+  scan_count: number;
+}> {
+  const groups = new Map<
+    string,
+    {
+      restaurant_name: string;
+      location_city: string | null;
+      location_lat: number | null;
+      location_lng: number | null;
+      best_score: number;
+      scan_count: number;
+    }
+  >();
+
+  for (const receipt of state.receipts) {
+    if (!(Number(receipt.total) > 0)) continue;
+    const city = receipt.location_city ?? '';
+    const lat = receipt.location_lat ?? null;
+    const lng = receipt.location_lng ?? null;
+    const key = `${receipt.restaurant_name}|${city}|${lat ?? ''}|${lng ?? ''}`;
+    const score = Number(receipt.calories_per_dollar) || 0;
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        restaurant_name: receipt.restaurant_name,
+        location_city: city,
+        location_lat: lat,
+        location_lng: lng,
+        best_score: score,
+        scan_count: 1,
+      });
+    } else {
+      existing.scan_count += 1;
+      existing.best_score = Math.max(existing.best_score, score);
+    }
+  }
+
+  return [...groups.values()];
+}
+
 export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
   return state.receipts
     .filter((receipt) => receipt.user_id === userId)

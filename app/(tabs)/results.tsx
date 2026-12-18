@@ -764,6 +764,22 @@ export default function ResultsScreen() {
               <Text style={styles.viewLabel}>Restaurant</Text>
               <Text style={styles.viewValue}>{receipt.restaurant_name}</Text>
             </View>
+            {receipt.restaurant_name.trim().length >= 2 ? (
+              <TouchableOpacity
+                testID="results-restaurant-page"
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/restaurant',
+                    params: {
+                      name: receipt.restaurant_name,
+                      city: receipt.location_city ?? '',
+                    },
+                  })
+                }
+              >
+                <Text style={styles.restaurantLink}>Restaurant page</Text>
+              </TouchableOpacity>
+            ) : null}
             <View style={styles.viewRow}>
               <Text style={styles.viewLabel}>Total</Text>
               <Text style={styles.viewValue}>{formatCurrency(receipt.total)}</Text>
@@ -1108,6 +1124,12 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
     fontWeight: '600',
     color: COLORS.white,
+  },
+  restaurantLink: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+    marginTop: THEME.spacing.xs,
   },
   form: {
     marginBottom: THEME.spacing.lg,

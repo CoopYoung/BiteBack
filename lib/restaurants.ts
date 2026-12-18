@@ -1,3 +1,4 @@
+import { restaurantKey } from '@/lib/reviews';
 import { asNumber } from '@/lib/utils';
 
 export interface RestaurantSpot {
@@ -62,6 +63,40 @@ export function pinnedRestaurantSpots(spots: RestaurantSpot[]): PinnedRestaurant
   return spots.filter((spot): spot is PinnedRestaurantSpot => {
     return spot.latitude != null && spot.longitude != null;
   });
+}
+
+export interface RestaurantCrowd {
+  bestScore: number;
+  scanCount: number;
+  city: string;
+}
+
+/**
+ * Crowd score for one restaurant. A city limits the match to that city.
+ * The score is the best calories per dollar. The scan count adds every
+ * matching spot, including ones stored at different coordinates.
+ */
+export function matchRestaurantCrowd(
+  spots: RestaurantSpot[],
+  name: string,
+  city?: string | null,
+): RestaurantCrowd | null {
+  const key = restaurantKey(name);
+  if (!key) return null;
+  const namedCity = city?.trim() ?? '';
+  const matches = spots.filter((spot) => {
+    if (restaurantKey(spot.restaurantName) !== key) return false;
+    return namedCity.length === 0 || spot.city === namedCity;
+  });
+  if (matches.length === 0) return null;
+
+  const best = matches.reduce((top, spot) => (spot.bestScore > top.bestScore ? spot : top));
+  const cities = new Set(matches.map((spot) => spot.city).filter((value) => value.length > 0));
+  return {
+    bestScore: best.bestScore,
+    scanCount: matches.reduce((sum, spot) => sum + spot.scanCount, 0),
+    city: cities.size === 1 ? [...cities][0] : namedCity,
+  };
 }
 
 export function restaurantSpotKey(spot: RestaurantSpot): string {
