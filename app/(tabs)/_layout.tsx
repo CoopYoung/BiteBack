@@ -79,6 +79,12 @@ export default function TabLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="compare"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
     </View>
   );

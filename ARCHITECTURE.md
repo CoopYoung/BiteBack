@@ -51,7 +51,8 @@ BiteBack/
 │       ├── profile.tsx          ← User profile, badges, and this week's meals
 │       ├── results.tsx          ← Receipt details + score
 │       ├── history.tsx          ← Searchable scan history, hidden from the tab bar
-│       └── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
+│       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
+│       └── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -132,7 +133,8 @@ app/_layout.tsx  ←  Root layout
     ├── profile          → /profile — User profile + badges
     ├── results          → /results — Receipt score details
     ├── history          → /history — All scans, hidden from the tab bar
-    └── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
+    ├── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
+    └── compare          → /compare — Two of your meals, side by side
 ```
 
 **Auth gate:** `app/_layout.tsx` checks `AuthContext.user`. If null,
@@ -525,6 +527,7 @@ violates these.
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | City + global rankings |
 | Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, and price trend |
+| Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

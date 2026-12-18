@@ -74,6 +74,9 @@ describe('HistoryScreen', () => {
       pathname: '/(tabs)/results',
       params: { receiptId: 'r1' },
     });
+
+    fireEvent.press(screen.getByTestId('history-compare'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/compare');
   });
 
   it('searches by the restaurant name', async () => {
