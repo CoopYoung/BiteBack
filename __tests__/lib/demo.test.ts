@@ -93,6 +93,7 @@ describe('demo sample session', () => {
       caption: 'Sample score: 200 cal/$',
     });
     expect(post.caption).toContain('Sample');
+    expect(post.calories_per_dollar).toBe(200);
 
     const exported = demoExport(DEMO_USER_ID);
     expect(exported.receipts.length).toBeGreaterThan(0);

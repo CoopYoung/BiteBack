@@ -122,6 +122,20 @@ test.describe('signed-in diner', () => {
       .toMatch(/original\.(jpg|png|webp)/);
   });
 
+  test('shows the shared meal score on the home feed', async ({ page }) => {
+    await signIn(page, email, password);
+    await page.getByTestId('home-receipt-card').click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async () => undefined,
+      });
+    });
+    await page.getByText('Share', { exact: true }).click();
+    await openTab(page, 'tab-home');
+    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
+  });
+
   test('finds the saved receipt from scan history', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-home');

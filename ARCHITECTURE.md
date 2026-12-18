@@ -199,7 +199,8 @@ listens for that user's row, and an open receipt listens for that
 receipt and its line items. Those tables have to be in the
 `supabase_realtime` publication. Receipt and line-item events publish
 only ids. Anon cannot select those tables; the leaderboard reads
-`users` and the community feed reads `posts`. Home, the leaderboard,
+`users` and the community feed reads `posts`, including the snapshotted
+calories-per-dollar score. Home, the leaderboard,
 and an open receipt coalesce a burst of those events: the first starts
 a reload immediately, and further events while it is in flight become
 one trailing reload. The open receipt clears its loading spinner when
@@ -291,12 +292,16 @@ earned_at     timestamptz
 
 **posts**
 ```
-id            uuid  PK
-user_id       uuid  FK → users.id
-receipt_id    uuid  FK → receipts.id
-caption       text
-created_at    timestamptz
+id                   uuid  PK
+user_id              uuid  FK → users.id
+receipt_id           uuid  FK → receipts.id
+caption              text
+calories_per_dollar  numeric  snapshot of the author's scored receipt
+created_at           timestamptz
 ```
+`calories_per_dollar` is copied by `snapshot_post_score` on insert from
+the author's receipt when `total > 0`. A client-supplied score is ignored.
+The community feed reads this column. It does not read the receipt.
 
 **restaurant_reviews**
 ```

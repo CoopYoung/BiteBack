@@ -26,6 +26,15 @@ import { Post, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
 
+function sharedScore(value: Post['calories_per_dollar']): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
@@ -94,12 +103,25 @@ export default function HomeScreen() {
   }, [user?.id, loadReceipts, loadPosts, refreshUser]);
 
   const renderPost = useCallback(
-    ({ item }: { item: Post }) => (
-      <View style={styles.postCard}>
-        <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
-        <Text style={styles.date}>{formatDate(item.created_at)}</Text>
-      </View>
-    ),
+    ({ item }: { item: Post }) => {
+      const score = sharedScore(item.calories_per_dollar);
+      return (
+        <View style={styles.postCard}>
+          <View style={styles.receiptHeader}>
+            <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
+            {score == null ? null : (
+              <Text
+                testID="home-post-score"
+                style={[styles.value, { color: getScoreColor(score) }]}
+              >
+                {score.toFixed(0)} cals/$
+              </Text>
+            )}
+          </View>
+          <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+        </View>
+      );
+    },
     []
   );
 
@@ -372,8 +394,10 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.sm,
   },
   postCaption: {
+    flex: 1,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+    marginRight: THEME.spacing.sm,
   },
   receiptCard: {
     backgroundColor: COLORS.gray800,

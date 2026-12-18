@@ -464,18 +464,22 @@ describe('fetchItemMedian', () => {
 describe('createPost', () => {
   it('inserts a caption for the user', async () => {
     const post = { id: 'p1', caption: '150 cal/$', user_id: 'u1' };
-    mockSupabase.from.mockReturnValue({
-      insert: jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnValue({
-          single: jest.fn().mockResolvedValue({ data: post, error: null }),
-        }),
+    const insert = jest.fn().mockReturnValue({
+      select: jest.fn().mockReturnValue({
+        single: jest.fn().mockResolvedValue({ data: post, error: null }),
       }),
-    } as any);
+    });
+    mockSupabase.from.mockReturnValue({ insert } as any);
 
     const result = await createPost('u1', { receiptId: 'r1', caption: '150 cal/$' });
 
     expect(result.id).toBe('p1');
-    expect(mockSupabase.from).toHaveBeenCalledWith('posts');
+    expect(insert).toHaveBeenCalledWith({
+      user_id: 'u1',
+      receipt_id: 'r1',
+      caption: '150 cal/$',
+      image_url: null,
+    });
   });
 
   it('throws on error', async () => {

@@ -61,6 +61,8 @@ export interface Post {
   receipt_id?: string;
   caption?: string;
   image_url?: string;
+  /** Snapshot of the shared receipt score. Receipts stay private. */
+  calories_per_dollar?: number | string | null;
   likes_count: number;
   comments_count: number;
   created_at: string;

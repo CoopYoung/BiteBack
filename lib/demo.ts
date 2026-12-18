@@ -128,6 +128,7 @@ function seed(): DemoState {
       user_id: DEMO_USER_ID,
       receipt_id: 'demo-r1',
       caption: 'Sample score: 180 cal/$ at Sample Burger',
+      calories_per_dollar: 180,
       likes_count: 0,
       comments_count: 0,
       created_at: '2026-12-10T19:00:00.000Z',
@@ -454,12 +455,17 @@ export function demoCreatePost(
   userId: string,
   params: { receiptId?: string; caption: string; imageUrl?: string }
 ): Post {
+  const receipt = params.receiptId
+    ? state.receipts.find((row) => row.id === params.receiptId && row.user_id === userId)
+    : undefined;
+  const scored = receipt != null && receipt.total > 0 ? receipt.calories_per_dollar : null;
   const post: Post = {
     id: nextId('demo-post'),
     user_id: userId,
     receipt_id: params.receiptId,
     caption: params.caption,
     image_url: params.imageUrl,
+    calories_per_dollar: scored,
     likes_count: 0,
     comments_count: 0,
     created_at: new Date().toISOString(),
