@@ -617,6 +617,14 @@ export function demoCreatePostComment(userId: string, postId: string, body: stri
   };
 }
 
+export function demoDeleteOwnPost(userId: string, postId: string): void {
+  const post = state.posts.find((row) => row.id === postId && row.user_id === userId);
+  if (!post) throw new Error('Failed to delete post: post not found');
+  state.posts = state.posts.filter((row) => row.id !== postId);
+  state.likes = state.likes.filter((like) => like.postId !== postId);
+  state.comments = state.comments.filter((comment) => comment.postId !== postId);
+}
+
 export function demoDeletePostComment(userId: string, commentId: string): void {
   const comment = state.comments.find((row) => row.id === commentId && row.userId === userId);
   if (!comment) throw new Error('Failed to delete comment: comment not found');

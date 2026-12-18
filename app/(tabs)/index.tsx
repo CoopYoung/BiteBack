@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   SafeAreaView,
   TextInput,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
@@ -15,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
   createPostComment,
+  deleteOwnPost,
   deleteOwnPostComment,
   fetchFollowing,
   fetchMyPostLikes,
@@ -58,6 +60,7 @@ export default function HomeScreen() {
   const [threadError, setThreadError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const threadRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -166,6 +169,47 @@ export default function HomeScreen() {
     [likedIds, loadLikes, loadPosts, user?.id]
   );
 
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    void (async () => {
+      try {
+        await Promise.all([
+          loadReceipts({ silent: true }),
+          loadPosts(),
+          loadLikes(),
+          loadFollowing(),
+        ]);
+      } finally {
+        setRefreshing(false);
+      }
+    })();
+  }, [loadFollowing, loadLikes, loadPosts, loadReceipts]);
+
+  const handleDeletePost = useCallback(
+    (item: Post) => {
+      if (!user?.id || item.user_id !== user.id) return;
+      showAlert('Delete post', 'This score will leave the community feed.', [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteOwnPost(user.id, item.id);
+                if (openPostId === item.id) setOpenPostId(null);
+                await loadPosts();
+              } catch {
+                showAlert('Error', 'Could not delete this post');
+              }
+            })();
+          },
+        },
+      ]);
+    },
+    [loadPosts, openPostId, user?.id]
+  );
+
   const handleFollow = useCallback(
     (item: Post) => {
       if (!user?.id || !item.user_id || item.user_id === user.id) return;
@@ -250,6 +294,11 @@ export default function HomeScreen() {
             <Text testID="home-post-author" style={styles.postAuthor}>
               {item.author_name?.trim() || 'Diner'}
             </Text>
+            {item.user_id === user?.id ? (
+              <TouchableOpacity testID="home-post-delete" onPress={() => handleDeletePost(item)}>
+                <Text style={styles.discardText}>Delete</Text>
+              </TouchableOpacity>
+            ) : null}
             {item.user_id && item.user_id !== user?.id ? (
               <TouchableOpacity testID="home-post-follow" onPress={() => handleFollow(item)}>
                 <Text style={[styles.likeText, followingIds.includes(item.user_id) && styles.likeTextOn]}>
@@ -348,7 +397,7 @@ export default function HomeScreen() {
         </View>
       );
     },
-    [draft, followingIds, handleDeleteComment, handleFollow, handleLike, handleSendComment, likedIds, openPostId, openThread, sendingComment, thread, threadError, user?.id]
+    [draft, followingIds, handleDeleteComment, handleDeletePost, handleFollow, handleLike, handleSendComment, likedIds, openPostId, openThread, sendingComment, thread, threadError, user?.id]
   );
 
   const handleReceiptPress = useCallback(
@@ -506,7 +555,16 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
+        testID="home-list"
         data={receipts}
+        refreshControl={
+          <RefreshControl
+            testID="home-refresh"
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={COLORS.primary}
+          />
+        }
         renderItem={renderReceiptItem}
         keyExtractor={keyExtractor}
         ListHeaderComponent={renderListHeader}

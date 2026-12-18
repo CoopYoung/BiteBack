@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import {
   demoCreatePost,
   demoCreatePostComment,
+  demoDeleteOwnPost,
   demoDeletePostComment,
   demoFollowing,
   demoMyPostLikes,
@@ -149,6 +150,28 @@ export async function fetchMyPostLikes(userId: string): Promise<string[]> {
   } catch (error) {
     throw new Error(
       `Failed to fetch likes: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Remove the signed-in diner's post. Comments and likes go with it. */
+export async function deleteOwnPost(userId: string, postId: string): Promise<void> {
+  if (isDemoMode()) {
+    demoDeleteOwnPost(userId, postId);
+    return;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('posts')
+      .delete()
+      .eq('id', postId)
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw error;
+    if (!data || data.length === 0) throw new Error('post not found');
+  } catch (error) {
+    throw new Error(
+      `Failed to delete post: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
