@@ -37,6 +37,34 @@ describe('demo sample session', () => {
     const board = demoLeaderboard('Austin');
     expect(board.every((entry) => entry.user.display_name.includes('(sample)'))).toBe(true);
     expect(board.find((entry) => entry.user.city === 'Chicago')).toBeUndefined();
+    expect(board[0].user).not.toHaveProperty('is_premium');
+    expect(board[0].user).not.toHaveProperty('bio');
+  });
+
+  it('ranks the sample week and pages without private profile fields', () => {
+    demoCreateDraftReceipt(DEMO_USER_ID);
+    const week = demoLeaderboard(undefined, { period: 'weekly', limit: 10, offset: 0 });
+    expect(week).toHaveLength(1);
+    expect(week[0].user).toEqual({
+      id: DEMO_USER_ID,
+      display_name: 'Ada (sample)',
+      city: 'Austin',
+    });
+    expect(week[0].best_score).toBe(180);
+    expect(week[0].total_scans).toBe(2);
+    expect(week[0].rank).toBe(1);
+
+    const page = demoLeaderboard('Austin', { period: 'alltime', limit: 1, offset: 1 });
+    expect(page).toEqual([
+      {
+        rank: 2,
+        user: { id: 'demo-sam', display_name: 'Sam (sample)', city: 'Austin' },
+        best_score: 120,
+        total_scans: 4,
+      },
+    ]);
+    expect(demoLeaderboard('Chicago', { period: 'weekly' })).toEqual([]);
+    expect(demoLeaderboard(undefined, { period: 'weekly', limit: 0, offset: -1 })).toHaveLength(1);
   });
 
   it('saves a score, posts it, then delete clears the sample account', () => {

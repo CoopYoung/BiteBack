@@ -51,7 +51,13 @@ What this suite checks:
 - `recalculate_user_stats`: a draft with total 0 does not count; saving sets
   `total_scans` and `best_value_score`; saving that receipt again leaves
   `total_scans` unchanged; a second scored receipt increments it by one;
-  deleting the receipt clears the count and `leaderboard_rank`.
+  deleting the receipt clears the count. `leaderboard_rank` stays null.
+- `list_leaderboard`: rank after a scored insert, a lower edit, and a delete
+  matches the filtered board, and other users' stored ranks are not rewritten.
+  Weekly rank uses receipts from the last 7 days, not the all-time best.
+  The row has display name, city, score, scan count, and rank, and does not
+  include bio, dietary preferences, or premium status. Limit and offset page
+  that board. Anonymous clients can call it.
 - `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
   Hunter, and does not award Value Wolf (10 scans). Lowering the score
   removes Deal Hunter. Deleting the last scored receipt removes First Bite.

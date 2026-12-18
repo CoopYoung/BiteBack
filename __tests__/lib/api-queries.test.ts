@@ -81,82 +81,63 @@ describe('fetchRecentReceipts', () => {
 });
 
 describe('fetchLeaderboard', () => {
-  it('returns ranked entries', async () => {
-    const mockUsers = [
-      { id: 'u1', display_name: 'Alice', best_value_score: 200, total_scans: 10 },
-      { id: 'u2', display_name: 'Bob', best_value_score: 150, total_scans: 5 },
-    ];
-
-    const limitMock = jest.fn().mockResolvedValue({
-      data: mockUsers,
+  it('maps public columns and keeps the rank from the query', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          rank: 51,
+          user_id: 'u51',
+          display_name: 'Page Two',
+          city: 'Austin',
+          best_score: '80.00',
+          total_scans: 3,
+          bio: 'secret',
+          is_premium: true,
+          dietary_preferences: { vegan: true },
+        },
+      ],
       error: null,
     });
 
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: limitMock,
-        }),
-      }),
-    } as any);
+    const results = await fetchLeaderboard('alltime', 50, undefined, 50);
 
-    const results = await fetchLeaderboard('alltime');
-
-    expect(results).toHaveLength(2);
-    expect(results[0].rank).toBe(1);
-    expect(results[0].best_score).toBe(200);
-    expect(results[1].rank).toBe(2);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_leaderboard', {
+      p_period: 'alltime',
+      p_city: '',
+      p_limit: 50,
+      p_offset: 50,
+    });
+    expect(results).toEqual([
+      {
+        rank: 51,
+        user: { id: 'u51', display_name: 'Page Two', city: 'Austin' },
+        best_score: 80,
+        total_scans: 3,
+      },
+    ]);
+    expect(results[0].user).not.toHaveProperty('bio');
+    expect(results[0].user).not.toHaveProperty('is_premium');
+    expect(results[0].user).not.toHaveProperty('dietary_preferences');
   });
 
-  it('applies weekly filter', async () => {
-    const gteMock = jest.fn().mockResolvedValue({ data: [], error: null });
+  it('asks for the weekly page in a city', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: [], error: null });
 
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: jest.fn().mockReturnValue({
-            gte: gteMock,
-          }),
-        }),
-      }),
-    } as any);
+    await fetchLeaderboard('weekly', 10, 'Austin', 5);
 
-    await fetchLeaderboard('weekly');
-
-    expect(gteMock).toHaveBeenCalledWith('updated_at', expect.any(String));
-  });
-
-  it('applies city filter', async () => {
-    const eqMock = jest.fn().mockResolvedValue({ data: [], error: null });
-
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: jest.fn().mockReturnValue({
-            eq: eqMock,
-          }),
-        }),
-      }),
-    } as any);
-
-    await fetchLeaderboard('alltime', 50, 'NYC');
-
-    expect(eqMock).toHaveBeenCalledWith('city', 'NYC');
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_leaderboard', {
+      p_period: 'weekly',
+      p_city: 'Austin',
+      p_limit: 10,
+      p_offset: 5,
+    });
   });
 
   it('throws on error', async () => {
-    const limitMock = jest.fn().mockResolvedValue({
+    mockSupabase.rpc.mockResolvedValue({
       data: null,
       error: { message: 'query failed' },
     });
-
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: limitMock,
-        }),
-      }),
-    } as any);
 
     await expect(fetchLeaderboard()).rejects.toThrow('Failed to fetch leaderboard');
   });
@@ -752,21 +733,14 @@ describe('AsyncStorage cache fallback', () => {
     const cachedEntries = [{ rank: 1, user: { id: 'u1' }, best_score: 200, total_scans: 5 }];
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify(cachedEntries));
 
-    const limitMock = jest.fn().mockResolvedValue({
+    mockSupabase.rpc.mockResolvedValue({
       data: null,
       error: { message: 'network error' },
     });
 
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: limitMock,
-        }),
-      }),
-    } as any);
+    const result = await fetchLeaderboard('weekly', 50, 'Austin', 20);
 
-    const result = await fetchLeaderboard();
-
+    expect(AsyncStorage.getItem).toHaveBeenCalledWith('cache:leaderboard:weekly:Austin:50:20');
     expect(result).toEqual(cachedEntries);
   });
 });

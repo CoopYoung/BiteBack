@@ -24,6 +24,10 @@ export const DEMO_USER_ID = 'demo-user';
 
 const SEEDED_AT = '2026-12-01T18:00:00.000Z';
 
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}
+
 interface DemoState {
   user: User;
   others: User[];
@@ -88,7 +92,7 @@ function seed(): DemoState {
       total_calories: 1440,
       calories_per_dollar: 180,
       value_score: 180,
-      created_at: '2026-12-10T18:00:00.000Z',
+      created_at: daysAgo(1),
     },
     {
       id: 'demo-r2',
@@ -101,7 +105,7 @@ function seed(): DemoState {
       total_calories: 390,
       calories_per_dollar: 30,
       value_score: 30,
-      created_at: '2026-12-09T18:00:00.000Z',
+      created_at: daysAgo(2),
     },
   ];
 
@@ -212,14 +216,67 @@ export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
     .map((receipt) => ({ ...receipt }));
 }
 
-export function demoLeaderboard(city?: string): LeaderboardEntry[] {
-  const people = [state.user, ...state.others].filter((person) => !city || person.city === city);
-  const ranked = [...people].sort((a, b) => b.best_value_score - a.best_value_score);
-  return ranked.map((person, index) => ({
-    rank: index + 1,
-    user: copyUser(person),
-    best_score: person.best_value_score,
-    total_scans: person.total_scans,
+function publicLeaderboardUser(person: User): LeaderboardEntry['user'] {
+  return {
+    id: person.id,
+    display_name: person.display_name,
+    ...(person.city ? { city: person.city } : {}),
+  };
+}
+
+export function demoLeaderboard(
+  city?: string,
+  page?: { period?: 'weekly' | 'alltime'; limit?: number; offset?: number },
+): LeaderboardEntry[] {
+  const period = page?.period ?? 'alltime';
+  const limit = Math.min(100, Math.max(1, page?.limit ?? 50));
+  const offset = Math.max(0, page?.offset ?? 0);
+  const people = [state.user, ...state.others];
+
+  let rows: Array<{ user: LeaderboardEntry['user']; best_score: number; total_scans: number }>;
+  if (period === 'weekly') {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const byUser = new Map<string, { score: number; scans: number }>();
+    for (const receipt of state.receipts) {
+      if (!(receipt.total > 0)) continue;
+      const when = new Date(receipt.created_at).getTime();
+      if (Number.isNaN(when) || when < weekAgo) continue;
+      const current = byUser.get(receipt.user_id) ?? { score: 0, scans: 0 };
+      current.scans += 1;
+      current.score = Math.max(current.score, receipt.calories_per_dollar);
+      byUser.set(receipt.user_id, current);
+    }
+    rows = [];
+    for (const [userId, stats] of byUser) {
+      const person = people.find((row) => row.id === userId);
+      if (!person || (city && person.city !== city)) continue;
+      rows.push({
+        user: publicLeaderboardUser(person),
+        best_score: stats.score,
+        total_scans: stats.scans,
+      });
+    }
+  } else {
+    rows = people
+      .filter((person) => person.total_scans > 0 && (!city || person.city === city))
+      .map((person) => ({
+        user: publicLeaderboardUser(person),
+        best_score: person.best_value_score,
+        total_scans: person.total_scans,
+      }));
+  }
+
+  rows.sort((a, b) => {
+    if (b.best_score !== a.best_score) return b.best_score - a.best_score;
+    if (a.user.id < b.user.id) return -1;
+    if (a.user.id > b.user.id) return 1;
+    return 0;
+  });
+  return rows.slice(offset, offset + limit).map((row, index) => ({
+    rank: offset + index + 1,
+    user: row.user,
+    best_score: row.best_score,
+    total_scans: row.total_scans,
   }));
 }
 
