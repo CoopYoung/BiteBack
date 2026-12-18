@@ -265,7 +265,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Current streak** — 2026-12-17
+- [x] **Current streak** — 2026-12-17, commit f4501fb
   Notes: Profile shows consecutive UTC days with a scored receipt,
   ending today or yesterday. A missed day ends it. Drafts are skipped.
   The cache key is `cache:streak`. The sample session uses the same
