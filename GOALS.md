@@ -268,7 +268,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Own posts** — 2026-12-17, commit pending
+- [x] **Own posts** — 2026-12-17, commit 8ce319b
   Notes: The author can delete a community post after a confirmation.
   Someone else cannot. Pulling the home list reloads scans, the feed,
   likes, and follows. No migration and no new packages.
