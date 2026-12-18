@@ -265,7 +265,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Favorite restaurants** — 2026-12-17
+- [x] **Favorite restaurants** — 2026-12-17, commit fefa71f
   Notes: A restaurant page can be saved. The profile lists those
   restaurants and opens the page again. The key is the trimmed,
   lowercased name, so "Taco  Bell" and "taco bell" are one row.
