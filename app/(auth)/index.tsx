@@ -13,6 +13,7 @@ import {
 import { Link } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { COLORS, THEME } from '@/constants/colors';
+import { DemoBanner } from '@/components/DemoBanner';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -47,6 +48,7 @@ export default function LoginScreen() {
         <View style={styles.header}>
           <Text style={styles.title}>BITE BACK</Text>
           <Text style={styles.tagline}>More bread for your bread</Text>
+          <DemoBanner spaced />
         </View>
 
         <View style={styles.form}>

@@ -3,6 +3,21 @@ import { supabase } from '@/lib/supabase';
 import { Receipt, Badge, LeaderboardEntry, User, LineItem, ItemMedian, Post, UserDataExport, RestaurantReview, ItemTag, ItemTagVote, ItemTagTally } from '@/types';
 import { getReceiptImageUrl, removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { calculateValueScore, fuzzyMatch } from '@/lib/utils';
+import {
+  isDemoMode,
+  demoRecentReceipts,
+  demoLeaderboard,
+  demoUserBadges,
+  demoSaveReceipt,
+  demoUpdateProfile,
+  demoFetchReceipt,
+  demoFetchLineItems,
+  demoFetchItemMedian,
+  demoCreatePost,
+  demoRecentPosts,
+  demoExport,
+  demoDeleteAccount,
+} from '@/lib/demo';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
 import {
@@ -31,6 +46,7 @@ export async function fetchRecentReceipts(
   userId: string,
   limit: number = 5
 ): Promise<Receipt[]> {
+  if (isDemoMode()) return demoRecentReceipts(userId, limit);
   const cacheKey = `cache:receipts:${userId}`;
   try {
     const { data, error } = await supabase
@@ -122,6 +138,7 @@ export async function fetchLeaderboard(
   limit: number = 50,
   city?: string
 ): Promise<LeaderboardEntry[]> {
+  if (isDemoMode()) return demoLeaderboard(city);
   const cacheKey = `cache:leaderboard:${filter}:${city ?? 'all'}`;
   try {
     let query = supabase
@@ -164,6 +181,7 @@ export async function fetchLeaderboard(
  * Fetch all badges with earned status for a user.
  */
 export async function fetchUserBadges(userId: string): Promise<Badge[]> {
+  if (isDemoMode()) return demoUserBadges();
   const cacheKey = `cache:badges:${userId}`;
   try {
     const { data: userBadges, error: badgesError } = await supabase
@@ -212,6 +230,7 @@ export async function saveReceipt(
     locationCity?: string;
   }
 ): Promise<Receipt> {
+  if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
   try {
     if (!userId) {
       throw new Error('missing user');
@@ -323,6 +342,7 @@ export async function updateUserProfile(
   userId: string,
   updates: { display_name?: string; city?: string }
 ): Promise<User> {
+  if (isDemoMode()) return demoUpdateProfile(userId, updates);
   try {
     const { data, error } = await supabase
       .from('users')
@@ -344,6 +364,7 @@ export async function updateUserProfile(
  * Fetch a single receipt by ID.
  */
 export async function fetchReceipt(receiptId: string): Promise<Receipt> {
+  if (isDemoMode()) return demoFetchReceipt(receiptId);
   try {
     const { data, error } = await supabase
       .from('receipts')
@@ -364,6 +385,7 @@ export async function fetchReceipt(receiptId: string): Promise<Receipt> {
  * Line items saved on a receipt. Used by the results screen.
  */
 export async function fetchLineItems(receiptId: string): Promise<LineItem[]> {
+  if (isDemoMode()) return demoFetchLineItems(receiptId);
   try {
     const { data, error } = await supabase
       .from('line_items')
@@ -389,6 +411,7 @@ export async function fetchItemMedian(
   restaurantName?: string,
   city?: string
 ): Promise<ItemMedian | null> {
+  if (isDemoMode()) return demoFetchItemMedian(itemName, restaurantName, city);
   try {
     let query = supabase
       .from('item_medians')
@@ -833,6 +856,7 @@ export async function createPost(
   userId: string,
   params: { receiptId?: string; caption: string; imageUrl?: string }
 ): Promise<Post> {
+  if (isDemoMode()) return demoCreatePost(userId, params);
   try {
     const { data, error } = await supabase
       .from('posts')
@@ -858,6 +882,7 @@ export async function createPost(
  * Recent community posts. Falls back to the AsyncStorage cache.
  */
 export async function fetchRecentPosts(limit: number = 20): Promise<Post[]> {
+  if (isDemoMode()) return demoRecentPosts(limit);
   const cacheKey = `cache:posts:${limit}`;
   try {
     const { data, error } = await supabase
@@ -883,6 +908,7 @@ export async function fetchRecentPosts(limit: number = 20): Promise<Post[]> {
  * JSON export of the signed-in user's rows for a GDPR/CCPA request.
  */
 export async function exportUserData(userId: string): Promise<UserDataExport> {
+  if (isDemoMode()) return demoExport(userId);
   try {
     const { data: user, error: userError } = await supabase
       .from('users')
@@ -943,6 +969,10 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
  * Requires the delete_own_account database function.
  */
 export async function deleteOwnAccount(): Promise<void> {
+  if (isDemoMode()) {
+    demoDeleteAccount();
+    return;
+  }
   try {
     // Storage rejects SQL deletes. Remove the files through the API first.
     // A storage failure must not block deleting the account itself.

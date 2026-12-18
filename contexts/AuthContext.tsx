@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -67,6 +68,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    if (isDemoMode()) {
+      setIsLoading(false);
+      return;
+    }
+
     const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
     if (!supabaseUrl) {
       console.warn('Supabase not configured — skipping auth init');
@@ -111,6 +117,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, username: string) => {
+    if (isDemoMode()) {
+      setUser(demoSignUp(email, username));
+      return;
+    }
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -150,6 +160,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signIn = async (email: string, password: string) => {
+    if (isDemoMode()) {
+      setUser(demoSignIn(email));
+      return;
+    }
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -167,12 +181,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshUser = async () => {
+    if (isDemoMode()) {
+      setUser(demoCurrentUser());
+      return;
+    }
     if (!user?.id) return;
     const profile = await fetchOrCreateProfile({ id: user.id, email: undefined });
     if (profile) setUser(profile);
   };
 
   const signOut = async () => {
+    if (isDemoMode()) {
+      setUser(null);
+      return;
+    }
     // Keep the navigator mounted. Toggling the root loading flag unmounts it
     // and crashes Expo Router on web (reading `stale` from an empty state).
     const { error } = await supabase.auth.signOut();

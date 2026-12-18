@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { getNutritionData, batchGetNutrition } from '@/lib/api';
+import { demoCreateDraftReceipt, demoInsertLineItems, isDemoMode } from '@/lib/demo';
 import { isReceiptImagePath } from '@/lib/receiptImage';
 import { deleteReceiptImage } from '@/lib/receiptImageStore';
 import { Receipt, LineItem } from '@/types';
@@ -26,6 +27,7 @@ export async function createDraftReceipt(
   imageUri?: string,
   ocrText?: string
 ): Promise<string> {
+  if (isDemoMode()) return demoCreateDraftReceipt(userId, imageUri, ocrText);
   const { data, error } = await supabase
     .from('receipts')
     .insert({
@@ -109,6 +111,8 @@ export async function addLineItems(
       matched_confidence: nutrition ? 0.7 : null,
     };
   });
+
+  if (isDemoMode()) return demoInsertLineItems(receiptId, lineItemRows);
 
   const { data, error } = await supabase
     .from('line_items')
