@@ -65,7 +65,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Like a community post** — see Completed.
 - [x] **Sort scan history** — see Completed.
 - [x] **Current streak** — see Completed.
-- [ ] **Favorite restaurants** — save a restaurant and open it again.
+- [x] **Favorite restaurants** — see Completed.
 - [ ] **Dietary preferences** — edit the preferences already stored on the profile.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
@@ -264,6 +264,15 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Favorite restaurants** — 2026-12-17, commit fefa71f
+  Notes: A restaurant page can be saved. The profile lists those
+  restaurants and opens the page again. The key is the trimmed,
+  lowercased name, so "Taco  Bell" and "taco bell" are one row.
+  A blank name is rejected. A diner can read only their own rows.
+  Account export includes them. Apply
+  `20261218060000_restaurant_favorites.sql` on the hosted project.
+  No new packages.
 
 - [x] **Current streak** — 2026-12-17, commit f4501fb
   Notes: Profile shows consecutive UTC days with a scored receipt,
@@ -580,6 +589,10 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Restaurants can be saved.** The restaurant page saves
+one normalized name per diner. The profile opens that page again.
+Apply `20261218060000_restaurant_favorites.sql`.
 
 [2026-12-17] — **The profile shows the current streak.** Consecutive
 UTC days with a scored receipt, ending today or yesterday. No migration.

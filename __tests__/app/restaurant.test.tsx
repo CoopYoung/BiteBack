@@ -19,6 +19,8 @@ jest.mock('@/lib/api', () => ({
   saveRestaurantReview: jest.fn(),
   deleteRestaurantReview: jest.fn(),
   fetchPriceOutlookData: jest.fn(),
+  fetchRestaurantFavorites: jest.fn().mockResolvedValue([]),
+  setRestaurantFavorite: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('lucide-react-native', () => ({

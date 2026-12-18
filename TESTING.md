@@ -72,6 +72,8 @@ What this suite checks:
   aggregate restaurant scores and coordinates. The rows do not include
   receipt photos, OCR text, or user ids. A user still cannot select another
   user's receipt.
+- Restaurant favorites: one normalized name per diner. Another diner
+  cannot read or insert that row. A blank name is rejected.
 - Community posts: the score is copied from the author's scored receipt.
   A like is one row per diner. The count ignores a client-supplied number.
   A diner cannot read or delete someone else's like.

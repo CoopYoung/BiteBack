@@ -19,12 +19,13 @@ import {
   exportUserData,
   deleteOwnAccount,
   fetchBestMeals,
+  fetchRestaurantFavorites,
   fetchScanStreak,
   fetchWeekInReview,
   subscribeToBadges,
   subscribeToOwnProfile,
 } from '@/lib/api';
-import type { WeekInReview } from '@/lib/api';
+import type { RestaurantFavorite, WeekInReview } from '@/lib/api';
 import { Badge } from '@/types';
 import { asNumber, formatCurrency } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
@@ -49,6 +50,8 @@ export default function ProfileScreen() {
   const [weekError, setWeekError] = useState<string | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
   const [streakError, setStreakError] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<RestaurantFavorite[]>([]);
+  const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
@@ -135,6 +138,20 @@ export default function ProfileScreen() {
   useEffect(() => {
     void loadStreak();
   }, [loadStreak]);
+
+  const loadFavorites = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setFavorites(await fetchRestaurantFavorites(user.id));
+      setFavoriteError(null);
+    } catch {
+      setFavoriteError('Could not load saved restaurants');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadFavorites();
+  }, [loadFavorites]);
 
   const handleShareCard = async () => {
     if (meals.length === 0 || isSharingCard) return;
@@ -356,6 +373,30 @@ export default function ProfileScreen() {
         <Text testID="profile-streak" style={styles.weekBest}>
           {streak === 1 ? '1 scored day' : `${streak} scored days`}
         </Text>
+      )}
+
+      <Text style={styles.sectionTitle}>Saved restaurants</Text>
+      {favoriteError ? (
+        <Text style={styles.errorText}>{favoriteError}</Text>
+      ) : favorites.length === 0 ? (
+        <Text testID="profile-favorites-empty" style={styles.weekBest}>
+          Save a restaurant from its page.
+        </Text>
+      ) : (
+        favorites.map((favorite) => (
+          <TouchableOpacity
+            key={favorite.restaurant_key}
+            testID="profile-favorite"
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/restaurant',
+                params: { name: favorite.restaurant_name },
+              })
+            }
+          >
+            <Text style={styles.weekBest}>{favorite.restaurant_name}</Text>
+          </TouchableOpacity>
+        ))
       )}
 
       <Text style={styles.sectionTitle}>This week</Text>

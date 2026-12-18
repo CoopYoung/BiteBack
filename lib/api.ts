@@ -23,6 +23,8 @@ export type { ReceiptLineItemInput } from '@/lib/api/receipts';
 export type { WeekInReview } from '@/lib/week';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';
+export { fetchRestaurantFavorites, setRestaurantFavorite } from '@/lib/api/favorites';
+export type { RestaurantFavorite } from '@/lib/api/favorites';
 export { fetchLeaderboard } from '@/lib/api/leaderboard';
 export { fetchUserBadges } from '@/lib/api/badges';
 

@@ -151,6 +151,12 @@ export interface EarnedBadgeExport {
   earned_at: string;
 }
 
+export interface RestaurantFavorite {
+  restaurant_key: string;
+  restaurant_name: string;
+  created_at: string;
+}
+
 export interface UserDataExport {
   exported_at: string;
   user: User;
@@ -159,4 +165,5 @@ export interface UserDataExport {
   earned_badges: EarnedBadgeExport[];
   posts: Post[];
   post_likes: Array<{ post_id: string }>;
+  restaurant_favorites: RestaurantFavorite[];
 }

@@ -618,6 +618,16 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'restaurant_favorites') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ restaurant_key: 'taco bell', restaurant_name: 'Taco Bell', created_at: '2026-12-17' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
       if (table === 'post_likes') {
         return {
           select: jest.fn().mockReturnValue({
@@ -646,6 +656,7 @@ describe('exportUserData', () => {
     expect(result.earned_badges[0].badge_id).toBe('b1');
     expect(result.posts[0].caption).toBe('score');
     expect(result.post_likes).toEqual([{ post_id: 'p1' }]);
+    expect(result.restaurant_favorites[0]?.restaurant_key).toBe('taco bell');
   });
 
   it('skips line items when the user has no receipts', async () => {
