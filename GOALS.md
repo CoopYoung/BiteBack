@@ -265,7 +265,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Like a community post** — 2026-12-17
+- [x] **Like a community post** — 2026-12-17, commit d0bd47d
   Notes: Home shows Like on each community post and the current count.
   One row per diner in `post_likes`. A second like is rejected. A
   client-supplied `likes_count` is reset to 0 on insert, and diners
