@@ -27,6 +27,7 @@ import {
 } from '@/lib/api';
 import type { RestaurantFavorite, WeekInReview } from '@/lib/api';
 import { Badge } from '@/types';
+import { dietFromText, formatDiet, parseDiet } from '@/lib/diet';
 import { asNumber, formatCurrency } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
 import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
@@ -43,6 +44,10 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(user?.display_name ?? '');
   const [editCity, setEditCity] = useState(user?.city ?? '');
+  const [editVegan, setEditVegan] = useState(false);
+  const [editVegetarian, setEditVegetarian] = useState(false);
+  const [editKeto, setEditKeto] = useState(false);
+  const [editAllergies, setEditAllergies] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [meals, setMeals] = useState<ShareMeal[]>([]);
   const [mealError, setMealError] = useState<string | null>(null);
@@ -95,7 +100,12 @@ export default function ProfileScreen() {
   useEffect(() => {
     setEditName(user?.display_name ?? '');
     setEditCity(user?.city ?? '');
-  }, [user?.display_name, user?.city]);
+    const diet = parseDiet(user?.dietary_preferences);
+    setEditVegan(diet.vegan);
+    setEditVegetarian(diet.vegetarian);
+    setEditKeto(diet.keto);
+    setEditAllergies(diet.allergies.join(', '));
+  }, [user?.display_name, user?.city, user?.dietary_preferences]);
 
   const loadMeals = useCallback(async () => {
     if (!user?.id) return;
@@ -221,6 +231,11 @@ export default function ProfileScreen() {
       // Cancel — reset fields
       setEditName(user?.display_name ?? '');
       setEditCity(user?.city ?? '');
+      const diet = parseDiet(user?.dietary_preferences);
+      setEditVegan(diet.vegan);
+      setEditVegetarian(diet.vegetarian);
+      setEditKeto(diet.keto);
+      setEditAllergies(diet.allergies.join(', '));
     }
     setIsEditing(!isEditing);
   };
@@ -238,6 +253,10 @@ export default function ProfileScreen() {
       await updateUserProfile(user.id, {
         display_name: trimmedName,
         city: editCity.trim() || undefined,
+        dietary_preferences: dietFromText(
+          { vegan: editVegan, vegetarian: editVegetarian, keto: editKeto },
+          editAllergies,
+        ),
       });
       await refreshUser();
       setIsEditing(false);
@@ -305,6 +324,33 @@ export default function ProfileScreen() {
               placeholderTextColor={COLORS.gray400}
               editable={!isSaving}
             />
+            <View style={styles.dietRow}>
+              {(
+                [
+                  ['vegan', 'Vegan', editVegan, setEditVegan],
+                  ['vegetarian', 'Vegetarian', editVegetarian, setEditVegetarian],
+                  ['keto', 'Keto', editKeto, setEditKeto],
+                ] as const
+              ).map(([key, label, selected, setSelected]) => (
+                <TouchableOpacity
+                  key={key}
+                  testID={`profile-diet-${key}`}
+                  onPress={() => setSelected(!selected)}
+                  style={[styles.dietButton, selected && styles.dietButtonOn]}
+                >
+                  <Text style={[styles.dietText, selected && styles.dietTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TextInput
+              testID="profile-allergies"
+              style={styles.editInput}
+              value={editAllergies}
+              onChangeText={setEditAllergies}
+              placeholder="Allergies, separated by commas"
+              placeholderTextColor={COLORS.gray400}
+              editable={!isSaving}
+            />
             <View style={styles.editActions}>
               <TouchableOpacity
                 testID="profile-save"
@@ -339,6 +385,11 @@ export default function ProfileScreen() {
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
             {user?.city ? (
               <Text style={styles.cityText}>{user.city}</Text>
+            ) : null}
+            {formatDiet(parseDiet(user?.dietary_preferences)).length > 0 ? (
+              <Text testID="profile-diet" style={styles.cityText}>
+                {formatDiet(parseDiet(user?.dietary_preferences))}
+              </Text>
             ) : null}
           </>
         )}
@@ -574,6 +625,29 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
     textAlign: 'center',
+  },
+  dietRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: THEME.spacing.sm,
+  },
+  dietButton: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.gray800,
+  },
+  dietButtonOn: {
+    backgroundColor: COLORS.primary,
+  },
+  dietText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  dietTextOn: {
+    color: COLORS.dark,
   },
   editActions: {
     flexDirection: 'row',

@@ -1,3 +1,10 @@
+export interface DietaryPreferences {
+  vegan: boolean;
+  vegetarian: boolean;
+  keto: boolean;
+  allergies: string[];
+}
+
 export interface User {
   id: string;
   username: string;
@@ -5,6 +12,7 @@ export interface User {
   avatar_url?: string;
   bio?: string;
   city?: string;
+  dietary_preferences?: DietaryPreferences | null;
   total_scans: number;
   best_value_score: number;
   leaderboard_rank?: number;

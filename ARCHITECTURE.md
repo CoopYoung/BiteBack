@@ -545,7 +545,7 @@ violates these.
 | Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
-| Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history |
+| Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
 
