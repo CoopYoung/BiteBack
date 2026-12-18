@@ -80,6 +80,9 @@ What this suite checks:
   capped at 280 characters, and stores the author's display name. The
   comment count ignores a client-supplied number. A diner can read every
   comment and can delete only their own.
+- Follows: one row per diner pair. A diner cannot follow themselves or
+  insert a follow for someone else. Another diner can read the row and
+  cannot delete it.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

@@ -79,6 +79,11 @@ export interface Post {
   user?: User;
 }
 
+export interface UserFollow {
+  following_id: string;
+  created_at: string;
+}
+
 export interface PostComment {
   id: string;
   post_id: string;
@@ -185,5 +190,6 @@ export interface UserDataExport {
   posts: Post[];
   post_likes: Array<{ post_id: string }>;
   post_comments: PostComment[];
+  user_follows: UserFollow[];
   restaurant_favorites: RestaurantFavorite[];
 }
