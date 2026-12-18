@@ -16,12 +16,19 @@ import { deleteOwnReceipt, fetchReceiptHistory, subscribeToUserReceipts } from '
 import { showAlert } from '@/lib/alert';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
+import { HISTORY_SORTS, historySort, type HistorySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 const PAGE_SIZE = 20;
+
+const SORT_LABELS: Record<HistorySort, string> = {
+  newest: 'Newest',
+  score: 'Best deal',
+  spend: 'Highest spend',
+};
 
 export default function HistoryScreen() {
   const router = useRouter();
@@ -33,7 +40,9 @@ export default function HistoryScreen() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [sort, setSort] = useState<HistorySort>('newest');
   const activeQueryRef = useRef('');
+  const sortRef = useRef<HistorySort>('newest');
   const generation = useRef(0);
 
   const loadPage = useCallback(
@@ -47,7 +56,12 @@ export default function HistoryScreen() {
         setError(null);
       }
       try {
-        const page = await fetchReceiptHistory(user.id, { query, limit: PAGE_SIZE, offset });
+        const page = await fetchReceiptHistory(user.id, {
+          query,
+          limit: PAGE_SIZE,
+          offset,
+          sort: sortRef.current,
+        });
         if (requestId !== generation.current) return;
         setHasMore(page.length === PAGE_SIZE);
         setReceipts((current) => (append ? [...current, ...page] : page));
@@ -84,6 +98,17 @@ export default function HistoryScreen() {
       unsubscribe();
     };
   }, [user?.id, loadPage]);
+
+  const chooseSort = useCallback(
+    (next: HistorySort) => {
+      const value = historySort(next);
+      if (sortRef.current === value) return;
+      sortRef.current = value;
+      setSort(value);
+      void loadPage(activeQueryRef.current, 0);
+    },
+    [loadPage],
+  );
 
   const submitSearch = useCallback(() => {
     const next = normalizeReceiptSearch(draftQuery);
@@ -232,6 +257,21 @@ export default function HistoryScreen() {
             <Text style={styles.searchButtonText}>Search</Text>
           </TouchableOpacity>
         </View>
+        <View style={styles.sortRow}>
+          {HISTORY_SORTS.map((value) => {
+            const selected = sort === value;
+            return (
+              <TouchableOpacity
+                key={value}
+                testID={`history-sort-${value}`}
+                onPress={() => chooseSort(value)}
+                style={[styles.sortButton, selected && styles.sortButtonOn]}
+              >
+                <Text style={[styles.sortText, selected && styles.sortTextOn]}>{SORT_LABELS[value]}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
       <FlatList
         data={receipts}
@@ -304,6 +344,28 @@ const styles = StyleSheet.create({
     color: COLORS.dark,
     fontWeight: 'bold',
     fontSize: THEME.fonts.sm,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.sm,
+  },
+  sortButton: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.gray800,
+  },
+  sortButtonOn: {
+    backgroundColor: COLORS.primary,
+  },
+  sortText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  sortTextOn: {
+    color: COLORS.dark,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,

@@ -42,6 +42,11 @@ describe('demo sample session', () => {
     expect(demoReceiptHistory(DEMO_USER_ID, { query: 'salad%' }).map((receipt) => receipt.id)).toEqual([
       'demo-r2',
     ]);
+    expect(demoReceiptHistory(DEMO_USER_ID, { sort: 'spend' }).map((receipt) => receipt.id)).toEqual([
+      'demo-r2',
+      'demo-r1',
+    ]);
+    expect(demoReceiptHistory(DEMO_USER_ID, { sort: 'score' })[0]?.id).toBe('demo-r1');
     const week = demoWeekInReview(DEMO_USER_ID, new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString());
     expect(week.spent).toBe(21);
     expect(week.bestMeal?.restaurantName).toContain('Burger');

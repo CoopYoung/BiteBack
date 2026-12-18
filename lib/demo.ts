@@ -9,6 +9,7 @@ import {
   UserDataExport,
 } from '@/types';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
+import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
@@ -288,15 +289,15 @@ export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
 
 export function demoReceiptHistory(
   userId: string,
-  options: { query?: string; limit?: number; offset?: number } = {},
+  options: { query?: string; limit?: number; offset?: number; sort?: string } = {},
 ): Receipt[] {
   const needle = normalizeReceiptSearch(options.query).toLowerCase();
   const limit = options.limit ?? 20;
   const offset = options.offset ?? 0;
-  return state.receipts
+  const rows = state.receipts
     .filter((receipt) => receipt.user_id === userId)
-    .filter((receipt) => needle.length === 0 || receipt.restaurant_name.toLowerCase().includes(needle))
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .filter((receipt) => needle.length === 0 || receipt.restaurant_name.toLowerCase().includes(needle));
+  return sortHistoryReceipts(rows, historySort(options.sort))
     .slice(offset, offset + limit)
     .map((receipt) => ({ ...receipt }));
 }

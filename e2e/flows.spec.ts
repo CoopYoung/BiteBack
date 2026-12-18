@@ -149,6 +149,8 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('history-search').fill('Gallery');
     await page.getByTestId('history-search-submit').click();
     await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
+    await page.getByTestId('history-sort-score').click();
+    await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
   });
 
   test('shows this week spend and best meal on the profile', async ({ page }) => {
