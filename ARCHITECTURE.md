@@ -299,11 +299,23 @@ user_id              uuid  FK → users.id
 receipt_id           uuid  FK → receipts.id
 caption              text
 calories_per_dollar  numeric  snapshot of the author's scored receipt
+likes_count          int      maintained by sync_post_likes_count
 created_at           timestamptz
 ```
 `calories_per_dollar` is copied by `snapshot_post_score` on insert from
 the author's receipt when `total > 0`. A client-supplied score is ignored.
 The community feed reads this column. It does not read the receipt.
+`likes_count` starts at 0 on insert. A client-supplied count is ignored.
+
+**post_likes**
+```
+post_id     uuid  PK, FK → posts.id
+user_id     uuid  PK, FK → users.id
+created_at  timestamptz
+```
+One like per diner. The diner can read, insert, and delete only their
+own row. Migration: `20261218050000_post_likes.sql`. Account export
+includes those rows. Deleting the post or the account removes them.
 
 **restaurant_reviews**
 ```
