@@ -154,6 +154,12 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-feed-empty')).toHaveText('Follow a diner to see their scores');
     await page.getByTestId('home-feed-everyone').click();
     await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
+    const removed = nextDialogMessage(page);
+    await page.getByTestId('home-post-delete').click();
+    expect(await removed).toContain('Delete post');
+    await expect(
+      page.getByText('I scored 200 cal/$ (Excellent Deal) at Gallery Grill on Bite Back!')
+    ).toHaveCount(0);
   });
 
   test('finds the saved receipt from scan history', async ({ page }) => {

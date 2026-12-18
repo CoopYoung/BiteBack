@@ -44,6 +44,7 @@ export type { PriceOutlookData } from '@/lib/api/prices';
 export {
   createPost,
   createPostComment,
+  deleteOwnPost,
   deleteOwnPostComment,
   fetchFollowing,
   fetchMyPostLikes,

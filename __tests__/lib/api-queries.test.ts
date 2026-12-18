@@ -12,6 +12,7 @@ import {
   fetchItemMedian,
   createPost,
   createPostComment,
+  deleteOwnPost,
   deleteOwnPostComment,
   fetchFollowing,
   fetchMyPostLikes,
@@ -575,6 +576,36 @@ describe('post likes', () => {
     } as any);
 
     await expect(setPostLike('u1', 'p1', true)).rejects.toThrow('Failed to update like');
+  });
+});
+
+describe('deleteOwnPost', () => {
+  it('deletes the diner post', async () => {
+    const eqUser = jest.fn().mockReturnValue({
+      select: jest.fn().mockResolvedValue({ data: [{ id: 'p1' }], error: null }),
+    });
+    const eqId = jest.fn().mockReturnValue({ eq: eqUser });
+    mockSupabase.from.mockReturnValue({
+      delete: jest.fn().mockReturnValue({ eq: eqId }),
+    } as any);
+
+    await deleteOwnPost('u1', 'p1');
+    expect(eqId).toHaveBeenCalledWith('id', 'p1');
+    expect(eqUser).toHaveBeenCalledWith('user_id', 'u1');
+  });
+
+  it('throws when the post was not removed', async () => {
+    mockSupabase.from.mockReturnValue({
+      delete: jest.fn().mockReturnValue({
+        eq: jest.fn().mockReturnValue({
+          eq: jest.fn().mockReturnValue({
+            select: jest.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+        }),
+      }),
+    } as any);
+
+    await expect(deleteOwnPost('u1', 'p1')).rejects.toThrow('post not found');
   });
 });
 

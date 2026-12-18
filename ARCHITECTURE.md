@@ -335,7 +335,8 @@ A diner cannot follow themselves. Signed-in diners can read every
 follow. They can insert and delete only rows where they are the
 follower. Migration: `20261218080000_user_follows.sql`. Account export
 includes the people the diner follows. Deleting either account removes
-the row. The home feed can show everyone or only people you follow.
+the row. The home feed can show everyone or only people you follow. The author
+can delete their post. Pulling the home list reloads it.
 
 **post_likes**
 ```

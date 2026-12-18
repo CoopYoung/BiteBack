@@ -14,6 +14,7 @@ import {
   demoCreatePostComment,
   demoSetFollow,
   demoFollowing,
+  demoDeleteOwnPost,
   demoDeletePostComment,
   demoMyPostLikes,
   demoPostComments,
@@ -43,6 +44,13 @@ describe('demo sample session', () => {
     process.env.EXPO_PUBLIC_DEMO = '1';
     expect(isDemoMode()).toBe(true);
     delete process.env.EXPO_PUBLIC_DEMO;
+  });
+
+  it('removes a sample post the diner wrote', () => {
+    const post = demoCreatePost(DEMO_USER_ID, { caption: 'Mine' });
+    demoDeleteOwnPost(DEMO_USER_ID, post.id);
+    expect(demoRecentPosts(20).some((row) => row.id === post.id)).toBe(false);
+    expect(() => demoDeleteOwnPost(DEMO_USER_ID, post.id)).toThrow(/not found/);
   });
 
   it('follows another sample diner and filters their posts', () => {
