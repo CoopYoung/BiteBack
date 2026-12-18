@@ -95,6 +95,7 @@ describe('HistoryScreen', () => {
         query: 'Gallery',
         limit: 20,
         offset: 0,
+        sort: 'newest',
       });
     });
     expect(screen.queryByText('Unfinished scan')).toBeNull();
@@ -135,10 +136,28 @@ describe('HistoryScreen', () => {
         query: '',
         limit: 20,
         offset: 20,
+        sort: 'newest',
       });
     });
     await waitFor(() => {
       expect(screen.queryByTestId('history-load-more')).toBeNull();
+    });
+  });
+
+  it('reloads from the start when the sort changes', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([saved, draft]);
+    const screen = render(<HistoryScreen />);
+    await screen.findByText('Gallery Grill');
+
+    fireEvent.press(screen.getByTestId('history-sort-score'));
+
+    await waitFor(() => {
+      expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', {
+        query: '',
+        limit: 20,
+        offset: 0,
+        sort: 'score',
+      });
     });
   });
 });

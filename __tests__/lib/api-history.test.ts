@@ -51,6 +51,20 @@ describe('fetchReceiptHistory', () => {
     expect(builder.range).toHaveBeenCalledWith(20, 29);
   });
 
+  it('orders a best-deal page by calories per dollar, then newest', async () => {
+    const builder = createQueryBuilder();
+    builder._setResponse({ data: [], error: null });
+    mockSupabase.from.mockReturnValue(builder);
+
+    await fetchReceiptHistory('user-1', { sort: 'score' });
+
+    expect(builder.order).toHaveBeenNthCalledWith(1, 'calories_per_dollar', {
+      ascending: false,
+      nullsFirst: false,
+    });
+    expect(builder.order).toHaveBeenNthCalledWith(2, 'created_at', { ascending: false });
+  });
+
   it('returns the cached page when the read fails', async () => {
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(
       JSON.stringify([{ id: 'cached', restaurant_name: 'Cached Grill' }]),
@@ -62,7 +76,9 @@ describe('fetchReceiptHistory', () => {
     const results = await fetchReceiptHistory('user-1', { query: 'Cached' });
 
     expect(results[0]?.restaurant_name).toBe('Cached Grill');
-    expect(AsyncStorage.getItem).toHaveBeenCalledWith('cache:receipt-history:user-1:Cached:20:0');
+    expect(AsyncStorage.getItem).toHaveBeenCalledWith(
+      'cache:receipt-history:user-1:Cached:newest:20:0',
+    );
   });
 
   it('throws when the query fails and nothing is cached', async () => {

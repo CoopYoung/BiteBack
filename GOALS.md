@@ -63,7 +63,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
 - [x] **Like a community post** — see Completed.
-- [ ] **Sort scan history** — newest, best deal, or highest spend.
+- [x] **Sort scan history** — see Completed.
 - [ ] **Current streak** — consecutive scored days on the profile.
 - [ ] **Favorite restaurants** — save a restaurant and open it again.
 - [ ] **Dietary preferences** — edit the preferences already stored on the profile.
@@ -264,6 +264,13 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Sort scan history** — 2026-12-17
+  Notes: All scans can order by newest, best deal, or highest spend.
+  Best deal is calories per dollar. Highest spend is the receipt total.
+  A tie keeps the newer scan. Drafts with a zero score or total fall
+  to the end of those two sorts. The cache key includes the sort.
+  No migration and no new packages.
 
 - [x] **Like a community post** — 2026-12-17, commit d0bd47d
   Notes: Home shows Like on each community post and the current count.
@@ -567,6 +574,9 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Scan history can be sorted.** Newest, best deal, or
+highest spend. A tie keeps the newer scan. No migration.
 
 [2026-12-17] — **Community posts can be liked.** Home toggles one like
 per diner and shows the count from `posts.likes_count`. The database

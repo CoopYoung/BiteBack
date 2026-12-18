@@ -14,6 +14,7 @@ import {
 import { getReceiptImageUrl } from '@/lib/receiptImageStore';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
 import { ItemMedian, LineItem, Receipt } from '@/types';
+import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
@@ -59,27 +60,32 @@ function historyWindow(limit: number | undefined, offset: number | undefined): {
 }
 
 /**
- * The signed-in user's scans, newest first. A query matches the restaurant name.
+ * The signed-in user's scans. A query matches the restaurant name.
+ * Newest is the default. Best deal orders by calories per dollar, and
+ * highest spend orders by total. A tie keeps the newer scan.
  * Home still uses fetchRecentReceipts for the latest five. This cache key is separate.
  */
 export async function fetchReceiptHistory(
   userId: string,
-  options: { query?: string; limit?: number; offset?: number } = {},
+  options: { query?: string; limit?: number; offset?: number; sort?: string } = {},
 ): Promise<Receipt[]> {
   const needle = normalizeReceiptSearch(options.query);
+  const sort = historySort(options.sort);
   const page = historyWindow(options.limit, options.offset);
   if (isDemoMode()) {
-    return demoReceiptHistory(userId, { query: needle, limit: page.limit, offset: page.offset });
+    return demoReceiptHistory(userId, { query: needle, sort, limit: page.limit, offset: page.offset });
   }
-  const cacheKey = `cache:receipt-history:${userId}:${needle}:${page.limit}:${page.offset}`;
+  const cacheKey = `cache:receipt-history:${userId}:${needle}:${sort}:${page.limit}:${page.offset}`;
   return withOfflineCache(
     cacheKey,
     async () => {
-      let query = supabase
-        .from('receipts')
-        .select('*')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
+      let query = supabase.from('receipts').select('*').eq('user_id', userId);
+      if (sort === 'score') {
+        query = query.order('calories_per_dollar', { ascending: false, nullsFirst: false });
+      } else if (sort === 'spend') {
+        query = query.order('total', { ascending: false, nullsFirst: false });
+      }
+      query = query.order('created_at', { ascending: false });
       if (needle) query = query.ilike('restaurant_name', `%${needle}%`);
       const { data, error } = await query.range(page.offset, page.offset + page.limit - 1);
       if (error) throw error;

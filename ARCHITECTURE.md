@@ -50,7 +50,7 @@ BiteBack/
 │       ├── leaderboard.tsx      ← City + global rankings
 │       ├── profile.tsx          ← User profile, badges, and this week's meals
 │       ├── results.tsx          ← Receipt details + score
-│       ├── history.tsx          ← Searchable scan history, hidden from the tab bar
+│       ├── history.tsx          ← Searchable scan history, sorted by newest, best deal, or spend
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       └── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │
