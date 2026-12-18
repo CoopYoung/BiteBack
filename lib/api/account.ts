@@ -4,11 +4,11 @@ import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { LineItem, Post, Receipt, User, UserDataExport } from '@/types';
 
 /**
- * Update a user's profile fields (display_name, city).
+ * Update a user's profile fields (display_name, city, dietary preferences).
  */
 export async function updateUserProfile(
   userId: string,
-  updates: { display_name?: string; city?: string }
+  updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
 ): Promise<User> {
   if (isDemoMode()) return demoUpdateProfile(userId, updates);
   try {

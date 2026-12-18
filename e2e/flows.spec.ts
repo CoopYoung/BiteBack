@@ -205,10 +205,13 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('profile-edit').click();
     await page.getByTestId('profile-name-input').fill(`${username} eats`);
     await page.getByTestId('profile-city-input').fill('Austin');
+    await page.getByTestId('profile-diet-vegetarian').click();
+    await page.getByTestId('profile-allergies').fill('peanuts, peanuts');
     await page.getByTestId('profile-save').click();
 
     await expect(page.getByTestId('profile-display-name')).toHaveText(`${username} eats`);
     await expect(page.getByText('Austin')).toBeVisible();
+    await expect(page.getByTestId('profile-diet')).toHaveText('Vegetarian · No peanuts');
 
     await openTab(page, 'tab-leaderboard');
     await page.getByText('My City', { exact: true }).click();

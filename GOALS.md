@@ -66,7 +66,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Sort scan history** — see Completed.
 - [x] **Current streak** — see Completed.
 - [x] **Favorite restaurants** — see Completed.
-- [ ] **Dietary preferences** — edit the preferences already stored on the profile.
+- [x] **Dietary preferences** — see Completed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
@@ -264,6 +264,13 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Dietary preferences** — 2026-12-17, commit pending
+  Notes: Profile edit saves vegan, vegetarian, keto, and a comma
+  separated allergy list on the existing `users.dietary_preferences`
+  column. Allergies are trimmed, unique, at most 12, and each name is
+  at most 24 characters. The profile shows "Vegetarian · No peanuts".
+  The leaderboard still omits this field. No migration and no new packages.
 
 - [x] **Favorite restaurants** — 2026-12-17, commit fefa71f
   Notes: A restaurant page can be saved. The profile lists those
@@ -589,6 +596,11 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Dietary preferences can be edited.** The profile saves
+vegan, vegetarian, keto, and allergies on the column that already
+existed. No migration. The competitive list inside approved packages
+is done. OCR and Nutritionix stay blocked.
 
 [2026-12-17] — **Restaurants can be saved.** The restaurant page saves
 one normalized name per diner. The profile opens that page again.

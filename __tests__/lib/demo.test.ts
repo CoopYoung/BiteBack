@@ -20,6 +20,7 @@ import {
   demoReplaceLineItems,
   demoFetchLineItems,
   demoCurrentUser,
+  demoUpdateProfile,
   demoFetchItemMedian,
   demoExport,
   DEMO_USER_ID,
@@ -166,6 +167,19 @@ describe('demo sample session', () => {
 
     expect(demoReplaceLineItems(id, [])).toEqual([]);
     expect(demoFetchLineItems(id)).toEqual([]);
+  });
+
+  it('stores dietary preferences on the sample profile', () => {
+    const saved = demoUpdateProfile(DEMO_USER_ID, {
+      dietary_preferences: {
+        vegan: false,
+        vegetarian: true,
+        keto: false,
+        allergies: ['peanuts'],
+      },
+    });
+    expect(saved.dietary_preferences?.vegetarian).toBe(true);
+    expect(demoCurrentUser().dietary_preferences?.allergies).toEqual(['peanuts']);
   });
 
   it('returns a typical price for a known sample item', () => {

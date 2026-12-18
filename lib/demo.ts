@@ -443,11 +443,14 @@ export function demoSaveReceipt(
 
 export function demoUpdateProfile(
   userId: string,
-  updates: { display_name?: string; city?: string }
+  updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
 ): User {
   if (userId === state.user.id) {
     if (updates.display_name !== undefined) state.user.display_name = updates.display_name;
     if (updates.city !== undefined) state.user.city = updates.city;
+    if (updates.dietary_preferences !== undefined) {
+      state.user.dietary_preferences = updates.dietary_preferences;
+    }
     return copyUser(state.user);
   }
   const other = state.others.find((person) => person.id === userId);
@@ -456,6 +459,7 @@ export function demoUpdateProfile(
   }
   if (updates.display_name !== undefined) other.display_name = updates.display_name;
   if (updates.city !== undefined) other.city = updates.city;
+  if (updates.dietary_preferences !== undefined) other.dietary_preferences = updates.dietary_preferences;
   return copyUser(other);
 }
 
