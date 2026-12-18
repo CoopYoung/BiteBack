@@ -9,9 +9,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchLeaderboard } from '@/lib/api';
+import { fetchLeaderboard, subscribeToLeaderboard } from '@/lib/api';
 import { coalesceAsync } from '@/lib/coalesce';
-import { subscribeToLeaderboard } from '@/lib/services/realtime';
 import { LeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';

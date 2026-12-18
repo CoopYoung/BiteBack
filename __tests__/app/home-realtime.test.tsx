@@ -24,7 +24,7 @@ jest.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
-jest.mock('@/lib/api', () => ({
+jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchRecentReceipts: jest.fn().mockResolvedValue([]),
   fetchRecentPosts: jest.fn().mockResolvedValue([]),
 }));

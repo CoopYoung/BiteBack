@@ -1,0 +1,384 @@
+import { supabase } from '@/lib/supabase';
+import {
+  demoDeleteReceipt,
+  demoFetchItemMedian,
+  demoFetchLineItems,
+  demoFetchReceipt,
+  demoRecentReceipts,
+  demoReplaceLineItems,
+  demoSaveReceipt,
+  isDemoMode,
+} from '@/lib/demo';
+import { getReceiptImageUrl } from '@/lib/receiptImageStore';
+import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
+import { ItemMedian, LineItem, Receipt } from '@/types';
+import { calculateValueScore } from '@/lib/utils';
+import { withOfflineCache } from '@/lib/api/cache';
+import { batchGetNutrition } from '@/lib/api/nutrition';
+
+/**
+ * Fetch a user's most recent receipts.
+ */
+export async function fetchRecentReceipts(
+  userId: string,
+  limit: number = 5
+): Promise<Receipt[]> {
+  if (isDemoMode()) return demoRecentReceipts(userId, limit);
+  const cacheKey = `cache:receipts:${userId}`;
+  return withOfflineCache(
+    cacheKey,
+    async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (error) throw error;
+      return (data ?? []) as Receipt[];
+    },
+    'Failed to fetch receipts',
+  );
+}
+
+/**
+ * The signed-in user's highest calories-per-dollar meals for the share card.
+ */
+export async function fetchBestMeals(userId: string): Promise<ShareMeal[]> {
+  const cacheKey = `cache:best-meals:${userId}`;
+  return withOfflineCache(
+    cacheKey,
+    async () => {
+      const { data, error } = await supabase
+        .from('receipts')
+        .select('*')
+        .eq('user_id', userId)
+        .gt('total', 0)
+        .order('calories_per_dollar', { ascending: false })
+        .limit(20);
+
+      if (error) throw error;
+      return bestMeals((data ?? []) as Receipt[], SHARE_CARD_MEAL_LIMIT);
+    },
+    'Failed to fetch best meals',
+    { skipUnreadableCache: true },
+  );
+}
+
+/**
+ * Save a receipt. total_scans and best_value_score are derived by
+ * recalculate_user_stats from receipts with total > 0, so each receipt
+ * counts once. Writing those columns here ran after the trigger and
+ * incremented the same receipt again.
+ * location_city is written only when the caller provides one. Omitting it
+ * leaves the stored city in place.
+ */
+export async function saveReceipt(
+  receiptId: string,
+  userId: string,
+  params: {
+    restaurantName: string;
+    subtotal: number;
+    total: number;
+    totalCalories: number;
+    locationCity?: string;
+  }
+): Promise<Receipt> {
+  if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
+  try {
+    if (!userId) {
+      throw new Error('missing user');
+    }
+
+    const { restaurantName, subtotal, total, totalCalories, locationCity } = params;
+    const tax = Math.max(0, total - subtotal);
+    const valueScore = calculateValueScore(totalCalories, total);
+
+    const { data, error } = await supabase
+      .from('receipts')
+      .update({
+        restaurant_name: restaurantName.trim(),
+        subtotal,
+        tax,
+        total,
+        total_calories: totalCalories,
+        calories_per_dollar: parseFloat(valueScore.toFixed(2)),
+        value_score: Math.round(valueScore),
+        ...(locationCity ? { location_city: locationCity } : {}),
+      })
+      .eq('id', receiptId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as Receipt;
+  } catch (error) {
+    throw new Error(
+      `Failed to save receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+interface ReceiptServiceModule {
+  createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;
+  deleteReceipt: (receiptId: string) => Promise<void>;
+  addLineItems: (
+    receiptId: string,
+    items: Array<{ item_name: string; price: number; quantity: number }>,
+  ) => Promise<LineItem[]>;
+  getReceiptWithItems: (
+    receiptId: string,
+  ) => Promise<{ receipt: Receipt; lineItems: LineItem[] } | null>;
+  getUserReceipts: (
+    userId: string,
+    options?: { limit?: number; offset?: number },
+  ) => Promise<Receipt[]>;
+}
+
+interface ReceiptStorageModule {
+  uploadReceiptImage: (userId: string, receiptId: string, localUri: string) => Promise<string>;
+}
+
+function loadReceiptService(): ReceiptServiceModule {
+  // Loaded on use so integration tests of other API calls do not pull in
+  // expo-file-system. Jest cannot eval dynamic import() here.
+  return require('@/lib/services/receipt') as ReceiptServiceModule;
+}
+
+function loadReceiptStorage(): ReceiptStorageModule {
+  return require('@/lib/services/storage') as ReceiptStorageModule;
+}
+
+export function createDraftReceipt(
+  userId: string,
+  imageUri?: string,
+  ocrText?: string,
+): Promise<string> {
+  return loadReceiptService().createDraftReceipt(userId, imageUri, ocrText);
+}
+
+export function addLineItems(
+  receiptId: string,
+  items: Array<{ item_name: string; price: number; quantity: number }>,
+): Promise<LineItem[]> {
+  return loadReceiptService().addLineItems(receiptId, items);
+}
+
+export function deleteReceipt(receiptId: string): Promise<void> {
+  return loadReceiptService().deleteReceipt(receiptId);
+}
+
+export function getReceiptWithItems(
+  receiptId: string,
+): Promise<{ receipt: Receipt; lineItems: LineItem[] } | null> {
+  return loadReceiptService().getReceiptWithItems(receiptId);
+}
+
+export function getUserReceipts(
+  userId: string,
+  options?: { limit?: number; offset?: number },
+): Promise<Receipt[]> {
+  return loadReceiptService().getUserReceipts(userId, options);
+}
+
+/**
+ * Create a draft receipt and store its photo in the private bucket.
+ * A failed upload still returns the draft so the scan flow can continue.
+ */
+export async function storeReceiptPhoto(
+  userId: string,
+  localUri: string
+): Promise<{ receiptId: string; imagePath: string | null }> {
+  try {
+    const receiptId = await loadReceiptService().createDraftReceipt(userId, localUri);
+    try {
+      const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+      return { receiptId, imagePath };
+    } catch {
+      return { receiptId, imagePath: null };
+    }
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Delete one of the signed-in user's receipts and its private photo.
+ * Screens use this for an unfinished draft and for a saved receipt.
+ * The storage object is removed before the row.
+ */
+export async function deleteOwnReceipt(receiptId: string): Promise<void> {
+  if (isDemoMode()) {
+    demoDeleteReceipt(receiptId);
+    return;
+  }
+  try {
+    await loadReceiptService().deleteReceipt(receiptId);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Failed to delete receipt')) {
+      throw error;
+    }
+    throw new Error(
+      `Failed to delete receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+export interface ReceiptLineItemInput {
+  item_name: string;
+  price: number;
+  quantity: number;
+  calories?: number | null;
+}
+
+/**
+ * Replace a saved receipt's line items in one transaction.
+ * A failed call leaves the previous items in place, so the screen can retry.
+ */
+export async function replaceReceiptLineItems(
+  receiptId: string,
+  items: ReceiptLineItemInput[]
+): Promise<LineItem[]> {
+  const nutrition = await batchGetNutrition(items.map((item) => item.item_name));
+  const rows = items.map((item) => {
+    const match = nutrition.get(item.item_name);
+    return {
+      item_name: item.item_name,
+      price: item.price,
+      quantity: item.quantity,
+      calories: item.calories ?? (match ? match.calories * item.quantity : null),
+      protein_g: match?.protein ?? null,
+      carbs_g: match?.carbs ?? null,
+      fat_g: match?.fat ?? null,
+      matched_confidence: match ? 0.7 : null,
+    };
+  });
+
+  if (isDemoMode()) {
+    return demoReplaceLineItems(
+      receiptId,
+      rows.map((row) => ({ ...row, receipt_id: receiptId }))
+    );
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('replace_receipt_line_items', {
+      p_receipt_id: receiptId,
+      p_items: rows,
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as LineItem[];
+  } catch (error) {
+    throw new Error(
+      `Failed to save line items: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Try the photo upload again for a draft that already exists. */
+export async function retryReceiptPhoto(
+  userId: string,
+  receiptId: string,
+  localUri: string
+): Promise<string> {
+  try {
+    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+  } catch (error) {
+    throw new Error(
+      `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Signed URL for a private receipt photo. Screens call this, not storage. */
+export async function resolveReceiptImageUrl(imagePath: string): Promise<string> {
+  try {
+    return await getReceiptImageUrl(imagePath);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Failed to load receipt photo')) {
+      throw error;
+    }
+    throw new Error(
+      `Failed to load receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Fetch a single receipt by ID.
+ */
+export async function fetchReceipt(receiptId: string): Promise<Receipt> {
+  if (isDemoMode()) return demoFetchReceipt(receiptId);
+  try {
+    const { data, error } = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('id', receiptId)
+      .single();
+
+    if (error) throw error;
+    return data as Receipt;
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Line items saved on a receipt. Used by the results screen.
+ */
+export async function fetchLineItems(receiptId: string): Promise<LineItem[]> {
+  if (isDemoMode()) return demoFetchLineItems(receiptId);
+  try {
+    const { data, error } = await supabase
+      .from('line_items')
+      .select('*')
+      .eq('receipt_id', receiptId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []) as LineItem[];
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch line items: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Crowdsourced typical price for an item at a restaurant and city.
+ * Returns null when nobody has logged that item yet.
+ */
+export async function fetchItemMedian(
+  itemName: string,
+  restaurantName?: string,
+  city?: string
+): Promise<ItemMedian | null> {
+  if (isDemoMode()) return demoFetchItemMedian(itemName, restaurantName, city);
+  try {
+    let query = supabase
+      .from('item_medians')
+      .select('*')
+      .eq('item_name', itemName.toLowerCase().trim());
+
+    if (restaurantName?.trim()) {
+      query = query.eq('restaurant_name', restaurantName.trim());
+    }
+    if (city?.trim()) {
+      query = query.eq('city', city.trim());
+    }
+
+    const { data, error } = await query.limit(1);
+    if (error) throw error;
+    const row = ((data ?? []) as ItemMedian[])[0];
+    return row ?? null;
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch item median: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
