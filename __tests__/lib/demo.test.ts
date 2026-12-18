@@ -8,6 +8,9 @@ import {
   demoLeaderboard,
   demoSaveReceipt,
   demoCreatePost,
+  demoMyPostLikes,
+  demoRecentPosts,
+  demoSetPostLike,
   demoDeleteAccount,
   demoDeleteReceipt,
   demoCreateDraftReceipt,
@@ -94,6 +97,12 @@ describe('demo sample session', () => {
     });
     expect(post.caption).toContain('Sample');
     expect(post.calories_per_dollar).toBe(200);
+    demoSetPostLike(DEMO_USER_ID, post.id, true);
+    demoSetPostLike(DEMO_USER_ID, post.id, true);
+    expect(demoMyPostLikes(DEMO_USER_ID)).toEqual([post.id]);
+    expect(demoRecentPosts(5).find((row) => row.id === post.id)?.likes_count).toBe(1);
+    demoSetPostLike(DEMO_USER_ID, post.id, false);
+    expect(demoMyPostLikes(DEMO_USER_ID)).toEqual([]);
 
     const exported = demoExport(DEMO_USER_ID);
     expect(exported.receipts.length).toBeGreaterThan(0);

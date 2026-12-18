@@ -11,7 +11,9 @@ import {
   fetchLineItems,
   fetchItemMedian,
   createPost,
+  fetchMyPostLikes,
   fetchRecentPosts,
+  setPostLike,
   exportUserData,
   deleteOwnAccount,
 } from '@/lib/api';
@@ -527,6 +529,50 @@ describe('fetchRecentPosts', () => {
   });
 });
 
+describe('post likes', () => {
+  it('reads the signed-in diner likes', async () => {
+    const eq = jest.fn().mockResolvedValue({
+      data: [{ post_id: 'p1' }, { post_id: 'p2' }],
+      error: null,
+    });
+    mockSupabase.from.mockReturnValue({
+      select: jest.fn().mockReturnValue({ eq }),
+    } as any);
+
+    await expect(fetchMyPostLikes('u1')).resolves.toEqual(['p1', 'p2']);
+    expect(mockSupabase.from).toHaveBeenCalledWith('post_likes');
+    expect(eq).toHaveBeenCalledWith('user_id', 'u1');
+  });
+
+  it('inserts a like and treats a duplicate as already liked', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: { code: '23505', message: 'duplicate' } });
+    mockSupabase.from.mockReturnValue({ insert } as any);
+
+    await expect(setPostLike('u1', 'p1', true)).resolves.toBeUndefined();
+    expect(insert).toHaveBeenCalledWith({ user_id: 'u1', post_id: 'p1' });
+  });
+
+  it('deletes the diner like', async () => {
+    const eqPost = jest.fn().mockResolvedValue({ error: null });
+    const eqUser = jest.fn().mockReturnValue({ eq: eqPost });
+    mockSupabase.from.mockReturnValue({
+      delete: jest.fn().mockReturnValue({ eq: eqUser }),
+    } as any);
+
+    await setPostLike('u1', 'p1', false);
+    expect(eqUser).toHaveBeenCalledWith('user_id', 'u1');
+    expect(eqPost).toHaveBeenCalledWith('post_id', 'p1');
+  });
+
+  it('throws when the like cannot be saved', async () => {
+    mockSupabase.from.mockReturnValue({
+      insert: jest.fn().mockResolvedValue({ error: { code: '42501', message: 'denied' } }),
+    } as any);
+
+    await expect(setPostLike('u1', 'p1', true)).rejects.toThrow('Failed to update like');
+  });
+});
+
 describe('exportUserData', () => {
   it('bundles the user, receipts, items, badges, and posts', async () => {
     mockSupabase.from.mockImplementation((table: string) => {
@@ -572,6 +618,16 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'post_likes') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({
+              data: [{ post_id: 'p1' }],
+              error: null,
+            }),
+          }),
+        } as any;
+      }
       return {
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockResolvedValue({
@@ -589,6 +645,7 @@ describe('exportUserData', () => {
     expect(result.line_items).toHaveLength(1);
     expect(result.earned_badges[0].badge_id).toBe('b1');
     expect(result.posts[0].caption).toBe('score');
+    expect(result.post_likes).toEqual([{ post_id: 'p1' }]);
   });
 
   it('skips line items when the user has no receipts', async () => {

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
+  fetchMyPostLikes,
   fetchRecentReceipts,
   fetchRecentPosts,
+  setPostLike,
   subscribeToPosts,
   subscribeToUserReceipts,
 } from '@/lib/api';
@@ -40,6 +42,8 @@ export default function HomeScreen() {
   const { user, refreshUser } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
+  const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
+  const pendingLikes = useRef(new Set<string>());
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
@@ -71,11 +75,21 @@ export default function HomeScreen() {
     }
   }, []);
 
+  const loadLikes = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setLikedIds(new Set(await fetchMyPostLikes(user.id)));
+    } catch {
+      setLikedIds(new Set());
+    }
+  }, [user?.id]);
+
   useFocusEffect(
     useCallback(() => {
       void loadReceipts();
       void loadPosts();
-    }, [loadReceipts, loadPosts])
+      void loadLikes();
+    }, [loadLikes, loadReceipts, loadPosts])
   );
 
   useEffect(() => {
@@ -87,7 +101,7 @@ export default function HomeScreen() {
     });
     const reloadPosts = coalesceAsync(() => {
       if (!active) return Promise.resolve();
-      return loadPosts();
+      return Promise.all([loadPosts(), loadLikes()]);
     });
     const unsubscribeReceipts = subscribeToUserReceipts(user.id, () => {
       reloadReceipts();
@@ -100,11 +114,31 @@ export default function HomeScreen() {
       unsubscribeReceipts();
       unsubscribePosts();
     };
-  }, [user?.id, loadReceipts, loadPosts, refreshUser]);
+  }, [user?.id, loadLikes, loadReceipts, loadPosts, refreshUser]);
+
+  const handleLike = useCallback(
+    (item: Post) => {
+      if (!user?.id || pendingLikes.current.has(item.id)) return;
+      const nextLiked = !likedIds.has(item.id);
+      pendingLikes.current.add(item.id);
+      void (async () => {
+        try {
+          await setPostLike(user.id, item.id, nextLiked);
+          await Promise.all([loadPosts(), loadLikes()]);
+        } catch {
+          showAlert('Error', 'Could not update this like');
+        } finally {
+          pendingLikes.current.delete(item.id);
+        }
+      })();
+    },
+    [likedIds, loadLikes, loadPosts, user?.id]
+  );
 
   const renderPost = useCallback(
     ({ item }: { item: Post }) => {
       const score = sharedScore(item.calories_per_dollar);
+      const liked = likedIds.has(item.id);
       return (
         <View style={styles.postCard}>
           <View style={styles.receiptHeader}>
@@ -118,11 +152,25 @@ export default function HomeScreen() {
               </Text>
             )}
           </View>
-          <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+          <View style={styles.receiptFooter}>
+            <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+            <TouchableOpacity
+              testID="home-post-like"
+              onPress={() => handleLike(item)}
+              style={styles.likeButton}
+            >
+              <Text style={[styles.likeText, liked && styles.likeTextOn]}>
+                {liked ? 'Liked' : 'Like'}
+              </Text>
+              <Text testID="home-post-likes" style={styles.likeCount}>
+                {asNumber(item.likes_count)}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       );
     },
-    []
+    [handleLike, likedIds]
   );
 
   const handleReceiptPress = useCallback(
@@ -454,6 +502,26 @@ const styles = StyleSheet.create({
   date: {
     fontSize: THEME.fonts.sm,
     color: COLORS.gray500,
+  },
+  likeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.xs,
+    paddingHorizontal: THEME.spacing.sm,
+  },
+  likeText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  likeTextOn: {
+    color: COLORS.primary,
+  },
+  likeCount: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   loader: {
     marginVertical: THEME.spacing.lg,

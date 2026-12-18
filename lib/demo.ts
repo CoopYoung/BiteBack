@@ -30,12 +30,18 @@ function daysAgo(days: number): string {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
+interface DemoLike {
+  userId: string;
+  postId: string;
+}
+
 interface DemoState {
   user: User;
   others: User[];
   receipts: Receipt[];
   lineItems: LineItem[];
   posts: Post[];
+  likes: DemoLike[];
   badges: Badge[];
   medians: ItemMedian[];
   seq: number;
@@ -175,7 +181,7 @@ function seed(): DemoState {
     },
   ];
 
-  return { user, others, receipts, lineItems, posts, badges, medians, seq: 100 };
+  return { user, others, receipts, lineItems, posts, likes: [], badges, medians, seq: 100 };
 }
 
 let state: DemoState = seed();
@@ -484,6 +490,23 @@ export function demoRecentPosts(limit: number): Post[] {
   return state.posts.slice(0, limit).map((post) => ({ ...post }));
 }
 
+export function demoMyPostLikes(userId: string): string[] {
+  return state.likes.filter((like) => like.userId === userId).map((like) => like.postId);
+}
+
+export function demoSetPostLike(userId: string, postId: string, liked: boolean): void {
+  const post = state.posts.find((row) => row.id === postId);
+  if (!post) throw new Error('Failed to update like: post not found');
+  const index = state.likes.findIndex((like) => like.userId === userId && like.postId === postId);
+  if (liked && index === -1) {
+    state.likes.push({ userId, postId });
+    post.likes_count += 1;
+  } else if (!liked && index !== -1) {
+    state.likes.splice(index, 1);
+    post.likes_count = Math.max(0, post.likes_count - 1);
+  }
+}
+
 export function demoExport(userId: string): UserDataExport {
   const user = userId === state.user.id ? copyUser(state.user) : demoUpdateProfile(userId, {});
   const receipts = state.receipts.filter((receipt) => receipt.user_id === userId);
@@ -497,6 +520,9 @@ export function demoExport(userId: string): UserDataExport {
       .filter((badge) => badge.earned && badge.earned_at)
       .map((badge) => ({ badge_id: badge.id, earned_at: badge.earned_at as string })),
     posts: state.posts.filter((post) => post.user_id === userId).map((post) => ({ ...post })),
+    post_likes: state.likes
+      .filter((like) => like.userId === userId)
+      .map((like) => ({ post_id: like.postId })),
   };
 }
 
@@ -505,9 +531,15 @@ export function demoDeleteAccount(): void {
   const receiptIds = new Set(
     state.receipts.filter((receipt) => receipt.user_id === userId).map((receipt) => receipt.id)
   );
+  const removedPostIds = new Set(
+    state.posts.filter((post) => post.user_id === userId).map((post) => post.id)
+  );
   state.receipts = state.receipts.filter((receipt) => receipt.user_id !== userId);
   state.lineItems = state.lineItems.filter((item) => !receiptIds.has(item.receipt_id));
   state.posts = state.posts.filter((post) => post.user_id !== userId);
+  state.likes = state.likes.filter(
+    (like) => like.userId !== userId && !removedPostIds.has(like.postId)
+  );
   state.badges = state.badges.map((badge) => ({
     ...badge,
     earned: false,
@@ -524,7 +556,11 @@ export function demoDeleteReceipt(receiptId: string): void {
   }
   state.receipts = state.receipts.filter((receipt) => receipt.id !== receiptId);
   state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
+  const removedPosts = new Set(
+    state.posts.filter((post) => post.receipt_id === receiptId).map((post) => post.id)
+  );
   state.posts = state.posts.filter((post) => post.receipt_id !== receiptId);
+  state.likes = state.likes.filter((like) => !removedPosts.has(like.postId));
   const scored = state.receipts.filter(
     (receipt) => receipt.user_id === state.user.id && receipt.total > 0
   );

@@ -73,6 +73,12 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       .eq('user_id', userId);
     if (postError) throw postError;
 
+    const { data: postLikes, error: likeError } = await supabase
+      .from('post_likes')
+      .select('post_id')
+      .eq('user_id', userId);
+    if (likeError) throw likeError;
+
     return {
       exported_at: new Date().toISOString(),
       user: user as User,
@@ -80,6 +86,7 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       line_items: lineItems,
       earned_badges: (earnedBadges ?? []) as UserDataExport['earned_badges'],
       posts: (posts ?? []) as Post[],
+      post_likes: (postLikes ?? []) as UserDataExport['post_likes'],
     };
   } catch (error) {
     throw new Error(

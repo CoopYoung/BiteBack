@@ -38,6 +38,7 @@ When writing goals, be specific about:
 - [x] **Password reset** — see Completed.
 - [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
+- [x] **Like a community post** — see Completed.
 
 ### P1 — Important
 
@@ -61,6 +62,11 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Password reset** — see Completed.
 - [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
+- [x] **Like a community post** — see Completed.
+- [ ] **Sort scan history** — newest, best deal, or highest spend.
+- [ ] **Current streak** — consecutive scored days on the profile.
+- [ ] **Favorite restaurants** — save a restaurant and open it again.
+- [ ] **Dietary preferences** — edit the preferences already stored on the profile.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
@@ -258,6 +264,15 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Like a community post** — 2026-12-17, commit d0bd47d
+  Notes: Home shows Like on each community post and the current count.
+  One row per diner in `post_likes`. A second like is rejected. A
+  client-supplied `likes_count` is reset to 0 on insert, and diners
+  cannot update that column. The trigger recounts after insert and
+  delete. A diner can read only their own likes. Account export
+  includes them. Apply `20261218050000_post_likes.sql` on the hosted
+  project. No new packages.
 
 - [x] **Compare two meals** — 2026-12-17, commit 8089a11
   Notes: All scans links to `/compare`. The diner picks two scored meals.
@@ -552,6 +567,12 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Community posts can be liked.** Home toggles one like
+per diner and shows the count from `posts.likes_count`. The database
+owns that count. Apply `20261218050000_post_likes.sql` on the hosted
+project. Next: sort scan history, the current streak, favorite
+restaurants, then dietary preferences. OCR and Nutritionix stay blocked.
 
 [2026-12-17] — **Community posts show the shared score.** Home colors
 the snapshotted calories per dollar. Receipts stay private. Apply

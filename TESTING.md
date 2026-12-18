@@ -72,6 +72,9 @@ What this suite checks:
   aggregate restaurant scores and coordinates. The rows do not include
   receipt photos, OCR text, or user ids. A user still cannot select another
   user's receipt.
+- Community posts: the score is copied from the author's scored receipt.
+  A like is one row per diner. The count ignores a client-supplied number.
+  A diner cannot read or delete someone else's like.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

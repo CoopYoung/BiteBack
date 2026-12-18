@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { demoCreatePost, demoRecentPosts, isDemoMode } from '@/lib/demo';
+import { demoCreatePost, demoMyPostLikes, demoRecentPosts, demoSetPostLike, isDemoMode } from '@/lib/demo';
 import { Post } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
 
@@ -52,4 +52,53 @@ export async function fetchRecentPosts(limit: number = 20): Promise<Post[]> {
     },
     'Failed to fetch posts',
   );
+}
+
+/** Post ids the signed-in diner has liked. */
+export async function fetchMyPostLikes(userId: string): Promise<string[]> {
+  if (isDemoMode()) return demoMyPostLikes(userId);
+  try {
+    const { data, error } = await supabase
+      .from('post_likes')
+      .select('post_id')
+      .eq('user_id', userId);
+    if (error) throw error;
+    return (data ?? []).map((row) => String((row as { post_id: string }).post_id));
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch likes: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Like or unlike a community post. A second like is a no-op.
+ * The posts.likes_count column is updated by the database.
+ */
+export async function setPostLike(userId: string, postId: string, liked: boolean): Promise<void> {
+  if (isDemoMode()) {
+    demoSetPostLike(userId, postId, liked);
+    return;
+  }
+  try {
+    if (liked) {
+      const { error } = await supabase.from('post_likes').insert({
+        user_id: userId,
+        post_id: postId,
+      });
+      const duplicate = (error as { code?: string } | null)?.code === '23505';
+      if (error && !duplicate) throw error;
+      return;
+    }
+    const { error } = await supabase
+      .from('post_likes')
+      .delete()
+      .eq('user_id', userId)
+      .eq('post_id', postId);
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to update like: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
 }

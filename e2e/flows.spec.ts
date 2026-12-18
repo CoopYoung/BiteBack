@@ -134,6 +134,12 @@ test.describe('signed-in diner', () => {
     await page.getByText('Share', { exact: true }).click();
     await openTab(page, 'tab-home');
     await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
+    await expect(page.getByTestId('home-post-likes').first()).toHaveText('0');
+    await page.getByTestId('home-post-like').first().click();
+    await expect(page.getByTestId('home-post-likes').first()).toHaveText('1');
+    await expect(page.getByTestId('home-post-like').first()).toContainText('Liked');
+    await page.getByTestId('home-post-like').first().click();
+    await expect(page.getByTestId('home-post-likes').first()).toHaveText('0');
   });
 
   test('finds the saved receipt from scan history', async ({ page }) => {

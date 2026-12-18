@@ -158,4 +158,5 @@ export interface UserDataExport {
   line_items: LineItem[];
   earned_badges: EarnedBadgeExport[];
   posts: Post[];
+  post_likes: Array<{ post_id: string }>;
 }
