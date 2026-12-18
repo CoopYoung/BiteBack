@@ -32,6 +32,7 @@ When writing goals, be specific about:
 - [x] **Saved receipt edits** — see Completed.
 - [x] **Leaderboard ranks at read time** — see Completed.
 - [x] **API modules behind one entry point** — see Completed.
+- [x] **Searchable scan history** — see Completed.
 
 ### P1 — Important
 
@@ -48,8 +49,15 @@ When writing goals, be specific about:
 Ordered roughly by priority. Move items up when ready.
 
 ### Near-term
-- [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow
-- [ ] Nutritionix API — replace manual calorie entry with API lookup
+Competitive gaps that stay inside the approved packages, in order:
+- [x] **Searchable scan history** — see Completed.
+- [ ] **Week in review** — profile shows this week's spend, average calories per dollar, and best meal from receipts the diner already saved.
+- [ ] **Restaurant page** — one screen for a restaurant's crowd score, the diner's visits, reviews, and price trend. Those live only on a single receipt today.
+- [ ] **Password reset** — login has no way to request a reset email. Auth stays in `AuthContext`.
+- [ ] **Community scores** — home posts show a caption and a date. Show the shared calories-per-dollar score.
+- [ ] **Compare two meals** — pick two of the diner's receipts and show calories per dollar side by side.
+- [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
+- [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
 - [x] Social sharing — Instagram/TikTok image card (view-shot + expo-sharing; web downloads or uses the Web Share API)
 
@@ -245,6 +253,14 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Searchable scan history** — 2026-12-17, commit 068f404
+  Notes: Home still lists the latest five scans. All scans opens
+  `app/(tabs)/history.tsx`, hidden from the tab bar. Search matches the
+  restaurant name, 20 at a time, and ignores `%`, `_`, and `\`. Unfinished
+  scans can be discarded from that list. The cache key is
+  `cache:receipt-history`. The sample session uses the same search. No
+  migration and no new packages.
 
 - [x] **API modules behind one entry point** — 2026-12-17, commit e14df77
   Notes: `lib/api.ts` re-exports the same functions and types. Receipts,
@@ -491,6 +507,14 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Scan history is searchable.** Home still shows five
+scans. All scans pages the diner's receipts and matches the restaurant
+name. A stale response cannot replace a newer page. The sample session
+uses the same search. No migration. Next in the competitive series:
+week in review, a restaurant page, password reset, community scores
+on posts, then comparing two meals. OCR and Nutritionix stay blocked
+on unapproved packages.
 
 [2026-12-17] — **Queries live in feature modules behind `lib/api.ts`.**
 Screens still import `@/lib/api`. Home, profile, the leaderboard, and
