@@ -209,7 +209,12 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.toolbar}>
-        <Text style={styles.title}>All scans</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>All scans</Text>
+          <TouchableOpacity testID="history-compare" onPress={() => router.push('/(tabs)/compare')}>
+            <Text style={styles.compareLink}>Compare</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.searchRow}>
           <TextInput
             testID="history-search"
@@ -260,10 +265,20 @@ const styles = StyleSheet.create({
     paddingTop: THEME.spacing.lg,
     gap: THEME.spacing.md,
   },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   title: {
     fontSize: THEME.fonts.xxl,
     fontWeight: 'bold',
     color: COLORS.white,
+  },
+  compareLink: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   searchRow: {
     flexDirection: 'row',

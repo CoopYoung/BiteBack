@@ -219,6 +219,33 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('restaurant-map')).toHaveCount(0);
   });
 
+  test('compares two saved meals and marks the better deal', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await page.getByTestId('results-restaurant').fill('Salad Stop');
+    await page.getByTestId('results-subtotal').fill('9');
+    await page.getByTestId('results-total').fill('10');
+    await page.getByTestId('results-calories').fill('400');
+    const saved = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await saved).toContain('Receipt saved');
+
+    await openTab(page, 'tab-home');
+    await page.getByTestId('home-see-history').click();
+    await page.getByTestId('history-compare').click();
+    await page.getByTestId('compare-meal').filter({ hasText: 'Gallery Grill' }).click();
+    await page.getByTestId('compare-meal').filter({ hasText: 'Salad Stop' }).click();
+
+    const grill = page.getByTestId('compare-column').filter({ hasText: 'Gallery Grill' });
+    const salad = page.getByTestId('compare-column').filter({ hasText: 'Salad Stop' });
+    await expect(grill.getByTestId('compare-score')).toHaveText('200 cals/$');
+    await expect(grill.getByTestId('compare-winner')).toHaveText('Better deal');
+    await expect(salad.getByTestId('compare-score')).toHaveText('40 cals/$');
+    await expect(salad.getByTestId('compare-winner')).toHaveCount(0);
+    await expect(page.getByTestId('compare-gap')).toHaveText('160 more cals/$');
+  });
+
   test('resumes an unfinished draft and discards another', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-scan');
