@@ -45,16 +45,21 @@ What this suite checks:
   seed profiles). Anonymous clients can read badges and cannot insert receipts.
   Another user and an anonymous client cannot delete an unfinished draft.
   The owner can, and that delete also removes the draft's photo.
+  Another user and an anonymous client cannot update or delete a saved
+  receipt or its line items, and cannot call `replace_receipt_line_items`.
+  The owner can, and deleting a saved receipt also removes its photo.
 - `recalculate_user_stats`: a draft with total 0 does not count; saving sets
   `total_scans` and `best_value_score`; saving that receipt again leaves
   `total_scans` unchanged; a second scored receipt increments it by one;
-  deleting the receipt clears the count.
+  deleting the receipt clears the count and `leaderboard_rank`.
 - `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
-  Hunter, and does not award Value Wolf (10 scans).
-- `update_item_medians`: two line items with the same normalized name upsert
-  one median row and average the price. A line item on a draft with total 0
-  does not write `item_medians` or `item_price_history`. After the receipt
-  is saved, a new line item does.
+  Hunter, and does not award Value Wolf (10 scans). Lowering the score
+  removes Deal Hunter. Deleting the last scored receipt removes First Bite.
+- Crowd prices: two line items with the same normalized name average into
+  one median row. A line item on a draft with total 0 does not write
+  `item_medians` or `item_price_history` until that receipt is saved.
+  Editing a price keeps `sample_count` at 1. Renaming the restaurant moves
+  the row. Deleting the receipt removes it.
 - `delete_own_account`: removes the caller's profile, receipts, and auth user,
   and leaves other accounts alone. Anonymous calls are rejected.
 - `list_restaurant_spots`: authenticated and anonymous clients can read
@@ -93,7 +98,9 @@ message uses `window.alert`, and sign-out or account deletion uses
 `window.confirm`. A successful save alerts, then navigates home when that
 dialog is dismissed. Leaving the form keeps the unfinished draft on Home.
 Opening it returns the edit form. Discard confirms, deletes that scan, and
-returns home. A saved meal stays on the list.
+returns home. A saved meal stays on the list. Edit opens that meal, changes
+the restaurant and a line item, and save shows the new values. Delete
+confirms, removes that meal, and leaves the other saved meal on Home.
 
 Profile export uses the browser share sheet. The e2e test stubs
 `navigator.share` and checks that the JSON includes the username. Account

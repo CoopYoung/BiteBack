@@ -204,6 +204,15 @@ describe('receipt triggers', () => {
       totalCalories: 400,
     });
 
+    const { data: afterSave } = await user.client
+      .from('item_medians')
+      .select('sample_count, average_price')
+      .eq('item_name', itemName.toLowerCase())
+      .eq('restaurant_name', restaurantName);
+    expect(afterSave).toHaveLength(1);
+    expect(Number(afterSave?.[0]?.sample_count)).toBe(1);
+    expect(Number(afterSave?.[0]?.average_price)).toBe(4);
+
     const { error: savedItemError } = await user.client.from('line_items').insert({
       receipt_id: receiptId,
       item_name: itemName,
@@ -217,8 +226,8 @@ describe('receipt triggers', () => {
       .eq('item_name', itemName.toLowerCase())
       .eq('restaurant_name', restaurantName);
     expect(medians).toHaveLength(1);
-    expect(Number(medians?.[0]?.sample_count)).toBe(1);
-    expect(Number(medians?.[0]?.average_price)).toBe(6);
+    expect(Number(medians?.[0]?.sample_count)).toBe(2);
+    expect(Number(medians?.[0]?.average_price)).toBe(5);
 
     const { data: history } = await user.client
       .from('item_price_history')
@@ -226,7 +235,7 @@ describe('receipt triggers', () => {
       .eq('item_name', itemName.toLowerCase())
       .eq('restaurant_name', restaurantName);
     expect(history).toHaveLength(1);
-    expect(Number(history?.[0]?.sample_count)).toBe(1);
-    expect(Number(history?.[0]?.average_price)).toBe(6);
+    expect(Number(history?.[0]?.sample_count)).toBe(2);
+    expect(Number(history?.[0]?.average_price)).toBe(5);
   });
 });
