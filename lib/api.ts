@@ -1,6 +1,7 @@
 export {
   fetchRecentReceipts,
   fetchReceiptHistory,
+  fetchWeekInReview,
   fetchBestMeals,
   saveReceipt,
   createDraftReceipt,
@@ -18,6 +19,7 @@ export {
   fetchItemMedian,
 } from '@/lib/api/receipts';
 export type { ReceiptLineItemInput } from '@/lib/api/receipts';
+export type { WeekInReview } from '@/lib/week';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';
 export { fetchLeaderboard } from '@/lib/api/leaderboard';

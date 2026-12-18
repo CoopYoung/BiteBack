@@ -19,11 +19,13 @@ import {
   exportUserData,
   deleteOwnAccount,
   fetchBestMeals,
+  fetchWeekInReview,
   subscribeToBadges,
   subscribeToOwnProfile,
 } from '@/lib/api';
+import type { WeekInReview } from '@/lib/api';
 import { Badge } from '@/types';
-import { asNumber } from '@/lib/utils';
+import { asNumber, formatCurrency } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
 import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
 import { ShareCard } from '@/components/ShareCard';
@@ -42,6 +44,8 @@ export default function ProfileScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [meals, setMeals] = useState<ShareMeal[]>([]);
   const [mealError, setMealError] = useState<string | null>(null);
+  const [week, setWeek] = useState<WeekInReview | null>(null);
+  const [weekError, setWeekError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
@@ -100,6 +104,20 @@ export default function ProfileScreen() {
   useEffect(() => {
     void loadMeals();
   }, [loadMeals]);
+
+  const loadWeek = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setWeek(await fetchWeekInReview(user.id));
+      setWeekError(null);
+    } catch {
+      setWeekError('Could not load this week');
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadWeek();
+  }, [loadWeek]);
 
   const handleShareCard = async () => {
     if (meals.length === 0 || isSharingCard) return;
@@ -307,6 +325,40 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      <Text style={styles.sectionTitle}>This week</Text>
+      {weekError ? (
+        <View style={styles.errorState}>
+          <Text style={styles.errorText}>{weekError}</Text>
+          <TouchableOpacity testID="profile-week-retry" onPress={() => { void loadWeek(); }} style={styles.retryButton}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : week ? (
+        <View style={styles.weekBlock}>
+          <View style={styles.weekStats}>
+            <View style={styles.statBox}>
+              <Text testID="profile-week-spent" style={styles.statNumber}>
+                {formatCurrency(week.spent)}
+              </Text>
+              <Text style={styles.statName}>Spent</Text>
+            </View>
+            <View style={styles.statBox}>
+              <Text testID="profile-week-score" style={styles.statNumber}>
+                {asNumber(week.caloriesPerDollar).toFixed(0)}
+              </Text>
+              <Text style={styles.statName}>Cal/$</Text>
+            </View>
+          </View>
+          <Text testID="profile-week-best" style={styles.weekBest}>
+            {week.bestMeal
+              ? `${week.bestMeal.restaurantName} · ${asNumber(week.bestMeal.caloriesPerDollar).toFixed(0)} cals/$`
+              : 'No scored meals this week'}
+          </Text>
+        </View>
+      ) : (
+        <ActivityIndicator color={COLORS.primary} style={styles.weekSpinner} />
+      )}
+
       <Text style={styles.sectionTitle}>Achievements</Text>
 
       {isLoading ? (
@@ -505,6 +557,21 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     color: COLORS.gray400,
     marginTop: THEME.spacing.xs,
+  },
+  weekBlock: {
+    marginBottom: THEME.spacing.lg,
+  },
+  weekStats: {
+    flexDirection: 'row',
+    gap: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
+  },
+  weekBest: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+  },
+  weekSpinner: {
+    marginBottom: THEME.spacing.lg,
   },
   sectionTitle: {
     fontSize: THEME.fonts.lg,

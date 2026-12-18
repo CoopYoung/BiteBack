@@ -46,7 +46,7 @@ BiteBack/
 │       ├── index.tsx            ← Home dashboard
 │       ├── scan.tsx             ← Receipt camera / capture
 │       ├── leaderboard.tsx      ← City + global rankings
-│       ├── profile.tsx          ← User profile + badges
+│       ├── profile.tsx          ← User profile, badges, and this week's meals
 │       ├── results.tsx          ← Receipt details + score
 │       └── history.tsx          ← Searchable scan history, hidden from the tab bar
 │

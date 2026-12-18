@@ -58,6 +58,12 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' } }),
   deleteOwnAccount: jest.fn().mockResolvedValue(undefined),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
+  fetchWeekInReview: jest.fn().mockResolvedValue({
+    spent: 0,
+    caloriesPerDollar: 0,
+    receiptCount: 0,
+    bestMeal: null,
+  }),
 }));
 
 jest.mock('react-native-view-shot', () => ({
