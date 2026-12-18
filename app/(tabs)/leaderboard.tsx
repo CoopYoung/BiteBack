@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchLeaderboard } from '@/lib/api';
+import { coalesceAsync } from '@/lib/coalesce';
 import { subscribeToLeaderboard } from '@/lib/services/realtime';
 import { LeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
@@ -47,10 +48,18 @@ export default function LeaderboardScreen() {
   }, [loadLeaderboard]);
 
   useEffect(() => {
-    const unsubscribe = subscribeToLeaderboard(() => {
-      loadLeaderboard({ silent: true });
+    let active = true;
+    const reload = coalesceAsync(() => {
+      if (!active) return Promise.resolve();
+      return loadLeaderboard({ silent: true });
     });
-    return unsubscribe;
+    const unsubscribe = subscribeToLeaderboard(() => {
+      reload();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [loadLeaderboard]);
 
   const getRankIcon = (rank: number) => {

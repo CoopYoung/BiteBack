@@ -60,6 +60,7 @@ BiteBack/
 │   ├── supabase.ts              ← Supabase client (only import point)
 │   ├── api.ts                   ← All Supabase queries + badge logic
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
+│   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -164,7 +165,12 @@ listens for that user's row, and an open receipt listens for that
 receipt and its line items. Those tables have to be in the
 `supabase_realtime` publication. Receipt and line-item events publish
 only ids. Anon cannot select those tables; the leaderboard reads
-`users` and the community feed reads `posts`.
+`users` and the community feed reads `posts`. Home, the leaderboard,
+and an open receipt coalesce a burst of those events: the first starts
+a reload immediately, and further events while it is in flight become
+one trailing reload. The open receipt clears its loading spinner when
+the newest load finishes, including a silent reload that started during
+the first fetch.
 
 ---
 

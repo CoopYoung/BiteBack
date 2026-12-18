@@ -17,6 +17,7 @@ import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritio
 import { showAlert } from '@/lib/alert';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { addLineItems } from '@/lib/services/receipt';
+import { coalesceAsync } from '@/lib/coalesce';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
@@ -89,9 +90,18 @@ export default function ResultsScreen() {
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string') return;
-    return subscribeToReceiptDetail(receiptId, () => {
-      loadReceipt(receiptId, { silent: true });
+    let active = true;
+    const reload = coalesceAsync(() => {
+      if (!active) return Promise.resolve();
+      return loadReceipt(receiptId, { silent: true });
     });
+    const unsubscribe = subscribeToReceiptDetail(receiptId, () => {
+      reload();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [isViewMode, receiptId]);
 
   useEffect(() => {
@@ -324,7 +334,9 @@ export default function ResultsScreen() {
       if (!isCurrent()) return;
       if (!options?.silent) setLoadError('Failed to load receipt');
     } finally {
-      if (isCurrent() && !options?.silent) setIsLoadingReceipt(false);
+      // The newest load owns the spinner. A silent reload that superseded
+      // the first fetch is the current generation; the first fetch is not.
+      if (isCurrent()) setIsLoadingReceipt(false);
     }
   };
 

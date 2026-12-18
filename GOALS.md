@@ -27,6 +27,7 @@ When writing goals, be specific about:
 ### P0 — Critical
 
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
+- [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
 
 ### P1 — Important
 
@@ -241,6 +242,17 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
+- [x] **Receipt spinner and coalesced realtime reloads** — 2026-12-17, commit 7a5e053
+  Notes: The hypothesis was right. `loadReceipt` gives every fetch a
+  generation, and the first load's `finally` cleared the spinner only
+  when that generation was still current and the fetch was not silent.
+  A live update during the first load starts a silent fetch, bumps the
+  generation, and neither `finally` clears the spinner. The newest load
+  now clears it. Home, the leaderboard, and the open receipt still
+  refetch on the first realtime event. Further events while that refetch
+  is in flight become one trailing refetch (`lib/coalesce.ts`). No new
+  packages and no migration.
+
 - [x] **Idempotent scan counts, web alerts, and function search_path** — 2026-12-12, commit 9b2374d
   Notes: `saveReceipt` no longer writes `total_scans`. `recalculate_user_stats`
   recounts receipts with `total > 0` and takes a per-user advisory lock first,
@@ -430,3 +442,13 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Receipt loading spinner.** A silent reload during the
+first `loadReceipt` is the current generation, so the visible load's
+`finally` no longer matches and the silent load used to refuse to clear
+`isLoadingReceipt`. The receipt stayed on the spinner. The newest load
+clears it, including that silent reload. A burst of realtime events on
+home, the leaderboard, and the open receipt starts one refetch and, if
+more events arrived while it was in flight, one trailing refetch. A
+single event still refetches immediately. Profile badge alerts are
+unchanged.
