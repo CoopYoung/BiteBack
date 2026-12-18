@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { demoRestaurantSpots, isDemoMode } from '@/lib/demo';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { withOfflineCache } from '@/lib/api/cache';
 
@@ -8,6 +9,7 @@ import { withOfflineCache } from '@/lib/api/cache';
  * still show the restaurant without a map pin.
  */
 export async function fetchRestaurantSpots(): Promise<RestaurantSpot[]> {
+  if (isDemoMode()) return demoRestaurantSpots().map((row) => toRestaurantSpot(row));
   return withOfflineCache(
     'cache:restaurant-spots',
     async () => {

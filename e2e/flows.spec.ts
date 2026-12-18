@@ -101,6 +101,14 @@ test.describe('signed-in diner', () => {
 
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
     await page.getByTestId('home-receipt-card').click();
+    await page.getByTestId('results-restaurant-page').click();
+    await expect(page.getByTestId('restaurant-page-name')).toHaveText('Gallery Grill');
+    await expect(page.getByTestId('restaurant-crowd-score')).toHaveText('200');
+    await expect(page.getByTestId('restaurant-visit-score')).toHaveText('200');
+    await expect(page.getByTestId('restaurant-page').getByTestId('reviews-summary')).toHaveText(
+      'No reviews yet. Be the first.',
+    );
+    await page.getByTestId('restaurant-back').click();
     const storedPhoto = page.getByTestId('results-receipt-image');
     await expect(storedPhoto).toBeVisible();
     await expect
@@ -188,6 +196,11 @@ test.describe('signed-in diner', () => {
     await openTab(page, 'tab-map');
     await expect(page.getByTestId('map-city')).toHaveText('Austin');
     await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Taco Stand' })).toBeVisible();
+    await page.getByTestId('restaurant-spot').filter({ hasText: 'Taco Stand' }).click();
+    await expect(page.getByTestId('restaurant-page-name')).toHaveText('Taco Stand');
+    await expect(page.getByTestId('restaurant-crowd-score')).toHaveText('200');
+    await expect(page.getByTestId('restaurant-visits-empty')).toBeVisible();
+    await page.getByTestId('restaurant-back').click();
     await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Salad Bar' })).toHaveCount(0);
     await expect(page.getByTestId('restaurant-map')).toHaveCount(0);
   });

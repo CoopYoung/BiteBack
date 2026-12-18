@@ -34,6 +34,7 @@ When writing goals, be specific about:
 - [x] **API modules behind one entry point** — see Completed.
 - [x] **Searchable scan history** — see Completed.
 - [x] **Week in review** — see Completed.
+- [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
 
 ### P1 — Important
@@ -54,7 +55,7 @@ Ordered roughly by priority. Move items up when ready.
 Competitive gaps that stay inside the approved packages, in order:
 - [x] **Searchable scan history** — see Completed.
 - [x] **Week in review** — see Completed.
-- [ ] **Restaurant page** — one screen for a restaurant's crowd score, the diner's visits, reviews, and price trend. Those live only on a single receipt today.
+- [x] **Restaurant page** — see Completed.
 - [x] **Password reset** — see Completed.
 - [ ] **Community scores** — home posts show a caption and a date. Show the shared calories-per-dollar score.
 - [ ] **Compare two meals** — pick two of the diner's receipts and show calories per dollar side by side.
@@ -264,6 +265,15 @@ The agent moves finished items here with date, commit hash, and notes.
   session and `needsPasswordReset` holds the diner on `/new-password`
   until `updatePassword` succeeds. The sample session skips the email.
   No migration and no new packages.
+
+- [x] **Restaurant page** — 2026-12-17, commit 9beb368
+  Notes: `/restaurant` is a hidden tab. It shows the best calories per
+  dollar and the scored-scan count for that restaurant, the signed-in
+  diner's matching receipts, reviews, and the restaurant price trend.
+  The map and a saved receipt both open it. Visits are the first 20
+  name matches with a total above zero. The sample session builds spots
+  from its receipts and shows empty reviews and prices. No migration
+  and no new packages.
 
 - [x] **Week in review** — 2026-12-17, commit b78ce10
   Notes: Profile shows spend, calories per dollar, and the best meal
@@ -531,7 +541,11 @@ the realtime publication. OCR is still not installed.
 The recovery link signs the diner in and keeps them on the new-password
 screen until the new password is saved. Auth stays in `AuthContext`.
 No migration. Next: community scores on posts, then comparing two meals.
-The restaurant page is the previous item and is open separately.
+
+[2026-12-17] — **A restaurant has its own page.** The map and a saved
+receipt open `/restaurant`. It shows the crowd score, the diner's
+scored visits, reviews, and the price trend that used to live only on
+one receipt. No migration.
 
 [2026-12-17] — **The profile shows this week.** Scored receipts from
 the last 7 days, the same window as the weekly leaderboard. Spend is

@@ -1,6 +1,12 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
+const mockRouter = { push: jest.fn() };
+
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+}));
+
 jest.mock('react-native-maps', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');
@@ -44,6 +50,7 @@ const spots = [
 describe('MapScreen', () => {
   beforeEach(() => {
     (fetchRestaurantSpots as jest.Mock).mockReset();
+    mockRouter.push.mockReset();
   });
 
   it('lists the profile city and shows a map when pins exist', async () => {
@@ -56,6 +63,11 @@ describe('MapScreen', () => {
     expect(screen.queryByText('Salad Bar')).toBeNull();
     expect(screen.getByTestId('map-city').props.children).toBe('Austin');
     expect(screen.getByTestId('restaurant-map')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('restaurant-spot'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/(tabs)/restaurant',
+      params: { name: 'Taco Stand', city: 'Austin' },
+    });
   });
 
   it('shows an error and retries', async () => {
