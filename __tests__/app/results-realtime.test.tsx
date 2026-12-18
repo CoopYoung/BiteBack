@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, waitFor } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 
 const mockUnsubscribe = jest.fn();
 
@@ -59,6 +59,8 @@ describe('receipt detail realtime', () => {
   beforeEach(() => {
     mockUnsubscribe.mockClear();
     (subscribeToReceiptDetail as jest.Mock).mockClear();
+    (fetchReceipt as jest.Mock).mockClear();
+    (fetchLineItems as jest.Mock).mockClear();
     (fetchReceipt as jest.Mock).mockResolvedValue({
       id: 'r1',
       restaurant_name: 'Taco Bell',
@@ -108,5 +110,93 @@ describe('receipt detail realtime', () => {
     });
     expect(screen.getByText(/1×/)).toBeTruthy();
     expect(screen.queryByText('Could not load line items')).toBeNull();
+  });
+
+  it('clears the spinner when a live update arrives during the first load', async () => {
+    const receipt = {
+      id: 'r1',
+      restaurant_name: 'Taco Bell',
+      total: 8,
+      total_calories: 800,
+      calories_per_dollar: 100,
+    };
+    const pending: Array<(value: typeof receipt) => void> = [];
+    (fetchReceipt as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve);
+        })
+    );
+
+    const screen = render(<ResultsScreen />);
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText('Taco Bell')).toBeNull();
+
+    const onChange = (subscribeToReceiptDetail as jest.Mock).mock.calls[0][1] as () => void;
+    onChange();
+
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(2);
+    });
+
+    await act(async () => {
+      pending[0]?.(receipt);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Taco Bell')).toBeNull();
+
+    await act(async () => {
+      pending[1]?.(receipt);
+    });
+    expect((await screen.findAllByText('Taco Bell')).length).toBeGreaterThan(0);
+  });
+
+  it('reloads once for a burst of live receipt updates', async () => {
+    const receipt = {
+      id: 'r1',
+      restaurant_name: 'Taco Bell',
+      total: 8,
+      total_calories: 800,
+      calories_per_dollar: 100,
+    };
+    const pending: Array<(value: typeof receipt) => void> = [];
+    (fetchReceipt as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve);
+        })
+    );
+
+    const screen = render(<ResultsScreen />);
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(1);
+    });
+
+    const onChange = (subscribeToReceiptDetail as jest.Mock).mock.calls[0][1] as () => void;
+    onChange();
+    onChange();
+    onChange();
+    onChange();
+    onChange();
+
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(2);
+    });
+    expect(fetchReceipt).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      pending.forEach((resolve) => resolve(receipt));
+    });
+    expect((await screen.findAllByText('Taco Bell')).length).toBeGreaterThan(0);
+
+    await waitFor(() => {
+      expect(fetchReceipt).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      pending[2]?.(receipt);
+    });
+    expect(fetchReceipt).toHaveBeenCalledTimes(3);
   });
 });

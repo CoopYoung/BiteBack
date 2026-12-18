@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
+import { coalesceAsync } from '@/lib/coalesce';
 import { subscribeToPosts, subscribeToUserReceipts } from '@/lib/services/realtime';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
 import { Post, Receipt } from '@/types';
@@ -63,14 +64,23 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!user?.id) return;
+    let active = true;
+    const reloadReceipts = coalesceAsync(() => {
+      if (!active) return Promise.resolve();
+      return Promise.all([loadReceipts({ silent: true }), refreshUser()]);
+    });
+    const reloadPosts = coalesceAsync(() => {
+      if (!active) return Promise.resolve();
+      return loadPosts();
+    });
     const unsubscribeReceipts = subscribeToUserReceipts(user.id, () => {
-      void loadReceipts({ silent: true });
-      void refreshUser();
+      reloadReceipts();
     });
     const unsubscribePosts = subscribeToPosts(() => {
-      void loadPosts();
+      reloadPosts();
     });
     return () => {
+      active = false;
       unsubscribeReceipts();
       unsubscribePosts();
     };

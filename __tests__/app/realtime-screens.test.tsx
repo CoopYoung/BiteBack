@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { act, render, waitFor } from '@testing-library/react-native';
 
 const mockUnsubscribe = jest.fn();
 
@@ -38,6 +38,7 @@ jest.mock('lucide-react-native', () => ({
 
 import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import ProfileScreen from '@/app/(tabs)/profile';
+import { fetchLeaderboard } from '@/lib/api';
 import { subscribeToBadges, subscribeToLeaderboard, subscribeToOwnProfile } from '@/lib/services/realtime';
 
 describe('realtime screen wiring', () => {
@@ -46,6 +47,7 @@ describe('realtime screen wiring', () => {
     (subscribeToLeaderboard as jest.Mock).mockClear();
     (subscribeToBadges as jest.Mock).mockClear();
     (subscribeToOwnProfile as jest.Mock).mockClear();
+    (fetchLeaderboard as jest.Mock).mockClear();
   });
 
   it('subscribes to leaderboard updates and unsubscribes on unmount', () => {
@@ -63,5 +65,43 @@ describe('realtime screen wiring', () => {
     expect(subscribeToOwnProfile).toHaveBeenCalledWith('user-1', expect.any(Function));
     screen.unmount();
     expect(mockUnsubscribe).toHaveBeenCalled();
+  });
+
+  it('coalesces a burst of leaderboard updates into one reload', async () => {
+    const screen = render(<LeaderboardScreen />);
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledTimes(1);
+    });
+
+    const pending: Array<(rows: []) => void> = [];
+    (fetchLeaderboard as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(resolve);
+        })
+    );
+
+    const onChange = (subscribeToLeaderboard as jest.Mock).mock.calls[0][0] as () => void;
+    onChange();
+    onChange();
+    onChange();
+    onChange();
+
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledTimes(2);
+    });
+
+    await act(async () => {
+      pending[0]?.([]);
+    });
+    await waitFor(() => {
+      expect(fetchLeaderboard).toHaveBeenCalledTimes(3);
+    });
+    await act(async () => {
+      pending[1]?.([]);
+    });
+    expect(fetchLeaderboard).toHaveBeenCalledTimes(3);
+
+    screen.unmount();
   });
 });
