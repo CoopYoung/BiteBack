@@ -268,7 +268,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Follow diners** — 2026-12-17, commit pending
+- [x] **Follow diners** — 2026-12-17, commit b33beeb
   Notes: A post by someone else has Follow. Home can show Everyone
   or Following. A diner cannot follow themselves. Signed-in diners
   can read the follow list. They can change only their own follows.
