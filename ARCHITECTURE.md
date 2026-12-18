@@ -58,7 +58,23 @@ BiteBack/
 │
 ├── lib/                         ← Services and utilities
 │   ├── supabase.ts              ← Supabase client (only import point)
-│   ├── api.ts                   ← All Supabase queries + badge logic
+│   ├── api.ts                   ← Screen entry point. Re-exports every query
+│   ├── api/                     ← Feature modules behind that entry point
+│   │   ├── cache.ts             ← Shared AsyncStorage read and write
+│   │   ├── receipts.ts          ← Receipts, photos, line items, best meals
+│   │   ├── restaurants.ts       ← Map spots
+│   │   ├── leaderboard.ts
+│   │   ├── badges.ts
+│   │   ├── reviews.ts
+│   │   ├── tags.ts
+│   │   ├── prices.ts
+│   │   ├── social.ts            ← Posts
+│   │   ├── account.ts           ← Profile, export, account deletion
+│   │   └── nutrition.ts         ← Local calorie catalog
+│   ├── services/
+│   │   ├── realtime.ts          ← Subscription implementation
+│   │   ├── receipt.ts           ← Draft create, line-item insert, photo delete
+│   │   └── storage.ts           ← Private photo upload
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
@@ -144,21 +160,28 @@ User Action (camera, form, tap)
     ↓
 Screen component (app/(tabs)/ or app/(auth)/)
     ↓
-lib/api.ts  ←  single gateway for all Supabase operations
+lib/api.ts  ←  single import for queries and realtime subscriptions
+    ↓
+lib/api/<feature>.ts
     ↓
 lib/supabase.ts  ←  Supabase client (never import this into screens)
     ↓
 Supabase (PostgreSQL + Auth + Realtime + Storage)
     ↓  (response)
-lib/api.ts  →  AsyncStorage (cache for offline fallback)
+lib/api/cache.ts  →  AsyncStorage (cache for offline fallback)
     ↓
 Screen state (useState / useEffect)
     ↓
 UI render
 ```
 
-**Key rule:** Screens never import from `lib/supabase.ts` directly.
-All database operations go through `lib/api.ts`.
+**Key rule:** Screens never import from `lib/supabase.ts` or `lib/services/`
+directly. Queries, the offline cache, and realtime subscriptions go through
+`lib/api.ts`. `lib/services/realtime.ts` still implements the channels.
+`lib/services/receipt.ts` and `lib/services/storage.ts` still implement
+draft creation, line-item insert, and photo upload. `lib/api/receipts.ts`
+loads those two with `require()` on first use so other API calls do not
+pull in `expo-file-system`. Auth session handling stays in `AuthContext.tsx`.
 
 Realtime, beyond the leaderboard and badge channels: the home screen
 listens for the signed-in user's receipts and for new posts, profile
@@ -456,7 +479,7 @@ Rules that must always be true. Agent must never write code that
 violates these.
 
 1. All Supabase operations go through `lib/api.ts` — screens and
-   components never import `lib/supabase.ts` directly
+   components never import `lib/supabase.ts` or `lib/services/` directly
 
 2. All colors and score thresholds come from `constants/colors.ts` —
    no hex values or score numbers hardcoded anywhere else

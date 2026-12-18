@@ -5,8 +5,6 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { isReceiptImagePath } from '@/lib/receiptImage';
 import { deleteReceiptImage } from '@/lib/receiptImageStore';
 import { Receipt, LineItem } from '@/types';
-import { calculateValueScore } from '@/lib/utils';
-
 interface ParsedLineItem {
   item_name: string;
   price: number;
@@ -48,44 +46,6 @@ export async function createDraftReceipt(
 
   if (error) throw new Error(`Failed to create receipt: ${error.message}`);
   return data.id;
-}
-
-/**
- * Finalize a receipt with user-entered or OCR-parsed data.
- * Value score calculated here; stats update handled by DB trigger.
- */
-export async function finalizeReceipt(
-  receiptId: string,
-  params: {
-    restaurantName: string;
-    subtotal: number;
-    total: number;
-    totalCalories: number;
-    locationCity?: string;
-  }
-): Promise<Receipt> {
-  const { restaurantName, subtotal, total, totalCalories, locationCity } = params;
-  const tax = Math.max(0, total - subtotal);
-  const caloriesPerDollar = calculateValueScore(totalCalories, total);
-
-  const { data, error } = await supabase
-    .from('receipts')
-    .update({
-      restaurant_name: restaurantName.trim(),
-      subtotal,
-      tax,
-      total,
-      total_calories: totalCalories,
-      calories_per_dollar: parseFloat(caloriesPerDollar.toFixed(2)),
-      value_score: Math.round(caloriesPerDollar),
-      location_city: locationCity || null,
-    })
-    .eq('id', receiptId)
-    .select()
-    .single();
-
-  if (error) throw new Error(`Failed to finalize receipt: ${error.message}`);
-  return data as Receipt;
 }
 
 /**

@@ -13,13 +13,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import type { RestaurantReviewBundle } from '@/lib/api';
 import { coalesceAsync } from '@/lib/coalesce';
-import { subscribeToReceiptDetail } from '@/lib/services/realtime';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';

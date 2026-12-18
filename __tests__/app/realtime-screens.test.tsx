@@ -9,7 +9,7 @@ jest.mock('@/lib/services/realtime', () => ({
   subscribeToOwnProfile: jest.fn(() => mockUnsubscribe),
 }));
 
-jest.mock('@/lib/api', () => ({
+jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchLeaderboard: jest.fn().mockResolvedValue([]),
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),

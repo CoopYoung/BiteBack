@@ -13,8 +13,15 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
-import { fetchUserBadges, updateUserProfile, exportUserData, deleteOwnAccount, fetchBestMeals } from '@/lib/api';
-import { subscribeToBadges, subscribeToOwnProfile } from '@/lib/services/realtime';
+import {
+  fetchUserBadges,
+  updateUserProfile,
+  exportUserData,
+  deleteOwnAccount,
+  fetchBestMeals,
+  subscribeToBadges,
+  subscribeToOwnProfile,
+} from '@/lib/api';
 import { Badge } from '@/types';
 import { asNumber } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';

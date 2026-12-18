@@ -11,11 +11,16 @@ import {
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
-import { deleteOwnReceipt, fetchRecentReceipts, fetchRecentPosts } from '@/lib/api';
+import {
+  deleteOwnReceipt,
+  fetchRecentReceipts,
+  fetchRecentPosts,
+  subscribeToPosts,
+  subscribeToUserReceipts,
+} from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
-import { subscribeToPosts, subscribeToUserReceipts } from '@/lib/services/realtime';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
 import { Post, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';

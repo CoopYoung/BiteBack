@@ -18,6 +18,7 @@ jest.mock('@/lib/api', () => ({
   fetchLineItems: jest.fn(),
   fetchItemMedian: jest.fn(),
   getNutritionData: jest.fn(),
+  subscribeToReceiptDetail: jest.fn(() => jest.fn()),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

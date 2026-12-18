@@ -31,6 +31,7 @@ When writing goals, be specific about:
 - [x] **Unfinished draft lifecycle** — see Completed.
 - [x] **Saved receipt edits** — see Completed.
 - [x] **Leaderboard ranks at read time** — see Completed.
+- [x] **API modules behind one entry point** — see Completed.
 
 ### P1 — Important
 
@@ -244,6 +245,17 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **API modules behind one entry point** — 2026-12-17, commit e14df77
+  Notes: `lib/api.ts` re-exports the same functions and types. Receipts,
+  spots, the leaderboard, badges, reviews, tags, prices, posts, account,
+  and the calorie catalog each live in `lib/api/`. Offline cache reads
+  and writes share `lib/api/cache.ts` and keep the same keys. Screens
+  import realtime subscriptions from `@/lib/api`. Draft creation and
+  line-item insert stay in `lib/services/receipt.ts` and are reached
+  through a lazy `require` so other calls do not load `expo-file-system`.
+  `finalizeReceipt` is gone. Saving a receipt still omits `location_city`
+  when the caller does not pass a city. No migration and no new packages.
 
 - [x] **Leaderboard ranks at read time** — 2026-12-17, commit 9125a9a
   Notes: A receipt change updates that diner's scan count and best score
@@ -479,6 +491,19 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Queries live in feature modules behind `lib/api.ts`.**
+Screens still import `@/lib/api`. Home, profile, the leaderboard, and
+results also import their realtime subscriptions from that file.
+`lib/services/realtime.ts` remains the channel implementation.
+`createDraftReceipt`, `addLineItems`, `deleteReceipt`,
+`getReceiptWithItems`, and `getUserReceipts` are reachable from the
+barrel and still implemented in `lib/services/receipt.ts`, loaded with
+`require` on first use. `finalizeReceipt` duplicated `saveReceipt` and
+had no screen caller. It always wrote `location_city`, including null.
+`saveReceipt` writes that column only when a city is provided, which
+leaves a stored city in place, so the duplicate was removed. Cache keys
+and fallback behavior are unchanged. No migration.
 
 [2026-12-17] — **Leaderboard ranks are computed when the board is read.**
 `recalculate_user_stats` updates the diner whose receipt changed and

@@ -1,10 +1,10 @@
 import '../../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../../__mocks__/supabase';
+import { saveReceipt } from '@/lib/api';
 import {
   addLineItems,
   createDraftReceipt,
   deleteReceipt,
-  finalizeReceipt,
   getReceiptWithItems,
   getUserReceipts,
 } from '@/lib/services/receipt';
@@ -61,8 +61,8 @@ describe('createDraftReceipt', () => {
   });
 });
 
-describe('finalizeReceipt', () => {
-  it('updates receipt with calculated values', async () => {
+describe('saveReceipt', () => {
+  it('updates receipt with calculated values and leaves city unset', async () => {
     const mockReceipt = {
       id: 'receipt-123',
       restaurant_name: 'Taco Bell',
@@ -85,7 +85,7 @@ describe('finalizeReceipt', () => {
 
     mockSupabase.from.mockReturnValue({ update: updateMock } as any);
 
-    const result = await finalizeReceipt('receipt-123', {
+    const result = await saveReceipt('receipt-123', 'user-1', {
       restaurantName: 'Taco Bell',
       subtotal: 11.0,
       total: 12.5,
@@ -94,6 +94,33 @@ describe('finalizeReceipt', () => {
 
     expect(result.restaurant_name).toBe('Taco Bell');
     expect(updateMock).toHaveBeenCalled();
+    const payload = updateMock.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.location_city).toBeUndefined();
+  });
+
+  it('writes location_city when the caller provides one', async () => {
+    const updateMock = jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({
+            data: { id: 'receipt-123', restaurant_name: 'Taco Bell' },
+            error: null,
+          }),
+        }),
+      }),
+    });
+    mockSupabase.from.mockReturnValue({ update: updateMock } as any);
+
+    await saveReceipt('receipt-123', 'user-1', {
+      restaurantName: 'Taco Bell',
+      subtotal: 11,
+      total: 12.5,
+      totalCalories: 1500,
+      locationCity: 'Austin',
+    });
+
+    const payload = updateMock.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(payload.location_city).toBe('Austin');
   });
 });
 

@@ -1,0 +1,111 @@
+import { supabase } from '@/lib/supabase';
+import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
+import { removeUserReceiptImages } from '@/lib/receiptImageStore';
+import { LineItem, Post, Receipt, User, UserDataExport } from '@/types';
+
+/**
+ * Update a user's profile fields (display_name, city).
+ */
+export async function updateUserProfile(
+  userId: string,
+  updates: { display_name?: string; city?: string }
+): Promise<User> {
+  if (isDemoMode()) return demoUpdateProfile(userId, updates);
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .update(updates)
+      .eq('id', userId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data as User;
+  } catch (error) {
+    throw new Error(
+      `Failed to update profile: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * JSON export of the signed-in user's rows for a GDPR/CCPA request.
+ */
+export async function exportUserData(userId: string): Promise<UserDataExport> {
+  if (isDemoMode()) return demoExport(userId);
+  try {
+    const { data: user, error: userError } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    if (userError) throw userError;
+
+    const { data: receipts, error: receiptError } = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('user_id', userId);
+    if (receiptError) throw receiptError;
+
+    const receiptRows = (receipts ?? []) as Receipt[];
+    let lineItems: LineItem[] = [];
+    if (receiptRows.length > 0) {
+      const { data, error } = await supabase
+        .from('line_items')
+        .select('*')
+        .in(
+          'receipt_id',
+          receiptRows.map((receipt) => receipt.id)
+        );
+      if (error) throw error;
+      lineItems = (data ?? []) as LineItem[];
+    }
+
+    const { data: earnedBadges, error: badgeError } = await supabase
+      .from('user_badges')
+      .select('badge_id, earned_at')
+      .eq('user_id', userId);
+    if (badgeError) throw badgeError;
+
+    const { data: posts, error: postError } = await supabase
+      .from('posts')
+      .select('*')
+      .eq('user_id', userId);
+    if (postError) throw postError;
+
+    return {
+      exported_at: new Date().toISOString(),
+      user: user as User,
+      receipts: receiptRows,
+      line_items: lineItems,
+      earned_badges: (earnedBadges ?? []) as UserDataExport['earned_badges'],
+      posts: (posts ?? []) as Post[],
+    };
+  } catch (error) {
+    throw new Error(
+      `Failed to export user data: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/**
+ * Permanently delete the signed-in account.
+ * Requires the delete_own_account database function.
+ */
+export async function deleteOwnAccount(): Promise<void> {
+  if (isDemoMode()) {
+    demoDeleteAccount();
+    return;
+  }
+  try {
+    // Storage rejects SQL deletes. Remove the files through the API first.
+    // A storage failure must not block deleting the account itself.
+    await removeUserReceiptImages().catch(() => undefined);
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) throw new Error(error.message);
+  } catch (error) {
+    throw new Error(
+      `Failed to delete account: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
