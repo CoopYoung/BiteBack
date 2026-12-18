@@ -13,15 +13,14 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import type { RestaurantReviewBundle } from '@/lib/api';
-import { addLineItems } from '@/lib/services/receipt';
 import { coalesceAsync } from '@/lib/coalesce';
 import { subscribeToReceiptDetail } from '@/lib/services/realtime';
-import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories } from '@/lib/utils';
+import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -35,6 +34,7 @@ import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
 
 interface DraftLineItem {
   key: string;
+  id?: string;
   item_name: string;
   price: number;
   quantity: number;
@@ -47,13 +47,15 @@ export default function ResultsScreen() {
   const { receiptId, imageUri, imagePath } = useLocalSearchParams();
   const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
   const [editingDraft, setEditingDraft] = useState(false);
+  const [editingSaved, setEditingSaved] = useState(false);
+  const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
   const editingDraftRef = useRef(false);
 
   // History opens with a receipt id and no local photo. A saved receipt stays
-  // read-only. An unfinished draft (total not greater than 0) switches to the
-  // edit form so it can be finished or discarded.
+  // read-only until the owner chooses Edit. An unfinished draft (total not
+  // greater than 0) switches to the edit form so it can be finished or discarded.
   const openedFromHistory = !!receiptId && !imageUri;
-  const isViewMode = openedFromHistory && !editingDraft;
+  const isViewMode = openedFromHistory && !editingDraft && !editingSaved;
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [isLoadingReceipt, setIsLoadingReceipt] = useState(false);
@@ -373,6 +375,31 @@ export default function ResultsScreen() {
 
     const nutrition = await getNutritionData(name);
     const itemCalories = nutrition ? nutrition.calories * quantity : null;
+    if (editingItemKey) {
+      setDraftItems((current) =>
+        current.map((item) =>
+          item.key === editingItemKey
+            ? {
+                ...item,
+                item_name: name,
+                price,
+                quantity,
+                calories: nutrition ? itemCalories : item.calories,
+              }
+            : item
+        )
+      );
+      setEditingItemKey(null);
+      setItemHint(
+        nutrition
+          ? `Matched ${nutrition.calories} cal each`
+          : 'No calorie match yet — you can type the meal total below'
+      );
+      setItemName('');
+      setItemPrice('');
+      setItemQuantity('1');
+      return;
+    }
     itemKey.current += 1;
     setDraftItems((current) => [
       ...current,
@@ -405,7 +432,20 @@ export default function ResultsScreen() {
 
   const handleRemoveItem = useCallback((key: string) => {
     setDraftItems((current) => current.filter((item) => item.key !== key));
+    setEditingItemKey((current) => (current === key ? null : current));
   }, []);
+
+  const handleEditItem = useCallback(
+    (key: string) => {
+      const item = draftItems.find((row) => row.key === key);
+      if (!item) return;
+      setEditingItemKey(key);
+      setItemName(item.item_name);
+      setItemPrice(String(item.price));
+      setItemQuantity(String(item.quantity));
+    },
+    [draftItems]
+  );
 
   const renderDraftItem = useCallback(
     ({ item }: { item: DraftLineItem }) => (
@@ -420,6 +460,12 @@ export default function ResultsScreen() {
           </Text>
         </View>
         <TouchableOpacity
+          testID={`results-edit-item-${item.key}`}
+          onPress={() => handleEditItem(item.key)}
+        >
+          <Text style={styles.editItemText}>Edit</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           testID={`results-remove-${item.key}`}
           onPress={() => handleRemoveItem(item.key)}
         >
@@ -427,7 +473,7 @@ export default function ResultsScreen() {
         </TouchableOpacity>
       </View>
     ),
-    [handleRemoveItem]
+    [handleEditItem, handleRemoveItem]
   );
 
   const renderSavedItem = useCallback(
@@ -494,31 +540,89 @@ export default function ResultsScreen() {
         showAlert(title, message, [{ text: 'OK', onPress: goHome }]);
       };
 
-      if (draftItems.length > 0) {
+      // The receipt row is saved. Stay on this form while items are written,
+      // and keep it here if that write fails so the same list can be retried.
+      // replaceReceiptLineItems commits the whole item list or leaves the old one.
+      setEditingDraft(false);
+      editingDraftRef.current = false;
+      const syncItems = editingSaved || draftItems.length > 0;
+      if (syncItems) setEditingSaved(true);
+
+      if (syncItems) {
         try {
-          await addLineItems(
+          await replaceReceiptLineItems(
             receiptId as string,
             draftItems.map((item) => ({
               item_name: item.item_name,
               price: item.price,
               quantity: item.quantity,
+              calories: item.calories,
             }))
           );
-        } catch (err) {
-          finish(
+        } catch {
+          showAlert(
             'Receipt saved',
-            'The total was saved, but the individual items could not be stored.'
+            'The total was saved, but the items were not. Stay here and save again to retry.'
           );
           return;
         }
       }
 
+      setEditingSaved(false);
+      setEditingItemKey(null);
       finish('Success', `Receipt saved!${photoNote}`);
     } catch (error) {
       showAlert('Error', 'Failed to save receipt');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const beginSavedEdit = () => {
+    if (!receipt || typeof receiptId !== 'string') return;
+    setRestaurantName(receipt.restaurant_name);
+    setSubtotal(draftAmountInput(receipt.subtotal));
+    setTotal(draftAmountInput(receipt.total));
+    setCalories(draftAmountInput(receipt.total_calories));
+    setCaloriesEdited(true);
+    setDraftItems(
+      savedItems.map((item) => ({
+        key: item.id,
+        id: item.id,
+        item_name: item.item_name,
+        price: asNumber(item.price),
+        quantity: item.quantity,
+        calories: item.calories ?? null,
+      }))
+    );
+    const photo =
+      typeof receipt.image_url === 'string' ? storagePathFromReference(receipt.image_url) : null;
+    if (photo) setStoredPath(photo);
+    setEditingItemKey(null);
+    setEditingSaved(true);
+  };
+
+  const handleDelete = () => {
+    if (typeof receiptId !== 'string' || isDiscarding) return;
+    showAlert('Delete receipt', 'This receipt and its photo will be deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setIsDiscarding(true);
+            try {
+              await deleteOwnReceipt(receiptId);
+              router.replace('/(tabs)');
+            } catch {
+              showAlert('Error', 'Could not delete this receipt');
+              setIsDiscarding(false);
+            }
+          })();
+        },
+      },
+    ]);
   };
 
   const handleDiscard = () => {
@@ -612,7 +716,18 @@ export default function ResultsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <TouchableOpacity testID="results-back" onPress={() => router.back()}>
+          <TouchableOpacity
+            testID="results-back"
+            onPress={() => {
+              if (editingSaved) {
+                setEditingSaved(false);
+                setEditingItemKey(null);
+                setDraftItems([]);
+                return;
+              }
+              router.back();
+            }}
+          >
             {isViewMode ? (
               <ArrowLeft size={24} color={COLORS.white} />
             ) : (
@@ -752,7 +867,7 @@ export default function ResultsScreen() {
                 onPress={handleAddItem}
                 disabled={isLoading}
               >
-                <Text style={styles.addItemText}>Add Item</Text>
+                <Text style={styles.addItemText}>{editingItemKey ? 'Update item' : 'Add Item'}</Text>
               </TouchableOpacity>
               {itemHint ? <Text style={styles.itemHint}>{itemHint}</Text> : null}
               <FlatList
@@ -846,7 +961,7 @@ export default function ResultsScreen() {
         ) : null}
 
         <View style={styles.buttonContainer}>
-          {!isViewMode && typeof receiptId === 'string' ? (
+          {!isViewMode && editingDraft && typeof receiptId === 'string' ? (
             <TouchableOpacity
               testID="results-discard"
               style={[styles.button, styles.discardButton, isDiscarding && styles.buttonDisabled]}
@@ -875,14 +990,31 @@ export default function ResultsScreen() {
           )}
 
           {isViewMode ? (
-            <TouchableOpacity
-              style={[styles.button, styles.shareButton]}
-              disabled={isLoading || !hasInput}
-              onPress={handleShare}
-            >
-              <Share2 size={20} color={COLORS.primary} />
-              <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
-            </TouchableOpacity>
+            <>
+              <TouchableOpacity
+                testID="results-edit"
+                style={[styles.button, styles.shareButton]}
+                onPress={beginSavedEdit}
+              >
+                <Text style={[styles.buttonText, styles.shareButtonText]}>Edit receipt</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="results-delete"
+                style={[styles.button, styles.discardButton, isDiscarding && styles.buttonDisabled]}
+                onPress={handleDelete}
+                disabled={isDiscarding}
+              >
+                <Text style={[styles.buttonText, styles.discardButtonText]}>Delete receipt</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.button, styles.shareButton]}
+                disabled={isLoading || !hasInput}
+                onPress={handleShare}
+              >
+                <Share2 size={20} color={COLORS.primary} />
+                <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
+              </TouchableOpacity>
+            </>
           ) : null}
         </View>
       </ScrollView>
@@ -1052,6 +1184,11 @@ const styles = StyleSheet.create({
   },
   removeText: {
     color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  editItemText: {
+    color: COLORS.primary,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

@@ -413,6 +413,29 @@ export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrTex
   return id;
 }
 
+export function demoReplaceLineItems(
+  receiptId: string,
+  rows: Array<{
+    receipt_id: string;
+    item_name: string;
+    price: number;
+    quantity: number;
+    calories: number | null;
+    protein_g?: number | null;
+    carbs_g?: number | null;
+    fat_g?: number | null;
+    matched_confidence?: number | null;
+  }>
+): LineItem[] {
+  const receipt = state.receipts.find((row) => row.id === receiptId);
+  if (!receipt || receipt.user_id !== state.user.id || !(receipt.total > 0)) {
+    throw new Error('Failed to save line items: not allowed');
+  }
+  state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
+  if (rows.length === 0) return [];
+  return demoInsertLineItems(receiptId, rows);
+}
+
 export function demoInsertLineItems(
   receiptId: string,
   rows: Array<{

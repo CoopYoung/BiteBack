@@ -18,6 +18,7 @@ import {
   demoExport,
   demoDeleteAccount,
   demoDeleteReceipt,
+  demoReplaceLineItems,
 } from '@/lib/demo';
 import { toRestaurantSpot, type RestaurantSpot, type RestaurantSpotRow } from '@/lib/restaurants';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
@@ -310,8 +311,8 @@ export async function storeReceiptPhoto(
 
 /**
  * Delete one of the signed-in user's receipts and its private photo.
- * Screens use this for an unfinished draft. The storage object is removed
- * before the row, matching deleteReceipt.
+ * Screens use this for an unfinished draft and for a saved receipt.
+ * The storage object is removed before the row.
  */
 export async function deleteOwnReceipt(receiptId: string): Promise<void> {
   if (isDemoMode()) {
@@ -326,6 +327,57 @@ export async function deleteOwnReceipt(receiptId: string): Promise<void> {
     }
     throw new Error(
       `Failed to delete receipt: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+export interface ReceiptLineItemInput {
+  item_name: string;
+  price: number;
+  quantity: number;
+  calories?: number | null;
+}
+
+/**
+ * Replace a saved receipt's line items in one transaction.
+ * A failed call leaves the previous items in place, so the screen can retry.
+ */
+export async function replaceReceiptLineItems(
+  receiptId: string,
+  items: ReceiptLineItemInput[]
+): Promise<LineItem[]> {
+  const nutrition = await batchGetNutrition(items.map((item) => item.item_name));
+  const rows = items.map((item) => {
+    const match = nutrition.get(item.item_name);
+    return {
+      item_name: item.item_name,
+      price: item.price,
+      quantity: item.quantity,
+      calories: item.calories ?? (match ? match.calories * item.quantity : null),
+      protein_g: match?.protein ?? null,
+      carbs_g: match?.carbs ?? null,
+      fat_g: match?.fat ?? null,
+      matched_confidence: match ? 0.7 : null,
+    };
+  });
+
+  if (isDemoMode()) {
+    return demoReplaceLineItems(
+      receiptId,
+      rows.map((row) => ({ ...row, receipt_id: receiptId }))
+    );
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('replace_receipt_line_items', {
+      p_receipt_id: receiptId,
+      p_items: rows,
+    });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as LineItem[];
+  } catch (error) {
+    throw new Error(
+      `Failed to save line items: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

@@ -8,6 +8,8 @@ import {
   demoDeleteAccount,
   demoDeleteReceipt,
   demoCreateDraftReceipt,
+  demoReplaceLineItems,
+  demoFetchLineItems,
   demoCurrentUser,
   demoFetchItemMedian,
   demoExport,
@@ -74,6 +76,31 @@ describe('demo sample session', () => {
 
     expect(demoRecentReceipts(DEMO_USER_ID, 5).some((receipt) => receipt.id === id)).toBe(false);
     expect(demoCurrentUser().total_scans).toBe(before);
+  });
+
+  it('replaces line items on a saved sample receipt and refuses a draft', () => {
+    const id = demoCreateDraftReceipt(DEMO_USER_ID);
+    expect(() =>
+      demoReplaceLineItems(id, [
+        { receipt_id: id, item_name: 'Fries', price: 2, quantity: 1, calories: 300 },
+      ])
+    ).toThrow(/not allowed/);
+
+    demoSaveReceipt(id, DEMO_USER_ID, {
+      restaurantName: 'Edited Grill',
+      subtotal: 4,
+      total: 4,
+      totalCalories: 400,
+    });
+
+    const replaced = demoReplaceLineItems(id, [
+      { receipt_id: id, item_name: 'Fries', price: 2, quantity: 1, calories: 300 },
+    ]);
+    expect(replaced).toHaveLength(1);
+    expect(demoFetchLineItems(id).map((item) => item.item_name)).toEqual(['Fries']);
+
+    expect(demoReplaceLineItems(id, [])).toEqual([]);
+    expect(demoFetchLineItems(id)).toEqual([]);
   });
 
   it('returns a typical price for a known sample item', () => {

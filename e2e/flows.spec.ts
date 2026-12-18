@@ -227,6 +227,48 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Gallery Grill' })).toBeVisible();
   });
 
+  test('edits a saved receipt and deletes it', async ({ page }) => {
+    await signIn(page, email, password);
+    await page.getByTestId('home-receipt-card').filter({ hasText: 'Gallery Grill' }).click();
+
+    await expect(page.getByTestId('results-edit')).toBeVisible();
+    await expect(page.getByTestId('results-delete')).toBeVisible();
+    await expect(page.getByText('Share', { exact: true })).toBeVisible();
+    await page.getByTestId('results-edit').click();
+
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByTestId('results-restaurant')).toHaveValue('Gallery Grill');
+    await expect(page.getByTestId('results-discard')).toHaveCount(0);
+    const itemName = `Side ${stamp}`;
+    await page.getByTestId('results-restaurant').fill('Edited Grill');
+    await page.getByTestId('results-item-name').fill(itemName);
+    await page.getByTestId('results-item-price').fill('2');
+    await page.getByTestId('results-add-item').click();
+    await expect(page.getByText(`1× ${itemName}`)).toBeVisible();
+    await page.getByTestId('results-edit-item-item-1').click();
+    await expect(page.getByTestId('results-item-price')).toHaveValue('2');
+    await page.getByTestId('results-item-price').fill('3');
+    await page.getByTestId('results-add-item').click();
+    await expect(page.getByText(`$3.00 · calories unknown`)).toBeVisible();
+
+    const saved = nextDialogMessage(page);
+    await page.getByTestId('results-save').click();
+    expect(await saved).toContain('Receipt saved!');
+
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Edited Grill' })).toBeVisible();
+    await page.getByTestId('home-receipt-card').filter({ hasText: 'Edited Grill' }).click();
+    await expect(page.getByText(`1× ${itemName}`)).toBeVisible();
+    await expect(page.getByText('$3.00', { exact: true })).toBeVisible();
+
+    const deleted = nextDialogMessage(page);
+    await page.getByTestId('results-delete').click();
+    expect(await deleted).toContain('This receipt and its photo will be deleted.');
+
+    await expect(page.getByTestId('home-username')).toBeVisible();
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Edited Grill' })).toHaveCount(0);
+    await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Resumed Grill' })).toBeVisible();
+  });
+
   test('signs out and signs back in', async ({ page }) => {
     await signIn(page, email, password);
     await openTab(page, 'tab-profile');
