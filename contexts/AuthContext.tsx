@@ -1,14 +1,23 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
+import {
+  clearAuthHash,
+  currentPageHref,
+  passwordResetRedirect,
+  recoveryTokensFromUrl,
+} from '@/lib/passwordReset';
 import { User } from '@/types';
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isSignedIn: boolean;
+  needsPasswordReset: boolean;
   signUp: (email: string, password: string, username: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -22,6 +31,7 @@ function isDuplicateProfile(error: { code?: string; message?: string } | null): 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [needsPasswordReset, setNeedsPasswordReset] = useState(false);
   // Bumped around profile writes so an in-flight listener read cannot
   // overwrite the row we just saved.
   const profileEpoch = useRef(0);
@@ -82,6 +92,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     (async () => {
       try {
+        const recovery = recoveryTokensFromUrl(currentPageHref());
+        if (recovery) {
+          setNeedsPasswordReset(true);
+          const { error: recoveryError } = await supabase.auth.setSession({
+            access_token: recovery.accessToken,
+            refresh_token: recovery.refreshToken,
+          });
+          if (recoveryError) throw recoveryError;
+          clearAuthHash();
+        }
+
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
 
@@ -99,6 +120,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setNeedsPasswordReset(true);
+        }
         (async () => {
           if (session?.user) {
             const epoch = profileEpoch.current;
@@ -180,6 +204,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const requestPasswordReset = async (email: string) => {
+    const trimmed = email.trim();
+    if (!trimmed) throw new Error('Email is required');
+    if (isDemoMode()) return;
+    const redirectTo = passwordResetRedirect(currentPageHref());
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      trimmed,
+      redirectTo ? { redirectTo } : undefined,
+    );
+    if (error) throw error;
+  };
+
+  const updatePassword = async (password: string) => {
+    if (password.length < 6) {
+      throw new Error('Password must be at least 6 characters');
+    }
+    if (isDemoMode()) {
+      setNeedsPasswordReset(false);
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    setNeedsPasswordReset(false);
+  };
+
   const refreshUser = async () => {
     if (isDemoMode()) {
       setUser(demoCurrentUser());
@@ -203,7 +252,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isSignedIn: !!user, signUp, signIn, signOut, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        isSignedIn: !!user,
+        needsPasswordReset,
+        signUp,
+        signIn,
+        requestPasswordReset,
+        updatePassword,
+        signOut,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

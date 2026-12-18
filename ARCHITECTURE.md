@@ -40,7 +40,9 @@ BiteBack/
 │   ├── (auth)/                  ← Unauthenticated route group
 │   │   ├── _layout.tsx          ← Auth stack layout
 │   │   ├── index.tsx            ← Login screen
-│   │   └── signup.tsx           ← Registration screen
+│   │   ├── signup.tsx           ← Registration screen
+│   │   ├── reset.tsx            ← Request a password reset email
+│   │   └── new-password.tsx     ← Choose a new password from the email link
 │   └── (tabs)/                  ← Authenticated route group
 │       ├── _layout.tsx          ← Tab bar configuration
 │       ├── index.tsx            ← Home dashboard
@@ -55,7 +57,7 @@ BiteBack/
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
-│   └── AuthContext.tsx          ← Auth state, login, logout, signup
+│   └── AuthContext.tsx          ← Auth state, login, logout, signup, password reset
 │
 ├── lib/                         ← Services and utilities
 │   ├── supabase.ts              ← Supabase client (only import point)
@@ -117,7 +119,9 @@ app/_layout.tsx  ←  Root layout
 │
 ├── (auth)/              ← Stack navigator, shown when logged out
 │   ├── index            → /  — Login screen
-│   └── signup           → /signup — Registration screen
+│   ├── signup           → /signup — Registration screen
+│   ├── reset            → /reset — Request a password reset email
+│   └── new-password     → /new-password — Set a password from the recovery link
 │
 └── (tabs)/              ← Bottom tab navigator, shown when logged in
     ├── index            → / (home tab) — Dashboard
@@ -130,8 +134,10 @@ app/_layout.tsx  ←  Root layout
 ```
 
 **Auth gate:** `app/_layout.tsx` checks `AuthContext.user`. If null,
-it redirects to `(auth)`. Never replicate this logic in individual
-screens — one source of truth only.
+it redirects to `(auth)`. A recovery link signs the diner in and sets
+`needsPasswordReset`, which holds them on `/new-password` until the new
+password is saved. Never replicate this logic in individual screens —
+one source of truth only.
 
 **Deep links:** Not yet configured. When added, document here.
 
@@ -144,7 +150,7 @@ screens — one source of truth only.
 
 | Context | File | What it manages |
 |---|---|---|
-| AuthContext | `contexts/AuthContext.tsx` | Supabase auth session, user object, login/logout/signup methods |
+| AuthContext | `contexts/AuthContext.tsx` | Supabase auth session, user object, login/logout/signup/password reset |
 
 **Rules:**
 - UI-local state (modal open, form values) lives in component `useState`
@@ -510,6 +516,8 @@ violates these.
 |---|---|---|---|
 | Login | `app/(auth)/index.tsx` | `/` (logged out) | Email/password login |
 | Signup | `app/(auth)/signup.tsx` | `/signup` | New user registration |
+| Reset | `app/(auth)/reset.tsx` | `/reset` | Request a password reset email |
+| New password | `app/(auth)/new-password.tsx` | `/new-password` | Set a password from the recovery link |
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |
 | Scan | `app/(tabs)/scan.tsx` | `/scan` | Camera capture, gallery upload |
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | City + global rankings |

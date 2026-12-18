@@ -22,6 +22,9 @@ jest.mock('@/lib/supabase', () => {
     signUp: jest.fn(),
     signInWithPassword: jest.fn(),
     signOut: jest.fn().mockResolvedValue({ error: null }),
+    resetPasswordForEmail: jest.fn().mockResolvedValue({ data: {}, error: null }),
+    updateUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
+    setSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
   };
   const mockFrom = jest.fn().mockReturnValue({
     select: jest.fn().mockReturnValue({
@@ -195,5 +198,44 @@ describe('AuthContext', () => {
       email: 'test@test.com',
       password: 'password123',
     });
+  });
+
+  it('requests a reset email without signing in', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.requestPasswordReset('  test@test.com  ');
+    });
+
+    expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith('test@test.com', undefined);
+    expect(result.current.isSignedIn).toBe(false);
+  });
+
+  it('saves a new password after a recovery link', async () => {
+    let onAuthChange: (event: string, session: null) => void = () => {};
+    (mockAuth.onAuthStateChange as jest.Mock).mockImplementation((callback) => {
+      onAuthChange = callback;
+      return { data: { subscription: { unsubscribe: jest.fn() } } };
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    act(() => {
+      onAuthChange('PASSWORD_RECOVERY', null);
+    });
+    expect(result.current.needsPasswordReset).toBe(true);
+
+    await act(async () => {
+      await result.current.updatePassword('newpassword');
+    });
+
+    expect(mockAuth.updateUser).toHaveBeenCalledWith({ password: 'newpassword' });
+    expect(result.current.needsPasswordReset).toBe(false);
   });
 });
