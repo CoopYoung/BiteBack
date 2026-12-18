@@ -29,6 +29,7 @@ When writing goals, be specific about:
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
 - [x] **Unfinished draft lifecycle** — see Completed.
+- [x] **Saved receipt edits** — see Completed.
 
 ### P1 — Important
 
@@ -243,6 +244,18 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
+- [x] **Saved receipt edits** — 2026-12-17, commit 0bf2b09
+  Notes: A saved receipt opens read-only. Edit changes the restaurant,
+  subtotal, total, calories, and line items. Delete confirms, then
+  `deleteOwnReceipt` removes the private photo and the row. Line items
+  are replaced in one transaction (`replace_receipt_line_items`). If that
+  call fails, the form stays up so the same list can be saved again.
+  Crowd medians and weekly prices rebuild from scored receipts. Badges
+  are revoked when the user no longer qualifies, and a user with no
+  scored receipts has a null leaderboard rank. Apply
+  `20261218020000_receipt_edits_refresh_crowd.sql` on the hosted project.
+  The sample session uses the same replace and delete path. No new packages.
+
 - [x] **Unfinished draft lifecycle** — 2026-12-17, commit 037a44b
   Notes: An abandoned scan is a receipt whose total is not greater than 0,
   the same rule stats already use. Home labels it unfinished. Opening it
@@ -453,6 +466,18 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-17] — **Saved receipt edits.** The owner can edit a saved receipt's
+restaurant, subtotal, total, calories, and line items from the results
+screen, and can delete it after a confirmation. Delete uses the same
+photo-then-row path as draft discard. Item medians and weekly price
+history were insert-only, so edits and deletes left stale samples.
+`20261218020000_receipt_edits_refresh_crowd.sql` rebuilds the affected
+crowd row from line items on receipts with total > 0, revokes badges
+that no longer qualify, and clears `leaderboard_rank` when the scan
+count drops to zero. `replace_receipt_line_items` writes the item list
+in one transaction. A failed item save stays on the form. Apply that
+migration on the hosted project. No new packages.
 
 [2026-12-17] — **Unfinished drafts.** A draft is any receipt with a total
 that is not greater than 0. There is no status column. Home shows those
