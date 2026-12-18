@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isDemoMode } from '@/lib/demo';
 import { RestaurantReview } from '@/types';
 import { dropCached, withOfflineCache } from '@/lib/api/cache';
 import {
@@ -28,6 +29,9 @@ export async function fetchRestaurantReviews(
   const key = restaurantKey(restaurantName);
   if (!key) {
     throw new Error('Failed to fetch reviews: restaurant name is required');
+  }
+  if (isDemoMode()) {
+    return { reviews: [], summary: summarizeReviews([], false), mine: null };
   }
 
   const cacheKey = `cache:reviews:${userId ?? 'anon'}:${key}`;

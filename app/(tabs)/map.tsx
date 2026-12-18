@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRestaurantSpots } from '@/lib/api';
 import {
@@ -20,6 +21,7 @@ import { getScoreColor, getScoreLabel } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 
 export default function MapScreen() {
+  const router = useRouter();
   const { user } = useAuth();
   const [spots, setSpots] = useState<RestaurantSpot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,10 +46,24 @@ export default function MapScreen() {
   const nearby = nearbyRestaurantSpots(spots, user?.city);
   const cityLabel = user?.city?.trim() ? user.city : 'All cities';
 
+  const openRestaurant = useCallback(
+    (spot: RestaurantSpot) => {
+      router.push({
+        pathname: '/(tabs)/restaurant',
+        params: { name: spot.restaurantName, city: spot.city },
+      });
+    },
+    [router],
+  );
+
   const renderSpot = useCallback(({ item }: { item: RestaurantSpot }) => {
     const scoreColor = getScoreColor(item.bestScore);
     return (
-      <View style={styles.card}>
+      <TouchableOpacity
+        testID="restaurant-spot"
+        style={styles.card}
+        onPress={() => openRestaurant(item)}
+      >
         <View style={[styles.bar, { backgroundColor: scoreColor }]} />
         <View style={styles.copy}>
           <Text testID="restaurant-spot-name" style={styles.name}>
@@ -58,9 +74,9 @@ export default function MapScreen() {
           </Text>
         </View>
         <Text style={[styles.score, { color: scoreColor }]}>{item.bestScore.toFixed(0)}</Text>
-      </View>
+      </TouchableOpacity>
     );
-  }, []);
+  }, [openRestaurant]);
 
   if (isLoading) {
     return (

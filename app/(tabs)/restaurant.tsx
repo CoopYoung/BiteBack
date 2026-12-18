@@ -1,0 +1,406 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import { PriceOutlook } from '@/components/PriceOutlook';
+import { RestaurantReviews } from '@/components/RestaurantReviews';
+import {
+  deleteRestaurantReview,
+  fetchPriceOutlookData,
+  fetchReceiptHistory,
+  fetchRestaurantReviews,
+  fetchRestaurantSpots,
+  saveRestaurantReview,
+  type RestaurantReviewBundle,
+} from '@/lib/api';
+import { showAlert } from '@/lib/alert';
+import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
+import { restaurantKey } from '@/lib/reviews';
+import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
+import { asNumber, formatCurrency, formatDate, getScoreColor, getScoreLabel } from '@/lib/utils';
+import type { Receipt } from '@/types';
+import { COLORS, THEME } from '@/constants/colors';
+
+const VISIT_LIMIT = 20;
+
+function routeParam(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? '';
+}
+
+export default function RestaurantScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const params = useLocalSearchParams<{ name?: string; city?: string }>();
+  const name = routeParam(params.name);
+  const city = routeParam(params.city);
+
+  const [crowd, setCrowd] = useState<RestaurantCrowd | null>(null);
+  const [crowdError, setCrowdError] = useState<string | null>(null);
+  const [isLoadingCrowd, setIsLoadingCrowd] = useState(true);
+  const [visits, setVisits] = useState<Receipt[]>([]);
+  const [visitError, setVisitError] = useState<string | null>(null);
+  const [isLoadingVisits, setIsLoadingVisits] = useState(true);
+  const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [isLoadingReviews, setIsLoadingReviews] = useState(true);
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [restaurantTrend, setRestaurantTrend] = useState<PriceTrend | null>(null);
+  const [outlookError, setOutlookError] = useState<string | null>(null);
+  const [isLoadingOutlook, setIsLoadingOutlook] = useState(true);
+  const [outlookAttempt, setOutlookAttempt] = useState(0);
+
+  const loadCrowd = useCallback(async () => {
+    if (name.length < 2) return;
+    setIsLoadingCrowd(true);
+    setCrowdError(null);
+    try {
+      const spots = await fetchRestaurantSpots();
+      setCrowd(matchRestaurantCrowd(spots, name, city));
+    } catch {
+      setCrowdError('Could not load the crowd score');
+    } finally {
+      setIsLoadingCrowd(false);
+    }
+  }, [name, city]);
+
+  const loadVisits = useCallback(async () => {
+    if (!user?.id || name.length < 2) return;
+    setIsLoadingVisits(true);
+    setVisitError(null);
+    try {
+      const page = await fetchReceiptHistory(user.id, { query: name, limit: VISIT_LIMIT });
+      const key = restaurantKey(name);
+      setVisits(
+        page.filter(
+          (receipt) =>
+            restaurantKey(receipt.restaurant_name) === key && asNumber(receipt.total) > 0,
+        ),
+      );
+    } catch {
+      setVisitError('Could not load your visits');
+    } finally {
+      setIsLoadingVisits(false);
+    }
+  }, [user?.id, name]);
+
+  const loadReviews = useCallback(async () => {
+    if (name.length < 2) return;
+    setIsLoadingReviews(true);
+    setReviewError(null);
+    try {
+      setReviewBundle(await fetchRestaurantReviews(name, user?.id));
+    } catch {
+      setReviewError('Could not load reviews');
+    } finally {
+      setIsLoadingReviews(false);
+    }
+  }, [name, user?.id]);
+
+  const loadOutlook = useCallback(async () => {
+    if (name.length < 2) return;
+    setIsLoadingOutlook(true);
+    setOutlookError(null);
+    try {
+      const data = await fetchPriceOutlookData(name, city);
+      setRestaurantTrend(buildRestaurantTrend(data.history, data.medians));
+    } catch {
+      setOutlookError('Could not load price trends');
+    } finally {
+      setIsLoadingOutlook(false);
+    }
+  }, [name, city]);
+
+  useEffect(() => {
+    void loadCrowd();
+  }, [loadCrowd]);
+
+  useEffect(() => {
+    void loadVisits();
+  }, [loadVisits]);
+
+  useEffect(() => {
+    void loadReviews();
+  }, [loadReviews, reviewAttempt]);
+
+  useEffect(() => {
+    void loadOutlook();
+  }, [loadOutlook, outlookAttempt]);
+
+  const handleSaveReview = async (rating: number, body: string) => {
+    if (!user?.id || name.length < 2) return;
+    setIsSavingReview(true);
+    try {
+      await saveRestaurantReview({
+        userId: user.id,
+        restaurantName: name,
+        city: city || user.city,
+        rating,
+        body,
+        displayName: user.display_name || 'Diner',
+        receiptId: visits[0]?.id,
+      });
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch {
+      showAlert('Error', 'Could not save your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async () => {
+    if (!user?.id || !reviewBundle?.mine) return;
+    setIsSavingReview(true);
+    try {
+      await deleteRestaurantReview(reviewBundle.mine.id, user.id, name);
+      setReviewAttempt((attempt) => attempt + 1);
+    } catch {
+      showAlert('Error', 'Could not remove your review');
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  const renderVisit = useCallback(
+    ({ item }: { item: Receipt }) => {
+      const score = asNumber(item.calories_per_dollar);
+      return (
+        <TouchableOpacity
+          testID="restaurant-visit"
+          style={styles.visit}
+          onPress={() => router.push({ pathname: '/(tabs)/results', params: { receiptId: item.id } })}
+        >
+          <View style={styles.visitCopy}>
+            <Text style={styles.visitDate}>{formatDate(item.created_at)}</Text>
+            <Text style={styles.visitMeta}>{formatCurrency(item.total)}</Text>
+          </View>
+          <Text testID="restaurant-visit-score" style={[styles.visitScore, { color: getScoreColor(score) }]}>
+            {score.toFixed(0)}
+          </Text>
+        </TouchableOpacity>
+      );
+    },
+    [router],
+  );
+
+  const scoreColor = getScoreColor(crowd?.bestScore ?? 0);
+
+  const header = (
+    <>
+      <View style={styles.header}>
+        <TouchableOpacity testID="restaurant-back" onPress={() => router.back()} style={styles.back}>
+          <ArrowLeft size={24} color={COLORS.white} />
+        </TouchableOpacity>
+        <View style={styles.headerCopy}>
+          <Text testID="restaurant-page-name" style={styles.title}>
+            {name || 'Restaurant'}
+          </Text>
+          {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
+        </View>
+      </View>
+
+      {name.length < 2 ? (
+        <Text style={styles.empty}>Pick a restaurant from the map or a saved receipt.</Text>
+      ) : (
+        <>
+          <Text style={styles.sectionTitle}>Crowd score</Text>
+          {isLoadingCrowd ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : crowdError ? (
+            <View style={styles.errorBlock}>
+              <Text style={styles.error}>{crowdError}</Text>
+              <TouchableOpacity testID="restaurant-crowd-retry" onPress={() => { void loadCrowd(); }}>
+                <Text style={styles.retry}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : crowd ? (
+            <View style={styles.scoreCard}>
+              <Text testID="restaurant-crowd-score" style={[styles.score, { color: scoreColor }]}>
+                {crowd.bestScore.toFixed(0)}
+              </Text>
+              <Text style={styles.scoreLabel}>{getScoreLabel(crowd.bestScore)}</Text>
+              <Text testID="restaurant-scan-count" style={styles.meta}>
+                {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
+              </Text>
+            </View>
+          ) : (
+            <Text testID="restaurant-crowd-empty" style={styles.empty}>
+              No crowd score yet.
+            </Text>
+          )}
+
+          <Text style={styles.sectionTitle}>Your visits</Text>
+          {isLoadingVisits ? <ActivityIndicator color={COLORS.primary} /> : null}
+          {visitError ? (
+            <View style={styles.errorBlock}>
+              <Text style={styles.error}>{visitError}</Text>
+              <TouchableOpacity testID="restaurant-visits-retry" onPress={() => { void loadVisits(); }}>
+                <Text style={styles.retry}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+          {!isLoadingVisits && !visitError && visits.length === 0 ? (
+            <Text testID="restaurant-visits-empty" style={styles.empty}>
+              You have no scored visits here yet.
+            </Text>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+
+  const footer =
+    name.length < 2 ? null : (
+      <View style={styles.footer}>
+        <PriceOutlook
+          restaurantTrend={restaurantTrend}
+          itemTrends={[]}
+          isLoading={isLoadingOutlook}
+          error={outlookError}
+          onRetry={() => setOutlookAttempt((attempt) => attempt + 1)}
+        />
+        <RestaurantReviews
+          reviews={reviewBundle?.reviews ?? []}
+          summary={reviewBundle?.summary ?? { count: 0, averageRating: null, capped: false }}
+          mine={reviewBundle?.mine ?? null}
+          isLoading={isLoadingReviews}
+          isSaving={isSavingReview}
+          error={reviewError}
+          onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
+          onSubmit={handleSaveReview}
+          onDelete={handleDeleteReview}
+        />
+      </View>
+    );
+
+  return (
+    <SafeAreaView testID="restaurant-page" style={styles.container}>
+      <FlatList
+        data={name.length < 2 || visitError ? [] : visits}
+        keyExtractor={(item) => item.id}
+        renderItem={renderVisit}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        contentContainerStyle={styles.content}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.dark,
+  },
+  content: {
+    paddingHorizontal: THEME.spacing.md,
+    paddingBottom: THEME.spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    paddingTop: THEME.spacing.lg,
+    marginBottom: THEME.spacing.lg,
+  },
+  back: {
+    padding: THEME.spacing.xs,
+  },
+  headerCopy: {
+    flex: 1,
+  },
+  title: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xxl,
+    fontWeight: '700',
+  },
+  subtitle: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+    marginTop: THEME.spacing.xs,
+  },
+  sectionTitle: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.lg,
+    fontWeight: '600',
+    marginBottom: THEME.spacing.md,
+    marginTop: THEME.spacing.md,
+  },
+  scoreCard: {
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.lg,
+    alignItems: 'center',
+  },
+  score: {
+    fontSize: THEME.fonts.xxxl,
+    fontWeight: '700',
+  },
+  scoreLabel: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    marginTop: THEME.spacing.xs,
+  },
+  meta: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
+  },
+  visit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+  },
+  visitCopy: {
+    flex: 1,
+  },
+  visitDate: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+  },
+  visitMeta: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
+  },
+  visitScore: {
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+  },
+  footer: {
+    gap: THEME.spacing.md,
+    marginTop: THEME.spacing.lg,
+  },
+  empty: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+    marginBottom: THEME.spacing.md,
+  },
+  errorBlock: {
+    marginBottom: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  error: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+  },
+  retry: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+});
