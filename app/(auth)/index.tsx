@@ -81,6 +81,12 @@ export default function LoginScreen() {
             />
           </View>
 
+          <Link href="/reset" asChild>
+            <TouchableOpacity testID="login-forgot">
+              <Text style={styles.forgot}>Forgot password?</Text>
+            </TouchableOpacity>
+          </Link>
+
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity
@@ -157,6 +163,12 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+  },
+  forgot: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+    marginBottom: THEME.spacing.md,
   },
   error: {
     color: COLORS.danger,

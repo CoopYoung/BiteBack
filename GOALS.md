@@ -35,6 +35,7 @@ When writing goals, be specific about:
 - [x] **Searchable scan history** — see Completed.
 - [x] **Week in review** — see Completed.
 - [x] **Restaurant page** — see Completed.
+- [x] **Password reset** — see Completed.
 
 ### P1 — Important
 
@@ -55,7 +56,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Searchable scan history** — see Completed.
 - [x] **Week in review** — see Completed.
 - [x] **Restaurant page** — see Completed.
-- [ ] **Password reset** — login has no way to request a reset email. Auth stays in `AuthContext`.
+- [x] **Password reset** — see Completed.
 - [ ] **Community scores** — home posts show a caption and a date. Show the shared calories-per-dollar score.
 - [ ] **Compare two meals** — pick two of the diner's receipts and show calories per dollar side by side.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
@@ -255,6 +256,15 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Password reset** — 2026-12-17, commit 26e5468
+  Notes: Login links to `/reset`. `requestPasswordReset` sends the
+  email through Supabase and redirects to the current site origin, which
+  is already on the local allow list. The confirmation does not say
+  whether the account exists. A recovery link's hash is turned into a
+  session and `needsPasswordReset` holds the diner on `/new-password`
+  until `updatePassword` succeeds. The sample session skips the email.
+  No migration and no new packages.
 
 - [x] **Restaurant page** — 2026-12-17, commit 9beb368
   Notes: `/restaurant` is a hidden tab. It shows the best calories per
@@ -527,11 +537,15 @@ through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
 
+[2026-12-17] — **Password reset.** Login can request a reset email.
+The recovery link signs the diner in and keeps them on the new-password
+screen until the new password is saved. Auth stays in `AuthContext`.
+No migration. Next: community scores on posts, then comparing two meals.
+
 [2026-12-17] — **A restaurant has its own page.** The map and a saved
 receipt open `/restaurant`. It shows the crowd score, the diner's
 scored visits, reviews, and the price trend that used to live only on
-one receipt. No migration. Next: password reset, community scores on
-posts, then comparing two meals.
+one receipt. No migration.
 
 [2026-12-17] — **The profile shows this week.** Scored receipts from
 the last 7 days, the same window as the weekly leaderboard. Spend is

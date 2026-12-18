@@ -59,6 +59,14 @@ test.describe('signed-in diner', () => {
   test('signs up and lands on the home tab', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('login-email')).toBeVisible();
+    await page.getByTestId('login-forgot').click();
+    await page.getByTestId('reset-email').fill(email);
+    await page.getByTestId('reset-submit').click();
+    await expect(page.getByTestId('reset-sent')).toHaveText(
+      'If that email has an account, we sent a reset link.',
+    );
+    await page.getByTestId('reset-back').click();
+    await expect(page.getByTestId('login-email')).toBeVisible();
     await page.getByText('Sign up', { exact: true }).click();
 
     await page.getByTestId('signup-username').fill(username);
