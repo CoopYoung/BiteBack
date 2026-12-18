@@ -267,7 +267,7 @@ The agent moves finished items here with date, commit hash, and notes.
   until `updatePassword` succeeds. The sample session skips the email.
   No migration and no new packages.
 
-- [x] **Community scores** — 2026-12-17
+- [x] **Community scores** — 2026-12-17, commit 6fd5537
   Notes: Home shows the shared calories per dollar on a community post,
   colored with the same thresholds as a receipt. The score is snapshotted
   from the author's receipt when the post is inserted. A client-supplied
