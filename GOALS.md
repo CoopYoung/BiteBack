@@ -84,7 +84,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
 ### Long-term
-- [ ] Premium subscription tier — design feature gating
+- [x] **Premium gating** — see Completed. Checkout stays blocked: no payment package is approved.
 - [ ] Personalized recommendations — ML-based scoring
 - [ ] API rate limiting on backend
 - [x] GDPR data export and deletion flows (CCPA compliance) — client export/delete; deletion RPC is in the schema-gaps migration
@@ -269,6 +269,13 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Premium gating** — 2026-12-18, commit 11634ba
+  Notes: Profile shows Free plan or Premium from `users.is_premium`.
+  A signed-in diner cannot set that flag. The service role can. Free
+  picks are capped at 3 and premium picks at 10. Checkout is blocked
+  because no payment package is approved. Apply
+  `20261218100000_lock_premium.sql` on the hosted project.
 
 - [x] **Notifications** — 2026-12-18, commit f2cb49c
   Notes: A like, a comment, or a follow writes an in-app alert for the
