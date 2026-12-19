@@ -70,6 +70,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Comments on community posts** — see Completed.
 - [x] **Follow diners** — see Completed.
 - [x] **Own posts** — see Completed.
+- [x] **Diner page** — see Completed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
@@ -267,6 +268,12 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Diner page** — 2026-12-18, commit 2c3201f
+  Notes: Tapping an author or a leaderboard name opens a public card:
+  display name, city, best score, scan count, follow counts, and that
+  diner's shared posts. Diet, bio, and premium are not loaded. A diner
+  can follow from the page. No migration and no new packages.
 
 - [x] **Own posts** — 2026-12-17, commit 8ce319b
   Notes: The author can delete a community post after a confirmation.
@@ -621,6 +628,10 @@ file URI is no longer written onto the draft. The app deletes the object
 through the Storage API before the receipt or account row goes away.
 Supabase rejects a SQL delete of storage.objects. Image paths stay out of
 the realtime publication. OCR is still not installed.
+
+[2026-12-18] — **A diner has a public page.** The feed and the
+leaderboard open it. It shows name, city, score, follows, and shared
+posts. Diet stays off the card. No migration. Next: notifications.
 
 [2026-12-17] — **A diner can delete their own post.** Home also
 reloads when the list is pulled. No migration. Next social gaps are

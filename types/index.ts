@@ -79,6 +79,20 @@ export interface Post {
   user?: User;
 }
 
+/** Public diner card. Diet, bio, and premium stay off this type. */
+export interface DinerProfile {
+  id: string;
+  display_name: string;
+  city: string | null;
+  best_value_score: number;
+  total_scans: number;
+}
+
+export interface FollowCounts {
+  followers: number;
+  following: number;
+}
+
 export interface UserFollow {
   following_id: string;
   created_at: string;

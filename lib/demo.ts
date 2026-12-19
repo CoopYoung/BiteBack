@@ -1,5 +1,6 @@
 import {
   Badge,
+  DinerProfile,
   ItemMedian,
   LeaderboardEntry,
   LineItem,
@@ -555,6 +556,34 @@ export function demoRecentPosts(limit: number, authorIds?: string[]): Post[] {
       ...post,
       author_name: demoAuthorName(post.user_id),
     }));
+}
+
+function demoPerson(userId: string): User | undefined {
+  if (userId === state.user.id) return state.user;
+  return state.others.find((person) => person.id === userId);
+}
+
+export function demoDinerProfile(userId: string): DinerProfile {
+  const person = demoPerson(userId);
+  if (!person) throw new Error('Failed to fetch diner: diner not found');
+  return {
+    id: person.id,
+    display_name: person.display_name || person.username,
+    city: person.city ?? null,
+    best_value_score: person.best_value_score,
+    total_scans: person.total_scans,
+  };
+}
+
+export function demoFollowCounts(userId: string): { followers: number; following: number } {
+  return {
+    followers: state.follows.filter((follow) => follow.followingId === userId).length,
+    following: state.follows.filter((follow) => follow.followerId === userId).length,
+  };
+}
+
+export function demoDinerPosts(userId: string, limit: number): Post[] {
+  return demoRecentPosts(limit, [userId]);
 }
 
 export function demoFollowing(userId: string): string[] {
