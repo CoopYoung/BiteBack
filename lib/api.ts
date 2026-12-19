@@ -1,5 +1,6 @@
 export {
   fetchRecentReceipts,
+  fetchScannedRestaurantNames,
   fetchReceiptHistory,
   fetchScanStreak,
   fetchWeekInReview,

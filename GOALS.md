@@ -85,7 +85,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ### Long-term
 - [x] **Premium gating** — see Completed. Checkout stays blocked: no payment package is approved.
-- [ ] Personalized recommendations — ML-based scoring
+- [x] **Crowd recommendations** — see Completed. A trained model stays blocked: no ML package is approved.
 - [ ] API rate limiting on backend
 - [x] GDPR data export and deletion flows (CCPA compliance) — client export/delete; deletion RPC is in the schema-gaps migration
 
@@ -269,6 +269,13 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Crowd recommendations** — 2026-12-18, commit fd176de
+  Notes: Home opens crowd picks. The list is restaurants in the diner's
+  city, best calories per dollar first, skipping places they already
+  scanned. The same restaurant at two coordinates is one pick. Free plan
+  shows 3. Premium shows 10. The screen says this is crowd data, not a
+  trained model. No migration and no new packages.
 
 - [x] **Premium gating** — 2026-12-18, commit 11634ba
   Notes: Profile shows Free plan or Premium from `users.is_premium`.
