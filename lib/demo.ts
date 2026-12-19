@@ -343,6 +343,12 @@ export function demoRestaurantSpots(): Array<{
   return [...groups.values()];
 }
 
+export function demoScannedRestaurantNames(userId: string): string[] {
+  return state.receipts
+    .filter((receipt) => receipt.user_id === userId)
+    .map((receipt) => receipt.restaurant_name);
+}
+
 export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
   return state.receipts
     .filter((receipt) => receipt.user_id === userId)

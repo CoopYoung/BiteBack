@@ -54,7 +54,8 @@ BiteBack/
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
-│       └── notifications.tsx    ← Likes, comments, and follows
+│       ├── notifications.tsx    ← Likes, comments, and follows
+│       └── picks.tsx            ← Crowd picks from city scores
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -600,6 +601,7 @@ violates these.
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
+| Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
