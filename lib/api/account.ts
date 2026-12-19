@@ -1,7 +1,16 @@
 import { supabase } from '@/lib/supabase';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
-import { LineItem, Post, PostComment, Receipt, User, UserDataExport, UserFollow } from '@/types';
+import {
+  AppNotification,
+  LineItem,
+  Post,
+  PostComment,
+  Receipt,
+  User,
+  UserDataExport,
+  UserFollow,
+} from '@/types';
 
 /**
  * Update a user's profile fields (display_name, city, dietary preferences).
@@ -91,6 +100,14 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       .eq('follower_id', userId);
     if (followError) throw followError;
 
+    const { data: notifications, error: notificationError } = await supabase
+      .from('notifications')
+      .select(
+        'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+      )
+      .eq('user_id', userId);
+    if (notificationError) throw notificationError;
+
     const { data: favorites, error: favoriteError } = await supabase
       .from('restaurant_favorites')
       .select('restaurant_key, restaurant_name, created_at')
@@ -107,6 +124,18 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       post_likes: (postLikes ?? []) as UserDataExport['post_likes'],
       post_comments: (postComments ?? []) as PostComment[],
       user_follows: (follows ?? []) as UserFollow[],
+      notifications: (
+        (notifications ?? []) as Array<
+          Omit<AppNotification, 'actor_name'> & {
+            actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
+          }
+        >
+      ).map((note) => {
+        const joined = Array.isArray(note.actor) ? note.actor[0] : note.actor;
+        const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
+        const { actor: _actor, ...row } = note;
+        return { ...row, actor_name: name || 'A diner' };
+      }),
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
     };
   } catch (error) {

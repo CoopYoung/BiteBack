@@ -93,6 +93,19 @@ export interface FollowCounts {
   following: number;
 }
 
+export type NotificationKind = 'like' | 'comment' | 'follow';
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  actor_id: string;
+  kind: NotificationKind;
+  post_id: string | null;
+  created_at: string;
+  read_at: string | null;
+  actor_name: string;
+}
+
 export interface UserFollow {
   following_id: string;
   created_at: string;
@@ -205,5 +218,6 @@ export interface UserDataExport {
   post_likes: Array<{ post_id: string }>;
   post_comments: PostComment[];
   user_follows: UserFollow[];
+  notifications: AppNotification[];
   restaurant_favorites: RestaurantFavorite[];
 }

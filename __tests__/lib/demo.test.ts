@@ -14,6 +14,8 @@ import {
   demoCreatePostComment,
   demoDinerProfile,
   demoFollowCounts,
+  demoNotifications,
+  demoUnreadNotificationCount,
   demoSetFollow,
   demoFollowing,
   demoDeleteOwnPost,
@@ -65,6 +67,11 @@ describe('demo sample session', () => {
 
   it('follows another sample diner and filters their posts', () => {
     expect(() => demoSetFollow(DEMO_USER_ID, DEMO_USER_ID, true)).toThrow(/yourself/);
+    demoSetFollow('demo-sam', DEMO_USER_ID, true);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
+    expect(demoNotifications(DEMO_USER_ID, 5)[0]?.kind).toBe('follow');
+    demoSetFollow('demo-sam', DEMO_USER_ID, false);
+
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
     expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-sam']);
@@ -164,8 +171,10 @@ describe('demo sample session', () => {
     });
     expect(post.caption).toContain('Sample');
     expect(post.calories_per_dollar).toBe(200);
+    const unreadBefore = demoUnreadNotificationCount(DEMO_USER_ID);
     demoSetPostLike(DEMO_USER_ID, post.id, true);
     demoSetPostLike(DEMO_USER_ID, post.id, true);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(unreadBefore);
     expect(demoMyPostLikes(DEMO_USER_ID)).toEqual([post.id]);
     expect(demoRecentPosts(5).find((row) => row.id === post.id)?.likes_count).toBe(1);
     demoSetPostLike(DEMO_USER_ID, post.id, false);

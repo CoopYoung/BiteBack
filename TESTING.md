@@ -83,6 +83,9 @@ What this suite checks:
 - Follows: one row per diner pair. A diner cannot follow themselves or
   insert a follow for someone else. Another diner can read the row and
   cannot delete it.
+- Notifications: a like, a comment, or a follow writes a row for the
+  other diner. A diner's own like does not. The recipient can read the
+  row and mark it read. Another diner cannot read it or insert one.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
