@@ -12,6 +12,8 @@ import {
   demoSaveReceipt,
   demoCreatePost,
   demoCreatePostComment,
+  demoDinerProfile,
+  demoFollowCounts,
   demoSetFollow,
   demoFollowing,
   demoDeleteOwnPost,
@@ -51,6 +53,14 @@ describe('demo sample session', () => {
     demoDeleteOwnPost(DEMO_USER_ID, post.id);
     expect(demoRecentPosts(20).some((row) => row.id === post.id)).toBe(false);
     expect(() => demoDeleteOwnPost(DEMO_USER_ID, post.id)).toThrow(/not found/);
+  });
+
+  it('shows a sample diner without private profile fields', () => {
+    const sam = demoDinerProfile('demo-sam');
+    expect(sam.display_name).toBe('Sam (sample)');
+    expect(sam.city).toBe('Austin');
+    expect(sam).not.toHaveProperty('dietary_preferences');
+    expect(demoFollowCounts('demo-sam')).toEqual({ followers: 0, following: 0 });
   });
 
   it('follows another sample diner and filters their posts', () => {

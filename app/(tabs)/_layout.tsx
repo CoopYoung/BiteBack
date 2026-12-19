@@ -85,6 +85,12 @@ export default function TabLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="diner"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
     </View>
   );

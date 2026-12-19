@@ -14,6 +14,8 @@ import {
   createPostComment,
   deleteOwnPost,
   deleteOwnPostComment,
+  fetchDinerProfile,
+  fetchFollowCounts,
   fetchFollowing,
   fetchMyPostLikes,
   fetchPostComments,
@@ -606,6 +608,52 @@ describe('deleteOwnPost', () => {
     } as any);
 
     await expect(deleteOwnPost('u1', 'p1')).rejects.toThrow('post not found');
+  });
+});
+
+describe('fetchDinerProfile', () => {
+  it('loads only the public diner fields', async () => {
+    const maybeSingle = jest.fn().mockResolvedValue({
+      data: {
+        id: 'u2',
+        display_name: 'Sam',
+        city: 'Austin',
+        best_value_score: '120',
+        total_scans: 4,
+      },
+      error: null,
+    });
+    const select = jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({ maybeSingle }),
+    });
+    mockSupabase.from.mockReturnValue({ select } as any);
+
+    await expect(fetchDinerProfile('u2')).resolves.toEqual({
+      id: 'u2',
+      display_name: 'Sam',
+      city: 'Austin',
+      best_value_score: 120,
+      total_scans: 4,
+    });
+    expect(select).toHaveBeenCalledWith('id, display_name, city, best_value_score, total_scans');
+  });
+});
+
+describe('fetchFollowCounts', () => {
+  it('counts followers and following without loading the rows', async () => {
+    const eqFollowers = jest.fn().mockResolvedValue({ count: 3, error: null });
+    const eqFollowing = jest.fn().mockResolvedValue({ count: 1, error: null });
+    mockSupabase.from
+      .mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({ eq: eqFollowers }),
+      } as any)
+      .mockReturnValueOnce({
+        select: jest.fn().mockReturnValue({ eq: eqFollowing }),
+      } as any);
+
+    await expect(fetchFollowCounts('u2')).resolves.toEqual({ followers: 3, following: 1 });
+    expect(eqFollowers).toHaveBeenCalledWith('following_id', 'u2');
+    expect(eqFollowing).toHaveBeenCalledWith('follower_id', 'u2');
   });
 });
 

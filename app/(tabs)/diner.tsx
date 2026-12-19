@@ -1,0 +1,304 @@
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeft } from 'lucide-react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  fetchDinerPosts,
+  fetchDinerProfile,
+  fetchFollowCounts,
+  fetchFollowing,
+  setFollow,
+} from '@/lib/api';
+import { showAlert } from '@/lib/alert';
+import { asNumber, formatDate, getScoreColor } from '@/lib/utils';
+import type { DinerProfile, FollowCounts, Post } from '@/types';
+import { COLORS, THEME } from '@/constants/colors';
+
+function routeParam(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? '';
+}
+
+function sharedScore(value: Post['calories_per_dollar']): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+export default function DinerScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const userId = routeParam(useLocalSearchParams<{ userId?: string }>().userId);
+
+  const [profile, setProfile] = useState<DinerProfile | null>(null);
+  const [counts, setCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [following, setFollowing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) {
+      setError('Diner not found');
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [nextProfile, nextCounts, nextPosts, mine] = await Promise.all([
+        fetchDinerProfile(userId),
+        fetchFollowCounts(userId),
+        fetchDinerPosts(userId),
+        user?.id ? fetchFollowing(user.id) : Promise.resolve([]),
+      ]);
+      setProfile(nextProfile);
+      setCounts(nextCounts);
+      setPosts(nextPosts);
+      setFollowing(mine.includes(userId));
+    } catch {
+      setError('Could not load this diner');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user?.id, userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load])
+  );
+
+  const handleFollow = () => {
+    if (!user?.id || !userId || user.id === userId) return;
+    const next = !following;
+    void (async () => {
+      try {
+        await setFollow(user.id, userId, next);
+        setFollowing(next);
+        setCounts(await fetchFollowCounts(userId));
+      } catch {
+        showAlert('Error', 'Could not update this follow');
+      }
+    })();
+  };
+
+  const renderPost = ({ item }: { item: Post }) => {
+    const score = sharedScore(item.calories_per_dollar);
+    return (
+      <View style={styles.post}>
+        <Text style={styles.caption}>{item.caption || 'Shared a score'}</Text>
+        <View style={styles.postFooter}>
+          <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+          {score == null ? null : (
+            <Text testID="diner-post-score" style={[styles.score, { color: getScoreColor(score) }]}>
+              {score.toFixed(0)} cals/$
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.top}>
+        <TouchableOpacity testID="diner-back" onPress={() => router.back()} style={styles.back}>
+          <ArrowLeft size={22} color={COLORS.white} />
+        </TouchableOpacity>
+        <Text style={styles.title}>Diner</Text>
+      </View>
+      {isLoading ? (
+        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+      ) : error || !profile ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>{error ?? 'Diner not found'}</Text>
+          <TouchableOpacity testID="diner-retry" onPress={() => void load()} style={styles.retry}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          testID="diner-posts"
+          data={posts}
+          keyExtractor={(item) => item.id}
+          renderItem={renderPost}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Text testID="diner-name" style={styles.name}>
+                {profile.display_name}
+              </Text>
+              {profile.city ? (
+                <Text testID="diner-city" style={styles.city}>
+                  {profile.city}
+                </Text>
+              ) : null}
+              <View style={styles.stats}>
+                <View style={styles.stat}>
+                  <Text
+                    testID="diner-score"
+                    style={[styles.statValue, { color: getScoreColor(asNumber(profile.best_value_score)) }]}
+                  >
+                    {asNumber(profile.best_value_score).toFixed(0)}
+                  </Text>
+                  <Text style={styles.statLabel}>Best cals/$</Text>
+                </View>
+                <View style={styles.stat}>
+                  <Text testID="diner-scans" style={styles.statValue}>
+                    {profile.total_scans}
+                  </Text>
+                  <Text style={styles.statLabel}>Scans</Text>
+                </View>
+              </View>
+              <Text testID="diner-follows" style={styles.followLine}>
+                {counts.followers} followers · {counts.following} following
+              </Text>
+              {user?.id && user.id !== profile.id ? (
+                <TouchableOpacity testID="diner-follow" onPress={handleFollow} style={styles.followButton}>
+                  <Text style={styles.followText}>{following ? 'Following' : 'Follow'}</Text>
+                </TouchableOpacity>
+              ) : null}
+              <Text style={styles.section}>Shared scores</Text>
+            </View>
+          }
+          ListEmptyComponent={<Text style={styles.emptyText}>No shared scores yet</Text>}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.dark,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  back: {
+    padding: THEME.spacing.sm,
+  },
+  title: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.lg,
+    fontWeight: '600',
+  },
+  loader: {
+    marginTop: THEME.spacing.xl,
+  },
+  header: {
+    paddingHorizontal: THEME.spacing.md,
+    paddingBottom: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  name: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+  },
+  city: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+  },
+  stats: {
+    flexDirection: 'row',
+    gap: THEME.spacing.lg,
+  },
+  stat: {
+    gap: THEME.spacing.xs,
+  },
+  statValue: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+  },
+  statLabel: {
+    color: COLORS.gray500,
+    fontSize: THEME.fonts.sm,
+  },
+  followLine: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+  },
+  followButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.primary,
+    borderRadius: THEME.borderRadius.md,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  followText: {
+    color: COLORS.dark,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '700',
+  },
+  section: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+    marginTop: THEME.spacing.sm,
+  },
+  post: {
+    marginHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  caption: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+  },
+  postFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  date: {
+    color: COLORS.gray500,
+    fontSize: THEME.fonts.sm,
+  },
+  score: {
+    fontSize: THEME.fonts.sm,
+    fontWeight: '700',
+  },
+  empty: {
+    alignItems: 'center',
+    padding: THEME.spacing.xl,
+    gap: THEME.spacing.md,
+  },
+  emptyText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+    textAlign: 'center',
+    paddingHorizontal: THEME.spacing.md,
+  },
+  retry: {
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: THEME.borderRadius.md,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  retryText: {
+    color: COLORS.primary,
+    fontWeight: '600',
+  },
+});

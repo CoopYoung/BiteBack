@@ -4,6 +4,9 @@ import {
   demoCreatePostComment,
   demoDeleteOwnPost,
   demoDeletePostComment,
+  demoDinerPosts,
+  demoDinerProfile,
+  demoFollowCounts,
   demoFollowing,
   demoMyPostLikes,
   demoPostComments,
@@ -13,7 +16,8 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import { commentBody } from '@/lib/comments';
-import { Post, PostComment } from '@/types';
+import { asNumber } from '@/lib/utils';
+import { DinerProfile, FollowCounts, Post, PostComment } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
 
 type PostRow = Post & {
@@ -76,9 +80,7 @@ export async function fetchRecentPosts(
     async () => {
       const ordered = supabase
         .from('posts')
-        .select(
-          'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, author:users!posts_user_id_fkey(display_name)'
-        )
+        .select(POST_SELECT)
         .order('created_at', { ascending: false });
       const filtered = authors ? ordered.in('user_id', authors) : ordered;
       const { data, error } = await filtered.limit(limit);
@@ -270,6 +272,85 @@ export async function deleteOwnPostComment(userId: string, commentId: string): P
   } catch (error) {
     throw new Error(
       `Failed to delete comment: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+const POST_SELECT =
+  'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, author:users!posts_user_id_fkey(display_name)';
+
+/** Public diner card. Does not load diet, bio, or premium. */
+export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
+  if (isDemoMode()) return demoDinerProfile(userId);
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, display_name, city, best_value_score, total_scans')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('diner not found');
+    const row = data as {
+      id: string;
+      display_name: string | null;
+      city: string | null;
+      best_value_score: number | string | null;
+      total_scans: number | string | null;
+    };
+    return {
+      id: row.id,
+      display_name: row.display_name?.trim() || 'Diner',
+      city: row.city,
+      best_value_score: asNumber(row.best_value_score),
+      total_scans: asNumber(row.total_scans),
+    };
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch diner: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Follower and following counts for one diner. */
+export async function fetchFollowCounts(userId: string): Promise<FollowCounts> {
+  if (isDemoMode()) return demoFollowCounts(userId);
+  try {
+    const followers = await supabase
+      .from('user_follows')
+      .select('follower_id', { count: 'exact', head: true })
+      .eq('following_id', userId);
+    if (followers.error) throw followers.error;
+    const following = await supabase
+      .from('user_follows')
+      .select('following_id', { count: 'exact', head: true })
+      .eq('follower_id', userId);
+    if (following.error) throw following.error;
+    return {
+      followers: followers.count ?? 0,
+      following: following.count ?? 0,
+    };
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch follows: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Shared scores from one diner. Receipts stay private. */
+export async function fetchDinerPosts(userId: string, limit: number = 20): Promise<Post[]> {
+  if (isDemoMode()) return demoDinerPosts(userId, limit);
+  try {
+    const { data, error } = await supabase
+      .from('posts')
+      .select(POST_SELECT)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return ((data ?? []) as PostRow[]).map(attachAuthor);
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch diner posts: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

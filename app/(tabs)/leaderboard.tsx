@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchLeaderboard, subscribeToLeaderboard } from '@/lib/api';
 import { coalesceAsync } from '@/lib/coalesce';
@@ -20,6 +21,7 @@ type FilterType = 'weekly' | 'alltime' | 'city';
 
 export default function LeaderboardScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +72,9 @@ export default function LeaderboardScreen() {
 
   const renderEntry = useCallback(
     ({ item }: { item: LeaderboardEntry }) => (
-      <View
+      <TouchableOpacity
+        testID="leaderboard-entry"
+        onPress={() => router.push({ pathname: '/(tabs)/diner', params: { userId: item.user.id } })}
         style={[
           styles.entry,
           user?.id === item.user.id && styles.entryHighlight,
@@ -95,9 +99,9 @@ export default function LeaderboardScreen() {
           <Text style={styles.score}>{asNumber(item.best_score).toFixed(0)}</Text>
           <Text style={styles.scoreLabel}>cals/$</Text>
         </View>
-      </View>
+      </TouchableOpacity>
     ),
-    [user?.id]
+    [router, user?.id]
   );
 
   const keyExtractor = useCallback(

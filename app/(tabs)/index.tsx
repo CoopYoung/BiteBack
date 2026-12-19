@@ -291,9 +291,17 @@ export default function HomeScreen() {
       return (
         <View style={styles.postCard}>
           <View style={styles.authorRow}>
-            <Text testID="home-post-author" style={styles.postAuthor}>
-              {item.author_name?.trim() || 'Diner'}
-            </Text>
+            <TouchableOpacity
+              testID="home-post-author-link"
+              onPress={() => {
+                if (!item.user_id) return;
+                router.push({ pathname: '/(tabs)/diner', params: { userId: item.user_id } });
+              }}
+            >
+              <Text testID="home-post-author" style={styles.postAuthor}>
+                {item.author_name?.trim() || 'Diner'}
+              </Text>
+            </TouchableOpacity>
             {item.user_id === user?.id ? (
               <TouchableOpacity testID="home-post-delete" onPress={() => handleDeletePost(item)}>
                 <Text style={styles.discardText}>Delete</Text>
