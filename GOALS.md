@@ -270,7 +270,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Notifications** — 2026-12-18, commit pending
+- [x] **Notifications** — 2026-12-18, commit f2cb49c
   Notes: A like, a comment, or a follow writes an in-app alert for the
   other diner. Your own like does not. Home shows the unread count.
   Opening the list marks them read. Apply
