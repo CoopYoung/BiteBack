@@ -269,7 +269,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Diner page** — 2026-12-18, commit pending
+- [x] **Diner page** — 2026-12-18, commit 2c3201f
   Notes: Tapping an author or a leaderboard name opens a public card:
   display name, city, best score, scan count, follow counts, and that
   diner's shared posts. Diet, bio, and premium are not loaded. A diner
