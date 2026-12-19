@@ -28,6 +28,7 @@ import {
 import type { RestaurantFavorite, WeekInReview } from '@/lib/api';
 import { Badge } from '@/types';
 import { dietFromText, formatDiet, parseDiet } from '@/lib/diet';
+import { planLabel } from '@/lib/premium';
 import { asNumber, formatCurrency } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
 import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
@@ -386,6 +387,12 @@ export default function ProfileScreen() {
             {user?.city ? (
               <Text style={styles.cityText}>{user.city}</Text>
             ) : null}
+            <Text testID="profile-plan" style={styles.cityText}>
+              {planLabel(user?.is_premium === true)}
+            </Text>
+            <Text testID="profile-plan-note" style={styles.cityText}>
+              Premium checkout is not available yet.
+            </Text>
             {formatDiet(parseDiet(user?.dietary_preferences)).length > 0 ? (
               <Text testID="profile-diet" style={styles.cityText}>
                 {formatDiet(parseDiet(user?.dietary_preferences))}
