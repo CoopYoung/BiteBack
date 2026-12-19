@@ -270,7 +270,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Premium gating** — 2026-12-18, commit pending
+- [x] **Premium gating** — 2026-12-18, commit 11634ba
   Notes: Profile shows Free plan or Premium from `users.is_premium`.
   A signed-in diner cannot set that flag. The service role can. Free
   picks are capped at 3 and premium picks at 10. Checkout is blocked
