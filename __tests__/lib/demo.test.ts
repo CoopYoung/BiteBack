@@ -171,8 +171,10 @@ describe('demo sample session', () => {
     });
     expect(post.caption).toContain('Sample');
     expect(post.calories_per_dollar).toBe(200);
+    const unreadBefore = demoUnreadNotificationCount(DEMO_USER_ID);
     demoSetPostLike(DEMO_USER_ID, post.id, true);
     demoSetPostLike(DEMO_USER_ID, post.id, true);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(unreadBefore);
     expect(demoMyPostLikes(DEMO_USER_ID)).toEqual([post.id]);
     expect(demoRecentPosts(5).find((row) => row.id === post.id)?.likes_count).toBe(1);
     demoSetPostLike(DEMO_USER_ID, post.id, false);

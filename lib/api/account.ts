@@ -102,7 +102,9 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
 
     const { data: notifications, error: notificationError } = await supabase
       .from('notifications')
-      .select('id, user_id, actor_id, kind, post_id, created_at, read_at')
+      .select(
+        'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+      )
       .eq('user_id', userId);
     if (notificationError) throw notificationError;
 
@@ -122,9 +124,18 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       post_likes: (postLikes ?? []) as UserDataExport['post_likes'],
       post_comments: (postComments ?? []) as PostComment[],
       user_follows: (follows ?? []) as UserFollow[],
-      notifications: ((notifications ?? []) as Array<Omit<AppNotification, 'actor_name'>>).map(
-        (note) => ({ ...note, actor_name: '' })
-      ),
+      notifications: (
+        (notifications ?? []) as Array<
+          Omit<AppNotification, 'actor_name'> & {
+            actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
+          }
+        >
+      ).map((note) => {
+        const joined = Array.isArray(note.actor) ? note.actor[0] : note.actor;
+        const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
+        const { actor: _actor, ...row } = note;
+        return { ...row, actor_name: name || 'A diner' };
+      }),
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
     };
   } catch (error) {

@@ -350,9 +350,11 @@ post_id     uuid  FK → posts.id, null for a follow
 read_at     timestamptz
 ```
 Triggers write a row when someone else likes or comments on a post, or
-follows the diner. The recipient can read the row and mark it read.
-They cannot insert one. Migration: `20261218090000_notifications.sql`.
-Account export includes the diner's notifications.
+follows the diner. A second like or follow from the same diner does not
+write another row. Each comment writes its own row. The recipient can
+read the row and mark it read. They cannot insert one. Migration:
+`20261218090000_notifications.sql`. Account export includes the diner's
+notifications and the actor name.
 
 **post_likes**
 ```

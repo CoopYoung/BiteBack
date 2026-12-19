@@ -273,7 +273,8 @@ The agent moves finished items here with date, commit hash, and notes.
 - [x] **Notifications** — 2026-12-18, commit f2cb49c
   Notes: A like, a comment, or a follow writes an in-app alert for the
   other diner. Your own like does not. Home shows the unread count.
-  Opening the list marks them read. Apply
+  Opening the list marks them read. A second like or follow from the
+  same diner does not write another alert. Apply
   `20261218090000_notifications.sql` on the hosted project.
   No new packages.
 

@@ -86,5 +86,19 @@ describe('notifications', () => {
     const locked = await fetchNotifications(author.id);
     expect(locked.find((note) => note.id === after[0]?.id)?.kind).toBe(after[0]?.kind);
     expect(locked.find((note) => note.id === after[0]?.id)?.read_at).not.toBeNull();
+
+    const { error: unlike } = await diner.client
+      .from('post_likes')
+      .delete()
+      .eq('post_id', postId)
+      .eq('user_id', diner.id);
+    expect(unlike).toBeNull();
+    const { error: relike } = await diner.client
+      .from('post_likes')
+      .insert({ post_id: postId, user_id: diner.id });
+    expect(relike).toBeNull();
+    await useApiAs(author);
+    const again = await fetchNotifications(author.id);
+    expect(again.filter((note) => note.kind === 'like')).toHaveLength(1);
   });
 });

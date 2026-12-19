@@ -606,6 +606,16 @@ function demoNotify(
   kind: NotificationKind,
   postId: string | null
 ): void {
+  const already =
+    kind !== 'comment' &&
+    state.notifications.some(
+      (note) =>
+        note.userId === userId &&
+        note.actorId === actorId &&
+        note.kind === kind &&
+        note.postId === postId
+    );
+  if (already) return;
   state.notifications.unshift({
     id: nextId('demo-note'),
     userId,
@@ -714,6 +724,7 @@ export function demoDeleteOwnPost(userId: string, postId: string): void {
   state.posts = state.posts.filter((row) => row.id !== postId);
   state.likes = state.likes.filter((like) => like.postId !== postId);
   state.comments = state.comments.filter((comment) => comment.postId !== postId);
+  state.notifications = state.notifications.filter((note) => note.postId !== postId);
 }
 
 export function demoDeletePostComment(userId: string, commentId: string): void {

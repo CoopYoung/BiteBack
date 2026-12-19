@@ -31,7 +31,11 @@ export default function NotificationsScreen() {
     try {
       const rows = await fetchNotifications(user.id);
       setNotes(rows);
-      await markNotificationsRead(user.id);
+      try {
+        await markNotificationsRead(user.id);
+      } catch {
+        // The list is already on screen. The unread count can clear on the next visit.
+      }
     } catch {
       setError('Could not load notifications');
     } finally {

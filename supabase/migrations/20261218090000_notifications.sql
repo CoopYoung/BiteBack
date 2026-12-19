@@ -71,7 +71,13 @@ DECLARE
   owner UUID;
 BEGIN
   SELECT user_id INTO owner FROM public.posts WHERE id = NEW.post_id;
-  IF owner IS NOT NULL AND owner <> NEW.user_id THEN
+  IF owner IS NOT NULL AND owner <> NEW.user_id AND NOT EXISTS (
+    SELECT 1 FROM public.notifications
+    WHERE user_id = owner
+      AND actor_id = NEW.user_id
+      AND kind = 'like'
+      AND post_id = NEW.post_id
+  ) THEN
     INSERT INTO public.notifications (user_id, actor_id, kind, post_id)
     VALUES (owner, NEW.user_id, 'like', NEW.post_id);
   END IF;
@@ -116,8 +122,15 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  INSERT INTO public.notifications (user_id, actor_id, kind)
-  VALUES (NEW.following_id, NEW.follower_id, 'follow');
+  IF NOT EXISTS (
+    SELECT 1 FROM public.notifications
+    WHERE user_id = NEW.following_id
+      AND actor_id = NEW.follower_id
+      AND kind = 'follow'
+  ) THEN
+    INSERT INTO public.notifications (user_id, actor_id, kind)
+    VALUES (NEW.following_id, NEW.follower_id, 'follow');
+  END IF;
   RETURN NEW;
 END;
 $$;

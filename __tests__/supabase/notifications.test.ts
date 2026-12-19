@@ -11,6 +11,8 @@ describe('notifications migration', () => {
     expect(migration).toMatch(/kind IN \('like', 'comment', 'follow'\)/);
     expect(migration).toMatch(/USING \(auth\.uid\(\) = user_id\)/);
     expect(migration).toMatch(/owner <> NEW\.user_id/);
+    expect(migration).toMatch(/kind = 'like'/);
+    expect(migration).toMatch(/kind = 'follow'/);
     expect(migration).toMatch(/NEW\.read_at := now\(\)/);
     expect(migration).toMatch(/AFTER INSERT ON public\.post_likes/);
     expect(migration).toMatch(/AFTER INSERT ON public\.post_comments/);
