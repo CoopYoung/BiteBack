@@ -543,6 +543,14 @@ export default function HomeScreen() {
         <Text style={styles.scanButtonText}>Start Scanning</Text>
       </TouchableOpacity>
 
+      <TouchableOpacity
+        testID="home-picks"
+        style={styles.picksButton}
+        onPress={() => router.push('/(tabs)/picks')}
+      >
+        <Text style={styles.picksText}>Crowd picks</Text>
+      </TouchableOpacity>
+
       <View style={styles.statsContainer}>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{user?.total_scans || 0}</Text>
@@ -694,6 +702,16 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: 'bold',
     color: COLORS.white,
+  },
+  picksButton: {
+    alignSelf: 'flex-start',
+    marginBottom: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  picksText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   scanButton: {
     backgroundColor: COLORS.primary,
