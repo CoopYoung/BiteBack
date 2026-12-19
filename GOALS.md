@@ -270,7 +270,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **Crowd recommendations** — 2026-12-18, commit pending
+- [x] **Crowd recommendations** — 2026-12-18, commit fd176de
   Notes: Home opens crowd picks. The list is restaurants in the diner's
   city, best calories per dollar first, skipping places they already
   scanned. The same restaurant at two coordinates is one pick. Free plan
