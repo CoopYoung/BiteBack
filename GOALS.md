@@ -270,7 +270,7 @@ The agent moves finished items here with date, commit hash, and notes.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
 
-- [x] **API rate limiting** — 2026-12-18, commit pending
+- [x] **API rate limiting** — 2026-12-18, commit b1c54d1
   Notes: A signed-in diner can post 10 times, comment 30 times, like 60
   times, and follow 30 times in an hour. Deleting a row does not reset
   the count. The next write is rejected. Another diner is unaffected.
