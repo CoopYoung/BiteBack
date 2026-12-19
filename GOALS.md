@@ -86,7 +86,7 @@ Competitive gaps that stay inside the approved packages, in order:
 ### Long-term
 - [x] **Premium gating** — see Completed. Checkout stays blocked: no payment package is approved.
 - [x] **Crowd recommendations** — see Completed. A trained model stays blocked: no ML package is approved.
-- [ ] API rate limiting on backend
+- [x] **API rate limiting** — see Completed.
 - [x] GDPR data export and deletion flows (CCPA compliance) — client export/delete; deletion RPC is in the schema-gaps migration
 
 ---
@@ -269,6 +269,13 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **API rate limiting** — 2026-12-18, commit pending
+  Notes: A signed-in diner can post 10 times, comment 30 times, like 60
+  times, and follow 30 times in an hour. Deleting a row does not reset
+  the count. The next write is rejected. Another diner is unaffected.
+  The service role is not capped. Apply
+  `20261218110000_write_rate_limits.sql` on the hosted project.
 
 - [x] **Crowd recommendations** — 2026-12-18, commit fd176de
   Notes: Home opens crowd picks. The list is restaurants in the diner's
