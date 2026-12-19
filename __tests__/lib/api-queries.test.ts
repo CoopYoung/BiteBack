@@ -808,6 +808,13 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'notifications') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+        } as any;
+      }
       if (table === 'user_follows') {
         return {
           select: jest.fn().mockReturnValue({

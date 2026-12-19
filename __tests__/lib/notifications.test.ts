@@ -1,0 +1,9 @@
+import { notificationText } from '@/lib/notifications';
+
+describe('notification text', () => {
+  it('names the actor and the action', () => {
+    expect(notificationText('like', 'Sam')).toBe('Sam liked your score');
+    expect(notificationText('comment', 'Sam')).toBe('Sam commented on your score');
+    expect(notificationText('follow', '  ')).toBe('A diner followed you');
+  });
+});

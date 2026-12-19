@@ -1,6 +1,8 @@
 import {
+  AppNotification,
   Badge,
   DinerProfile,
+  NotificationKind,
   ItemMedian,
   LeaderboardEntry,
   LineItem,
@@ -51,6 +53,16 @@ interface DemoComment {
   createdAt: string;
 }
 
+interface DemoNotification {
+  id: string;
+  userId: string;
+  actorId: string;
+  kind: NotificationKind;
+  postId: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
 interface DemoFollow {
   followerId: string;
   followingId: string;
@@ -70,6 +82,7 @@ interface DemoState {
   likes: DemoLike[];
   comments: DemoComment[];
   follows: DemoFollow[];
+  notifications: DemoNotification[];
   favorites: DemoFavorite[];
   badges: Badge[];
   medians: ItemMedian[];
@@ -219,6 +232,7 @@ function seed(): DemoState {
     likes: [],
     comments: [],
     follows: [],
+    notifications: [],
     favorites: [],
     badges,
     medians,
@@ -586,6 +600,50 @@ export function demoDinerPosts(userId: string, limit: number): Post[] {
   return demoRecentPosts(limit, [userId]);
 }
 
+function demoNotify(
+  userId: string,
+  actorId: string,
+  kind: NotificationKind,
+  postId: string | null
+): void {
+  state.notifications.unshift({
+    id: nextId('demo-note'),
+    userId,
+    actorId,
+    kind,
+    postId,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  });
+}
+
+export function demoNotifications(userId: string, limit: number): AppNotification[] {
+  return state.notifications
+    .filter((note) => note.userId === userId)
+    .slice(0, limit)
+    .map((note) => ({
+      id: note.id,
+      user_id: note.userId,
+      actor_id: note.actorId,
+      kind: note.kind,
+      post_id: note.postId,
+      created_at: note.createdAt,
+      read_at: note.readAt,
+      actor_name: demoAuthorName(note.actorId),
+    }));
+}
+
+export function demoUnreadNotificationCount(userId: string): number {
+  return state.notifications.filter((note) => note.userId === userId && note.readAt == null).length;
+}
+
+export function demoMarkNotificationsRead(userId: string): void {
+  const readAt = new Date().toISOString();
+  state.notifications = state.notifications.map((note) =>
+    note.userId === userId && note.readAt == null ? { ...note, readAt } : note
+  );
+}
+
 export function demoFollowing(userId: string): string[] {
   return state.follows
     .filter((follow) => follow.followerId === userId)
@@ -603,6 +661,7 @@ export function demoSetFollow(userId: string, targetId: string, following: boole
       followingId: targetId,
       createdAt: new Date().toISOString(),
     });
+    demoNotify(targetId, userId, 'follow', null);
   } else if (!following && index !== -1) {
     state.follows.splice(index, 1);
   }
@@ -636,6 +695,9 @@ export function demoCreatePostComment(userId: string, postId: string, body: stri
   };
   state.comments.push(comment);
   post.comments_count += 1;
+  if (post.user_id !== userId) {
+    demoNotify(post.user_id, userId, 'comment', postId);
+  }
   return {
     id: comment.id,
     post_id: postId,
@@ -703,6 +765,7 @@ export function demoSetPostLike(userId: string, postId: string, liked: boolean):
   if (liked && index === -1) {
     state.likes.push({ userId, postId });
     post.likes_count += 1;
+    if (post.user_id !== userId) demoNotify(post.user_id, userId, 'like', postId);
   } else if (!liked && index !== -1) {
     state.likes.splice(index, 1);
     post.likes_count = Math.max(0, post.likes_count - 1);
@@ -725,6 +788,7 @@ export function demoExport(userId: string): UserDataExport {
     post_likes: state.likes
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
+    notifications: demoNotifications(userId, 100),
     user_follows: state.follows
       .filter((follow) => follow.followerId === userId)
       .map((follow) => ({ following_id: follow.followingId, created_at: follow.createdAt })),
@@ -767,6 +831,9 @@ export function demoDeleteAccount(): void {
   );
   state.follows = state.follows.filter(
     (follow) => follow.followerId !== userId && follow.followingId !== userId
+  );
+  state.notifications = state.notifications.filter(
+    (note) => note.userId !== userId && note.actorId !== userId
   );
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
   state.badges = state.badges.map((badge) => ({

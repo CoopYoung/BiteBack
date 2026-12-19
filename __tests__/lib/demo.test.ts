@@ -14,6 +14,8 @@ import {
   demoCreatePostComment,
   demoDinerProfile,
   demoFollowCounts,
+  demoNotifications,
+  demoUnreadNotificationCount,
   demoSetFollow,
   demoFollowing,
   demoDeleteOwnPost,
@@ -65,6 +67,11 @@ describe('demo sample session', () => {
 
   it('follows another sample diner and filters their posts', () => {
     expect(() => demoSetFollow(DEMO_USER_ID, DEMO_USER_ID, true)).toThrow(/yourself/);
+    demoSetFollow('demo-sam', DEMO_USER_ID, true);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
+    expect(demoNotifications(DEMO_USER_ID, 5)[0]?.kind).toBe('follow');
+    demoSetFollow('demo-sam', DEMO_USER_ID, false);
+
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
     expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-sam']);

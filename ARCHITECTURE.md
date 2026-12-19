@@ -53,7 +53,8 @@ BiteBack/
 │       ├── history.tsx          ← Searchable scan history, sorted by newest, best deal, or spend
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
-│       └── diner.tsx            ← Public diner card and their shared scores
+│       ├── diner.tsx            ← Public diner card and their shared scores
+│       └── notifications.tsx    ← Likes, comments, and follows
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -339,6 +340,20 @@ includes the people the diner follows. Deleting either account removes
 the row. The home feed can show everyone or only people you follow. The author
 can delete their post. Pulling the home list reloads it.
 
+**notifications**
+```
+id          uuid  PK
+user_id     uuid  FK → users.id  recipient
+actor_id    uuid  FK → users.id
+kind        text  like, comment, or follow
+post_id     uuid  FK → posts.id, null for a follow
+read_at     timestamptz
+```
+Triggers write a row when someone else likes or comments on a post, or
+follows the diner. The recipient can read the row and mark it read.
+They cannot insert one. Migration: `20261218090000_notifications.sql`.
+Account export includes the diner's notifications.
+
 **post_likes**
 ```
 post_id     uuid  PK, FK → posts.id
@@ -578,6 +593,7 @@ violates these.
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
+| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

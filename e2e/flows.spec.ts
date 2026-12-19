@@ -148,6 +148,9 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('diner-score')).toHaveText('200');
     await expect(page.getByTestId('diner-follow')).toHaveCount(0);
     await page.getByTestId('diner-back').click();
+    await page.getByTestId('home-notifications').click();
+    await expect(page.getByTestId('notifications-empty')).toHaveText('No notifications yet');
+    await page.getByTestId('notifications-back').click();
     await page.getByTestId('home-post-comments').first().click();
     await page.getByTestId('home-comment-input').fill('Worth it');
     await page.getByTestId('home-comment-send').click();
