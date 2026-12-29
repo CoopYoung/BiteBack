@@ -99,7 +99,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — 2026-12-29
+- [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — 2026-12-29, commit d3a4714
   Notes: `.github/workflows/test.yml` (`Test / test`) ran Jest on Node 20, where
   `navigator` is undefined, so `__tests__/lib/shareImage.test.ts` failed on every
   push. `.github/workflows/ci.yml` already runs lint, typecheck, and the same
