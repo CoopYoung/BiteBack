@@ -80,6 +80,36 @@ describe('receiptsToCsv', () => {
     expect(csv).toContain('"Combo ""A"""');
   });
 
+  it('neutralizes spreadsheet formulas in diner-entered text', () => {
+    const receipt = {
+      ...sampleExport.receipts[0],
+      restaurant_name: '=HYPERLINK("http://evil.test","x")',
+      location_city: '+Austin',
+      country: '@US',
+    };
+    const items = [
+      { ...sampleExport.line_items[0], item_name: '-2+3' },
+      { ...sampleExport.line_items[0], id: 'li2', item_name: '\tTabbed' },
+    ];
+    const csv = receiptsToCsv([receipt], items);
+    expect(csv).toContain(`"'=HYPERLINK(""http://evil.test"",""x"")"`);
+    expect(csv).toContain("'\+Austin");
+    expect(csv).toContain("'@US");
+    expect(csv).toContain("'-2+3");
+    expect(csv).toContain("'\tTabbed");
+    expect(csv).not.toMatch(/(^|,)=/m);
+  });
+
+  it('leaves plain text and numbers unchanged', () => {
+    const csv = receiptsToCsv(
+      [{ ...sampleExport.receipts[0], restaurant_name: 'Taco Bell', tax: -1 }],
+      sampleExport.line_items,
+    );
+    expect(csv).toContain(',Taco Bell,');
+    expect(csv).toContain(',-1,');
+    expect(csv).not.toContain("'");
+  });
+
   it('writes a receipt row when there are no line items', () => {
     const csv = receiptsToCsv(sampleExport.receipts, []);
     expect(csv.trim().split('\n')).toHaveLength(2);

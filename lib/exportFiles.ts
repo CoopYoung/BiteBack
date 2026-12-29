@@ -22,9 +22,21 @@ const CSV_COLUMNS = [
   'calories',
 ] as const;
 
+/**
+ * Text a spreadsheet would run as a formula. Restaurant and item names are
+ * typed by diners (or read from a receipt), so a name like `=HYPERLINK(...)`
+ * must not execute when the CSV is opened in Excel, Sheets, or Numbers.
+ */
+const CSV_FORMULA_START = /^[=+\-@\t\r]/;
+
 function csvCell(value: string | number | null | undefined): string {
   if (value == null) return '';
-  const text = String(value);
+  let text = String(value);
+  // Only text is neutralized. Numeric columns (prices, totals) stay numbers,
+  // so a negative amount is not turned into text.
+  if (typeof value === 'string' && CSV_FORMULA_START.test(text)) {
+    text = `'${text}`;
+  }
   if (/[",\n\r]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;
   }
