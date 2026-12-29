@@ -48,6 +48,14 @@ export type { RestaurantReviewBundle } from '@/lib/api/reviews';
 export { fetchItemTagContext, createItemTag, setItemTagVote } from '@/lib/api/tags';
 export type { ItemTagContext } from '@/lib/api/tags';
 
+export {
+  fetchReceiptRatings,
+  saveMealRating,
+  fetchRestaurantRatingSummary,
+  fetchItemRatingSummaries,
+} from '@/lib/api/ratings';
+export type { ItemRatingSummary, MealRating, RatingSummary } from '@/lib/api/ratings';
+
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
 

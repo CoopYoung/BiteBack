@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
@@ -37,6 +37,8 @@ import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
 import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tags';
 import { buildItemTrends, buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { PriceOutlook } from '@/components/PriceOutlook';
+import { MealRatingCard } from '@/components/MealRatingCard';
+import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
@@ -108,6 +110,11 @@ export default function ResultsScreen() {
   const [outlookError, setOutlookError] = useState<string | null>(null);
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
   const [outlookAttempt, setOutlookAttempt] = useState(0);
+  const [mealRatings, setMealRatings] = useState<MealRating[]>([]);
+  const [ratingError, setRatingError] = useState<string | null>(null);
+  const [isLoadingRatings, setIsLoadingRatings] = useState(false);
+  const [isSavingRating, setIsSavingRating] = useState(false);
+  const [ratingAttempt, setRatingAttempt] = useState(0);
   const itemKey = useRef(0);
   const loadGeneration = useRef(0);
 
@@ -194,6 +201,31 @@ export default function ResultsScreen() {
   }, [draftItems, caloriesEdited, isViewMode]);
 
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+
+  useEffect(() => {
+    if (!isViewMode || typeof receiptId !== 'string' || !user?.id) {
+      setMealRatings([]);
+      setRatingError(null);
+      setIsLoadingRatings(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingRatings(true);
+    setRatingError(null);
+    fetchReceiptRatings(receiptId, user.id)
+      .then((rows) => {
+        if (!cancelled) setMealRatings(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setRatingError('Could not load your rating');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingRatings(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewMode, receiptId, user?.id, ratingAttempt]);
 
   useEffect(() => {
     if (!isViewMode || reviewRestaurant.length < 2) {
@@ -767,9 +799,10 @@ export default function ResultsScreen() {
         }
       }
 
-      const goHome = () => router.replace('/(tabs)');
+      const openSaved = () =>
+        router.replace({ pathname: '/(tabs)/results', params: { receiptId: receiptId as string } });
       const finish = (title: string, message: string) => {
-        showAlert(title, message, [{ text: 'OK', onPress: goHome }]);
+        showAlert(title, message, [{ text: 'OK', onPress: openSaved }]);
       };
 
       // The receipt row is saved. Stay on this form while items are written,
@@ -1332,6 +1365,55 @@ export default function ResultsScreen() {
             onLoadMore={loadMoreReviews}
             onSubmit={handleSaveReview}
             onDelete={handleDeleteReview}
+          />
+        ) : null}
+
+        {isViewMode && receipt && asNumber(receipt.total) > 0 ? (
+          <MealRatingCard
+            meal={mealRatings.find((row) => row.line_item_id == null) ?? null}
+            itemRatings={mealRatings.filter((row) => row.line_item_id != null)}
+            lineItems={savedItems}
+            isLoading={isLoadingRatings}
+            isSaving={isSavingRating}
+            error={ratingError}
+            onRetry={() => setRatingAttempt((attempt) => attempt + 1)}
+            onSaveMeal={(input: MealRatingInput) => {
+              if (!user?.id || typeof receiptId !== 'string') return;
+              setIsSavingRating(true);
+              void saveMealRating({
+                userId: user.id,
+                receiptId,
+                taste: input.taste,
+                quality: input.quality,
+                portion: input.portion,
+                wouldOrderAgain: input.wouldOrderAgain,
+                note: input.note,
+              })
+                .then(() => setRatingAttempt((attempt) => attempt + 1))
+                .catch((err) => {
+                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                })
+                .finally(() => setIsSavingRating(false));
+            }}
+            onSaveItem={(lineItemId: string, input: MealRatingInput) => {
+              if (!user?.id || typeof receiptId !== 'string') return;
+              setIsSavingRating(true);
+              void saveMealRating({
+                userId: user.id,
+                receiptId,
+                lineItemId,
+                taste: input.taste,
+                quality: input.quality,
+                portion: input.portion,
+                wouldOrderAgain: input.wouldOrderAgain,
+                note: input.note,
+              })
+                .then(() => setRatingAttempt((attempt) => attempt + 1))
+                .catch((err) => {
+                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                })
+                .finally(() => setIsSavingRating(false));
+            }}
           />
         ) : null}
 

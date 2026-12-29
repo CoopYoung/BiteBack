@@ -169,6 +169,14 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
       .eq('blocker_id', userId);
     if (blockError) throw blockError;
 
+    const { data: mealRatings, error: ratingError } = await supabase
+      .from('meal_ratings')
+      .select(
+        'id, receipt_id, line_item_id, taste, quality, portion, would_order_again, note, created_at, updated_at',
+      )
+      .eq('user_id', userId);
+    if (ratingError) throw ratingError;
+
     return {
       exported_at: new Date().toISOString(),
       user: user as User,
@@ -194,6 +202,7 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
       content_reports: (reports ?? []) as UserDataExport['content_reports'],
       user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],
+      meal_ratings: (mealRatings ?? []) as UserDataExport['meal_ratings'],
     };
 }
 

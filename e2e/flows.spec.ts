@@ -64,6 +64,8 @@ async function saveAndAccept(page: Page, expected = 'Receipt saved') {
     await page.getByTestId('results-duplicate-save-anyway').click();
   }
   expect(await saved).toContain(expected);
+  await expect(page.getByTestId('meal-rating-card')).toBeVisible();
+  await page.getByTestId('tab-home').click();
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -130,6 +132,8 @@ test.describe('signed-in diner', () => {
     const saved = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
     expect(await saved).toContain('Receipt saved');
+    await expect(page.getByTestId('meal-rating-card')).toBeVisible();
+    await page.getByTestId('tab-home').click();
 
     await expect(page.getByTestId('home-receipt-name')).toHaveText('Gallery Grill');
     await page.getByTestId('home-receipt-card').click();
@@ -471,6 +475,7 @@ test.describe('signed-in diner', () => {
     const savedAnyway = nextDialogMessage(page);
     await page.getByTestId('results-duplicate-save-anyway').click();
     expect(await savedAnyway).toContain('Receipt saved');
+    await expect(page.getByTestId('meal-rating-card')).toBeVisible();
   });
 
   test('signs out and signs back in', async ({ page }) => {

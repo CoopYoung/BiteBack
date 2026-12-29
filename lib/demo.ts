@@ -37,6 +37,13 @@ import {
   type TimeIdCursor,
 } from '@/lib/paging';
 import { emptyReviewSummary, summarizeReviews, type ReviewSummary } from '@/lib/reviews';
+import {
+  itemKey,
+  summarizeMealRatings,
+  type ItemRatingSummary,
+  type MealRating,
+  type RatingSummary,
+} from '@/lib/ratings';
 
 /**
  * Local sample session for the MVP.
@@ -125,6 +132,7 @@ interface DemoState {
   reviews: DemoReview[];
   reports: DemoReport[];
   blocks: DemoBlock[];
+  ratings: MealRating[];
   isModerator: boolean;
   badges: Badge[];
   medians: ItemMedian[];
@@ -298,6 +306,56 @@ function seed(): DemoState {
     favorites: [],
     reports: [],
     blocks: [],
+    ratings: [
+      {
+        id: 'demo-rate-1',
+        user_id: DEMO_USER_ID,
+        receipt_id: 'demo-r1',
+        line_item_id: null,
+        restaurant_key: 'sample burger (sample)',
+        city_key: 'austin',
+        item_key: null,
+        taste: 5,
+        quality: 4,
+        portion: 5,
+        would_order_again: true,
+        note: 'Crispy and filling',
+        created_at: '2026-12-10T18:10:00.000Z',
+        updated_at: '2026-12-10T18:10:00.000Z',
+      },
+      {
+        id: 'demo-rate-2',
+        user_id: DEMO_USER_ID,
+        receipt_id: 'demo-r1',
+        line_item_id: 'demo-li1',
+        restaurant_key: 'sample burger (sample)',
+        city_key: 'austin',
+        item_key: 'big mac (sample)',
+        taste: 5,
+        quality: 4,
+        portion: 4,
+        would_order_again: true,
+        note: null,
+        created_at: '2026-12-10T18:11:00.000Z',
+        updated_at: '2026-12-10T18:11:00.000Z',
+      },
+      {
+        id: 'demo-rate-3',
+        user_id: 'demo-sam',
+        receipt_id: 'demo-r-sam',
+        line_item_id: null,
+        restaurant_key: 'sample burger (sample)',
+        city_key: 'austin',
+        item_key: null,
+        taste: 4,
+        quality: 4,
+        portion: 3,
+        would_order_again: true,
+        note: null,
+        created_at: '2026-12-11T18:10:00.000Z',
+        updated_at: '2026-12-11T18:10:00.000Z',
+      },
+    ],
     isModerator: false,
     reviews: [
       {
@@ -1100,6 +1158,20 @@ export function demoExport(userId: string): UserDataExport {
     user_blocks: state.blocks
       .filter((block) => block.blockerId === userId)
       .map((block) => ({ blocked_id: block.blockedId, created_at: block.createdAt })),
+    meal_ratings: state.ratings
+      .filter((rating) => rating.user_id === userId)
+      .map((rating) => ({
+        id: rating.id,
+        receipt_id: rating.receipt_id,
+        line_item_id: rating.line_item_id,
+        taste: rating.taste,
+        quality: rating.quality,
+        portion: rating.portion,
+        would_order_again: rating.would_order_again,
+        note: rating.note,
+        created_at: rating.created_at,
+        updated_at: rating.updated_at,
+      })),
   };
 }
 
@@ -1131,6 +1203,7 @@ export function demoDeleteAccount(): void {
   state.blocks = state.blocks.filter(
     (block) => block.blockerId !== userId && block.blockedId !== userId,
   );
+  state.ratings = state.ratings.filter((rating) => rating.user_id !== userId);
   state.badges = state.badges.map((badge) => ({
     ...badge,
     earned: false,
@@ -1147,6 +1220,7 @@ export function demoDeleteReceipt(receiptId: string): void {
   }
   state.receipts = state.receipts.filter((receipt) => receipt.id !== receiptId);
   state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
+  state.ratings = state.ratings.filter((rating) => rating.receipt_id !== receiptId);
   const removedPosts = new Set(
     state.posts.filter((post) => post.receipt_id === receiptId).map((post) => post.id)
   );
@@ -1280,6 +1354,9 @@ export function demoReplaceLineItems(
     throw new Error('Failed to save line items: not allowed');
   }
   state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
+  state.ratings = state.ratings.filter(
+    (rating) => rating.receipt_id !== receiptId || rating.line_item_id == null,
+  );
   if (rows.length === 0) return [];
   return demoInsertLineItems(receiptId, rows);
 }
@@ -1532,4 +1609,113 @@ export function demoSetBlock(userId: string, targetId: string, blocked: boolean)
   } else if (!blocked && index !== -1) {
     state.blocks.splice(index, 1);
   }
+}
+
+function demoRatingVisible(authorId: string): boolean {
+  if (authorId === state.user.id) return true;
+  return !demoAuthorHidden(authorId) && !demoBlocked(authorId);
+}
+
+function demoRatingsForRestaurant(restaurantName: string, city?: string): MealRating[] {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  return state.ratings.filter((rating) => {
+    if (rating.restaurant_key !== key) return false;
+    if (cityMatch && rating.city_key !== cityMatch) return false;
+    return demoRatingVisible(rating.user_id);
+  });
+}
+
+export function demoFetchReceiptRatings(receiptId: string, userId: string): MealRating[] {
+  return state.ratings
+    .filter((rating) => rating.receipt_id === receiptId && rating.user_id === userId)
+    .map((rating) => ({ ...rating }));
+}
+
+export function demoSaveMealRating(input: {
+  userId: string;
+  receiptId: string;
+  lineItemId: string | null;
+  taste: number | null;
+  quality: number | null;
+  portion: number | null;
+  would_order_again: boolean | null;
+  note: string | null;
+}): MealRating {
+  const receipt = state.receipts.find((row) => row.id === input.receiptId);
+  if (!receipt || receipt.user_id !== input.userId) {
+    throw new Error('Failed to save rating: You can only rate your own receipt');
+  }
+  if (!(receipt.total > 0)) {
+    throw new Error('Failed to save rating: Save the receipt before rating it');
+  }
+  let item: string | null = null;
+  if (input.lineItemId) {
+    const line = state.lineItems.find((row) => row.id === input.lineItemId);
+    if (!line || line.receipt_id !== input.receiptId) {
+      throw new Error('Failed to save rating: Line item does not belong to this receipt');
+    }
+    item = itemKey(line.item_name);
+  }
+  const now = new Date().toISOString();
+  const existing = state.ratings.find((rating) =>
+    input.lineItemId
+      ? rating.user_id === input.userId && rating.line_item_id === input.lineItemId
+      : rating.user_id === input.userId &&
+        rating.receipt_id === input.receiptId &&
+        rating.line_item_id == null,
+  );
+  if (existing) {
+    existing.taste = input.taste;
+    existing.quality = input.quality;
+    existing.portion = input.portion;
+    existing.would_order_again = input.would_order_again;
+    existing.note = input.note;
+    existing.restaurant_key = restaurantKey(receipt.restaurant_name);
+    existing.city_key = cityKey(receipt.location_city);
+    existing.item_key = item;
+    existing.updated_at = now;
+    return { ...existing };
+  }
+  const saved: MealRating = {
+    id: nextId('demo-rate'),
+    user_id: input.userId,
+    receipt_id: input.receiptId,
+    line_item_id: input.lineItemId,
+    restaurant_key: restaurantKey(receipt.restaurant_name),
+    city_key: cityKey(receipt.location_city),
+    item_key: item,
+    taste: input.taste,
+    quality: input.quality,
+    portion: input.portion,
+    would_order_again: input.would_order_again,
+    note: input.note,
+    created_at: now,
+    updated_at: now,
+  };
+  state.ratings.push(saved);
+  return { ...saved };
+}
+
+export function demoFetchRestaurantRatingSummary(
+  restaurantName: string,
+  city?: string,
+): RatingSummary {
+  return summarizeMealRatings(demoRatingsForRestaurant(restaurantName, city));
+}
+
+export function demoFetchItemRatingSummaries(
+  restaurantName: string,
+  city?: string,
+): ItemRatingSummary[] {
+  const grouped = new Map<string, MealRating[]>();
+  for (const rating of demoRatingsForRestaurant(restaurantName, city)) {
+    if (!rating.item_key) continue;
+    const list = grouped.get(rating.item_key) ?? [];
+    list.push(rating);
+    grouped.set(rating.item_key, list);
+  }
+  return [...grouped.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([key, rows]) => ({ itemKey: key, ...summarizeMealRatings(rows) }));
 }

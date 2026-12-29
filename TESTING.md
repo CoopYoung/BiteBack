@@ -130,6 +130,12 @@ What this suite checks:
   and drops those reviews from the summary. The author still sees their
   own rows. Unhiding restores public reads. An author cannot clear
   `hidden_at` with a direct update.
+- Meal ratings: a diner can rate only their own saved receipt. Drafts
+  and another diner's receipt are rejected. Keys come from the receipt
+  even if the client sends others. One meal rating per receipt and one
+  per line item. Other diners and anon cannot read individual rows.
+  Aggregates skip hidden authors and diners the caller blocked. The
+  thirty-first rating insert in an hour is rejected.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous

@@ -65,6 +65,8 @@ BiteBack/
 │   ├── HiddenBadge.tsx
 │   ├── OfflineBanner.tsx        ← Shown after consecutive network failures
 │   ├── ReportSheet.tsx
+│   ├── MealRatingCard.tsx
+│   ├── RatingChips.tsx
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
@@ -82,6 +84,7 @@ BiteBack/
 │   │   ├── reviews.ts
 │   │   ├── tags.ts
 │   │   ├── prices.ts
+│   │   ├── ratings.ts           ← Meal ratings and aggregate summaries
 │   │   ├── social.ts            ← Posts
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
@@ -502,6 +505,39 @@ vote             smallint  +1 or -1
 One vote per user per dish, restaurant, and tag. Two lines of the same
 dish do not count twice. The voter can read and change only their row.
 
+**meal_ratings**
+```
+id                 uuid  PK
+user_id            uuid  FK → users.id
+receipt_id         uuid  FK → receipts.id
+line_item_id       uuid  nullable, FK → line_items.id
+restaurant_key     text  copied from the receipt
+city_key           text  copied from the receipt
+item_key           text  nullable, `item_key()` / LOWER(TRIM(item_name)); null for a whole-meal rating
+taste              smallint  1–5, nullable
+quality            smallint  1–5, nullable
+portion            smallint  1–5, nullable
+would_order_again  boolean   nullable
+note               text      optional, max 280
+created_at         timestamptz
+updated_at         timestamptz
+```
+A diner can rate only their own saved receipt (`total > 0`). One
+whole-meal row per diner per receipt, and one row per line item.
+Taste, quality, and portion are each optional, but at least one is
+required. A trigger copies `restaurant_key`, `city_key`, and `item_key`
+from the receipt and ignores client-supplied keys. The owner has full
+CRUD on their own rows. Other diners cannot select the table. Public
+reads go through `get_restaurant_rating_summary` and
+`get_item_rating_summaries`, which skip hidden authors and diners the
+caller has blocked. Rating inserts are capped at 30 an hour. After a
+receipt is saved, and on the saved receipt view, the diner can rate
+the meal and expand per-item ratings. The restaurant page shows
+aggregate chips and per-item summaries. Migration:
+`20261229122000_meal_ratings.sql`. Account export includes the
+diner's ratings. A later Bitter Scale score can aggregate these same
+keys and dimensions.
+
 **item_tag_tallies**
 ```
 item_name        text
@@ -534,7 +570,8 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `get_own_profile()` returns the signed-in diner's full `users` row, including bio, dietary preferences, and premium. Migration: `20261229094000_private_profile_columns.sql`.
 - `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
 - Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
-- Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, and 30 follows. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`.
+- Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, 30 follows, 20 reports, and 30 meal ratings. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`, `20261229122000_meal_ratings.sql`.
+- `get_restaurant_rating_summary(restaurant, city)` and `get_item_rating_summaries(restaurant, city)` return count, average taste, average quality, average portion, would-order-again percent, and `last_rated_at`. Item summaries are one row per `item_key`. Both are SECURITY DEFINER and STABLE, skip hidden authors and blocked diners, and do not return individual ratings. A blank city aggregates every city. Migration: `20261229122000_meal_ratings.sql`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
