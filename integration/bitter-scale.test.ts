@@ -130,6 +130,50 @@ describe('bitter scale', () => {
     expect(afterDraft?.sampleCount).toBe(beforeDraft?.sampleCount);
   });
 
+  it('does not let clients run the score refresh, and a city change refreshes both cities', async () => {
+    const ada = await createTestUser('Austin');
+    created.push(ada);
+
+    const anon = anonClient();
+    const anonRefresh = await anon.rpc('refresh_bitter_scores');
+    expect(anonRefresh.error).not.toBeNull();
+    const userRefresh = await ada.client.rpc('refresh_bitter_scores');
+    expect(userRefresh.error).not.toBeNull();
+    const serviceRefresh = await service.rpc('refresh_bitter_scores');
+    expect(serviceRefresh.error).toBeNull();
+
+    const meal = await saveScoredReceipt(ada, 'Move Grill', 'Austin', 1500);
+    await saveScoredReceipt(ada, 'Stay Grill', 'Dallas', 900);
+    const dallasBefore = await fetchRestaurantBitterScore('Move Grill', 'Dallas');
+    expect(dallasBefore).toBeNull();
+
+    const moved = await ada.client
+      .from('receipts')
+      .update({ location_city: 'Dallas' })
+      .eq('id', meal.receiptId);
+    expect(moved.error).toBeNull();
+
+    await useApiAs(ada);
+    expect(await fetchRestaurantBitterScore('Move Grill', 'Austin')).toBeNull();
+    expect(await fetchRestaurantBitterScore('Move Grill', 'Dallas')).toBeTruthy();
+
+    const { data: stored } = await service
+      .from('restaurant_bitter_scores')
+      .select('restaurant_key, city_key, score, raw_score, prior_mean');
+    const scoped = JSON.stringify(
+      (stored ?? []).slice().sort((a, b) => `${a.restaurant_key}${a.city_key}`.localeCompare(`${b.restaurant_key}${b.city_key}`)),
+    );
+    const rebuilt = await service.rpc('refresh_bitter_scores');
+    expect(rebuilt.error).toBeNull();
+    const { data: full } = await service
+      .from('restaurant_bitter_scores')
+      .select('restaurant_key, city_key, score, raw_score, prior_mean');
+    const fullSorted = JSON.stringify(
+      (full ?? []).slice().sort((a, b) => `${a.restaurant_key}${a.city_key}`.localeCompare(`${b.restaurant_key}${b.city_key}`)),
+    );
+    expect(scoped).toBe(fullSorted);
+  });
+
   it('drops hidden authors from the stored score and keeps per-viewer blocks on live ratings', async () => {
     const ada = await createTestUser('Austin');
     const nia = await createTestUser('Austin');

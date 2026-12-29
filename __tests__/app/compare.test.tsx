@@ -41,6 +41,7 @@ const grill = {
   id: 'grill',
   user_id: 'u1',
   restaurant_name: 'Gallery Grill',
+  location_city: 'Austin',
   subtotal: 7,
   tax: 1,
   total: 8,
@@ -54,6 +55,7 @@ const salad = {
   id: 'salad',
   user_id: 'u1',
   restaurant_name: 'Salad Stop',
+  location_city: 'Austin',
   subtotal: 9,
   tax: 1,
   total: 10,
@@ -157,5 +159,15 @@ describe('CompareScreen', () => {
     await waitFor(() => {
       expect(screen.getByText('Gallery Grill')).toBeTruthy();
     });
+  });
+
+  it('matches the Bitter Scale badge to the meal city, not another city', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([
+      { ...grill, id: 'dallas-grill', location_city: 'Dallas' },
+    ]);
+    const screen = render(<CompareScreen />);
+    expect(await screen.findByText('Gallery Grill')).toBeTruthy();
+    expect(fetchCityBitterScores).toHaveBeenCalledWith();
+    expect(screen.queryByTestId('compare-meal-bitter-scale')).toBeNull();
   });
 });

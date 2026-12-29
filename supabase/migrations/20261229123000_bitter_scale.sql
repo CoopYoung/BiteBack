@@ -321,7 +321,12 @@ GRANT SELECT ON TABLE public.item_bitter_scores TO anon, authenticated;
 GRANT ALL ON TABLE public.restaurant_bitter_scores TO service_role;
 GRANT ALL ON TABLE public.item_bitter_scores TO service_role;
 
-CREATE OR REPLACE FUNCTION public.refresh_bitter_scores()
+-- p_city_keys NULL rebuilds every city (migration backfill and hidden-author
+-- changes, which can touch any city). Otherwise only those cities are
+-- recomputed, plus sparse cities whose prior is the global mean.
+DROP FUNCTION IF EXISTS public.refresh_bitter_scores();
+
+CREATE OR REPLACE FUNCTION public.refresh_bitter_scores(p_city_keys text[] DEFAULT NULL)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -329,8 +334,19 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   sparse_min integer := public.bitter_city_sparse_min();
+  scoped boolean := p_city_keys IS NOT NULL;
+  cities text[];
 BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(872314, 1);
+
+  IF scoped THEN
+    SELECT COALESCE(array_agg(DISTINCT COALESCE(c, '')), ARRAY[]::text[])
+      INTO cities
+    FROM unnest(p_city_keys) AS c;
+    IF COALESCE(array_length(cities, 1), 0) = 0 THEN
+      RETURN;
+    END IF;
+  END IF;
 
   DROP TABLE IF EXISTS bitter_receipts;
   DROP TABLE IF EXISTS bitter_restaurant_groups;
@@ -354,7 +370,8 @@ BEGIN
     ) AS calories_per_dollar
   FROM public.receipts r
   WHERE r.total > 0
-    AND NOT public.is_user_hidden(r.user_id);
+    AND NOT public.is_user_hidden(r.user_id)
+    AND (NOT scoped OR COALESCE(r.city_key, '') = ANY (cities));
 
   CREATE TEMP TABLE bitter_restaurant_groups ON COMMIT DROP AS
   SELECT
@@ -572,7 +589,8 @@ BEGIN
     ) AS raw_score
   FROM bitter_item_raw raw;
 
-  DELETE FROM public.restaurant_bitter_scores WHERE true;
+  DELETE FROM public.restaurant_bitter_scores
+  WHERE NOT scoped OR city_key = ANY (cities);
   INSERT INTO public.restaurant_bitter_scores (
     restaurant_key,
     city_key,
@@ -599,7 +617,7 @@ BEGIN
     COALESCE(c.restaurant_name, ''),
     COALESCE(c.city, ''),
     ROUND(public.bitter_shrink(c.raw_score, c.sample_count, prior.prior_mean)::numeric, 1),
-    ROUND(c.raw_score::numeric, 1),
+    c.raw_score,
     public.bitter_band(ROUND(public.bitter_shrink(c.raw_score, c.sample_count, prior.prior_mean)::numeric, 1)),
     public.bitter_confidence(c.sample_count),
     c.sample_count,
@@ -624,15 +642,23 @@ BEGIN
         WHERE city_row.city_key = c.city_key AND city_row.raw_score IS NOT NULL
       )
       ELSE (
-        SELECT AVG(global_row.raw_score)
-        FROM bitter_restaurant_combined global_row
-        WHERE global_row.raw_score IS NOT NULL
+        SELECT SUM(global_row.raw_score) / NULLIF(COUNT(global_row.raw_score), 0)
+        FROM (
+          SELECT global_new.raw_score
+          FROM bitter_restaurant_combined global_new
+          WHERE global_new.raw_score IS NOT NULL
+          UNION ALL
+          SELECT stored.raw_score
+          FROM public.restaurant_bitter_scores stored
+          WHERE scoped AND NOT (stored.city_key = ANY (cities))
+        ) global_row
       )
     END AS prior_mean
   ) prior
   WHERE c.raw_score IS NOT NULL;
 
-  DELETE FROM public.item_bitter_scores WHERE true;
+  DELETE FROM public.item_bitter_scores
+  WHERE NOT scoped OR city_key = ANY (cities);
   INSERT INTO public.item_bitter_scores (
     restaurant_key,
     city_key,
@@ -661,7 +687,7 @@ BEGIN
     COALESCE(c.restaurant_name, ''),
     COALESCE(c.city, ''),
     ROUND(public.bitter_shrink(c.raw_score, c.sample_count, prior.prior_mean)::numeric, 1),
-    ROUND(c.raw_score::numeric, 1),
+    c.raw_score,
     public.bitter_band(ROUND(public.bitter_shrink(c.raw_score, c.sample_count, prior.prior_mean)::numeric, 1)),
     public.bitter_confidence(c.sample_count),
     c.sample_count,
@@ -686,17 +712,189 @@ BEGIN
         WHERE city_row.city_key = c.city_key AND city_row.raw_score IS NOT NULL
       )
       ELSE (
-        SELECT AVG(global_row.raw_score)
-        FROM bitter_item_combined global_row
-        WHERE global_row.raw_score IS NOT NULL
+        SELECT SUM(global_row.raw_score) / NULLIF(COUNT(global_row.raw_score), 0)
+        FROM (
+          SELECT global_new.raw_score
+          FROM bitter_item_combined global_new
+          WHERE global_new.raw_score IS NOT NULL
+          UNION ALL
+          SELECT stored.raw_score
+          FROM public.item_bitter_scores stored
+          WHERE scoped AND NOT (stored.city_key = ANY (cities))
+        ) global_row
       )
     END AS prior_mean
   ) prior
   WHERE c.raw_score IS NOT NULL;
+
+  -- Sparse cities shrink toward the global mean, so refresh their stored
+  -- scores when a scoped refresh changed rows elsewhere.
+  IF scoped THEN
+    UPDATE public.restaurant_bitter_scores s
+    SET
+      score = ROUND(public.bitter_shrink(s.raw_score, s.sample_count, g.prior_mean)::numeric, 1),
+      band = public.bitter_band(ROUND(public.bitter_shrink(s.raw_score, s.sample_count, g.prior_mean)::numeric, 1)),
+      prior_mean = g.prior_mean,
+      updated_at = now()
+    FROM (
+      SELECT AVG(raw_score) AS prior_mean
+      FROM public.restaurant_bitter_scores
+    ) g
+    WHERE NOT (s.city_key = ANY (cities))
+      AND (
+        SELECT COUNT(*)
+        FROM public.restaurant_bitter_scores c
+        WHERE c.city_key = s.city_key
+      ) < sparse_min
+      AND s.prior_mean IS DISTINCT FROM g.prior_mean;
+
+    UPDATE public.item_bitter_scores s
+    SET
+      score = ROUND(public.bitter_shrink(s.raw_score, s.sample_count, g.prior_mean)::numeric, 1),
+      band = public.bitter_band(ROUND(public.bitter_shrink(s.raw_score, s.sample_count, g.prior_mean)::numeric, 1)),
+      prior_mean = g.prior_mean,
+      updated_at = now()
+    FROM (
+      SELECT AVG(raw_score) AS prior_mean
+      FROM public.item_bitter_scores
+    ) g
+    WHERE NOT (s.city_key = ANY (cities))
+      AND (
+        SELECT COUNT(*)
+        FROM public.item_bitter_scores c
+        WHERE c.city_key = s.city_key
+      ) < sparse_min
+      AND s.prior_mean IS DISTINCT FROM g.prior_mean;
+  END IF;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.refresh_bitter_scores() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.refresh_bitter_scores(text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.refresh_bitter_scores(text[]) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.bitter_refresh_cities(p_city_keys text[])
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF p_city_keys IS NULL OR COALESCE(array_length(p_city_keys, 1), 0) = 0 THEN
+    RETURN;
+  END IF;
+  PERFORM public.refresh_bitter_scores(p_city_keys);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.bitter_refresh_cities(text[]) FROM PUBLIC, anon, authenticated;
+
+-- Statement-level triggers refresh each affected city once per statement.
+CREATE OR REPLACE FUNCTION public.sync_bitter_scores_receipts()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  cities text[];
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT array_agg(DISTINCT COALESCE(city_key, '')) INTO cities FROM new_rows;
+  ELSIF TG_OP = 'DELETE' THEN
+    SELECT array_agg(DISTINCT COALESCE(city_key, '')) INTO cities FROM old_rows;
+  ELSE
+    SELECT array_agg(DISTINCT city_key) INTO cities
+    FROM (
+      SELECT COALESCE(city_key, '') AS city_key FROM new_rows
+      UNION
+      SELECT COALESCE(city_key, '') AS city_key FROM old_rows
+    ) changed;
+  END IF;
+  PERFORM public.bitter_refresh_cities(cities);
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_bitter_scores_receipts() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.sync_bitter_scores_items()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  cities text[];
+  receipt_ids uuid[];
+  missing integer := 0;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT array_agg(DISTINCT receipt_id) INTO receipt_ids FROM new_rows;
+  ELSIF TG_OP = 'DELETE' THEN
+    SELECT array_agg(DISTINCT receipt_id) INTO receipt_ids FROM old_rows;
+  ELSE
+    SELECT array_agg(DISTINCT receipt_id) INTO receipt_ids
+    FROM (
+      SELECT receipt_id FROM new_rows
+      UNION
+      SELECT receipt_id FROM old_rows
+    ) changed;
+  END IF;
+
+  IF receipt_ids IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT array_agg(DISTINCT COALESCE(r.city_key, ''))
+    INTO cities
+  FROM public.receipts r
+  WHERE r.id = ANY (receipt_ids);
+
+  -- A cascaded delete can remove the parent receipt before this runs.
+  -- The receipt delete trigger refreshes that city, but fall back to a
+  -- full rebuild if any parent is already gone and no city was found.
+  SELECT COUNT(*) INTO missing
+  FROM unnest(receipt_ids) AS rid
+  WHERE NOT EXISTS (SELECT 1 FROM public.receipts r WHERE r.id = rid);
+
+  IF missing > 0 THEN
+    PERFORM public.refresh_bitter_scores();
+  ELSE
+    PERFORM public.bitter_refresh_cities(cities);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_bitter_scores_items() FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.sync_bitter_scores_ratings()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  cities text[];
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT array_agg(DISTINCT COALESCE(city_key, '')) INTO cities FROM new_rows;
+  ELSIF TG_OP = 'DELETE' THEN
+    SELECT array_agg(DISTINCT COALESCE(city_key, '')) INTO cities FROM old_rows;
+  ELSE
+    SELECT array_agg(DISTINCT city_key) INTO cities
+    FROM (
+      SELECT COALESCE(city_key, '') AS city_key FROM new_rows
+      UNION
+      SELECT COALESCE(city_key, '') AS city_key FROM old_rows
+    ) changed;
+  END IF;
+  PERFORM public.bitter_refresh_cities(cities);
+  RETURN NULL;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.sync_bitter_scores_ratings() FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.sync_bitter_scores()
 RETURNS trigger
@@ -713,25 +911,76 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.sync_bitter_scores() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.sync_bitter_scores() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS refresh_bitter_scores_receipt ON public.receipts;
-CREATE TRIGGER refresh_bitter_scores_receipt
-  AFTER INSERT OR UPDATE OR DELETE ON public.receipts
-  FOR EACH ROW
-  EXECUTE FUNCTION public.sync_bitter_scores();
+DROP TRIGGER IF EXISTS refresh_bitter_scores_receipt_insert ON public.receipts;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_receipt_update ON public.receipts;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_receipt_delete ON public.receipts;
+
+CREATE TRIGGER refresh_bitter_scores_receipt_insert
+  AFTER INSERT ON public.receipts
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_receipts();
+
+CREATE TRIGGER refresh_bitter_scores_receipt_update
+  AFTER UPDATE ON public.receipts
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_receipts();
+
+CREATE TRIGGER refresh_bitter_scores_receipt_delete
+  AFTER DELETE ON public.receipts
+  REFERENCING OLD TABLE AS old_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_receipts();
 
 DROP TRIGGER IF EXISTS refresh_bitter_scores_item ON public.line_items;
-CREATE TRIGGER refresh_bitter_scores_item
-  AFTER INSERT OR UPDATE OR DELETE ON public.line_items
-  FOR EACH ROW
-  EXECUTE FUNCTION public.sync_bitter_scores();
+DROP TRIGGER IF EXISTS refresh_bitter_scores_item_insert ON public.line_items;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_item_update ON public.line_items;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_item_delete ON public.line_items;
+
+CREATE TRIGGER refresh_bitter_scores_item_insert
+  AFTER INSERT ON public.line_items
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_items();
+
+CREATE TRIGGER refresh_bitter_scores_item_update
+  AFTER UPDATE ON public.line_items
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_items();
+
+CREATE TRIGGER refresh_bitter_scores_item_delete
+  AFTER DELETE ON public.line_items
+  REFERENCING OLD TABLE AS old_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_items();
 
 DROP TRIGGER IF EXISTS refresh_bitter_scores_rating ON public.meal_ratings;
-CREATE TRIGGER refresh_bitter_scores_rating
-  AFTER INSERT OR UPDATE OR DELETE ON public.meal_ratings
-  FOR EACH ROW
-  EXECUTE FUNCTION public.sync_bitter_scores();
+DROP TRIGGER IF EXISTS refresh_bitter_scores_rating_insert ON public.meal_ratings;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_rating_update ON public.meal_ratings;
+DROP TRIGGER IF EXISTS refresh_bitter_scores_rating_delete ON public.meal_ratings;
+
+CREATE TRIGGER refresh_bitter_scores_rating_insert
+  AFTER INSERT ON public.meal_ratings
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_ratings();
+
+CREATE TRIGGER refresh_bitter_scores_rating_update
+  AFTER UPDATE ON public.meal_ratings
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_ratings();
+
+CREATE TRIGGER refresh_bitter_scores_rating_delete
+  AFTER DELETE ON public.meal_ratings
+  REFERENCING OLD TABLE AS old_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION public.sync_bitter_scores_ratings();
 
 DROP TRIGGER IF EXISTS refresh_bitter_scores_hidden_user ON public.users;
 CREATE TRIGGER refresh_bitter_scores_hidden_user

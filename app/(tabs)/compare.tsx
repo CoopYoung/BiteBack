@@ -20,7 +20,7 @@ import {
   type HistoryCursor,
 } from '@/lib/api';
 import { BitterScaleBadge } from '@/components/BitterScaleBadge';
-import { restaurantKey } from '@/lib/restaurantKeys';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { showAlert } from '@/lib/alert';
 import { compareMeals, type MealComparison } from '@/lib/compare';
 import { isUnfinishedDraft } from '@/lib/drafts';
@@ -55,7 +55,8 @@ export default function CompareScreen() {
       try {
         const page = await fetchReceiptHistory(user.id, { limit: PAGE_SIZE, cursor });
         if (!append) {
-          const scores = await fetchCityBitterScores(user.city).catch(() => [] as BitterScore[]);
+          // Load every city: a diner's history can include meals from other cities.
+          const scores = await fetchCityBitterScores().catch(() => [] as BitterScore[]);
           if (requestId === generation.current) setBitterScores(scores);
         }
         if (requestId !== generation.current) return;
@@ -75,7 +76,7 @@ export default function CompareScreen() {
         if (requestId === generation.current && append) setIsLoadingMore(false);
       }
     },
-    [user?.city, user?.id],
+    [user?.id],
   );
 
   useFocusEffect(
@@ -130,7 +131,9 @@ export default function CompareScreen() {
           <BitterScaleBadge
             score={
               bitterScores.find(
-                (row) => row.restaurantKey === restaurantKey(item.restaurant_name),
+                (row) =>
+                  row.restaurantKey === restaurantKey(item.restaurant_name) &&
+                  row.cityKey === cityKey(item.location_city),
               ) ?? null
             }
             testID="compare-meal-bitter-scale"
@@ -160,7 +163,7 @@ export default function CompareScreen() {
         renderItem={renderMeal}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={
-          comparison ? <Comparison comparison={comparison} bitterScores={bitterScores} /> : null
+          comparison ? <Comparison comparison={comparison} bitterScores={bitterScores} chosen={chosen} /> : null
         }
         ListEmptyComponent={
           <CompareEmpty
@@ -206,9 +209,11 @@ export default function CompareScreen() {
 function Comparison({
   comparison,
   bitterScores,
+  chosen,
 }: {
   comparison: MealComparison;
   bitterScores: BitterScore[];
+  chosen: Receipt[];
 }) {
   return (
     <View testID="compare-result" style={styles.result}>
@@ -217,7 +222,11 @@ function Comparison({
           meal={comparison.left}
           winnerId={comparison.winnerId}
           bitter={
-            bitterScores.find((row) => row.restaurantKey === restaurantKey(comparison.left.name)) ??
+            bitterScores.find(
+              (row) =>
+                row.restaurantKey === restaurantKey(comparison.left.name) &&
+                row.cityKey === cityKey(chosen.find((meal) => meal.id === comparison.left.id)?.location_city),
+            ) ??
             null
           }
         />
@@ -225,7 +234,11 @@ function Comparison({
           meal={comparison.right}
           winnerId={comparison.winnerId}
           bitter={
-            bitterScores.find((row) => row.restaurantKey === restaurantKey(comparison.right.name)) ??
+            bitterScores.find(
+              (row) =>
+                row.restaurantKey === restaurantKey(comparison.right.name) &&
+                row.cityKey === cityKey(chosen.find((meal) => meal.id === comparison.right.id)?.location_city),
+            ) ??
             null
           }
         />
