@@ -228,8 +228,12 @@ username      text
 city          text
 total_scans   int   default 0
 best_score    float
+is_premium    boolean default false
 created_at    timestamptz
 ```
+A signed-in diner cannot set `is_premium`. The service role can.
+Profile shows Free plan or Premium. Checkout is not in the app.
+Migration: `20261218100000_lock_premium.sql`.
 
 **receipts**
 ```
