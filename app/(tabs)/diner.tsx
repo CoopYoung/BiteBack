@@ -23,6 +23,7 @@ import {
   timeIdCursorFrom,
   type TimeIdCursor,
 } from '@/lib/api';
+import { Button } from '@/components/Button';
 import { HiddenBadge } from '@/components/HiddenBadge';
 import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
@@ -243,23 +244,27 @@ export default function DinerScreen() {
               </Text>
               {user?.id && user.id !== profile.id ? (
                 <View style={styles.dinerActions}>
-                  <TouchableOpacity testID="diner-follow" onPress={handleFollow} style={styles.followButton}>
-                    <Text style={styles.followText}>{following ? 'Following' : 'Follow'}</Text>
-                  </TouchableOpacity>
+                  <Button
+                    testID="diner-follow"
+                    title={following ? 'Following' : 'Follow'}
+                    onPress={handleFollow}
+                    style={styles.followButton}
+                  />
                   <TouchableOpacity
                     testID="diner-block"
                     accessibilityRole="button"
                     accessibilityLabel={blocked ? 'Unblock diner' : 'Block diner'}
                     onPress={handleBlock}
-                    style={styles.followButton}
+                    style={styles.quietAction}
                   >
-                    <Text style={styles.followText}>{blocked ? 'Unblock' : 'Block'}</Text>
+                    <Text style={styles.quietActionText}>{blocked ? 'Unblock' : 'Block'}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     testID="diner-report"
                     accessibilityRole="button"
                     accessibilityLabel="Report diner"
                     onPress={() => setReportOpen(true)}
+                    style={styles.quietAction}
                   >
                     <Text style={styles.reportText}>Report</Text>
                   </TouchableOpacity>
@@ -339,7 +344,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: THEME.spacing.md,
     paddingBottom: THEME.spacing.md,
-    gap: THEME.spacing.sm,
+    gap: THEME.spacing.md,
   },
   name: {
     color: COLORS.white,
@@ -375,23 +380,27 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: THEME.spacing.sm,
+    marginTop: THEME.spacing.sm,
   },
   followButton: {
     alignSelf: 'flex-start',
-    backgroundColor: COLORS.primary,
-    borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+  },
+  quietAction: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.sm,
+  },
+  quietActionText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   reportText: {
     color: COLORS.gray300,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
-  },
-  followText: {
-    color: COLORS.dark,
-    fontSize: THEME.fonts.sm,
-    fontWeight: '700',
   },
   section: {
     color: COLORS.white,

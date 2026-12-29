@@ -304,13 +304,13 @@ stays on Profile. Demo mode covers the same About and Privacy path.
 `npm run check:store` fails if a camera or photo permission string is
 missing.
 The demo insights suite sets a monthly budget, checks spend and the
-progress bar, and confirms the home nudge when projected spend exceeds
-that budget.
+progress bar, confirms the home nudge when projected spend exceeds
+that budget, and leaves poor-value meals off the best-value list.
 The demo notifications suite opens sample alerts, groups two likes,
 opens notification settings, toggles likes, and marks all as read.
 The demo scan suite reads a canned receipt, saves estimated calories,
-and also covers the manual fallback when the sample scan cannot read
-the photo.
+covers the manual fallback when the sample scan cannot read the photo,
+and blocks a scan when the demo quota is used up.
 
 ## CI
 

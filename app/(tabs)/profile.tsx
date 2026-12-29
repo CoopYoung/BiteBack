@@ -493,7 +493,7 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statNumber}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
-          <Text style={styles.statName}>Best Score</Text>
+          <Text style={styles.statName}>Best cal/$</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statNumber}>{badges.filter((b) => b.earned).length}</Text>
@@ -540,14 +540,13 @@ export default function ProfileScreen() {
         ))
       )}
 
-      <View style={{ gap: THEME.spacing.sm, marginTop: THEME.spacing.sm }}>
+      <View style={styles.insightsRow}>
         <ListRow
           testID="profile-insights"
           title="Monthly insights"
           subtitle="Budget, pace, and best-value meals"
           onPress={() => router.push('/(tabs)/insights')}
         />
-
         <ListRow
           testID="profile-notification-settings"
           title="Notification settings"
@@ -889,6 +888,10 @@ const styles = StyleSheet.create({
   weekBest: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+  },
+  insightsRow: {
+    marginTop: THEME.spacing.md,
+    gap: THEME.spacing.md,
   },
   weekSpinner: {
     marginBottom: THEME.spacing.lg,

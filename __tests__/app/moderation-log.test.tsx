@@ -41,6 +41,8 @@ describe('moderation log screen', () => {
         target_available: true,
         reason: 'spam',
         created_at: '2026-12-29T00:00:00.000Z',
+        automatic: false,
+        actor_deleted: false,
       },
       {
         id: 'act2',
@@ -56,6 +58,42 @@ describe('moderation log screen', () => {
         target_available: false,
         reason: 'moderator',
         created_at: '2026-12-29T00:00:00.000Z',
+        automatic: false,
+        actor_deleted: true,
+      },
+      {
+        id: 'act4',
+        actor_id: null,
+        actor_name: null,
+        action: 'unhide',
+        target_type: 'review',
+        target_id: 'rev-system',
+        target_preview: 'System restore',
+        target_author_id: 'u3',
+        restaurant_name: null,
+        restaurant_city: null,
+        target_available: true,
+        reason: null,
+        created_at: '2026-12-29T00:00:00.000Z',
+        automatic: false,
+        actor_deleted: false,
+      },
+      {
+        id: 'act3',
+        actor_id: null,
+        actor_name: null,
+        action: 'hide',
+        target_type: 'post',
+        target_id: 'p-hidden',
+        target_preview: 'Reported score',
+        target_author_id: 'u2',
+        restaurant_name: null,
+        restaurant_city: null,
+        target_available: true,
+        reason: 'spam',
+        created_at: '2026-12-29T00:00:00.000Z',
+        automatic: true,
+        actor_deleted: false,
       },
     ]);
 
@@ -70,5 +108,7 @@ describe('moderation log screen', () => {
       params: { name: 'Crowd Kitchen', city: 'Austin' },
     });
     expect(screen.getByText(/Deleted account · user: No excerpt/)).toBeTruthy();
+    expect(screen.getByText(/System · review: System restore/)).toBeTruthy();
+    expect(screen.getByText(/Automatic \(report threshold\) · post: Reported score/)).toBeTruthy();
   });
 });

@@ -18,8 +18,10 @@ describe('ShareCard', () => {
     expect(screen.getByText('More bread for your bread')).toBeTruthy();
     expect(screen.getByText('Ada')).toBeTruthy();
     expect(screen.getByText('Taco Stand')).toBeTruthy();
-    expect(screen.getByText('200 cal/$')).toBeTruthy();
-    expect(screen.getByText('30 cal/$')).toBeTruthy();
+    expect(screen.getByText('200')).toBeTruthy();
+    expect(screen.getByText('30')).toBeTruthy();
+    expect(screen.queryByText('200 cal/$')).toBeNull();
+    expect(screen.queryByText('30 cal/$')).toBeNull();
   });
 
   it('explains an empty card', () => {

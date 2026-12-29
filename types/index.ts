@@ -441,4 +441,6 @@ export interface ModerationAction {
   target_available: boolean;
   reason: string | null;
   created_at: string;
+  automatic: boolean;
+  actor_deleted: boolean;
 }

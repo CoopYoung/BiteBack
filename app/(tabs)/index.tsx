@@ -775,7 +775,7 @@ export default function HomeScreen() {
         </View>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
-          <Text style={styles.statLabel}>Best Score</Text>
+          <Text style={styles.statLabel}>Best cal/$</Text>
         </View>
       </View>
 

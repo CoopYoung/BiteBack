@@ -53,6 +53,32 @@ describe('fetchMyMonthlyInsights', () => {
     expect(insights.spent).toBe(30);
     expect(insights.budget).toBe(200);
     expect(insights.topMeals[0]?.restaurantName).toBe('Burger');
+  });
+
+  it('drops poor-value meals from the best-value list', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: {
+        month: '2026-12-01',
+        time_zone: 'UTC',
+        budget: null,
+        spent: '23.00',
+        projected_spend: '23.00',
+        days_elapsed: 31,
+        days_in_month: 31,
+        receipt_count: 2,
+        avg_calories_per_dollar: '80',
+        avg_bitter_scale: '60',
+        saved_vs_median: '0',
+        top_meals: [
+          { id: 'r1', restaurant_name: 'Burger', calories_per_dollar: 180, total: 10 },
+          { id: 'r2', restaurant_name: 'Sample Salad', calories_per_dollar: 30, total: 13 },
+        ],
+      },
+      error: null,
+    });
+
+    const insights = await fetchMyMonthlyInsights('user-1', '2026-12-01');
+    expect(insights.topMeals.map((meal) => meal.restaurantName)).toEqual(['Burger']);
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
       'cache:monthly-insights:user-1:2026-12-01',
       expect.any(String),

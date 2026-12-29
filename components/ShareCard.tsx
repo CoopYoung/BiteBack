@@ -1,5 +1,4 @@
 import { View, Text, StyleSheet } from 'react-native';
-import { formatCaloriesPerDollar } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -24,7 +23,6 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
               <Text testID="share-card-restaurant" style={styles.restaurant}>
                 {meal.restaurantName}
               </Text>
-              <Text style={styles.label}>{formatCaloriesPerDollar(meal.score)}</Text>
             </View>
             <Text style={styles.score}>{meal.score.toFixed(0)}</Text>
           </View>
@@ -83,10 +81,6 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
-  },
-  label: {
-    color: COLORS.gray400,
-    fontSize: THEME.fonts.sm,
   },
   score: {
     color: COLORS.white,

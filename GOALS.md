@@ -28,6 +28,8 @@ When writing goals, be specific about:
 
 - [x] **Q17 citywide dish search** — see Completed.
 
+- [x] **Q16 UI polish follow-ups** — see Completed.
+
 - [x] **Q13 accessibility, performance, and UI polish** — see Completed.
 
 - [x] **Onboarding and empty states** — see Completed.
@@ -126,7 +128,21 @@ Competitive gaps that stay inside the approved packages, in order:
   authors are excluded. Filters cover max price, min calories, last 30
   or 90 days, and vegetarian tags when the profile supports that.
   Apply `20261230000000_city_dish_search.sql`.
-  Lint 0 errors, tsc clean, unit 764, integration 130, Playwright 32.
+
+- [x] **Q16 UI polish follow-ups** — 2026-12-29
+  Notes: Card gaps on Profile, receipt detail, History, and the diner
+  page. Follow is primary and Block is a quiet action. Home and Profile
+  label the best score as Best cal/$. Discover labels Bitter Scale and
+  demo sparklines vary by week. Best-value meals skip scores under
+  50 cal/$. Compare hint wraps under the title, and end/limit states
+  are not green. Demo scan quota blocks at 0 and hides the photo-store
+  retry copy. Calorie estimates sit on the item with USDA, matched, or
+  manual labels. Review counts use gray200. Onboarding steps 1-3 center
+  the card. Automatic hides are labeled separately from a deleted
+  moderator. A scan limit still allows entering a receipt by hand.
+  Apply `20261229230000_insights_best_value_threshold.sql`
+  and `20261229231000_moderation_action_automatic.sql`.
+  Tests after merging notification preferences: 765 unit, 128 integration, 34 Playwright.
 
 - [x] **Notification preferences and cleanup** — 2026-12-29
   Notes: Diners can turn likes, comments, follows, friends' Go verdicts,

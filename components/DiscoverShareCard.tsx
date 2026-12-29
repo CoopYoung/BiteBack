@@ -30,7 +30,12 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
               </Text>
               <Text style={styles.meta}>{row.city || 'City unknown'}</Text>
             </View>
-            <Text style={styles.score}>{formatBitterScore(row.score)}</Text>
+            <View style={styles.scoreBlock}>
+              <Text style={styles.score}>{formatBitterScore(row.score)}</Text>
+              <Text testID="discover-share-score-label" style={styles.scoreLabel}>
+                Bitter Scale
+              </Text>
+            </View>
           </View>
         ))
       )}
@@ -93,11 +98,21 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
   },
+  scoreBlock: {
+    alignItems: 'flex-end',
+    minWidth: THEME.spacing.xxxl,
+    flexShrink: 0,
+  },
   score: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+  },
+  scoreLabel: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.xs,
     textAlign: 'right',
   },
 });
