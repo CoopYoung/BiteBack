@@ -27,6 +27,11 @@ jest.mock('@/lib/api', () => ({
   ...jest.requireMock('@/lib/services/realtime'),
   fetchReceiptHistory: jest.fn(),
   deleteOwnReceipt: jest.fn().mockResolvedValue(undefined),
+  fetchQueuedScans: jest.fn().mockResolvedValue([]),
+  deleteQueuedScan: jest.fn().mockResolvedValue(undefined),
+  retryQueuedScan: jest.fn().mockResolvedValue({ synced: [], pendingDuplicates: [], remaining: 0 }),
+  dismissQueuedDuplicate: jest.fn().mockResolvedValue(undefined),
+  subscribeScanQueue: jest.fn(() => jest.fn()),
   historyCursorFrom: jest.requireActual('@/lib/paging').historyCursorFrom,
 }));
 

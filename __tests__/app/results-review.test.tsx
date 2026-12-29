@@ -17,6 +17,10 @@ jest.mock('@/contexts/AuthContext', () => ({
 }));
 
 jest.mock('@/lib/api', () => ({
+    createClientRequestId: jest.fn(() => 'client-req-1'),
+  isQueueableReceiptSaveFailure: jest.fn(() => false),
+  queueReceiptSave: jest.fn(),
+  SCAN_QUEUE_STORAGE_UNAVAILABLE: 'queue unavailable',
   saveReceipt: jest.fn().mockResolvedValue({ id: 'draft-review' }),
   updateDraftReceipt: jest.fn().mockResolvedValue(undefined),
   parseReceiptImage: jest.fn().mockResolvedValue({

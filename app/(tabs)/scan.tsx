@@ -12,7 +12,7 @@ import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
-import { storeReceiptPhoto } from '@/lib/api';
+import { createClientRequestId, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera, Image as ImageIcon } from 'lucide-react-native';
 
@@ -78,7 +78,18 @@ export default function ScanScreen() {
           imagePath: stored.imagePath ?? '',
         },
       });
-    } catch {
+    } catch (error) {
+      if (isQueueableReceiptSaveFailure(error)) {
+        router.push({
+          pathname: '/(tabs)/results',
+          params: {
+            receiptId: createClientRequestId(),
+            imageUri,
+            imagePath: '',
+          },
+        });
+        return;
+      }
       showAlert('Error', 'Failed to process receipt');
     }
   };

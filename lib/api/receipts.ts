@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isUuid } from '@/lib/uuid';
 import {
   demoDeleteReceipt,
   demoFetchItemMedian,
@@ -255,6 +256,7 @@ export async function saveReceipt(
     imageHash?: string | null;
     tax?: number;
     receiptDate?: string | null;
+    clientRequestId?: string | null;
   }
 ): Promise<Receipt> {
   if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
@@ -263,38 +265,108 @@ export async function saveReceipt(
       throw new Error('missing user');
     }
 
-    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash, tax, receiptDate } =
-      params;
+    const {
+      restaurantName,
+      subtotal,
+      total,
+      totalCalories,
+      locationCity,
+      imageHash,
+      tax,
+      receiptDate,
+      clientRequestId,
+    } = params;
     const storedTax = tax != null && Number.isFinite(tax) ? Math.max(0, tax) : Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
     const storedHash = imageHash?.trim().toLowerCase() ?? '';
-    const { data, error } = await supabase
+    const storedClientRequestId = clientRequestId?.trim() || '';
+    const patch = {
+      restaurant_name: restaurantName.trim(),
+      subtotal,
+      tax: storedTax,
+      total,
+      total_calories: totalCalories,
+      calories_per_dollar: parseFloat(valueScore.toFixed(2)),
+      value_score: Math.round(valueScore),
+      ...(receiptDate !== undefined
+        ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
+        : {}),
+      ...(locationCity ? { location_city: locationCity } : {}),
+      ...(storedHash ? { image_hash: storedHash } : {}),
+      ...(storedClientRequestId ? { client_request_id: storedClientRequestId } : {}),
+    };
+
+    if (!storedClientRequestId) {
+      const { data, error } = await supabase
+        .from('receipts')
+        .update(patch)
+        .eq('id', receiptId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as Receipt;
+    }
+
+    const updated = await supabase
       .from('receipts')
-      .update({
-        restaurant_name: restaurantName.trim(),
-        subtotal,
-        tax: storedTax,
-        total,
-        total_calories: totalCalories,
-        calories_per_dollar: parseFloat(valueScore.toFixed(2)),
-        value_score: Math.round(valueScore),
-        ...(receiptDate !== undefined
-          ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
-          : {}),
-        ...(locationCity ? { location_city: locationCity } : {}),
-        ...(storedHash ? { image_hash: storedHash } : {}),
-      })
+      .update(patch)
       .eq('id', receiptId)
+      .eq('user_id', userId)
+      .select()
+      .maybeSingle();
+    if (updated.error) throw updated.error;
+    if (updated.data) return updated.data as Receipt;
+
+    const existing = await findReceiptByClientRequestId(userId, storedClientRequestId);
+    if (existing) return existing;
+
+    const inserted = await supabase
+      .from('receipts')
+      .insert({
+        ...(isUuid(receiptId) ? { id: receiptId } : {}),
+        user_id: userId,
+        ...patch,
+        client_request_id: storedClientRequestId,
+      })
       .select()
       .single();
 
-    if (error) throw error;
-    return data as Receipt;
+    if (inserted.error) {
+      if (isUniqueViolation(inserted.error)) {
+        const raced = await findReceiptByClientRequestId(userId, storedClientRequestId);
+        if (raced) return raced;
+      }
+      throw inserted.error;
+    }
+    return inserted.data as Receipt;
   } catch (error) {
     throw new Error(
       `Failed to save receipt: ${error instanceof Error ? error.message : String(error)}`
     );
   }
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  if (code === '23505') return true;
+  const message = (error as { message?: unknown }).message;
+  return typeof message === 'string' && message.toLowerCase().includes('duplicate key');
+}
+
+async function findReceiptByClientRequestId(
+  userId: string,
+  clientRequestId: string,
+): Promise<Receipt | null> {
+  const { data, error } = await supabase
+    .from('receipts')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('client_request_id', clientRequestId)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as Receipt | null) ?? null;
 }
 
 /**

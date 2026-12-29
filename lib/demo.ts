@@ -641,6 +641,7 @@ export function demoSaveReceipt(
     imageHash?: string | null;
     tax?: number;
     receiptDate?: string | null;
+    clientRequestId?: string | null;
   }
 ): Receipt {
   const tax =
@@ -649,6 +650,14 @@ export function demoSaveReceipt(
       : Math.max(0, params.total - params.subtotal);
   const caloriesPerDollar = calculateValueScore(params.totalCalories, params.total);
   const valueScore = Math.round(caloriesPerDollar);
+  const storedClientRequestId = params.clientRequestId?.trim() || '';
+  if (storedClientRequestId) {
+    const duplicate = state.receipts.find(
+      (receipt) =>
+        receipt.user_id === userId && receipt.client_request_id === storedClientRequestId,
+    );
+    if (duplicate) return { ...duplicate };
+  }
   const existing = state.receipts.find((receipt) => receipt.id === receiptId);
   const saved: Receipt = {
     id: receiptId,
@@ -669,6 +678,7 @@ export function demoSaveReceipt(
           ? params.receiptDate.trim()
           : null
         : existing?.receipt_date ?? null,
+    client_request_id: storedClientRequestId || existing?.client_request_id || null,
     created_at: existing?.created_at || new Date().toISOString(),
   };
   if (existing) {

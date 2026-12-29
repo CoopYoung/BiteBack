@@ -59,6 +59,7 @@ When writing goals, be specific about:
 - [x] **Production resilience: boundaries, offline banner, retries, and error logs** — see Completed.
 - [x] **Multi-dimension meal ratings** — see Completed.
 - [x] **Bitter Scale** — see Completed.
+- [x] **Offline scan queue** — see Completed.
 
 ---
 
@@ -106,6 +107,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Offline scan queue** — 2026-12-29
+  Notes: A receipt save that fails offline or on a network error is stored
+  locally instead of being lost. Native uses a JSON file and a copied photo
+  under documentDirectory; web uses localStorage. Each entry has a
+  client_request_id. A retried insert returns the existing receipt.
+  Sync reruns the duplicate check. History shows Pending sync with Retry
+  and Delete. Auto-sync runs when connectivity returns and when the app
+  comes to the foreground, with exponential backoff and a manual retry
+  after 3 failures. The queue is keyed by user id. receipt_date,
+  corrections, and line items survive the round trip. Apply
+  `20261229124000_offline_scan_queue.sql`.
+  Lint 0 errors, tsc clean, unit 572, integration 78, Playwright 20.
 
 - [x] **Bitter Scale** — 2026-12-29, commit bbf2044
   Notes: A 0–100 restaurant and item score combines city calories-per-dollar
