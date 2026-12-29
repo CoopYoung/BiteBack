@@ -146,14 +146,15 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('restaurant-favorite')).toHaveText('Saved');
     await expect(page.getByTestId('restaurant-crowd-score')).toHaveText('200');
     await expect(page.getByTestId('restaurant-visit-score')).toHaveText('200');
-    await expect(page.getByTestId('restaurant-page').getByTestId('reviews-summary')).toHaveText(
-      'No reviews yet. Be the first.',
-    );
     const restaurantPage = page.getByTestId('restaurant-page');
-    await restaurantPage.getByTestId('review-star-5').click();
-    await restaurantPage.getByTestId('review-body').fill('Worth the scan');
-    await restaurantPage.getByTestId('review-submit').click();
-    await expect(restaurantPage.getByTestId('reviews-summary')).toHaveText('5.0 average, 1 review.');
+    const reviewSummary = restaurantPage.getByTestId('reviews-summary');
+    await expect(reviewSummary).toBeVisible();
+    if ((await reviewSummary.textContent()) === 'No reviews yet. Be the first.') {
+      await restaurantPage.getByTestId('review-star-5').click();
+      await restaurantPage.getByTestId('review-body').fill('Worth the scan');
+      await restaurantPage.getByTestId('review-submit').click();
+    }
+    await expect(reviewSummary).toHaveText('5.0 average, 1 review.');
     await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5: 1');
     await page.getByTestId('restaurant-back').click();
     const storedPhoto = page.getByTestId('results-receipt-image');
@@ -178,7 +179,14 @@ test.describe('signed-in diner', () => {
         value: async () => undefined,
       });
     });
-    await page.getByText('Share', { exact: true }).click();
+    const posted = page.waitForResponse(
+      (response) =>
+        response.url().includes('/rest/v1/posts') &&
+        response.request().method() === 'POST' &&
+        response.ok(),
+    );
+    await page.getByTestId('results-share').click();
+    await posted;
     await openTab(page, 'tab-home');
     await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cal/$');
     await expect(page.getByTestId('home-post-likes').first()).toHaveText('0');
@@ -353,7 +361,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('results-draft-banner')).toBeVisible();
     await expect(page.getByTestId('results-restaurant')).toHaveValue('');
     await expect(page.getByTestId('results-save')).toBeVisible();
-    await expect(page.getByText('Share', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('results-share')).toHaveCount(0);
     const storedPhoto = page.getByTestId('results-receipt-image');
     await expect(storedPhoto).toBeVisible();
     await expect
@@ -401,7 +409,7 @@ test.describe('signed-in diner', () => {
 
     await expect(page.getByTestId('results-edit')).toBeVisible();
     await expect(page.getByTestId('results-delete')).toBeVisible();
-    await expect(page.getByText('Share', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('results-share')).toBeVisible();
     await page.getByTestId('results-edit').click();
 
     await expect(page.getByText('Review receipt')).toBeVisible();

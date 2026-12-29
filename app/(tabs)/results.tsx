@@ -114,6 +114,7 @@ export default function ResultsScreen() {
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
   const [outlookAttempt, setOutlookAttempt] = useState(0);
   const [bitterScore, setBitterScore] = useState<BitterScore | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
   const [mealRatings, setMealRatings] = useState<MealRating[]>([]);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [isLoadingRatings, setIsLoadingRatings] = useState(false);
@@ -1007,32 +1008,38 @@ export default function ResultsScreen() {
   };
 
   const handleShare = async () => {
+    if (isSharing) return;
     const name = isViewMode
       ? receipt?.restaurant_name ?? 'a restaurant'
       : restaurantName.trim() || 'a restaurant';
     const message = `I scored ${valueScore.toFixed(0)} calories per dollar at ${name} on BiteBack.`;
 
-    if (user?.id && receiptId) {
-      try {
-        await createPost(user.id, {
-          receiptId: receiptId as string,
-          caption: message,
-        });
-      } catch (err) {
-        showAlert(
-          'Share',
-          writeFailureMessage(
-            err,
-            'Could not post this score to BiteBack. You can still share it from your phone.'
-          )
-        );
-      }
-    }
-
+    setIsSharing(true);
     try {
-      await Share.share({ message });
-    } catch (err) {
-      // User cancelled — no action needed
+      if (user?.id && receiptId) {
+        try {
+          await createPost(user.id, {
+            receiptId: receiptId as string,
+            caption: message,
+          });
+        } catch (err) {
+          showAlert(
+            'Share',
+            writeFailureMessage(
+              err,
+              'Could not post this score to BiteBack. You can still share it from your phone.'
+            )
+          );
+        }
+      }
+
+      try {
+        await Share.share({ message });
+      } catch (err) {
+        // User cancelled — no action needed
+      }
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -1610,12 +1617,15 @@ export default function ResultsScreen() {
                 <Text style={[styles.buttonText, styles.discardButtonText]}>Delete receipt</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="results-share"
                 style={[styles.button, styles.shareButton]}
-                disabled={isLoading || !hasInput}
+                disabled={isLoading || !hasInput || isSharing}
                 onPress={handleShare}
               >
                 <Icon name="share" size={20} color={COLORS.primary} />
-                <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
+                <Text style={[styles.buttonText, styles.shareButtonText]}>
+                  {isSharing ? 'Sharing' : 'Share'}
+                </Text>
               </TouchableOpacity>
             </>
           ) : null}
