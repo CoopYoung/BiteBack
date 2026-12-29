@@ -132,6 +132,17 @@ import {
   type DishSearchHit,
   type DishSearchSample,
 } from '@/lib/dishSearch';
+import { BITTER_USER_RECEIPT_CAP } from '@/lib/bitterWeights';
+import {
+  aggregateDishDetail,
+  dishNamesClose,
+  type DishBitterWeek,
+  type DishDetail,
+  type DishDetailRating,
+  type DishDetailSample,
+  type DishDetailTagVote,
+  type DishSimilarHit,
+} from '@/lib/dishDetail';
 
 /**
  * Local sample session for the MVP.
@@ -360,7 +371,7 @@ function discoverDishItems(): LineItem[] {
         id: `demo-dish-${restaurantKey(dish.restaurant)}-${itemKey(dish.item)}-${index}`,
         receipt_id: `demo-discover-${restaurantKey(dish.restaurant)}-${index}`,
         item_name: dish.item,
-        price: dish.price,
+        price: dish.price + (index % 3) * 0.25,
         quantity: 1,
         calories: dish.calories,
       });
@@ -411,6 +422,33 @@ function discoverRatings(): MealRating[] {
         quality: spot.taste,
         portion: spot.taste,
         would_order_again: spot.taste >= 4,
+        note: null,
+        created_at: daysAgo(40 + index),
+        updated_at: daysAgo(3 + index),
+      });
+    }
+  }
+  return rows;
+}
+
+function discoverItemRatings(): MealRating[] {
+  const rows: MealRating[] = [];
+  for (const dish of DEMO_DISH_SEEDS) {
+    for (let index = 0; index < dish.copies; index += 1) {
+      const userId = DISCOVER_DINER_IDS[index % DISCOVER_DINER_IDS.length];
+      const taste = dish.caloriesPerDollar >= 150 ? 5 : dish.caloriesPerDollar >= 50 ? 3 : 2;
+      rows.push({
+        id: `demo-dish-rate-${restaurantKey(dish.restaurant)}-${itemKey(dish.item)}-${index}`,
+        user_id: userId,
+        receipt_id: `demo-discover-${restaurantKey(dish.restaurant)}-${index}`,
+        line_item_id: `demo-dish-${restaurantKey(dish.restaurant)}-${itemKey(dish.item)}-${index}`,
+        restaurant_key: restaurantKey(dish.restaurant),
+        city_key: cityKey(dish.city),
+        item_key: itemKey(dish.item),
+        taste,
+        quality: taste,
+        portion: Math.max(1, taste - 1),
+        would_order_again: taste >= 4,
         note: null,
         created_at: daysAgo(40 + index),
         updated_at: daysAgo(3 + index),
@@ -883,6 +921,22 @@ function seed(): DemoState {
         up_votes: 3,
         down_votes: 0,
       },
+      {
+        id: 'demo-tally-burrito-filling',
+        item_name: 'chicken burrito (sample)',
+        restaurant_name: 'crowd kitchen (sample)',
+        tag: 'filling',
+        up_votes: 4,
+        down_votes: 0,
+      },
+      {
+        id: 'demo-tally-burrito-fresh',
+        item_name: 'chicken burrito (sample)',
+        restaurant_name: 'crowd kitchen (sample)',
+        tag: 'fresh',
+        up_votes: 3,
+        down_votes: 1,
+      },
     ],
     itemTagVotes: [],
     scoreWrites: Array.from({ length: 8 }, (_, index) => ({
@@ -954,6 +1008,7 @@ function seed(): DemoState {
         updated_at: '2026-12-11T18:10:00.000Z',
       },
       ...discoverRatings(),
+      ...discoverItemRatings(),
     ],
     isModerator: false,
     reviews: [
@@ -3475,6 +3530,151 @@ export function demoSearchCityDishes(
     limit: options.limit,
     cursor: options.cursor,
     sort: options.sort,
+  });
+}
+
+export function demoFetchDishDetail(
+  city: string,
+  restaurant: string,
+  item: string,
+): DishDetail | null {
+  const samples: DishDetailSample[] = [];
+  for (const line of state.lineItems) {
+    const receipt = state.receipts.find((row) => row.id === line.receipt_id);
+    if (!receipt || Number(receipt.total) <= 0) continue;
+    samples.push({
+      itemName: line.item_name,
+      restaurantName: receipt.restaurant_name,
+      city: receipt.location_city ?? '',
+      price: Number(line.price) || 0,
+      calories: line.calories ?? null,
+      seenAt: receipt.created_at,
+      userId: receipt.user_id,
+      hidden: demoAuthorHidden(receipt.user_id),
+      blocked: demoBlocked(receipt.user_id),
+    });
+  }
+  const ratings: DishDetailRating[] = state.ratings
+    .filter((rating) => rating.item_key)
+    .map((rating) => ({
+      userId: rating.user_id,
+      itemKey: rating.item_key ?? '',
+      restaurantKey: rating.restaurant_key,
+      cityKey: rating.city_key,
+      taste: rating.taste,
+      quality: rating.quality,
+      portion: rating.portion,
+      wouldOrderAgain: rating.would_order_again,
+      createdAt: rating.created_at,
+      hidden: demoAuthorHidden(rating.user_id),
+      blocked: demoBlocked(rating.user_id),
+      scoreExcluded: false,
+    }));
+  const tagVotes: DishDetailTagVote[] = [];
+  for (const tally of state.itemTagTallies) {
+    for (let index = 0; index < tally.up_votes; index += 1) {
+      tagVotes.push({
+        userId: `demo-tag-up-${tally.id}-${index}`,
+        itemName: tally.item_name,
+        restaurantName: tally.restaurant_name,
+        tag: tally.tag,
+        vote: 1,
+      });
+    }
+    for (let index = 0; index < tally.down_votes; index += 1) {
+      tagVotes.push({
+        userId: `demo-tag-down-${tally.id}-${index}`,
+        itemName: tally.item_name,
+        restaurantName: tally.restaurant_name,
+        tag: tally.tag,
+        vote: -1,
+      });
+    }
+  }
+  const items = demoBitterTables().items;
+  const current = items.find(
+    (row) =>
+      row.cityKey === cityKey(city) &&
+      row.restaurantKey === restaurantKey(restaurant) &&
+      row.itemKey === itemKey(item),
+  );
+  const similarPool: DishSimilarHit[] = items
+    .filter(
+      (row) =>
+        row.cityKey === cityKey(city) &&
+        dishNamesClose(row.itemKey ?? '', item) &&
+        !(row.restaurantKey === restaurantKey(restaurant) && row.itemKey === itemKey(item)),
+    )
+    .map((row) => {
+      const perUser = new Map<string, number>();
+      const hitSamples = samples
+        .filter(
+          (sample) =>
+            !sample.hidden &&
+            !sample.blocked &&
+            cityKey(sample.city) === row.cityKey &&
+            restaurantKey(sample.restaurantName) === row.restaurantKey &&
+            itemKey(sample.itemName) === (row.itemKey ?? ''),
+        )
+        .sort((left, right) => right.seenAt.localeCompare(left.seenAt))
+        .filter((sample) => {
+          const count = (perUser.get(sample.userId) ?? 0) + 1;
+          perUser.set(sample.userId, count);
+          return count <= BITTER_USER_RECEIPT_CAP;
+        });
+      const prices = hitSamples.map((sample) => sample.price).filter((price) => price > 0);
+      const calories = hitSamples
+        .map((sample) => sample.calories)
+        .filter((value): value is number => value != null);
+      const typicalPrice =
+        prices.length === 0
+          ? null
+          : [...prices].sort((left, right) => left - right)[Math.floor(prices.length / 2)] ?? null;
+      const typicalCalories =
+        calories.length === 0
+          ? null
+          : Math.round(
+              [...calories].sort((left, right) => left - right)[Math.floor(calories.length / 2)] ?? 0,
+            );
+      return {
+        itemKey: row.itemKey ?? '',
+        itemName: row.itemKey ?? '',
+        restaurantKey: row.restaurantKey,
+        restaurantName: row.restaurantName,
+        cityKey: row.cityKey,
+        city: row.city,
+        typicalPrice,
+        typicalCalories,
+        caloriesPerDollar:
+          typicalPrice != null && typicalPrice > 0 && typicalCalories != null
+            ? typicalCalories / typicalPrice
+            : null,
+        score: row.score,
+        band: row.band,
+        sampleCount: hitSamples.length,
+      };
+    });
+  const history: DishBitterWeek[] = current
+    ? [7, 6, 5, 4, 3, 2, 1, 0].map((weeksAgo) => ({
+        weekStart: utcWeekStart(new Date(daysAgo(weeksAgo * 7))),
+        score: Math.max(0, Math.min(100, current.score - weeksAgo)),
+        band: current.band,
+        sampleCount: current.sampleCount,
+      }))
+    : [];
+  return aggregateDishDetail({
+    city,
+    restaurant,
+    item,
+    samples,
+    ratings,
+    tagVotes,
+    hideWhenEmpty: state.blocks.some((block) => block.blockerId === state.user.id),
+    bitterScore: current?.score ?? null,
+    bitterBand: current?.band ?? null,
+    bitterConfidence: current?.confidence ?? null,
+    bitterHistory: history,
+    similarPool,
   });
 }
 
