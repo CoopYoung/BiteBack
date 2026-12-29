@@ -77,6 +77,8 @@ test.describe('content moderation', () => {
     const saved = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
     expect(await saved).toContain('Receipt saved');
+    await expect(page.getByTestId('meal-rating-card')).toBeVisible();
+    await page.getByTestId('tab-home').click();
     await page.getByTestId('home-receipt-card').click();
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'share', {

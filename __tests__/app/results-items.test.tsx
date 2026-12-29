@@ -19,6 +19,8 @@ jest.mock('@/lib/api', () => ({
   fetchItemMedian: jest.fn(),
   getNutritionData: jest.fn(),
   subscribeToReceiptDetail: jest.fn(() => jest.fn()),
+  fetchReceiptRatings: jest.fn().mockResolvedValue([]),
+  saveMealRating: jest.fn().mockResolvedValue({ id: 'rate-1' }),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

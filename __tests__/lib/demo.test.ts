@@ -34,6 +34,9 @@ import {
   demoFindPossibleDuplicateReceipts,
   demoSetReceiptImageHash,
   demoReplaceLineItems,
+  demoSaveMealRating,
+  demoFetchReceiptRatings,
+  demoFetchRestaurantRatingSummary,
   demoFetchLineItems,
   demoCurrentUser,
   demoUpdateProfile,
@@ -275,6 +278,47 @@ describe('demo sample session', () => {
 
     expect(demoReplaceLineItems(id, [])).toEqual([]);
     expect(demoFetchLineItems(id)).toEqual([]);
+  });
+
+  it('keeps demo ratings when a saved receipt is edited', () => {
+    const id = demoCreateDraftReceipt(DEMO_USER_ID);
+    const save = (restaurantName: string) =>
+      demoSaveReceipt(id, DEMO_USER_ID, {
+        restaurantName,
+        subtotal: 4,
+        total: 4,
+        totalCalories: 400,
+        locationCity: 'Austin',
+      });
+    save('Edited Grill');
+    const row = { receipt_id: id, item_name: 'Fries', price: 2, quantity: 1, calories: 300 };
+    const items = demoReplaceLineItems(id, [row, { ...row, item_name: 'Soup' }]);
+    const values = {
+      userId: DEMO_USER_ID,
+      receiptId: id,
+      taste: 4,
+      quality: null,
+      portion: null,
+      would_order_again: true,
+      note: 'Crispy',
+    };
+    const fries = demoSaveMealRating({ ...values, lineItemId: items[0].id });
+    demoSaveMealRating({ ...values, lineItemId: items[1].id });
+
+    save('Renamed Grill');
+    const replaced = demoReplaceLineItems(id, [{ ...row, id: items[0].id, item_name: 'Wedges' }]);
+    expect(replaced[0]?.id).toBe(items[0].id);
+    expect(demoFetchLineItems(id).map((item) => item.id)).toEqual([items[0].id]);
+    expect(demoFetchReceiptRatings(id, DEMO_USER_ID)).toEqual([
+      expect.objectContaining({
+        id: fries.id,
+        item_key: 'wedges',
+        restaurant_key: 'renamed grill',
+        note: 'Crispy',
+      }),
+    ]);
+    expect(demoFetchRestaurantRatingSummary('Edited Grill', 'Austin').count).toBe(0);
+    expect(demoFetchRestaurantRatingSummary('Renamed Grill', 'Austin').count).toBe(1);
   });
 
   it('stores dietary preferences on the sample profile', () => {

@@ -53,6 +53,8 @@ jest.mock('@/lib/api', () => ({
   findPossibleDuplicateReceipts: jest.fn().mockResolvedValue([]),
   hashReceiptImage: jest.fn().mockResolvedValue(null),
   subscribeToReceiptDetail: jest.fn(() => jest.fn()),
+  fetchReceiptRatings: jest.fn().mockResolvedValue([]),
+  saveMealRating: jest.fn().mockResolvedValue({ id: 'rate-1' }),
 }));
 
 jest.mock('lucide-react-native', () => ({

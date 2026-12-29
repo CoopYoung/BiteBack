@@ -57,6 +57,7 @@ When writing goals, be specific about:
 - [x] **Content moderation for posts, comments, reviews, and profiles** — see Completed.
 - [x] **Local calendar day instead of the UTC day** — see Completed.
 - [x] **Production resilience: boundaries, offline banner, retries, and error logs** — see Completed.
+- [x] **Multi-dimension meal ratings** — see Completed.
 
 ---
 
@@ -104,6 +105,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Multi-dimension meal ratings** — 2026-12-29, commit 84c2c1f
+  Notes: Diners can rate taste, quality, and portion on a saved receipt,
+  plus would-order-again and an optional note. Item ratings use the same
+  `LOWER(TRIM(item_name))` key as crowd prices. Keys are copied from the
+  receipt. Individual rows stay private; restaurant and item summaries
+  skip hidden and blocked authors. Apply `20261229122000_meal_ratings.sql`.
+  A follow-up Bitter Scale can aggregate these dimensions.
+  Lint 0 errors, tsc clean, unit 527, integration 72, Playwright 18.
 
 - [x] **Production resilience: boundaries, offline banner, retries, and error logs** — 2026-12-29, commit 870d617
   Notes: Root and per-screen error boundaries show Try again and Go home.

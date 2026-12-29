@@ -491,6 +491,7 @@ export async function deleteOwnReceipt(receiptId: string): Promise<void> {
 }
 
 export interface ReceiptLineItemInput {
+  id?: string;
   item_name: string;
   price: number;
   quantity: number;
@@ -509,6 +510,7 @@ export async function replaceReceiptLineItems(
   const rows = items.map((item) => {
     const match = nutrition.get(item.item_name);
     return {
+      ...(item.id ? { id: item.id } : {}),
       item_name: item.item_name,
       price: item.price,
       quantity: item.quantity,

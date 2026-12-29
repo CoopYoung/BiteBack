@@ -254,6 +254,18 @@ export interface UserDataExport {
   restaurant_favorites: RestaurantFavorite[];
   content_reports: ContentReport[];
   user_blocks: Array<{ blocked_id: string; created_at: string }>;
+  meal_ratings: Array<{
+    id: string;
+    receipt_id: string;
+    line_item_id: string | null;
+    taste: number | null;
+    quality: number | null;
+    portion: number | null;
+    would_order_again: boolean | null;
+    note: string | null;
+    created_at: string;
+    updated_at: string;
+  }>;
 }
 
 export const CONTENT_REPORT_REASONS = [

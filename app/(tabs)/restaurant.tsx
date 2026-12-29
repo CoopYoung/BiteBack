@@ -20,12 +20,18 @@ import {
   fetchRestaurantFavorites,
   fetchRestaurantReviews,
   fetchRestaurantSpots,
+  fetchRestaurantRatingSummary,
+  fetchItemRatingSummaries,
   saveRestaurantReview,
   setRestaurantFavorite,
   submitContentReport,
   type RestaurantReviewBundle,
   type TimeIdCursor,
+  type ItemRatingSummary,
+  type RatingSummary,
 } from '@/lib/api';
+import { RatingChips } from '@/components/RatingChips';
+import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
@@ -76,6 +82,11 @@ export default function RestaurantScreen() {
   const [outlookAttempt, setOutlookAttempt] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
   const [isSavingFavorite, setIsSavingFavorite] = useState(false);
+  const [ratingSummary, setRatingSummary] = useState<RatingSummary>(emptyRatingSummary());
+  const [itemSummaries, setItemSummaries] = useState<ItemRatingSummary[]>([]);
+  const [ratingError, setRatingError] = useState<string | null>(null);
+  const [isLoadingRatings, setIsLoadingRatings] = useState(true);
+  const [ratingAttempt, setRatingAttempt] = useState(0);
 
   const loadFavorite = useCallback(async () => {
     if (!user?.id || name.length < 2) return;
@@ -184,6 +195,25 @@ export default function RestaurantScreen() {
     })();
   }, [isLoadingMoreReviews, isLoadingReviews, name, reviewsHasMore, user?.id]);
 
+  const loadRatings = useCallback(async () => {
+    if (name.length < 2) return;
+    setIsLoadingRatings(true);
+    setRatingError(null);
+    try {
+      const cityArg = city || user?.city;
+      const [summary, items] = await Promise.all([
+        fetchRestaurantRatingSummary(name, cityArg),
+        fetchItemRatingSummaries(name, cityArg),
+      ]);
+      setRatingSummary(summary);
+      setItemSummaries(items);
+    } catch {
+      setRatingError('Could not load meal ratings');
+    } finally {
+      setIsLoadingRatings(false);
+    }
+  }, [name, city, user?.city]);
+
   const loadOutlook = useCallback(async () => {
     if (name.length < 2) return;
     setIsLoadingOutlook(true);
@@ -213,6 +243,10 @@ export default function RestaurantScreen() {
   useEffect(() => {
     void loadOutlook();
   }, [loadOutlook, outlookAttempt]);
+
+  useEffect(() => {
+    void loadRatings();
+  }, [loadRatings, ratingAttempt]);
 
   const handleSaveReview = async (rating: number, body: string) => {
     if (!user?.id || name.length < 2) return;
@@ -325,6 +359,20 @@ export default function RestaurantScreen() {
             </Text>
           )}
 
+          <Text style={styles.sectionTitle}>Meal ratings</Text>
+          {isLoadingRatings ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : ratingError ? (
+            <View style={styles.errorBlock}>
+              <Text style={styles.error}>{ratingError}</Text>
+              <TouchableOpacity testID="restaurant-ratings-retry" onPress={() => setRatingAttempt((attempt) => attempt + 1)}>
+                <Text style={styles.retry}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <RatingChips summary={ratingSummary} testID="restaurant-rating-chips" />
+          )}
+
           <Text style={styles.sectionTitle}>Your visits</Text>
           {isLoadingVisits ? <ActivityIndicator color={COLORS.primary} /> : null}
           {visitError ? (
@@ -348,6 +396,24 @@ export default function RestaurantScreen() {
   const footer =
     name.length < 2 ? null : (
       <View style={styles.footer}>
+        <Text style={styles.sectionTitle}>Items</Text>
+        {itemSummaries.length === 0 && !isLoadingRatings ? (
+          <Text testID="restaurant-items-empty" style={styles.empty}>
+            No item ratings yet.
+          </Text>
+        ) : (
+          <FlatList
+            data={itemSummaries}
+            scrollEnabled={false}
+            keyExtractor={(item) => item.itemKey}
+            renderItem={({ item }) => (
+              <View style={styles.itemRow} testID={`restaurant-item-${item.itemKey}`}>
+                <Text style={styles.itemName}>{item.itemKey}</Text>
+                <RatingChips summary={item} testID={`restaurant-item-chips-${item.itemKey}`} />
+              </View>
+            )}
+          />
+        )}
         <PriceOutlook
           restaurantTrend={restaurantTrend}
           itemTrends={[]}
@@ -528,6 +594,18 @@ const styles = StyleSheet.create({
   footer: {
     gap: THEME.spacing.md,
     marginTop: THEME.spacing.lg,
+  },
+  itemRow: {
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  itemName: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   empty: {
     color: COLORS.gray400,

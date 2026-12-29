@@ -37,6 +37,8 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   retryReceiptPhoto: jest.fn(),
   deleteOwnReceipt: jest.fn().mockResolvedValue(undefined),
   replaceReceiptLineItems: jest.fn().mockResolvedValue([]),
+  fetchReceiptRatings: jest.fn().mockResolvedValue([]),
+  saveMealRating: jest.fn().mockResolvedValue({ id: 'rate-1' }),
 }));
 
 jest.mock('@/lib/services/realtime', () => ({
@@ -94,6 +96,7 @@ describe('ResultsScreen saved receipt', () => {
     expect(screen.getByText('Share')).toBeTruthy();
     expect(screen.queryByTestId('results-save')).toBeNull();
     expect(screen.getByText('1× Fries')).toBeTruthy();
+    expect(await screen.findByTestId('meal-rating-card')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('results-edit'));
 
