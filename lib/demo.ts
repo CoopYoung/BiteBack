@@ -24,6 +24,7 @@ import {
 } from '@/types';
 import {
   FRIENDS_PICKS_DAYS,
+  GO_VERDICT_NOTIFY_FANOUT,
   isVerdictKind,
   tallyVerdicts,
   verdictNote,
@@ -1456,6 +1457,9 @@ export function demoCreatePostComment(userId: string, postId: string, body: stri
 export function demoDeleteOwnPost(userId: string, postId: string): void {
   const post = state.posts.find((row) => row.id === postId && row.user_id === userId);
   if (!post) throw new Error('Failed to delete post: post not found');
+  if (isVerdictKind(post.verdict) && isHidden(post.hidden_at)) {
+    throw new Error('Failed to delete post: Hidden verdicts cannot be deleted');
+  }
   state.posts = state.posts.filter((row) => row.id !== postId);
   state.likes = state.likes.filter((like) => like.postId !== postId);
   state.comments = state.comments.filter((comment) => comment.postId !== postId);
@@ -2387,8 +2391,12 @@ function demoVisibleVerdict(post: Post): boolean {
 function demoNotifyGoVerdict(actorId: string, post: Post): void {
   if (post.verdict !== 'go' || !post.city_key) return;
   if (demoAuthorHidden(actorId) || isHidden(post.hidden_at)) return;
-  for (const follow of state.follows) {
-    if (follow.followingId !== actorId || follow.followerId === actorId) continue;
+  const followers = state.follows
+    .filter((follow) => follow.followingId === actorId && follow.followerId !== actorId)
+    .slice()
+    .sort((left, right) => (left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0))
+    .slice(0, GO_VERDICT_NOTIFY_FANOUT);
+  for (const follow of followers) {
     const follower = demoPerson(follow.followerId);
     if (!follower || cityKey(follower.city) !== post.city_key) continue;
     if (demoAuthorHidden(follow.followerId)) continue;

@@ -163,6 +163,9 @@ What this suite checks:
   list Go verdicts from follows in the selected city. A Go verdict
   notifies a same-city follower. The recipient can read that row.
   Another diner and anon cannot. A blocked follower is not notified.
+  Toggling Avoid and Go does not send a second alert. A hidden verdict
+  cannot be deleted and replaced. Client `created_at` and counter
+  values are ignored. Fan-out is capped at 500.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous

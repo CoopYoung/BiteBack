@@ -49,8 +49,10 @@ import {
   demoFetchRestaurantVerdictTally,
   demoSaveRestaurantVerdict,
   demoFetchOwnRestaurantVerdict,
+  demoHideTarget,
   demoFetchLineItems,
   demoCurrentUser,
+  demoSignIn,
   demoUpdateProfile,
   demoFetchItemMedian,
   demoExport,
@@ -504,6 +506,26 @@ describe('demo sample session', () => {
       });
       expect(goNotes()).toHaveLength(0);
     }
+  });
+
+  it('keeps a hidden demo verdict and blocks a replacement post', () => {
+    const saved = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'avoid',
+      restaurantName: 'Hidden Demo Cafe',
+      city: 'Austin',
+    });
+    demoSignIn('moderator@sample.test');
+    demoHideTarget('post', saved.id);
+    demoSignIn('ada@sample.test');
+    expect(() => demoDeleteOwnPost(DEMO_USER_ID, saved.id)).toThrow(/Hidden verdicts cannot be deleted/);
+    const edited = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'go',
+      restaurantName: 'Hidden Demo Cafe',
+      city: 'Austin',
+    });
+    expect(edited.id).toBe(saved.id);
   });
 
   it('tallies demo verdicts, lists friends picks, and edits one verdict', () => {

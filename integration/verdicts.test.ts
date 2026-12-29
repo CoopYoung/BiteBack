@@ -317,6 +317,105 @@ describe('restaurant verdicts', () => {
     expect(logReadError).not.toBeNull();
   });
 
+  it('blocks deleting a hidden verdict and posting a replacement', async () => {
+    const author = await createTestUser('Austin');
+    const moderator = await createTestUser('Chicago');
+    created.push(author, moderator);
+    const { error: roleError } = await service
+      .from('user_roles')
+      .insert({ user_id: moderator.id, role: 'moderator' });
+    expect(roleError).toBeNull();
+
+    await useApiAs(author);
+    const saved = await saveRestaurantVerdict({
+      userId: author.id,
+      verdict: 'avoid',
+      restaurantName: 'Hidden Cafe',
+      city: 'Austin',
+    });
+    const hidden = await moderator.client.rpc('hide_content_target', {
+      p_target_type: 'post',
+      p_target_id: saved.id,
+    });
+    expect(hidden.error).toBeNull();
+    const { data: hiddenRow } = await service
+      .from('posts')
+      .select('hidden_at, verdict, user_id')
+      .eq('id', saved.id)
+      .single();
+    expect(hiddenRow?.hidden_at).toBeTruthy();
+    expect(hiddenRow?.verdict).toBe('avoid');
+    expect(hiddenRow?.user_id).toBe(author.id);
+
+    const { error: deleteError } = await author.client.from('posts').delete().eq('id', saved.id);
+    expect(deleteError).not.toBeNull();
+    const { data: stillThere } = await service.from('posts').select('id').eq('id', saved.id);
+    expect(stillThere).toHaveLength(1);
+
+    const { error: replaceError } = await author.client.from('posts').insert({
+      user_id: author.id,
+      verdict: 'go',
+      restaurant_name: 'Hidden Cafe',
+      city: 'Austin',
+    });
+    expect(replaceError).not.toBeNull();
+  });
+
+  it('ignores client created_at and counter values on posts', async () => {
+    const author = await createTestUser('Austin');
+    created.push(author);
+    const past = '2020-01-01T00:00:00.000Z';
+    const { data, error } = await author.client
+      .from('posts')
+      .insert({
+        user_id: author.id,
+        caption: 'Stamp me',
+        created_at: past,
+        likes_count: 9,
+        comments_count: 8,
+        shares_count: 7,
+      })
+      .select('id, created_at, likes_count, comments_count, shares_count')
+      .single();
+    expect(error).toBeNull();
+    expect(data?.created_at).not.toBe(past);
+    expect(new Date(data?.created_at as string).getTime()).toBeGreaterThan(Date.parse('2026-01-01'));
+    expect(data?.likes_count).toBe(0);
+    expect(data?.comments_count).toBe(0);
+    expect(data?.shares_count).toBe(0);
+
+    await useApiAs(author);
+    const verdict = await saveRestaurantVerdict({
+      userId: author.id,
+      verdict: 'go',
+      restaurantName: 'Stamp Cafe',
+      city: 'Austin',
+    });
+    const { data: before } = await author.client
+      .from('posts')
+      .select('created_at')
+      .eq('id', verdict.id)
+      .single();
+    await saveRestaurantVerdict({
+      userId: author.id,
+      verdict: 'avoid',
+      restaurantName: 'Stamp Cafe',
+      city: 'Austin',
+    });
+    const { data: after } = await author.client
+      .from('posts')
+      .select('created_at')
+      .eq('id', verdict.id)
+      .single();
+    expect(after?.created_at).toBe(before?.created_at);
+  });
+
+  it('caps Go notification fan-out at 500 newest follows', async () => {
+    const { data, error } = await service.rpc('go_verdict_notify_fanout');
+    expect(error).toBeNull();
+    expect(data).toBe(500);
+  });
+
   it('skips a Go notification when the follower blocked the author', async () => {
     const actor = await createTestUser('Austin');
     const follower = await createTestUser('Austin');

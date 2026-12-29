@@ -430,7 +430,12 @@ The optional note is the caption, capped at 280. `restaurant_key` and
 `city_key` are derived from a scored receipt the diner owns, or from
 the restaurant name and city. One active verdict per diner per
 restaurant and city; the diner can edit it. Verdict inserts are capped
-at 20 an hour. Migration: `20261229150000_restaurant_verdicts.sql`.
+at 20 an hour. A hidden verdict cannot be deleted by the author, so it
+still occupies the one-per-restaurant slot. `created_at` and the like,
+comment, and share counters are server-owned. Migrations, in order:
+`20261229150000_restaurant_verdicts.sql`,
+`20261229151000_go_verdict_notify_once.sql`,
+`20261229152000_verdict_moderation_and_post_locks.sql`.
 
 **post_comments**
 ```
@@ -473,7 +478,9 @@ read_at     timestamptz
 ```
 Triggers write a row when someone else likes or comments on a post, or
 follows the diner. A Go verdict also notifies followers in the same
-city, skipping blocks and hidden authors. A second like or follow from the same diner does not
+city, skipping blocks and hidden authors. Each follower is alerted at
+most once per verdict. Fan-out is capped at 500 followers, newest
+follows first. A second like or follow from the same diner does not
 write another row. Each comment writes its own row. The recipient can
 read the row and mark it read. They cannot insert one. Opening the
 screen marks only the alerts that were shown. Undoing a like, follow,

@@ -1,5 +1,6 @@
 import {
   emptyVerdictTally,
+  GO_VERDICT_NOTIFY_FANOUT,
   tallyVerdicts,
   verdictNote,
   verdictTallyFromRow,
@@ -35,6 +36,10 @@ describe('verdict tally math', () => {
     expect(verdictNote('')).toBeNull();
     expect(verdictNote(null)).toBeNull();
     expect(verdictNote('x'.repeat(300))?.length).toBe(280);
+  });
+
+  it('caps Go notification fan-out at 500 followers', () => {
+    expect(GO_VERDICT_NOTIFY_FANOUT).toBe(500);
   });
 
   it('treats a missing or invalid percent as empty', () => {

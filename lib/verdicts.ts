@@ -1,6 +1,8 @@
 export const VERDICT_NOTE_MAX = 280;
 export const VERDICT_RATE_LIMIT = 20;
 export const FRIENDS_PICKS_DAYS = 30;
+/** Same-city followers notified for one Go verdict, newest follows first. */
+export const GO_VERDICT_NOTIFY_FANOUT = 500;
 
 export const VERDICTS = ['go', 'avoid'] as const;
 export type VerdictKind = (typeof VERDICTS)[number];
