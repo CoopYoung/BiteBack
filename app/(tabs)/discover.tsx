@@ -321,7 +321,7 @@ export default function DiscoverScreen() {
       {!user?.city?.trim() ? (
         <EmptyState
           testID="discover-empty-city"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="Set your city"
           body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
           ctaLabel="Open Profile"
@@ -330,7 +330,7 @@ export default function DiscoverScreen() {
       ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
         <EmptyState
           testID="discover-empty-data"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="No Discover data for this city"
           body="Scan a receipt here, or view global top picks while this city fills in."
           ctaLabel="Show global picks"
@@ -370,13 +370,13 @@ export default function DiscoverScreen() {
           );
         })}
       </View>
-      <View style={styles.modeRow}>
+      <View style={styles.segment} accessibilityRole="tablist">
         <TouchableOpacity
           testID="discover-search-mode-restaurants"
           accessibilityRole="button"
           accessibilityLabel="Search restaurants"
           accessibilityState={{ selected: searchMode === 'restaurants' }}
-          style={[styles.modeChip, searchMode === 'restaurants' ? styles.cityChipActive : null]}
+          style={[styles.segmentItem, searchMode === 'restaurants' ? styles.segmentItemOn : null]}
           onPress={() => {
             setSearchMode('restaurants');
             setDishRows([]);
@@ -384,7 +384,7 @@ export default function DiscoverScreen() {
             if (normalizeDiscoverSearch(query)) void runSearch(query, 0, false);
           }}
         >
-          <Text style={[styles.cityChipText, searchMode === 'restaurants' ? styles.cityChipTextActive : null]}>
+          <Text style={[styles.segmentText, searchMode === 'restaurants' ? styles.segmentTextOn : null]}>
             Restaurants
           </Text>
         </TouchableOpacity>
@@ -393,14 +393,14 @@ export default function DiscoverScreen() {
           accessibilityRole="button"
           accessibilityLabel="Search dishes"
           accessibilityState={{ selected: searchMode === 'dishes' }}
-          style={[styles.modeChip, searchMode === 'dishes' ? styles.cityChipActive : null]}
+          style={[styles.segmentItem, searchMode === 'dishes' ? styles.segmentItemOn : null]}
           onPress={() => {
             setSearchMode('dishes');
             setSearchRows([]);
             if (normalizeDishSearch(query)) void runDishSearch(query, null, false);
           }}
         >
-          <Text style={[styles.cityChipText, searchMode === 'dishes' ? styles.cityChipTextActive : null]}>
+          <Text style={[styles.segmentText, searchMode === 'dishes' ? styles.segmentTextOn : null]}>
             Dishes
           </Text>
         </TouchableOpacity>
@@ -633,7 +633,7 @@ export default function DiscoverScreen() {
                   {followingCount === 0 && friendsPicks.length === 0 ? (
                     <EmptyState
                       testID="discover-empty-friends"
-                      icon={<Icon name="users" size={32} color={COLORS.primary} />}
+                      icon={<Icon name="users" size={32} color={COLORS.gray300} />}
                       title="No follows yet"
                       body="Follow diners to see their recent Go picks here."
                       ctaLabel="Find diners"
@@ -761,7 +761,7 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -786,26 +786,61 @@ const styles = StyleSheet.create({
   },
   cityChip: {
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.full,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
   cityChipActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.gray800,
+    borderColor: COLORS.gray500,
+    backgroundColor: COLORS.surfaceOverlay,
   },
-  cityChipText: { color: COLORS.gray300, fontSize: THEME.fonts.sm },
-  cityChipTextActive: { color: COLORS.primary, fontWeight: '600' },
+  cityChipText: { color: COLORS.textSecondary, fontSize: THEME.fonts.sm },
+  cityChipTextActive: { color: COLORS.white, fontWeight: THEME.weight.semibold },
   search: {
     marginHorizontal: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     color: COLORS.white,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     minHeight: THEME.minTouch,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+  },
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+    padding: THEME.spacing.xs,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
+    gap: THEME.spacing.xs,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: THEME.borderRadius.sm,
+  },
+  segmentItemOn: {
+    backgroundColor: COLORS.surfaceOverlay,
+  },
+  segmentText: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.medium,
+  },
+  segmentTextOn: {
+    color: COLORS.white,
+    fontWeight: THEME.weight.semibold,
   },
   modeRow: {
     flexDirection: 'row',
@@ -818,7 +853,8 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.full,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
@@ -827,9 +863,11 @@ const styles = StyleSheet.create({
   filterInput: {
     flex: 1,
     minHeight: THEME.minTouch,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     color: COLORS.white,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
@@ -842,8 +880,10 @@ const styles = StyleSheet.create({
   section: { gap: THEME.spacing.sm, marginBottom: THEME.spacing.md },
   sectionTitle: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   row: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -853,11 +893,11 @@ const styles = StyleSheet.create({
   name: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   meta: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
   scoreBlock: { alignItems: 'flex-end', minWidth: THEME.spacing.xxxl, flexShrink: 0 },
-  score: { fontSize: THEME.fonts.lg, fontWeight: '700' },
+  score: { fontSize: THEME.fonts.lg, fontWeight: THEME.weight.semibold },
   scoreLabel: { color: COLORS.gray300, fontSize: THEME.fonts.xs, textAlign: 'right' },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.primary, fontWeight: '600' },
+  retry: { color: COLORS.link, fontWeight: THEME.weight.semibold },
   retryButton: {
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
@@ -876,5 +916,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   shareDisabled: { opacity: 0.5 },
-  shareText: { color: COLORS.dark, fontWeight: '700' },
+  shareText: { color: COLORS.dark, fontWeight: THEME.weight.semibold },
 });

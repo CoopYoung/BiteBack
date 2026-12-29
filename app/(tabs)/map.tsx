@@ -14,7 +14,7 @@ import { Icon } from '@/components/Icon';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Screen } from '@/components/Screen';
 import { restaurantKey, cityKey } from '@/lib/restaurantKeys';
-import type { BitterScore } from '@/lib/bitterScale';
+import { bitterBandColor, type BitterScore } from '@/lib/bitterScale';
 import {
   nearbyRestaurantSpots,
   restaurantSpotKey,
@@ -90,7 +90,7 @@ export default function MapScreen() {
           </Text>
           <Text style={styles.metric}>{formatCaloriesPerDollar(item.bestScore)}</Text>
           {bitter ? (
-            <Text testID="map-bitter-scale" style={styles.metric}>
+            <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(bitter.score) }]}>
               {Math.round(bitter.score)} Bitter Scale
               {bitter.band === 'sweet' || bitter.band === 'bitter' ? `, ${bitter.bandLabel}` : ''}
             </Text>
@@ -114,7 +114,7 @@ export default function MapScreen() {
       <Screen>
         <EmptyState
           testID="map-error"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="Restaurants did not load"
           body={error}
           ctaLabel="Retry"
@@ -137,7 +137,7 @@ export default function MapScreen() {
       {nearby.length === 0 ? (
         <EmptyState
           testID="map-empty"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="No restaurants yet"
           body={
             user?.city?.trim()
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   subtitle: {
     color: COLORS.gray400,

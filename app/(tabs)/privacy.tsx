@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
   },
   linkText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
   },

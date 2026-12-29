@@ -157,7 +157,7 @@ export default function ModerationScreen() {
         </View>
       ) : null}
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error || !allowed ? (
         <View style={styles.empty}>
           <Text testID="moderation-denied" style={styles.emptyText}>
@@ -238,7 +238,7 @@ export default function ModerationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   top: {
     paddingHorizontal: THEME.pagePadding,
@@ -258,28 +258,29 @@ const styles = StyleSheet.create({
   },
   card: {
     marginHorizontal: THEME.pagePadding,
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
   flagTitle: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
     marginHorizontal: THEME.pagePadding,
     marginBottom: THEME.spacing.sm,
   },
   kind: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
   },
   preview: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   reasons: {
     color: COLORS.gray300,
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
@@ -316,7 +317,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
     fontSize: THEME.fonts.base,
   },

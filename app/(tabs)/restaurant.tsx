@@ -348,6 +348,7 @@ export default function RestaurantScreen() {
     <>
       <ScreenHeader
         title={name || 'Restaurant'}
+        subtitle={crowd?.city || undefined}
         titleTestID="restaurant-page-name"
         onBack={() => router.back()}
         backTestID="restaurant-back"
@@ -363,7 +364,6 @@ export default function RestaurantScreen() {
           )
         }
       />
-      {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
 
       {name.length < 2 ? (
         <Text style={styles.empty}>Pick a restaurant from the map or a saved receipt.</Text>
@@ -371,7 +371,7 @@ export default function RestaurantScreen() {
         <>
           <View style={styles.scoreCard}>
             {isLoadingBitter ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={COLORS.white} />
             ) : bitterError ? (
               <View style={styles.errorBlock}>
                 <Text style={styles.error}>{bitterError}</Text>
@@ -395,7 +395,7 @@ export default function RestaurantScreen() {
             )}
 
             {isLoadingCrowd ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={COLORS.white} />
             ) : crowdError ? (
               <View style={styles.errorBlock}>
                 <Text style={styles.error}>{crowdError}</Text>
@@ -428,7 +428,7 @@ export default function RestaurantScreen() {
 
           <Text style={styles.sectionTitle}>Meal ratings</Text>
           {isLoadingRatings ? (
-            <ActivityIndicator color={COLORS.primary} />
+            <ActivityIndicator color={COLORS.white} />
           ) : ratingError ? (
             <View style={styles.errorBlock}>
               <Text style={styles.error}>{ratingError}</Text>
@@ -439,7 +439,7 @@ export default function RestaurantScreen() {
           ) : ratingSummary.count === 0 ? (
             <EmptyState
               testID="restaurant-ratings-empty"
-              icon={<Icon name="star" size={32} color={COLORS.primary} />}
+              icon={<Icon name="star" size={32} color={COLORS.gray300} />}
               title="No ratings yet"
               body="Scan a meal here, then rate it and mark Go or Avoid so the next diner can decide."
               ctaLabel="Scan a receipt"
@@ -450,7 +450,7 @@ export default function RestaurantScreen() {
           )}
 
           <Text style={styles.sectionTitle}>Your visits</Text>
-          {isLoadingVisits ? <ActivityIndicator color={COLORS.primary} /> : null}
+          {isLoadingVisits ? <ActivityIndicator color={COLORS.white} /> : null}
           {visitError ? (
             <View style={styles.errorBlock}>
               <Text style={styles.error}>{visitError}</Text>
@@ -586,7 +586,7 @@ export default function RestaurantScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
@@ -609,17 +609,19 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
-    backgroundColor: COLORS.primary,
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
   },
   favoriteText: {
-    color: COLORS.dark,
-    fontWeight: '700',
+    color: COLORS.white,
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   subtitle: {
     color: COLORS.gray400,
@@ -634,19 +636,22 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.md,
   },
   scoreCard: {
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.surfaceRaised,
+    borderRadius: THEME.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.lg,
     alignItems: 'center',
+    gap: THEME.spacing.sm,
   },
   score: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
   },
   scoreSecondary: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     marginTop: THEME.spacing.md,
     fontVariant: ['tabular-nums'],
   },
@@ -683,7 +688,7 @@ const styles = StyleSheet.create({
   },
   visitScore: {
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   footer: {
     gap: THEME.spacing.md,
@@ -715,7 +720,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
   },
   retry: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

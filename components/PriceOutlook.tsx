@@ -59,7 +59,7 @@ export function PriceOutlook({
     <View style={styles.card} testID="price-outlook">
       <Text style={styles.title}>Price outlook</Text>
       {isLoading ? (
-        <ActivityIndicator color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator color={COLORS.white} style={styles.loader} />
       ) : null}
       {error ? (
         <View style={styles.errorBlock}>
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   summary: {
     fontSize: THEME.fonts.base,
@@ -121,10 +121,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

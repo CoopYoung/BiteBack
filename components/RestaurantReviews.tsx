@@ -94,7 +94,7 @@ export function RestaurantReviews({
   return (
     <View style={styles.card} testID="restaurant-reviews">
       <Text style={styles.title}>Reviews</Text>
-      {isLoading ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {isLoading ? <ActivityIndicator color={COLORS.white} /> : null}
       {error ? (
         <View style={styles.errorBlock}>
           <Text style={styles.errorText}>{error}</Text>
@@ -177,7 +177,7 @@ export function RestaurantReviews({
           scrollEnabled={false}
         />
       ) : null}
-      {isLoadingMore ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {isLoadingMore ? <ActivityIndicator color={COLORS.white} /> : null}
       {hasMore && onLoadMore ? (
         <TouchableOpacity testID="reviews-load-more" onPress={onLoadMore} disabled={isLoadingMore}>
           <Text style={styles.retryText}>More reviews</Text>
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   summary: {
     color: COLORS.gray400,
@@ -235,10 +235,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   },
   submitText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   disabled: {

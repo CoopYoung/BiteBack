@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   label: {

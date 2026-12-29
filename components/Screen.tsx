@@ -22,11 +22,11 @@ export function Screen({ children, testID, padded = true, style }: ScreenProps) 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   body: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   padded: {
     paddingHorizontal: THEME.pagePadding,

@@ -1,10 +1,20 @@
-import { Pressable, Text, StyleSheet, ViewStyle, TextStyle, ActivityIndicator } from 'react-native';
+import { useRef } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextStyle,
+  ViewStyle,
+} from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
+import { useReduceMotion } from '@/lib/motion';
 
 interface ButtonProps {
   onPress: () => void;
   title: string;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   loading?: boolean;
   style?: ViewStyle;
@@ -24,46 +34,64 @@ export function Button({
   testID,
   accessibilityLabel,
 }: ButtonProps) {
-  const variantStyle = variant === 'primary'
-    ? styles.buttonPrimary
-    : variant === 'danger'
-    ? styles.buttonDanger
-    : styles.buttonSecondary;
+  const reduceMotion = useReduceMotion();
+  const scale = useRef(new Animated.Value(1)).current;
 
-  const textVariantStyle = variant === 'primary'
-    ? styles.textPrimary
-    : variant === 'danger'
-    ? styles.textDanger
-    : styles.textSecondary;
+  const variantStyle =
+    variant === 'primary'
+      ? styles.buttonPrimary
+      : variant === 'danger'
+        ? styles.buttonDanger
+        : variant === 'ghost'
+          ? styles.buttonGhost
+          : styles.buttonSecondary;
+
+  const textVariantStyle =
+    variant === 'primary'
+      ? styles.textPrimary
+      : variant === 'danger'
+        ? styles.textDanger
+        : variant === 'ghost'
+          ? styles.textGhost
+          : styles.textSecondary;
+
+  const animateTo = (value: number) => {
+    if (reduceMotion) return;
+    Animated.timing(scale, {
+      toValue: value,
+      duration: 80,
+      useNativeDriver: true,
+    }).start();
+  };
 
   return (
     <Pressable
       testID={testID}
-      style={({ pressed }) => [
-        styles.button,
-        variantStyle,
-        (disabled || loading) && styles.buttonDisabled,
-        pressed && !disabled ? styles.pressed : null,
-        style,
-      ]}
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled: disabled || loading }}
+      onPressIn={() => animateTo(0.98)}
+      onPressOut={() => animateTo(1)}
     >
-      {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? COLORS.dark : COLORS.white} />
-      ) : (
-        <Text
+      {({ pressed }) => (
+        <Animated.View
           style={[
-            styles.text,
-            textVariantStyle,
-            textStyle,
+            styles.button,
+            variantStyle,
+            (disabled || loading) && styles.buttonDisabled,
+            pressed && !disabled ? styles.pressed : null,
+            { transform: [{ scale }] },
+            style,
           ]}
         >
-          {title}
-        </Text>
+          {loading ? (
+            <ActivityIndicator color={variant === 'primary' ? COLORS.onAccent : COLORS.white} />
+          ) : (
+            <Text style={[styles.text, textVariantStyle, textStyle]}>{title}</Text>
+          )}
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -84,7 +112,10 @@ const styles = StyleSheet.create({
   buttonSecondary: {
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: COLORS.gray500,
+    borderColor: COLORS.hairline,
+  },
+  buttonGhost: {
+    backgroundColor: 'transparent',
   },
   buttonDanger: {
     backgroundColor: COLORS.danger,
@@ -93,17 +124,20 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.88,
   },
   text: {
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   textPrimary: {
-    color: COLORS.dark,
+    color: COLORS.onAccent,
   },
   textSecondary: {
     color: COLORS.white,
+  },
+  textGhost: {
+    color: COLORS.link,
   },
   textDanger: {
     color: COLORS.white,

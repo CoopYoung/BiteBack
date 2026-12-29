@@ -227,7 +227,7 @@ export default function NotificationsScreen() {
         </Text>
       ) : null}
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error && notes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
@@ -251,7 +251,7 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <EmptyState
               testID="notifications-empty"
-              icon={<Icon name="bell" size={32} color={COLORS.primary} />}
+              icon={<Icon name="bell" size={32} color={COLORS.gray300} />}
               title="No notifications yet"
               body="Likes, comments, follows, Go verdicts, and notices about your hidden posts show up here."
               ctaLabel="See the leaderboard"
@@ -260,7 +260,7 @@ export default function NotificationsScreen() {
           }
           ListFooterComponent={
             isLoadingMore ? (
-              <ActivityIndicator testID="notifications-loading-more" color={COLORS.primary} />
+              <ActivityIndicator testID="notifications-loading-more" color={COLORS.white} />
             ) : hasMore ? (
               <TouchableOpacity
                 testID="notifications-load-more"
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.xs,
     fontWeight: '600',
   },
-  link: { color: COLORS.primary, fontWeight: '600' },
+  link: { color: COLORS.link, fontWeight: '600' },
   markAll: {
     minHeight: THEME.minTouch,
     justifyContent: 'center',
@@ -340,5 +340,5 @@ const styles = StyleSheet.create({
   list: { paddingVertical: THEME.spacing.md, gap: THEME.spacing.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.primary, fontWeight: '600' },
+  retry: { color: COLORS.link, fontWeight: '600' },
 });

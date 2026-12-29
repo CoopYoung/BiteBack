@@ -92,7 +92,7 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
   return (
     <View style={styles.card} testID="item-tags">
       <Text style={styles.title}>Item tags</Text>
-      {isLoading ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {isLoading ? <ActivityIndicator color={COLORS.white} /> : null}
       {error ? (
         <View style={styles.errorBlock}>
           <Text style={styles.errorText}>{error}</Text>
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   empty: {
     color: COLORS.gray400,
@@ -146,10 +146,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   voteUpOn: {
     color: COLORS.excellent,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   voteDown: {
     color: COLORS.gray400,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   voteDownOn: {
     color: COLORS.poor,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   addRow: {
     flexDirection: 'row',
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   addText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
 });

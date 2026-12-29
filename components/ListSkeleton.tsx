@@ -1,5 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
+import { useReduceMotion } from '@/lib/motion';
 
 interface ListSkeletonProps {
   rows?: number;
@@ -12,6 +14,24 @@ export function ListSkeleton({
   testID = 'list-skeleton',
   accessibilityLabel = 'Loading list',
 }: ListSkeletonProps) {
+  const reduceMotion = useReduceMotion();
+  const pulse = useRef(new Animated.Value(0.55)).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      pulse.setValue(0.7);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.55, duration: 700, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse, reduceMotion]);
+
   return (
     <View
       testID={testID}
@@ -21,10 +41,10 @@ export function ListSkeleton({
       accessibilityLabel={accessibilityLabel}
     >
       {Array.from({ length: rows }, (_, index) => (
-        <View key={index} style={styles.row} testID={`${testID}-row`}>
+        <Animated.View key={index} style={[styles.row, { opacity: pulse }]} testID={`${testID}-row`}>
           <View style={styles.lineWide} />
           <View style={styles.lineNarrow} />
-        </View>
+        </Animated.View>
       ))}
     </View>
   );
@@ -36,8 +56,10 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.sm,
   },
   row: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
@@ -45,12 +67,12 @@ const styles = StyleSheet.create({
     height: THEME.spacing.md,
     width: '70%',
     borderRadius: THEME.borderRadius.sm,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceOverlay,
   },
   lineNarrow: {
     height: THEME.spacing.sm,
     width: '40%',
     borderRadius: THEME.borderRadius.sm,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceOverlay,
   },
 });

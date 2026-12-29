@@ -382,7 +382,7 @@ export default function HistoryScreen() {
 
   const renderEmpty = () => {
     if (isLoading) {
-      return <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />;
+      return <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />;
     }
     if (error) {
       return (
@@ -402,7 +402,7 @@ export default function HistoryScreen() {
       return (
         <EmptyState
           testID="history-empty"
-          icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
+          icon={<Icon name="receipt" size={32} color={COLORS.gray300} />}
           title="No matching receipts"
           body="Try another restaurant name, or scan a new receipt."
           ctaLabel="Scan a receipt"
@@ -413,7 +413,7 @@ export default function HistoryScreen() {
     return (
       <EmptyState
         testID="history-empty"
-        icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
+        icon={<Icon name="receipt" size={32} color={COLORS.gray300} />}
         title="No receipts yet"
         body="Scan a receipt to see calories per dollar for that meal."
         ctaLabel="Scan a receipt"
@@ -480,7 +480,7 @@ export default function HistoryScreen() {
         onEndReachedThreshold={0.4}
         ListFooterComponent={
           isLoadingMore ? (
-            <ActivityIndicator testID="history-loading-more" color={COLORS.primary} style={styles.loadMore} />
+            <ActivityIndicator testID="history-loading-more" color={COLORS.white} style={styles.loadMore} />
           ) : hasMore ? (
             <TouchableOpacity testID="history-load-more" onPress={loadMore} style={styles.loadMore}>
               <Text style={styles.loadMoreText}>Load more</Text>
@@ -500,7 +500,7 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   toolbar: {
     paddingHorizontal: THEME.spacing.md,
@@ -514,11 +514,11 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   compareLink: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   },
   searchButtonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   sortRow: {
@@ -559,7 +559,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gray800,
   },
   sortButtonOn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceOverlay,
+    borderWidth: 1,
+    borderColor: COLORS.gray500,
   },
   sortText: {
     color: COLORS.gray300,
@@ -567,7 +569,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sortTextOn: {
-    color: COLORS.dark,
+    color: COLORS.white,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
@@ -591,7 +593,7 @@ const styles = StyleSheet.create({
   },
   pendingBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -619,7 +621,7 @@ const styles = StyleSheet.create({
   },
   draftBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -647,7 +649,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   value: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   receiptFooter: {
@@ -681,10 +683,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -693,7 +695,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.md,
   },
   loadMoreText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
     fontSize: THEME.fonts.base,
   },

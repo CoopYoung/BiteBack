@@ -14,12 +14,14 @@ export function DemoBanner({ spaced = false }: { spaced?: boolean }) {
 
 const styles = StyleSheet.create({
   banner: {
-    backgroundColor: COLORS.gray800,
-    color: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    color: COLORS.textSecondary,
     textAlign: 'center',
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     fontSize: THEME.fonts.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.hairline,
   },
   spaced: {
     marginTop: THEME.spacing.md,

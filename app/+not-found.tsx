@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   linkText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
   },

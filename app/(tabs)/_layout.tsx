@@ -14,7 +14,7 @@ export default function TabLayout() {
   const tabBarHeight = 72 + insets.bottom;
 
   return (
-    <View style={{ flex: 1, backgroundColor: COLORS.dark }}>
+    <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
       <OnboardingGate>
       <ScanQueueSync />
       <DemoBanner />
@@ -25,21 +25,23 @@ export default function TabLayout() {
         )}
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: COLORS.primary,
-          tabBarInactiveTintColor: COLORS.gray400,
-          tabBarLabel: ({ color, children }) => (
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              style={[styles.tabLabel, { color }]}
-            >
-              {children}
-            </Text>
+          tabBarActiveTintColor: COLORS.white,
+          tabBarInactiveTintColor: COLORS.gray500,
+          tabBarLabel: ({ color, focused, children }) => (
+            <View style={styles.tabItem}>
+              <View style={[styles.tabIndicator, focused ? styles.tabIndicatorOn : null]} />
+              <Text
+                testID={`tab-label-${String(children).toLowerCase()}`}
+                numberOfLines={1}
+                style={[styles.tabLabel, { color }]}
+              >
+                {children}
+              </Text>
+            </View>
           ),
           tabBarStyle: {
-            backgroundColor: COLORS.dark,
-            borderTopColor: COLORS.gray800,
+            backgroundColor: COLORS.bg,
+            borderTopColor: COLORS.hairline,
             height: tabBarHeight,
             paddingTop: 6,
             paddingBottom: Math.max(insets.bottom, 6),
@@ -67,7 +69,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="leaderboard"
         options={{
-          title: 'Leaderboard',
+          title: 'Ranks',
           tabBarButtonTestID: 'tab-leaderboard',
           tabBarAccessibilityLabel: 'Leaderboard',
           tabBarIcon: ({ color, size }) => <Icon name="leaderboard" size={size} color={color} />,
@@ -212,11 +214,26 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
+  tabItem: {
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: THEME.spacing.xs,
+  },
+  tabIndicator: {
+    width: 16,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: 'transparent',
+  },
+  tabIndicatorOn: {
+    backgroundColor: COLORS.white,
+  },
   tabLabel: {
-    fontSize: THEME.fonts.sm,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
     marginBottom: 4,
     textAlign: 'center',
     alignSelf: 'stretch',
+    fontWeight: THEME.weight.medium,
   },
 });

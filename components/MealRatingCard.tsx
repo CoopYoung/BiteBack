@@ -223,7 +223,7 @@ export function MealRatingCard({
   if (isLoading) {
     return (
       <View style={styles.card} testID="meal-rating-card">
-        <ActivityIndicator color={COLORS.primary} />
+        <ActivityIndicator color={COLORS.white} />
       </View>
     );
   }
@@ -234,9 +234,9 @@ export function MealRatingCard({
       {error ? (
         <View style={styles.errorBlock}>
           {isScoreLimitError(error) ? (
-            <Text testID="meal-rating-limit-note" style={styles.limitNote}>
-              {error}
-            </Text>
+            <View testID="meal-rating-limit-note" style={styles.limitNote}>
+              <Text style={styles.limitNoteText}>{error}</Text>
+            </View>
           ) : (
             <>
               <Text style={styles.error}>{error}</Text>
@@ -334,8 +334,10 @@ export function MealRatingCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: THEME.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     marginTop: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
@@ -344,7 +346,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   scoreRow: {
     flexDirection: 'row',
@@ -366,34 +368,40 @@ const styles = StyleSheet.create({
   },
   scoreMark: {
     fontSize: THEME.fonts.base,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   scoreOn: {
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   scoreOff: {
     color: COLORS.gray500,
   },
   again: {
     marginTop: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceRaised,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    justifyContent: 'center',
   },
   againOn: {
-    backgroundColor: COLORS.gray600,
+    backgroundColor: COLORS.surfaceOverlay,
   },
   againText: {
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   note: {
     marginTop: THEME.spacing.sm,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceRaised,
     color: COLORS.white,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.sm,
     fontSize: THEME.fonts.sm,
   },
@@ -401,15 +409,17 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.sm,
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
+    minHeight: THEME.minTouch,
     paddingVertical: THEME.spacing.sm,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveDisabled: {
     opacity: 0.5,
   },
   saveText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   savedLine: {
@@ -422,21 +432,30 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.xs,
   },
   retry: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
     marginTop: THEME.spacing.sm,
   },
   errorBlock: {
     gap: THEME.spacing.xs,
   },
   error: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
   },
   limitNote: {
-    color: COLORS.gray400,
+    backgroundColor: COLORS.surfaceRaised,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  limitNoteText: {
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
   },
   items: {
     marginTop: THEME.spacing.sm,
@@ -445,11 +464,11 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.md,
     paddingTop: THEME.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: COLORS.gray700,
+    borderTopColor: COLORS.hairline,
   },
   itemName: {
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
 });

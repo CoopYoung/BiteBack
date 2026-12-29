@@ -91,7 +91,7 @@ export default function NotificationSettingsScreen() {
         backTestID="notification-settings-back"
       />
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={styles.help}>

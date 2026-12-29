@@ -62,7 +62,7 @@ export default function PicksScreen() {
         {user?.is_premium === true ? 'Premium shows up to 10.' : 'Free plan shows up to 3.'}
       </Text>
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
@@ -102,7 +102,7 @@ export default function PicksScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,5 +131,5 @@ const styles = StyleSheet.create({
   score: { fontSize: THEME.fonts.base, fontWeight: '600' },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.primary, fontWeight: '600' },
+  retry: { color: COLORS.link, fontWeight: '600' },
 });

@@ -19,6 +19,7 @@ export default defineConfig({
     '**/notifications-demo.spec.ts',
     '**/score-flags-demo.spec.ts',
     '**/ops-health-demo.spec.ts',
+    '**/redesign-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },
