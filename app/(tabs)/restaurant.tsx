@@ -22,6 +22,8 @@ import {
   fetchRestaurantSpots,
   fetchRestaurantRatingSummary,
   fetchItemRatingSummaries,
+  fetchRestaurantBitterScore,
+  fetchItemBitterScores,
   saveRestaurantReview,
   setRestaurantFavorite,
   submitContentReport,
@@ -29,8 +31,10 @@ import {
   type TimeIdCursor,
   type ItemRatingSummary,
   type RatingSummary,
+  type BitterScore,
 } from '@/lib/api';
 import { RatingChips } from '@/components/RatingChips';
+import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
 import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
@@ -87,6 +91,11 @@ export default function RestaurantScreen() {
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [isLoadingRatings, setIsLoadingRatings] = useState(true);
   const [ratingAttempt, setRatingAttempt] = useState(0);
+  const [bitterScore, setBitterScore] = useState<BitterScore | null>(null);
+  const [itemBitterScores, setItemBitterScores] = useState<BitterScore[]>([]);
+  const [bitterError, setBitterError] = useState<string | null>(null);
+  const [isLoadingBitter, setIsLoadingBitter] = useState(true);
+  const [bitterAttempt, setBitterAttempt] = useState(0);
 
   const loadFavorite = useCallback(async () => {
     if (!user?.id || name.length < 2) return;
@@ -214,6 +223,25 @@ export default function RestaurantScreen() {
     }
   }, [name, city, user?.city]);
 
+  const loadBitter = useCallback(async () => {
+    if (name.length < 2) return;
+    setIsLoadingBitter(true);
+    setBitterError(null);
+    try {
+      const cityArg = city || user?.city;
+      const [restaurantScore, items] = await Promise.all([
+        fetchRestaurantBitterScore(name, cityArg),
+        fetchItemBitterScores(name, cityArg),
+      ]);
+      setBitterScore(restaurantScore);
+      setItemBitterScores(items);
+    } catch {
+      setBitterError('Could not load the Bitter Scale');
+    } finally {
+      setIsLoadingBitter(false);
+    }
+  }, [name, city, user?.city]);
+
   const loadOutlook = useCallback(async () => {
     if (name.length < 2) return;
     setIsLoadingOutlook(true);
@@ -247,6 +275,10 @@ export default function RestaurantScreen() {
   useEffect(() => {
     void loadRatings();
   }, [loadRatings, ratingAttempt]);
+
+  useEffect(() => {
+    void loadBitter();
+  }, [loadBitter, bitterAttempt]);
 
   const handleSaveReview = async (rating: number, body: string) => {
     if (!user?.id || name.length < 2) return;
@@ -359,6 +391,30 @@ export default function RestaurantScreen() {
             </Text>
           )}
 
+          <Text style={styles.sectionTitle}>Bitter Scale</Text>
+          {isLoadingBitter ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : bitterError ? (
+            <View style={styles.errorBlock}>
+              <Text style={styles.error}>{bitterError}</Text>
+              <TouchableOpacity
+                testID="restaurant-bitter-retry"
+                onPress={() => setBitterAttempt((attempt) => attempt + 1)}
+              >
+                <Text style={styles.retry}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : bitterScore ? (
+            <View style={styles.scoreCard}>
+              <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" />
+              <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
+            </View>
+          ) : (
+            <Text testID="restaurant-bitter-empty" style={styles.empty}>
+              No Bitter Scale yet.
+            </Text>
+          )}
+
           <Text style={styles.sectionTitle}>Meal ratings</Text>
           {isLoadingRatings ? (
             <ActivityIndicator color={COLORS.primary} />
@@ -409,6 +465,11 @@ export default function RestaurantScreen() {
             renderItem={({ item }) => (
               <View style={styles.itemRow} testID={`restaurant-item-${item.itemKey}`}>
                 <Text style={styles.itemName}>{item.itemKey}</Text>
+                <BitterScaleBadge
+                  score={itemBitterScores.find((row) => row.itemKey === item.itemKey) ?? null}
+                  testID={`restaurant-item-bitter-${item.itemKey}`}
+                  compact
+                />
                 <RatingChips summary={item} testID={`restaurant-item-chips-${item.itemKey}`} />
               </View>
             )}

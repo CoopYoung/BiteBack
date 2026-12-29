@@ -1,0 +1,50 @@
+import React from 'react';
+import { render } from '@testing-library/react-native';
+import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
+import type { BitterScore } from '@/lib/bitterScale';
+
+const score: BitterScore = {
+  restaurantKey: 'taco stand',
+  cityKey: 'austin',
+  restaurantName: 'Taco Stand',
+  city: 'Austin',
+  itemKey: null,
+  score: 82,
+  rawScore: 88,
+  band: 'sweet',
+  bandLabel: 'Sweet deal',
+  confidence: 'med',
+  sampleCount: 8,
+  components: {
+    value: 90,
+    taste: 75,
+    quality: 70,
+    portion: 60,
+    wouldOrderAgain: 80,
+    consistency: null,
+  },
+};
+
+describe('BitterScaleBadge', () => {
+  it('shows the score, band, and confidence with an accessible label', () => {
+    const screen = render(<BitterScaleBadge score={score} />);
+    expect(screen.getByTestId('bitter-scale-badge').props.accessibilityLabel).toBe(
+      'Bitter Scale 82, Sweet deal, Medium confidence',
+    );
+    expect(screen.getByText('82')).toBeTruthy();
+    expect(screen.getByText('Sweet deal')).toBeTruthy();
+    expect(screen.getByText('Medium confidence')).toBeTruthy();
+  });
+
+  it('renders nothing when there is no score', () => {
+    const screen = render(<BitterScaleBadge score={null} />);
+    expect(screen.queryByTestId('bitter-scale-badge')).toBeNull();
+  });
+
+  it('lists each component on the breakdown', () => {
+    const screen = render(<BitterScaleBreakdown score={score} />);
+    expect(screen.getByText('Value')).toBeTruthy();
+    expect(screen.getByTestId('bitter-scale-breakdown-value').props.children).toBe('90');
+    expect(screen.getByTestId('bitter-scale-breakdown-consistency').props.children).toBe('No data');
+  });
+});

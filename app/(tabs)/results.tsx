@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
@@ -38,6 +38,7 @@ import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tag
 import { buildItemTrends, buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { PriceOutlook } from '@/components/PriceOutlook';
 import { MealRatingCard } from '@/components/MealRatingCard';
+import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -110,6 +111,7 @@ export default function ResultsScreen() {
   const [outlookError, setOutlookError] = useState<string | null>(null);
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
   const [outlookAttempt, setOutlookAttempt] = useState(0);
+  const [bitterScore, setBitterScore] = useState<BitterScore | null>(null);
   const [mealRatings, setMealRatings] = useState<MealRating[]>([]);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [isLoadingRatings, setIsLoadingRatings] = useState(false);
@@ -201,6 +203,24 @@ export default function ResultsScreen() {
   }, [draftItems, caloriesEdited, isViewMode]);
 
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+
+  useEffect(() => {
+    if (!isViewMode || !receipt?.restaurant_name) {
+      setBitterScore(null);
+      return;
+    }
+    let cancelled = false;
+    fetchRestaurantBitterScore(receipt.restaurant_name, receipt.location_city)
+      .then((row) => {
+        if (!cancelled) setBitterScore(row);
+      })
+      .catch(() => {
+        if (!cancelled) setBitterScore(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewMode, receipt?.restaurant_name, receipt?.location_city]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string' || !user?.id) {
@@ -1327,6 +1347,7 @@ export default function ResultsScreen() {
                 {valueScore.toFixed(0)}
               </Text>
               <Text style={styles.scoreUnit}>calories / dollar</Text>
+              <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" />
 
               <View style={styles.scoreDescription}>
                 <View

@@ -10,7 +10,10 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchRestaurantSpots } from '@/lib/api';
+import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
+import { BitterScaleBadge } from '@/components/BitterScaleBadge';
+import { restaurantKey, cityKey } from '@/lib/restaurantKeys';
+import type { BitterScore } from '@/lib/bitterScale';
 import {
   nearbyRestaurantSpots,
   restaurantSpotKey,
@@ -24,6 +27,7 @@ export default function MapScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [spots, setSpots] = useState<RestaurantSpot[]>([]);
+  const [bitterScores, setBitterScores] = useState<BitterScore[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +35,12 @@ export default function MapScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      setSpots(await fetchRestaurantSpots({ city: user?.city }));
+      const [nextSpots, nextScores] = await Promise.all([
+        fetchRestaurantSpots({ city: user?.city }),
+        fetchCityBitterScores(user?.city).catch(() => [] as BitterScore[]),
+      ]);
+      setSpots(nextSpots);
+      setBitterScores(nextScores);
     } catch {
       setError('Could not load restaurants');
     } finally {
@@ -58,6 +67,12 @@ export default function MapScreen() {
 
   const renderSpot = useCallback(({ item }: { item: RestaurantSpot }) => {
     const scoreColor = getScoreColor(item.bestScore);
+    const bitter =
+      bitterScores.find(
+        (row) =>
+          row.restaurantKey === restaurantKey(item.restaurantName) &&
+          row.cityKey === cityKey(item.city),
+      ) ?? null;
     return (
       <TouchableOpacity
         testID="restaurant-spot"
@@ -72,11 +87,12 @@ export default function MapScreen() {
           <Text style={styles.meta}>
             {item.city || 'City not set'} · {getScoreLabel(item.bestScore)}
           </Text>
+          <BitterScaleBadge score={bitter} testID="map-bitter-scale" compact />
         </View>
         <Text style={[styles.score, { color: scoreColor }]}>{item.bestScore.toFixed(0)}</Text>
       </TouchableOpacity>
     );
-  }, [openRestaurant]);
+  }, [bitterScores, openRestaurant]);
 
   if (isLoading) {
     return (

@@ -37,6 +37,8 @@ import {
   demoSaveMealRating,
   demoFetchReceiptRatings,
   demoFetchRestaurantRatingSummary,
+  demoFetchRestaurantBitterScore,
+  demoFetchCityBitterScores,
   demoFetchLineItems,
   demoCurrentUser,
   demoUpdateProfile,
@@ -396,5 +398,13 @@ describe('demo sample session', () => {
       }),
     ).toEqual([]);
     expect(draft).toBeTruthy();
+  });
+
+  it('computes demo Bitter Scale scores for sample restaurants', () => {
+    const burger = demoFetchRestaurantBitterScore('Sample Burger (sample)', 'Austin');
+    expect(burger).toBeTruthy();
+    expect(burger?.score).toBeGreaterThan(0);
+    expect(burger?.bandLabel).toBeTruthy();
+    expect(demoFetchCityBitterScores('Austin').length).toBeGreaterThan(0);
   });
 });

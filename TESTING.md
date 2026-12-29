@@ -136,6 +136,12 @@ What this suite checks:
   per line item. Other diners and anon cannot read individual rows.
   Aggregates skip hidden authors and diners the caller blocked. The
   thirty-first rating insert in an hour is rejected.
+- Bitter Scale: saving receipts and ratings refreshes public restaurant
+  and item aggregates. Drafts do not change the sample count. Anon can
+  read the score tables and cannot insert. Hiding an author drops that
+  diner from the stored sample count. Blocking a diner does not change
+  the stored score; the live rating summary still skips the blocked
+  author.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
@@ -194,6 +200,10 @@ Profile, and dismisses the report.
 
 The offline banner appears after Playwright aborts API routes and
 disappears after those routes recover and the page reloads.
+
+After the live-stack suite, `npm run test:e2e` exports a second web
+bundle with `EXPO_PUBLIC_DEMO=1` and checks that the Bitter Scale badge
+renders on the sample receipt, restaurant page, and map.
 
 ## CI
 

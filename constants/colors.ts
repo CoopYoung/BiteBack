@@ -25,6 +25,12 @@ export const COLORS = {
   warning: '#F59E0B',
   danger: '#EF4444',
   info: '#3B82F6',
+
+  // Bitter Scale bands
+  bitterSweet: '#10B981',
+  bitterSolid: '#00D9A3',
+  bitterMeh: '#F59E0B',
+  bitterAvoid: '#EF4444',
 };
 
 export const THEME = {
