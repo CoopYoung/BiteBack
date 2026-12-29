@@ -199,7 +199,7 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
     const { data: notifications, error: notificationError } = await supabase
       .from('notifications')
       .select(
-        'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+        'id, user_id, actor_id, kind, post_id, created_at, read_at, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name)'
       )
       .eq('user_id', userId);
     if (notificationError) throw notificationError;

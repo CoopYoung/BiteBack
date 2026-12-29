@@ -13,7 +13,7 @@ import { ArrowLeft, Bell } from 'lucide-react-native';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
-import { notificationText } from '@/lib/notifications';
+import { isModerationNotice, notificationText } from '@/lib/notifications';
 import { formatDate } from '@/lib/utils';
 import type { AppNotification } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -120,7 +120,7 @@ export default function NotificationsScreen() {
               testID="notifications-empty"
               icon={<Bell size={32} color={COLORS.primary} />}
               title="No notifications yet"
-              body="Likes, comments, follows, and Go verdicts from other diners show up here."
+              body="Likes, comments, follows, Go verdicts, and notices about your hidden posts show up here."
               ctaLabel="See the leaderboard"
               onCtaPress={() => router.push('/(tabs)/leaderboard')}
             />
@@ -142,12 +142,25 @@ export default function NotificationsScreen() {
             <TouchableOpacity
               testID="notification-row"
               style={[styles.row, item.read_at == null && styles.rowUnread]}
-              onPress={() =>
-                router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } })
-              }
+              onPress={() => {
+                if (
+                  item.kind === 'content_hidden' &&
+                  item.target_type &&
+                  item.target_id &&
+                  item.target_type !== 'user'
+                ) {
+                  router.push({
+                    pathname: '/(tabs)/appeal',
+                    params: { targetType: item.target_type, targetId: item.target_id },
+                  });
+                  return;
+                }
+                if (isModerationNotice(item.kind) || !item.actor_id) return;
+                router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } });
+              }}
             >
               <Text style={styles.body}>
-                {notificationText(item.kind, item.actor_name, item.restaurant_name)}
+                {notificationText(item.kind, item.actor_name, item.restaurant_name, item.body)}
               </Text>
               <Text style={styles.date}>{formatDate(item.created_at)}</Text>
             </TouchableOpacity>

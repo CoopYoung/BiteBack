@@ -527,6 +527,12 @@ export default function RestaurantScreen() {
           onDelete={handleDeleteReview}
           currentUserId={user?.id}
           onReport={setReportReview}
+          onAppeal={(review) =>
+            router.push({
+              pathname: '/(tabs)/appeal',
+              params: { targetType: 'review', targetId: review.id },
+            })
+          }
         />
       </View>
     );

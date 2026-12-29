@@ -140,18 +140,30 @@ export interface FollowCounts {
   following: number;
 }
 
-export type NotificationKind = 'like' | 'comment' | 'follow' | 'go_verdict';
+export type NotificationKind =
+  | 'like'
+  | 'comment'
+  | 'follow'
+  | 'go_verdict'
+  | 'content_hidden'
+  | 'content_unhidden'
+  | 'appeal_upheld'
+  | 'appeal_restored';
 
 export interface AppNotification {
   id: string;
   user_id: string;
-  actor_id: string;
+  actor_id: string | null;
   kind: NotificationKind;
   post_id: string | null;
   created_at: string;
   read_at: string | null;
   actor_name: string;
   restaurant_name?: string | null;
+  body?: string | null;
+  target_type?: 'post' | 'comment' | 'review' | 'user' | null;
+  target_id?: string | null;
+  reason?: 'spam' | 'harassment' | 'inappropriate' | 'false_info' | 'other' | null;
 }
 
 export interface UserFollow {
@@ -342,4 +354,65 @@ export interface OpenReportGroup {
   hidden: boolean;
   preview: string | null;
   author_id: string | null;
+}
+
+export const APPEAL_TARGETS = ['post', 'comment', 'review'] as const;
+export type AppealTarget = (typeof APPEAL_TARGETS)[number];
+
+export type ContentAppealStatus = 'open' | 'upheld' | 'restored';
+
+export interface ContentAppeal {
+  id: string;
+  author_id: string;
+  target_type: AppealTarget;
+  target_id: string;
+  reason: string;
+  status: ContentAppealStatus;
+  decision_note: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface AppealReportHistory {
+  reason: ContentReportReason;
+  note: string | null;
+  status: ContentReportStatus;
+  created_at: string;
+}
+
+export interface OpenAppealGroup {
+  id: string;
+  author_id: string;
+  target_type: AppealTarget;
+  target_id: string;
+  reason: string;
+  created_at: string;
+  preview: string | null;
+  report_count: number;
+  reports: AppealReportHistory[];
+  hidden: boolean;
+}
+
+export const MODERATION_ACTIONS = [
+  'hide',
+  'unhide',
+  'role_grant',
+  'role_revoke',
+  'appeal_uphold',
+  'appeal_restore',
+] as const;
+export type ModerationActionKind = (typeof MODERATION_ACTIONS)[number];
+
+export const MODERATION_ACTION_TARGETS = ['post', 'comment', 'review', 'user', 'appeal'] as const;
+export type ModerationActionTarget = (typeof MODERATION_ACTION_TARGETS)[number];
+
+export interface ModerationAction {
+  id: string;
+  actor_id: string | null;
+  action: ModerationActionKind;
+  target_type: ModerationActionTarget;
+  target_id: string;
+  reason: string | null;
+  created_at: string;
 }

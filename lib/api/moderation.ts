@@ -2,23 +2,60 @@ import { supabase } from '@/lib/supabase';
 import { runRead } from '@/lib/api/read';
 import {
   demoActionReports,
+  demoDecideAppeal,
   demoDismissReports,
   demoHideTarget,
   demoIsModerator,
+  demoListModerationActions,
+  demoListOpenAppeals,
   demoListOpenReports,
+  demoListOwnAppeals,
   demoMyBlocks,
   demoSetBlock,
+  demoSubmitAppeal,
   demoSubmitReport,
   demoUnhideTarget,
   isDemoMode,
 } from '@/lib/demo';
-import { isContentReportReason, isContentReportTarget, reportNote } from '@/lib/moderation';
+import {
+  appealNote,
+  appealReason,
+  isAppealTarget,
+  isContentReportReason,
+  isContentReportTarget,
+  isModerationAction,
+  isModerationActionTarget,
+  reportNote,
+} from '@/lib/moderation';
 import type {
+  AppealTarget,
+  ContentAppeal,
   ContentReport,
   ContentReportReason,
   ContentReportTarget,
+  ModerationAction,
+  ModerationActionKind,
+  ModerationActionTarget,
+  OpenAppealGroup,
   OpenReportGroup,
 } from '@/types';
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string') return message;
+  }
+  return String(error);
+}
+
+function errorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return '';
+}
 
 export async function submitContentReport(input: {
   reporterId: string;
@@ -186,6 +223,144 @@ export async function actionContentReports(
   } catch (error) {
     throw new Error(
       `Failed to action reports: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function submitContentAppeal(input: {
+  targetType: AppealTarget;
+  targetId: string;
+  reason: string;
+}): Promise<ContentAppeal> {
+  if (!isAppealTarget(input.targetType)) {
+    throw new Error('Could not send the appeal: unknown item');
+  }
+  const reason = appealReason(input.reason);
+  if (isDemoMode()) {
+    return demoSubmitAppeal({ ...input, reason });
+  }
+  try {
+    const { data, error } = await supabase.rpc('submit_content_appeal', {
+      p_target_type: input.targetType,
+      p_target_id: input.targetId,
+      p_reason: reason,
+    });
+    if (error) throw error;
+    return data as ContentAppeal;
+  } catch (error) {
+    const message = errorMessage(error);
+    if (message.includes('Too many writes')) {
+      throw new Error('Too many writes. Try again later.');
+    }
+    if (
+      errorCode(error) === '23505' ||
+      message.includes('already') ||
+      message.includes('duplicate') ||
+      message.includes('unique')
+    ) {
+      throw new Error('You already appealed this item');
+    }
+    throw new Error(`Could not send the appeal: ${message}`);
+  }
+}
+
+export async function fetchOwnAppeals(): Promise<ContentAppeal[]> {
+  if (isDemoMode()) return demoListOwnAppeals();
+  try {
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_own_content_appeals');
+      if (result.error) throw result.error;
+      return result;
+    });
+    if (error) throw error;
+    return (data ?? []) as ContentAppeal[];
+  } catch (error) {
+    throw new Error(
+      `Could not load your appeals: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function fetchOpenAppealQueue(
+  limit: number = 20,
+  offset: number = 0,
+): Promise<OpenAppealGroup[]> {
+  if (isDemoMode()) return demoListOpenAppeals(limit, offset);
+  try {
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_open_content_appeals', {
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (result.error) throw result.error;
+      return result;
+    });
+    if (error) throw error;
+    return ((data ?? []) as OpenAppealGroup[]).map((row) => ({
+      ...row,
+      reports: Array.isArray(row.reports) ? row.reports : [],
+      hidden: row.hidden === true,
+    }));
+  } catch (error) {
+    throw new Error(
+      `Could not load appeals: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function decideContentAppeal(
+  appealId: string,
+  decision: 'upheld' | 'restored',
+  note?: string,
+): Promise<void> {
+  const decisionNote = appealNote(note ?? '');
+  if (isDemoMode()) {
+    demoDecideAppeal(appealId, decision, decisionNote);
+    return;
+  }
+  try {
+    const { error } = await supabase.rpc('decide_content_appeal', {
+      p_appeal_id: appealId,
+      p_decision: decision,
+      p_note: decisionNote,
+    });
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Could not save the appeal decision: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function fetchModerationActions(
+  action?: ModerationActionKind | null,
+  targetType?: ModerationActionTarget | null,
+  limit: number = 20,
+  offset: number = 0,
+): Promise<ModerationAction[]> {
+  if (action && !isModerationAction(action)) {
+    throw new Error('Could not load the action log: unknown action');
+  }
+  if (targetType && !isModerationActionTarget(targetType)) {
+    throw new Error('Could not load the action log: unknown target');
+  }
+  if (isDemoMode()) return demoListModerationActions(action ?? null, targetType ?? null, limit, offset);
+  try {
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_moderation_actions', {
+        p_action: action ?? null,
+        p_target_type: targetType ?? null,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (result.error) throw result.error;
+      return result;
+    });
+    if (error) throw error;
+    return (data ?? []) as ModerationAction[];
+  } catch (error) {
+    throw new Error(
+      `Could not load the action log: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

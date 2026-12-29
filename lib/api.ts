@@ -141,12 +141,17 @@ export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api
 
 export {
   actionContentReports,
+  decideContentAppeal,
   dismissContentReports,
   fetchIsModerator,
+  fetchModerationActions,
   fetchMyBlocks,
+  fetchOpenAppealQueue,
   fetchOpenReportQueue,
+  fetchOwnAppeals,
   hideContentTarget,
   setUserBlock,
+  submitContentAppeal,
   submitContentReport,
   unhideContentTarget,
 } from '@/lib/api/moderation';

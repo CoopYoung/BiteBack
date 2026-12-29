@@ -616,15 +616,35 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       {isModerator ? (
-        <TouchableOpacity
-          testID="profile-moderation"
-          accessibilityRole="button"
-          accessibilityLabel="Open review queue"
-          style={styles.settingsButton}
-          onPress={() => router.push('/(tabs)/moderation')}
-        >
-          <Text style={styles.settingsText}>Review queue</Text>
-        </TouchableOpacity>
+        <>
+          <TouchableOpacity
+            testID="profile-moderation"
+            accessibilityRole="button"
+            accessibilityLabel="Open review queue"
+            style={styles.settingsButton}
+            onPress={() => router.push('/(tabs)/moderation')}
+          >
+            <Text style={styles.settingsText}>Review queue</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="profile-appeals"
+            accessibilityRole="button"
+            accessibilityLabel="Open appeals queue"
+            style={styles.settingsButton}
+            onPress={() => router.push('/(tabs)/moderation-appeals')}
+          >
+            <Text style={styles.settingsText}>Appeals</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="profile-moderation-log"
+            accessibilityRole="button"
+            accessibilityLabel="Open moderation action log"
+            style={styles.settingsButton}
+            onPress={() => router.push('/(tabs)/moderation-log')}
+          >
+            <Text style={styles.settingsText}>Action log</Text>
+          </TouchableOpacity>
+        </>
       ) : null}
 
       <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>

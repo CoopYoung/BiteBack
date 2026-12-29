@@ -140,6 +140,13 @@ What this suite checks:
   and drops those reviews from the summary. The author still sees their
   own rows. Unhiding restores public reads. An author cannot clear
   `hidden_at` with a direct update.
+- Moderation follow-ups: hiding a review or auto-hiding a post writes one
+  author notice that names the item and reason and does not include a
+  reporter. A second hide of the same state does not write another notice.
+  The author can appeal a hidden item once. Another diner cannot read that
+  appeal. A non-moderator cannot list the action log. Moderators can read
+  the log and cannot update or delete it. Restoring an appeal unhides the
+  item, notifies the author, and records the decision.
 - Meal ratings: a diner can rate only their own saved receipt. Drafts
   and another diner's receipt are rejected. Keys come from the receipt
   even if the client sends others. One meal rating per receipt and one
@@ -257,6 +264,9 @@ The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.
 The demo leaderboard defaults to the sample city, then switches Global,
 Country, and the restaurant board.
+The demo moderation suite opens the seeded hidden-review notice, sends an
+appeal, then signs in as the sample moderator, restores the appeal, and
+filters the action log.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, and confirms the home nudge when projected spend exceeds
 that budget.

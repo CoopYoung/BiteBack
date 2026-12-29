@@ -137,6 +137,22 @@ export default function ModerationScreen() {
         </TouchableOpacity>
         <Text style={styles.title}>Review queue</Text>
       </View>
+      {allowed ? (
+        <View style={styles.links}>
+          <TouchableOpacity
+            testID="moderation-appeals-link"
+            onPress={() => router.push('/(tabs)/moderation-appeals')}
+          >
+            <Text style={styles.action}>Appeals</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="moderation-log-link"
+            onPress={() => router.push('/(tabs)/moderation-log')}
+          >
+            <Text style={styles.action}>Action log</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
       ) : error || !allowed ? (
@@ -184,6 +200,12 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
     fontWeight: '600',
+  },
+  links: {
+    flexDirection: 'row',
+    gap: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.md,
+    paddingBottom: THEME.spacing.sm,
   },
   loader: {
     marginTop: THEME.spacing.xl,
