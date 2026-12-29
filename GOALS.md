@@ -107,7 +107,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Bitter Scale** — 2026-12-29, commit pending
+- [x] **Bitter Scale** — 2026-12-29, commit bbf2044
   Notes: A 0–100 restaurant and item score combines city calories-per-dollar
   percentile, taste, quality, portion, would-order-again, and consistency.
   Missing components re-normalize the weights. Scores shrink toward the city
