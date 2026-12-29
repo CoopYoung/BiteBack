@@ -871,6 +871,23 @@ function demoRestaurantCountry(restaurantKeyValue: string, cityKeyValue: string)
   return [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0] ?? null;
 }
 
+/** Mirrors SQL: a spot is in a country when any visible scored receipt there has it. */
+function demoRestaurantInCountry(
+  restaurantKeyValue: string,
+  cityKeyValue: string,
+  country: string | null,
+): boolean {
+  if (!country) return false;
+  return state.receipts.some(
+    (receipt) =>
+      receipt.total > 0 &&
+      restaurantKey(receipt.restaurant_name) === restaurantKeyValue &&
+      cityKey(receipt.location_city) === cityKeyValue &&
+      normalizeCountryCode(receipt.country) === country &&
+      !isHidden([state.user, ...state.others].find((person) => person.id === receipt.user_id)?.hidden_at),
+  );
+}
+
 export function demoScopedRestaurantLeaderboard(options: {
   period: LeaderboardPeriod;
   scope: LeaderboardScope;
@@ -918,7 +935,11 @@ export function demoScopedRestaurantLeaderboard(options: {
       country: demoRestaurantCountry(row.restaurantKey, row.cityKey),
       id: `${row.restaurantKey}|${row.cityKey}`,
     }))
-    .filter((row) => restaurantMatchesScope(row, options.scope, viewer));
+    .filter((row) =>
+      options.scope === 'country'
+        ? demoRestaurantInCountry(row.restaurantKey, row.cityKey, viewer.country)
+        : restaurantMatchesScope(row, options.scope, viewer),
+    );
 
   return rankByScoreThenId(qualified)
     .slice(options.offset, options.offset + options.limit)

@@ -245,4 +245,38 @@ describe('scoped leaderboards', () => {
     });
     expect(error).toBeNull();
   });
+
+  it('ignores a client-supplied receipt country and derives it from the owner', async () => {
+    const diner = await createTestUser('SpoofCity');
+    created.push(diner);
+    const setCountry = await diner.client.from('users').update({ country: 'US' }).eq('id', diner.id);
+    expect(setCountry.error).toBeNull();
+
+    const inserted = await diner.client
+      .from('receipts')
+      .insert({
+        user_id: diner.id,
+        restaurant_name: `Spoof ${Date.now()}`,
+        location_city: 'SpoofCity',
+        country: 'FR',
+        subtotal: 10,
+        total: 10,
+        total_calories: 1000,
+        calories_per_dollar: 100,
+        value_score: 100,
+      })
+      .select('id, country')
+      .single();
+    expect(inserted.error).toBeNull();
+    expect(inserted.data?.country).toBe('US');
+
+    const updated = await diner.client
+      .from('receipts')
+      .update({ country: 'FR' })
+      .eq('id', inserted.data!.id)
+      .select('country')
+      .single();
+    expect(updated.error).toBeNull();
+    expect(updated.data?.country).toBe('US');
+  });
 });
