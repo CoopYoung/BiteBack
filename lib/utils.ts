@@ -40,6 +40,12 @@ export function sumKnownCalories(
   return items.reduce((total, item) => total + (item.calories ?? 0), 0);
 }
 
+export function hasUnknownCalories(
+  items: Array<{ calories?: number | null }>
+): boolean {
+  return items.some((item) => item.calories == null);
+}
+
 /**
  * Coerce values that PostgREST returns as strings for Postgres numeric columns.
  */

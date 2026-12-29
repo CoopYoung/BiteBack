@@ -41,6 +41,10 @@ const sample = {
   exports_by_day: [{ day: '2026-12-29', count: 2 }],
   last_cleanup_app_errors: '2026-12-28T03:00:00.000Z',
   last_cleanup_read_notifications: '2026-12-28T03:15:00.000Z',
+  scan_prompt_tokens: 1200,
+  scan_completion_tokens: 180,
+  scan_total_tokens: 1380,
+  estimated_scan_cost_usd: 0.0108,
 };
 
 describe('moderation health screen', () => {

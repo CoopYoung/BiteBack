@@ -49,7 +49,9 @@ class BitReader {
   private bitBuf = 0;
   private bitCount = 0;
   marker = 0;
-  constructor(private readonly bytes: Uint8Array, start: number) {
+  private readonly bytes: Uint8Array;
+  constructor(bytes: Uint8Array, start: number) {
+    this.bytes = bytes;
     this.pos = start;
   }
   get offset(): number {
@@ -780,4 +782,97 @@ export function encodeJpeg(image: RgbImage, quality = 70): Uint8Array {
   for (const b of writer.bytes) out.push(b);
   out.push(0xff, 0xd9);
   return Uint8Array.from(out);
+}
+
+/**
+ * Lanczos (a = 3) upscale, separable. Sharper than bilinear, which matters for
+ * small receipt text. Returns the input when the target is not larger.
+ */
+export function upscaleRgb(image: RgbImage, targetWidth: number, targetHeight: number): RgbImage {
+  const tw = Math.max(1, Math.round(targetWidth));
+  const th = Math.max(1, Math.round(targetHeight));
+  if (tw <= image.width && th <= image.height) return image;
+  const a = 3;
+  const weightsFor = (srcSize: number, dstSize: number) => {
+    const scale = dstSize / srcSize;
+    const filterScale = scale < 1 ? scale : 1;
+    const support = a / filterScale;
+    const rows: Array<{ start: number; weights: Float64Array }> = [];
+    for (let d = 0; d < dstSize; d += 1) {
+      const center = (d + 0.5) / scale - 0.5;
+      const start = Math.max(0, Math.ceil(center - support));
+      const end = Math.min(srcSize - 1, Math.floor(center + support));
+      const weights = new Float64Array(Math.max(1, end - start + 1));
+      let sum = 0;
+      for (let sIdx = start; sIdx <= end; sIdx += 1) {
+        const x = (sIdx - center) * filterScale;
+        let w: number;
+        if (Math.abs(x) < 1e-9) w = 1;
+        else if (Math.abs(x) >= a) w = 0;
+        else {
+          const px = Math.PI * x;
+          w = (a * Math.sin(px) * Math.sin(px / a)) / (px * px);
+        }
+        weights[sIdx - start] = w;
+        sum += w;
+      }
+      if (sum !== 0) {
+        for (let i = 0; i < weights.length; i += 1) weights[i] = (weights[i] ?? 0) / sum;
+      }
+      rows.push({ start, weights });
+    }
+    return rows;
+  };
+
+  const horiz = weightsFor(image.width, tw);
+  const tmp = new Float32Array(tw * image.height * 3);
+  for (let y = 0; y < image.height; y += 1) {
+    for (let tx = 0; tx < tw; tx += 1) {
+      const row = horiz[tx];
+      if (!row) continue;
+      const { start, weights } = row;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let i = 0; i < weights.length; i += 1) {
+        const sx = Math.min(image.width - 1, start + i);
+        const s = (y * image.width + sx) * 3;
+        const w = weights[i] ?? 0;
+        r += (image.data[s] ?? 0) * w;
+        g += (image.data[s + 1] ?? 0) * w;
+        b += (image.data[s + 2] ?? 0) * w;
+      }
+      const d = (y * tw + tx) * 3;
+      tmp[d] = r;
+      tmp[d + 1] = g;
+      tmp[d + 2] = b;
+    }
+  }
+
+  const vert = weightsFor(image.height, th);
+  const out = new Uint8Array(tw * th * 3);
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  for (let ty = 0; ty < th; ty += 1) {
+    const row = vert[ty];
+    if (!row) continue;
+    const { start, weights } = row;
+    for (let tx = 0; tx < tw; tx += 1) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let i = 0; i < weights.length; i += 1) {
+        const sy = Math.min(image.height - 1, start + i);
+        const s = (sy * tw + tx) * 3;
+        const w = weights[i] ?? 0;
+        r += (tmp[s] ?? 0) * w;
+        g += (tmp[s + 1] ?? 0) * w;
+        b += (tmp[s + 2] ?? 0) * w;
+      }
+      const d = (ty * tw + tx) * 3;
+      out[d] = clamp(r);
+      out[d + 1] = clamp(g);
+      out[d + 2] = clamp(b);
+    }
+  }
+  return { width: tw, height: th, data: out };
 }

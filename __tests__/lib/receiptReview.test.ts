@@ -6,6 +6,7 @@ import {
   resolveReviewValues,
   sumLineItems,
   totalsMismatch,
+  receiptDateWarning,
   validateReceiptDate,
   validateReceiptReview,
 } from '@/lib/receiptReview';
@@ -94,12 +95,14 @@ describe('receipt date validation', () => {
     expect(validateReceiptDate('2026-12-30', now)).toBe('Date cannot be in the future');
   });
 
-  it('rejects a date more than 1 year back', () => {
-    expect(validateReceiptDate('2025-12-28', now)).toBe('Date cannot be more than 1 year back');
+  it('allows a date more than 1 year back and warns', () => {
+    expect(validateReceiptDate('2025-12-28', now)).toBeNull();
+    expect(receiptDateWarning('2023-02-04', now)).toMatch(/more than a year old/);
   });
 
   it('accepts today and a date exactly 1 year back', () => {
     expect(validateReceiptDate('2026-12-29', now)).toBeNull();
     expect(validateReceiptDate('2025-12-29', now)).toBeNull();
+    expect(receiptDateWarning('2025-12-29', now)).toBeNull();
   });
 });

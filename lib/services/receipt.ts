@@ -72,7 +72,9 @@ export async function addLineItems(
       protein_g: nutrition?.protein ?? null,
       carbs_g: nutrition?.carbs ?? null,
       fat_g: nutrition?.fat ?? null,
-      matched_confidence: nutrition ? 0.7 : null,
+      matched_confidence: nutrition
+        ? (nutrition.matchedConfidence ?? (nutrition.confidence === 'low' ? 0.4 : 0.7))
+        : null,
     };
   });
 

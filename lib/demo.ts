@@ -3082,6 +3082,10 @@ export function demoGetOpsHealth(days: OpsHealthPeriod = 7): OpsHealth {
     exports_by_day: exports,
     last_cleanup_app_errors: `${utcDayOffset(1)}T03:00:00.000Z`,
     last_cleanup_read_notifications: `${utcDayOffset(1)}T03:15:00.000Z`,
+    scan_prompt_tokens: 1800 * span,
+    scan_completion_tokens: 220 * span,
+    scan_total_tokens: 2020 * span,
+    estimated_scan_cost_usd: Math.round(0.0006 * 18 * span * 1_000_000) / 1_000_000,
   };
 }
 

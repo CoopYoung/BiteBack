@@ -64,6 +64,11 @@ test('queues a demo receipt while offline and syncs it when the network returns'
   await page.getByTestId('results-add-item').click();
   await page.getByTestId('results-calories').fill('1600');
 
+  const confirmMismatch = page.getByTestId('results-confirm-mismatch');
+  if (await confirmMismatch.isVisible().catch(() => false)) {
+    await confirmMismatch.click();
+  }
+
   const queued = nextDialogMessage(page);
   await page.getByTestId('results-save').click();
   expect(await queued).toContain('Pending sync');

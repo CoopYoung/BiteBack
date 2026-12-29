@@ -32,6 +32,7 @@ export interface ParsedReceipt {
   scanMessage?: string | null;
   scanTier?: ScanTier | null;
   scanQuota?: ScanQuota | null;
+  consistency?: 'consistent' | 'inconsistent' | 'unknown' | null;
 }
 
 export interface ReceiptParser {
@@ -59,6 +60,7 @@ export function emptyParsedReceipt(): ParsedReceipt {
     scanMessage: null,
     scanTier: null,
     scanQuota: null,
+    consistency: null,
   };
 }
 
