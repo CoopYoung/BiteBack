@@ -1,4 +1,5 @@
 import '../__mocks__/supabase-module-mock';
+import { mockSupabase } from '../__mocks__/supabase';
 import {
   getNutritionData,
   batchGetNutrition,
@@ -6,6 +7,10 @@ import {
 } from '@/lib/api';
 
 describe('getNutritionData', () => {
+  beforeEach(() => {
+    mockSupabase.functions.invoke.mockResolvedValue({ data: null, error: { message: 'unavailable' } });
+  });
+
   it('returns exact match from mock DB', async () => {
     const result = await getNutritionData('big mac');
     expect(result).not.toBeNull();

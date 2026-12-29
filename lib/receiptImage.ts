@@ -8,7 +8,7 @@ const OBJECT_PATH = /^[^/\\]+\/[^/\\]+\/original\.(jpg|png|webp)$/;
 
 /**
  * Object key for one receipt photo.
- * A later OCR step reads `receipts.image_url` and downloads this object
+ * `scan-receipt` reads `receipts.image_url` and downloads this object
  * from the private `receipt-images` bucket with the owner's session.
  * Shape: `{userId}/{receiptId}/original.{jpg|png|webp}`.
  */
