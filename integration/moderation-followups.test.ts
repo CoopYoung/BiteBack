@@ -201,3 +201,69 @@ describe('moderation follow-ups', () => {
     expect(hidden[0]?.actor_id).toBe(author.id);
   });
 });
+
+
+describe('moderation log and account deletion', () => {
+  const created: TestUser[] = [];
+
+  afterEach(async () => {
+    await signOutApi();
+    await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
+  });
+
+  it('lets a moderator delete their own account and logs the role removal', async () => {
+    const moderator = await createTestUser('Austin');
+    created.push(moderator);
+    await makeModerator(moderator);
+
+    await useApiAs(moderator);
+    const { deleteOwnAccount } = await import('@/lib/api');
+    await expect(deleteOwnAccount()).resolves.toBeUndefined();
+
+    const gone = await service.from('users').select('id').eq('id', moderator.id);
+    expect(gone.data ?? []).toHaveLength(0);
+    const role = await service.from('user_roles').select('user_id').eq('user_id', moderator.id);
+    expect(role.data ?? []).toHaveLength(0);
+
+    const log = await service
+      .from('moderation_actions')
+      .select('actor_id, action, target_type, target_id')
+      .eq('target_id', moderator.id)
+      .eq('action', 'role_revoke');
+    expect(log.error).toBeNull();
+    expect(log.data).toHaveLength(1);
+    expect(log.data?.[0]?.actor_id).toBeNull();
+    expect(log.data?.[0]?.target_type).toBe('user');
+  });
+
+  it('still records the moderator as actor when they hide content', async () => {
+    const author = await createTestUser('Austin');
+    const moderator = await createTestUser('Austin');
+    created.push(author, moderator);
+    await makeModerator(moderator);
+
+    const { data: review, error } = await author.client
+      .from('restaurant_reviews')
+      .insert({
+        user_id: author.id,
+        restaurant_name: 'Actor Cafe',
+        restaurant_key: 'actor cafe',
+        rating: 3,
+        body: 'Actor check',
+      })
+      .select('id')
+      .single();
+    expect(error).toBeNull();
+
+    await useApiAs(moderator);
+    await hideContentTarget('review', review?.id as string);
+
+    const log = await service
+      .from('moderation_actions')
+      .select('actor_id, action')
+      .eq('target_id', review?.id as string)
+      .eq('action', 'hide');
+    expect(log.data).toHaveLength(1);
+    expect(log.data?.[0]?.actor_id).toBe(moderator.id);
+  });
+});
