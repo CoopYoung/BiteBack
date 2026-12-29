@@ -11,14 +11,23 @@ import {
   demoWeekInReview,
   demoReplaceLineItems,
   demoSaveReceipt,
+  demoFindPossibleDuplicateReceipts,
+  demoSetReceiptImageHash,
   isDemoMode,
 } from '@/lib/demo';
 import { getReceiptImageUrl } from '@/lib/receiptImageStore';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
-import { ItemMedian, LineItem, Receipt } from '@/types';
+import {
+  DuplicateReceiptQuery,
+  ItemMedian,
+  LineItem,
+  PossibleDuplicateReceipt,
+  Receipt,
+} from '@/types';
+import { asNumber, calculateValueScore } from '@/lib/utils';
+import { utcDay } from '@/lib/streak';
 import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
-import { calculateValueScore } from '@/lib/utils';
 import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
@@ -235,6 +244,7 @@ export async function saveReceipt(
     total: number;
     totalCalories: number;
     locationCity?: string;
+    imageHash?: string | null;
   }
 ): Promise<Receipt> {
   if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
@@ -243,9 +253,10 @@ export async function saveReceipt(
       throw new Error('missing user');
     }
 
-    const { restaurantName, subtotal, total, totalCalories, locationCity } = params;
+    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash } = params;
     const tax = Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
+    const storedHash = imageHash?.trim().toLowerCase() ?? '';
 
     const { data, error } = await supabase
       .from('receipts')
@@ -258,6 +269,7 @@ export async function saveReceipt(
         calories_per_dollar: parseFloat(valueScore.toFixed(2)),
         value_score: Math.round(valueScore),
         ...(locationCity ? { location_city: locationCity } : {}),
+        ...(storedHash ? { image_hash: storedHash } : {}),
       })
       .eq('id', receiptId)
       .select()
@@ -302,6 +314,31 @@ function loadReceiptStorage(): ReceiptStorageModule {
   return require('@/lib/services/storage') as ReceiptStorageModule;
 }
 
+interface ReceiptHashModule {
+  hashReceiptImage: (uri: string | null | undefined) => Promise<string | null>;
+}
+
+function loadReceiptHash(): ReceiptHashModule {
+  return require('@/lib/receiptHash') as ReceiptHashModule;
+}
+
+/** Hash a local receipt photo. Screens call this through lib/api. */
+export function hashReceiptImage(uri: string | null | undefined): Promise<string | null> {
+  return loadReceiptHash().hashReceiptImage(uri);
+}
+
+async function persistReceiptImageHash(receiptId: string, imageHash: string): Promise<void> {
+  if (isDemoMode()) {
+    demoSetReceiptImageHash(receiptId, imageHash);
+    return;
+  }
+  const { error } = await supabase
+    .from('receipts')
+    .update({ image_hash: imageHash })
+    .eq('id', receiptId);
+  if (error) throw error;
+}
+
 export function createDraftReceipt(
   userId: string,
   imageUri?: string,
@@ -344,6 +381,12 @@ export async function storeReceiptPhoto(
 ): Promise<{ receiptId: string; imagePath: string | null }> {
   try {
     const receiptId = await loadReceiptService().createDraftReceipt(userId, localUri);
+    try {
+      const imageHash = await hashReceiptImage(localUri);
+      if (imageHash) await persistReceiptImageHash(receiptId, imageHash);
+    } catch {
+      // A missing hash only drops photo matching. The scan still continues.
+    }
     try {
       const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
       return { receiptId, imagePath };
@@ -455,6 +498,55 @@ export async function resolveReceiptImageUrl(imagePath: string): Promise<string>
     }
     throw new Error(
       `Failed to load receipt photo: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+function asDuplicateRule(value: unknown): PossibleDuplicateReceipt['matched_rule'] | null {
+  if (value === 'details' || value === 'photo' || value === 'both') return value;
+  return null;
+}
+
+/**
+ * Receipts this diner already saved that look like the one about to be saved.
+ * Same restaurant key, city key, total, and UTC calendar day, or the same
+ * photo hash. Drafts are skipped. Other diners' receipts never match.
+ */
+export async function findPossibleDuplicateReceipts(
+  query: DuplicateReceiptQuery,
+): Promise<PossibleDuplicateReceipt[]> {
+  if (isDemoMode()) return demoFindPossibleDuplicateReceipts(query);
+  try {
+    const day = utcDay(query.createdAt);
+    if (!day) return [];
+    const { data, error } = await supabase.rpc('find_possible_duplicate_receipts', {
+      p_restaurant: query.restaurantName,
+      p_city: query.city ?? '',
+      p_total: query.total,
+      p_day: day,
+      p_image_hash: query.imageHash?.trim() ? query.imageHash.trim().toLowerCase() : null,
+      p_exclude_id: query.excludeReceiptId ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as Array<Record<string, unknown>>)
+      .map((row) => {
+        const rule = asDuplicateRule(row.matched_rule);
+        const id = typeof row.id === 'string' ? row.id : '';
+        const createdAt = typeof row.created_at === 'string' ? row.created_at : '';
+        const restaurantName = typeof row.restaurant_name === 'string' ? row.restaurant_name : '';
+        if (!rule || !id || !createdAt) return null;
+        return {
+          id,
+          created_at: createdAt,
+          total: asNumber(row.total as number | string | null),
+          restaurant_name: restaurantName,
+          matched_rule: rule,
+        };
+      })
+      .filter((row): row is PossibleDuplicateReceipt => row != null);
+  } catch (error) {
+    throw new Error(
+      `Failed to check duplicate receipts: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

@@ -52,6 +52,7 @@ When writing goals, be specific about:
 - [x] **Restaurant and city keys, city-paged map spots, and query indexes** — see Completed.
 - [x] **Paging and server-side review summaries** — see Completed.
 - [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — see Completed.
+- [x] **Warn before saving a duplicate receipt** — see Completed.
 
 ---
 
@@ -99,6 +100,16 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Warn before saving a duplicate receipt** — 2026-12-29
+  Notes: Before the final save, the results screen asks
+  `find_possible_duplicate_receipts`. A match shows the earlier restaurant,
+  total, date, and a link to that receipt, with Save anyway and Cancel.
+  A failed check does not block saving. Calendar day is the UTC date of
+  `created_at` because receipts have no printed-date column. Native hashes
+  the photo with expo-file-system MD5; web uses SHA-256. Old receipts have
+  a null hash and match only on restaurant, city, total, and day. Apply
+  `20261229103000_duplicate_receipts.sql`.
 
 - [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — 2026-12-29, commit d3a4714
   Notes: `.github/workflows/test.yml` (`Test / test`) ran Jest on Node 20, where

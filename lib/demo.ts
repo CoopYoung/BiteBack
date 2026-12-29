@@ -8,6 +8,8 @@ import {
   LineItem,
   Post,
   PostComment,
+  DuplicateReceiptQuery,
+  PossibleDuplicateReceipt,
   Receipt,
   RestaurantFavorite,
   RestaurantReview,
@@ -20,7 +22,7 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
-import { currentStreak } from '@/lib/streak';
+import { currentStreak, utcDay } from '@/lib/streak';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
 import {
   isAfterHistory,
@@ -509,6 +511,7 @@ export function demoSaveReceipt(
     total: number;
     totalCalories: number;
     locationCity?: string;
+    imageHash?: string | null;
   }
 ): Receipt {
   const tax = Math.max(0, params.total - params.subtotal);
@@ -527,6 +530,7 @@ export function demoSaveReceipt(
     calories_per_dollar: parseFloat(caloriesPerDollar.toFixed(2)),
     value_score: valueScore,
     image_url: existing?.image_url,
+    image_hash: params.imageHash?.trim().toLowerCase() || existing?.image_hash || null,
     created_at: existing?.created_at ?? new Date().toISOString(),
   };
   if (existing) {
@@ -1016,6 +1020,54 @@ export function demoDeleteReceipt(receiptId: string): void {
     (best, receipt) => Math.max(best, receipt.value_score),
     0
   );
+}
+
+export function demoSetReceiptImageHash(receiptId: string, imageHash: string): void {
+  const receipt = state.receipts.find((row) => row.id === receiptId);
+  if (!receipt || receipt.user_id !== state.user.id) return;
+  receipt.image_hash = imageHash.trim().toLowerCase();
+}
+
+export function demoFindPossibleDuplicateReceipts(
+  query: DuplicateReceiptQuery,
+): PossibleDuplicateReceipt[] {
+  const day = utcDay(query.createdAt);
+  const restaurant = restaurantKey(query.restaurantName);
+  const city = cityKey(query.city);
+  const hash = query.imageHash?.trim().toLowerCase() ?? '';
+  const matches: PossibleDuplicateReceipt[] = [];
+
+  for (const receipt of state.receipts) {
+    if (receipt.user_id !== state.user.id) continue;
+    if (!(receipt.total > 0)) continue;
+    if (query.excludeReceiptId && receipt.id === query.excludeReceiptId) continue;
+
+    const matchedDetails =
+      !!day &&
+      query.total > 0 &&
+      restaurant.length > 0 &&
+      restaurantKey(receipt.restaurant_name) === restaurant &&
+      cityKey(receipt.location_city) === city &&
+      receipt.total === query.total &&
+      utcDay(receipt.created_at) === day;
+    const matchedPhoto =
+      hash.length > 0 &&
+      typeof receipt.image_hash === 'string' &&
+      receipt.image_hash === hash;
+    if (!matchedDetails && !matchedPhoto) continue;
+
+    matches.push({
+      id: receipt.id,
+      created_at: receipt.created_at,
+      total: receipt.total,
+      restaurant_name: receipt.restaurant_name,
+      matched_rule: matchedDetails && matchedPhoto ? 'both' : matchedPhoto ? 'photo' : 'details',
+    });
+  }
+
+  return matches
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
+    .slice(0, 5);
 }
 
 export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrText?: string): string {

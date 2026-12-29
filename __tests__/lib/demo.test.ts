@@ -29,6 +29,8 @@ import {
   demoDeleteAccount,
   demoDeleteReceipt,
   demoCreateDraftReceipt,
+  demoFindPossibleDuplicateReceipts,
+  demoSetReceiptImageHash,
   demoReplaceLineItems,
   demoFetchLineItems,
   demoCurrentUser,
@@ -275,5 +277,48 @@ describe('demo sample session', () => {
     const median = demoFetchItemMedian('Big Mac', 'Sample Burger (sample)', 'Austin');
     expect(median?.average_price).toBe(5.49);
     expect(demoFetchItemMedian('dragon fruit souffle')).toBeNull();
+  });
+
+  it('warns when a sample receipt matches details or the same photo', () => {
+    const first = demoCreateDraftReceipt(DEMO_USER_ID, 'file://one.jpg');
+    demoSetReceiptImageHash(first, 'aaa111');
+    demoSaveReceipt(first, DEMO_USER_ID, {
+      restaurantName: 'Demo Dup',
+      subtotal: 8,
+      total: 9,
+      totalCalories: 900,
+      locationCity: 'Austin',
+      imageHash: 'aaa111',
+    });
+
+    const details = demoFindPossibleDuplicateReceipts({
+      restaurantName: 'demo  dup',
+      city: 'austin',
+      total: 9,
+      createdAt: new Date().toISOString(),
+    });
+    expect(details.map((row) => row.id)).toEqual([first]);
+    expect(details[0]?.matched_rule).toBe('details');
+
+    const photo = demoFindPossibleDuplicateReceipts({
+      restaurantName: 'Other Place',
+      city: 'Dallas',
+      total: 3,
+      createdAt: new Date().toISOString(),
+      imageHash: 'AAA111',
+    });
+    expect(photo[0]?.matched_rule).toBe('photo');
+
+    const draft = demoCreateDraftReceipt(DEMO_USER_ID);
+    expect(
+      demoFindPossibleDuplicateReceipts({
+        restaurantName: 'Demo Dup',
+        city: 'Austin',
+        total: 9,
+        createdAt: new Date().toISOString(),
+        excludeReceiptId: first,
+      }),
+    ).toEqual([]);
+    expect(draft).toBeTruthy();
   });
 });

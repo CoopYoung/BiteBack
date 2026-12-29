@@ -113,6 +113,10 @@ What this suite checks:
   without repeating the boundary row. History score sort still pages.
 - `get_restaurant_review_summary`: count, average, and 1–5 distribution
   for a restaurant key. A city argument keeps that city only.
+- `find_possible_duplicate_receipts`: same restaurant key, city key, total,
+  and UTC day matches; the same photo hash matches on another day; another
+  diner's receipt never matches; drafts are skipped; a receipt at
+  00:00 UTC does not match the previous UTC day.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
@@ -148,6 +152,9 @@ Opening it returns the edit form. Discard confirms, deletes that scan, and
 returns home. A saved meal stays on the list. Edit opens that meal, changes
 the restaurant and a line item, and save shows the new values. Delete
 confirms, removes that meal, and leaves the other saved meal on Home.
+Saving the same gallery photo and totals a second time shows
+"Looks like you already saved this receipt". Cancel leaves the form.
+View existing opens the earlier receipt. Save anyway stores the second copy.
 
 Profile export uses the browser share sheet. The e2e test stubs
 `navigator.share` and checks that the JSON includes the username. Account
