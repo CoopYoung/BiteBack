@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
@@ -16,6 +17,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
 import { createClientRequestId, fetchScanQuota, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
+import { scanFallbackMessage } from '@/lib/scanLogic/scanErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
 
@@ -27,22 +29,39 @@ export default function ScanScreen() {
   const [facing, setFacing] = useState<CameraType>('back');
   const [isProcessing, setIsProcessing] = useState(false);
   const [scansLeft, setScansLeft] = useState<number | null>(null);
+  const [dailyCap, setDailyCap] = useState<number | null>(null);
+  const [scanTier, setScanTier] = useState<'free' | 'premium' | null>(null);
+  const atLimit = scansLeft === 0;
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadQuota = useCallback(() => {
     fetchScanQuota()
       .then((quota) => {
-        if (!cancelled && quota) setScansLeft(quota.scansRemaining);
+        if (!quota) {
+          setScansLeft(null);
+          return;
+        }
+        setScansLeft(quota.scansRemaining);
+        setDailyCap(quota.dailyCap);
+        setScanTier(quota.tier);
       })
       .catch(() => {
-        if (!cancelled) setScansLeft(null);
+        setScansLeft(null);
       });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      loadQuota();
+    }, [loadQuota]),
+  );
+
+  const blockIfLimited = () => {
+    if (!atLimit) return false;
+    return true;
+  };
+
   const handleTakePhoto = async () => {
+    if (blockIfLimited()) return;
     if (!cameraRef.current || !user?.id) return;
 
     setIsProcessing(true);
@@ -59,6 +78,7 @@ export default function ScanScreen() {
   };
 
   const handlePickImage = async () => {
+    if (blockIfLimited()) return;
     if (!user?.id) {
       showAlert('Error', 'Sign in to scan a receipt');
       return;
@@ -85,6 +105,7 @@ export default function ScanScreen() {
 
   const processReceipt = async (imageUri: string) => {
     if (!user?.id) return;
+    if (blockIfLimited()) return;
 
     try {
       const stored = await storeReceiptPhoto(user.id, imageUri);
@@ -148,9 +169,30 @@ export default function ScanScreen() {
           />
           <View style={styles.permissionContainer}>
             {scansLeft != null ? (
-              <Text testID="scan-remaining" style={styles.permissionHint}>
+              <Text
+                testID="scan-remaining"
+                style={[styles.permissionHint, atLimit ? styles.limitText : null]}
+              >
                 {scansLeft} scans left today
               </Text>
+            ) : null}
+            {atLimit ? (
+              <View style={styles.limitBlock}>
+                <Text testID="scan-limit" style={styles.limitText}>
+                  {scanFallbackMessage('limit', scanTier, dailyCap)}
+                </Text>
+                {scanTier !== 'premium' ? (
+                  <TouchableOpacity
+                    testID="scan-premium-link"
+                    onPress={() => router.push('/(tabs)/profile')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go premium for more scans"
+                    style={styles.premiumLink}
+                  >
+                    <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             ) : null}
             <Text testID="scan-privacy" style={styles.permissionHint}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
@@ -168,7 +210,7 @@ export default function ScanScreen() {
               testID="scan-gallery-fallback"
               style={styles.galleryFallbackButton}
               onPress={handlePickImage}
-              disabled={isProcessing}
+              disabled={isProcessing || atLimit}
               accessibilityRole="button"
               accessibilityLabel="Upload receipt from gallery"
             >
@@ -191,9 +233,27 @@ export default function ScanScreen() {
           <View style={styles.header}>
             <Text style={styles.headerText}>Scan receipt</Text>
             {scansLeft != null ? (
-              <Text testID="scan-remaining" style={styles.subtitle}>
+              <Text testID="scan-remaining" style={[styles.subtitle, atLimit ? styles.limitText : null]}>
                 {scansLeft} scans left today
               </Text>
+            ) : null}
+            {atLimit ? (
+              <View style={styles.limitBlock}>
+                <Text testID="scan-limit" style={styles.limitText}>
+                  {scanFallbackMessage('limit', scanTier, dailyCap)}
+                </Text>
+                {scanTier !== 'premium' ? (
+                  <TouchableOpacity
+                    testID="scan-premium-link"
+                    onPress={() => router.push('/(tabs)/profile')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go premium for more scans"
+                    style={styles.premiumLink}
+                  >
+                    <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
             ) : null}
             <Text testID="scan-privacy" style={styles.subtitle}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
@@ -212,7 +272,7 @@ export default function ScanScreen() {
                 testID="scan-gallery"
                 style={[styles.button, styles.galleryButton]}
                 onPress={handlePickImage}
-                disabled={isProcessing}
+                disabled={isProcessing || atLimit}
               >
                 <Icon name="image" size={24} color={COLORS.primary} />
                 <Text style={styles.buttonLabel}>Gallery</Text>
@@ -221,7 +281,7 @@ export default function ScanScreen() {
               <TouchableOpacity
                 style={[styles.button, styles.captureButton]}
                 onPress={handleTakePhoto}
-                disabled={isProcessing}
+                disabled={isProcessing || atLimit}
               >
                 <Icon name="camera" size={32} color={COLORS.dark} />
               </TouchableOpacity>
@@ -289,6 +349,25 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
     textAlign: 'center',
     marginBottom: THEME.spacing.lg,
+  },
+  limitBlock: {
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  limitText: {
+    color: COLORS.warning,
+    fontSize: THEME.fonts.base,
+    textAlign: 'center',
+  },
+  premiumLink: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
+  premiumLinkText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   permissionButtonText: {
     color: COLORS.dark,

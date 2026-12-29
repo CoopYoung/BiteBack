@@ -128,6 +128,10 @@ describe('CompareScreen', () => {
     expect(screen.getByTestId('compare-gap').props.children).toEqual(['160', ' more cal/$']);
     expect(screen.getAllByTestId('compare-bitter-scale').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Sweet deal').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('compare-hint').props.children).toBe(
+      'The higher calories per dollar is the better deal.',
+    );
+    expect(StyleSheet.flatten(screen.getByTestId('compare-end').props.style).color).not.toBe(COLORS.primary);
   });
 
   it('calls a matching score a tie', async () => {

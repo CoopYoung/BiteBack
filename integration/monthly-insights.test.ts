@@ -153,6 +153,7 @@ describe('monthly budget and insights', () => {
     expect(december.spent).toBe(10);
     expect(december.avgCaloriesPerDollar).toBe(180);
     expect(december.topMeals).toHaveLength(1);
+    expect(december.topMeals[0]?.caloriesPerDollar).toBe(180);
     // Crowd average of 8 and 12 is 10, so paying 8 saves 2.
     expect(december.savedVsMedian).toBe(2);
 
@@ -164,6 +165,29 @@ describe('monthly budget and insights', () => {
     const withBudget = await fetchMyMonthlyInsights(diner.id, '2026-12-01');
     expect(withBudget.budget).toBe(5);
     expect(withBudget.projectedSpend).toBeGreaterThan(0);
+  });
+
+  it('leaves poor-value meals off the best-value list', async () => {
+    const diner = await createTestUser('Austin');
+    created.push(diner);
+    await useApiAs(diner);
+    await saveScoredReceipt(diner, {
+      restaurantName: 'Best Burger',
+      city: 'Austin',
+      total: 10,
+      calories: 1800,
+      receiptDate: '2026-12-08',
+    });
+    await saveScoredReceipt(diner, {
+      restaurantName: 'Sample Salad',
+      city: 'Austin',
+      total: 13,
+      calories: 390,
+      receiptDate: '2026-12-09',
+    });
+    const insights = await fetchMyMonthlyInsights(diner.id, '2026-12-01');
+    expect(insights.topMeals.map((meal) => meal.restaurantName)).toEqual(['Best Burger']);
+    expect(insights.topMeals.some((meal) => meal.caloriesPerDollar < 50)).toBe(false);
   });
 
   it('denies authenticated execute on budget helpers that are not client RPCs', async () => {

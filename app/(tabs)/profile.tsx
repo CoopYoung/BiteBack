@@ -493,7 +493,7 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statNumber}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
-          <Text style={styles.statName}>Best Score</Text>
+          <Text style={styles.statName}>Best cal/$</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statNumber}>{badges.filter((b) => b.earned).length}</Text>
@@ -540,12 +540,14 @@ export default function ProfileScreen() {
         ))
       )}
 
-      <ListRow
-        testID="profile-insights"
-        title="Monthly insights"
-        subtitle="Budget, pace, and best-value meals"
-        onPress={() => router.push('/(tabs)/insights')}
-      />
+      <View style={styles.insightsRow}>
+        <ListRow
+          testID="profile-insights"
+          title="Monthly insights"
+          subtitle="Budget, pace, and best-value meals"
+          onPress={() => router.push('/(tabs)/insights')}
+        />
+      </View>
 
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
@@ -866,6 +868,9 @@ const styles = StyleSheet.create({
   weekBest: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+  },
+  insightsRow: {
+    marginTop: THEME.spacing.md,
   },
   weekSpinner: {
     marginBottom: THEME.spacing.lg,

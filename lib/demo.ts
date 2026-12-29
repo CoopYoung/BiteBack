@@ -2383,12 +2383,13 @@ function demoBitterWeeks(): BitterWeekSnapshot[] {
   const weeks = sparklineWeekStarts();
   const current = utcWeekStart();
   const rows: BitterWeekSnapshot[] = [];
+  const weeklySwing = [-14, -8, 6, 12, -10, 3, 9, 0];
   for (const score of demoBitterTables().restaurants) {
     for (const weekStart of weeks) {
       const weekIndex = weeks.indexOf(weekStart);
-      let value = Math.max(0, Math.min(100, score.score + ((weekIndex % 3) - 1) * 4));
+      let value = Math.max(0, Math.min(100, score.score + (weeklySwing[weekIndex] ?? 0)));
       if (score.restaurantKey === 'fading tacos (sample)' && weekStart !== current) {
-        value = Math.min(100, score.score + 22);
+        value = Math.min(100, score.score + 22 + (weeklySwing[weekIndex] ?? 0));
       }
       if (weekStart === current) value = score.score;
       rows.push({
@@ -2816,6 +2817,23 @@ export function demoFetchScanQuota(): {
 export function demoScanReceipt(imageUri: string): ParsedReceipt {
   void imageUri;
   const quota = demoFetchScanQuota();
+  if (quota.scansRemaining <= 0) {
+    return {
+      restaurantName: '',
+      city: '',
+      date: null,
+      items: [],
+      subtotal: null,
+      tax: null,
+      tip: null,
+      total: null,
+      rawText: '',
+      scanError: 'limit',
+      scanMessage: scanFallbackMessage('limit', quota.tier, quota.dailyCap),
+      scanTier: quota.tier,
+      scanQuota: quota,
+    };
+  }
   if (demoScanFailRequested()) {
     return {
       restaurantName: '',

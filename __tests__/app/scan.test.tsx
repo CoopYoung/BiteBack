@@ -18,6 +18,15 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+jest.mock('@react-navigation/native', () => {
+  const ReactLib = require('react') as typeof import('react');
+  return {
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      ReactLib.useEffect(() => effect(), [effect]);
+    },
+  };
+});
+
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user-1' } }),
 }));
@@ -47,7 +56,7 @@ jest.mock('@/lib/alert', () => ({
 }));
 
 import ScanScreen from '@/app/(tabs)/scan';
-import { storeReceiptPhoto } from '@/lib/api';
+import { fetchScanQuota, storeReceiptPhoto } from '@/lib/api';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
@@ -110,6 +119,29 @@ describe('ScanScreen camera permission', () => {
       expect(showAlert).toHaveBeenCalledWith('Could not open Settings', expect.any(String));
     });
     expect(Linking.openSettings).toHaveBeenCalled();
+  });
+
+  it('blocks a scan and shows the premium link when no scans remain', async () => {
+    (fetchScanQuota as jest.Mock).mockResolvedValue({
+      scansUsed: 10,
+      scansRemaining: 0,
+      dailyCap: 10,
+      tier: 'free',
+    });
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockClear();
+    (storeReceiptPhoto as jest.Mock).mockClear();
+    const screen = render(<ScanScreen />);
+    expect(await screen.findByTestId('scan-limit')).toBeTruthy();
+    expect(screen.getByTestId('scan-premium-link')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
+    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(storeReceiptPhoto).not.toHaveBeenCalled();
+    (fetchScanQuota as jest.Mock).mockResolvedValue({
+      scansUsed: 2,
+      scansRemaining: 8,
+      dailyCap: 10,
+      tier: 'free',
+    });
   });
 
   it('does not offer device settings on web', () => {

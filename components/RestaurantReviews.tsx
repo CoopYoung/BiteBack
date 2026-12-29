@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
   distributionItem: {
     flex: 1,
-    color: COLORS.gray400,
+    color: COLORS.gray200,
     fontSize: THEME.fonts.sm,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],

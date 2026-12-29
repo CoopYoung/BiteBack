@@ -409,12 +409,17 @@ export default function DiscoverScreen() {
                       points={row.sparkline}
                       testID={`discover-sparkline-${row.restaurantKey}`}
                     />
-                    <Text
-                      testID="discover-score"
-                      style={[styles.score, { color: bitterBandColor(row.score) }]}
-                    >
-                      {formatBitterScore(row.score)}
-                    </Text>
+                    <View style={styles.scoreBlock}>
+                      <Text
+                        testID="discover-score"
+                        style={[styles.score, { color: bitterBandColor(row.score) }]}
+                      >
+                        {formatBitterScore(row.score)}
+                      </Text>
+                      <Text testID="discover-score-label" style={styles.scoreLabel}>
+                        Bitter Scale
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 ))
               )}
@@ -497,7 +502,9 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, gap: THEME.spacing.xs },
   name: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   meta: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
-  score: { fontSize: THEME.fonts.lg, fontWeight: '700', minWidth: THEME.spacing.xl },
+  scoreBlock: { alignItems: 'flex-end', minWidth: THEME.spacing.xxl },
+  score: { fontSize: THEME.fonts.lg, fontWeight: '700' },
+  scoreLabel: { color: COLORS.gray300, fontSize: THEME.fonts.xs },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
   retry: { color: COLORS.primary, fontWeight: '600' },

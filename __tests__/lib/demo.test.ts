@@ -46,6 +46,8 @@ import {
   demoFetchCityBitterScores,
   demoFetchDiscoverLists,
   demoSearchCityRestaurants,
+  demoFetchScanQuota,
+  demoScanReceipt,
   demoFetchFriendsGoPicks,
   demoFetchRestaurantVerdictTally,
   demoSaveRestaurantVerdict,
@@ -481,6 +483,29 @@ describe('demo sample session', () => {
     expect(demoSearchCityRestaurants('Austin', 'Quiet').some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(
       true,
     );
+    const spark = lists.go_now.find((row) => row.restaurantName.includes('Crowd Kitchen'))?.sparkline ?? [];
+    const unique = new Set(spark.filter((value) => value != null));
+    expect(unique.size).toBeGreaterThan(1);
+  });
+
+  it('blocks a demo scan when the daily quota is used up', () => {
+    const store = new Map<string, string>([['biteback-demo-scans-used', '10']]);
+    const sessionStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: sessionStorage });
+    try {
+      expect(demoFetchScanQuota().scansRemaining).toBe(0);
+      const blocked = demoScanReceipt('file:///receipt.jpg');
+      expect(blocked.scanError).toBe('limit');
+      expect(blocked.items).toEqual([]);
+      expect(demoFetchScanQuota().scansRemaining).toBe(0);
+    } finally {
+      delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+    }
   });
 
   it('alerts the demo follower once per verdict across Avoid and Go toggles', () => {

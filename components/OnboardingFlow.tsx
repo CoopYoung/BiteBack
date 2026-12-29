@@ -63,6 +63,7 @@ export function OnboardingFlow({
         </TouchableOpacity>
       </View>
 
+      <View style={[styles.stage, last ? null : styles.stageCenter]}>
       <View style={styles.card} accessible accessibilityLabel={`${current.title}. ${current.body}`}>
         <Icon name={stepIcon} size={40} color={COLORS.primary} />
         <Text testID="onboarding-title" style={styles.title}>
@@ -138,6 +139,7 @@ export function OnboardingFlow({
           ) : null}
         </View>
       ) : null}
+      </View>
 
       <View style={styles.actions}>
         {step > 0 ? (
@@ -212,6 +214,12 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
     paddingHorizontal: THEME.spacing.sm,
     paddingVertical: THEME.spacing.sm,
+  },
+  stage: {
+    flex: 1,
+  },
+  stageCenter: {
+    justifyContent: 'center',
   },
   card: {
     backgroundColor: COLORS.gray800,

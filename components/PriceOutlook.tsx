@@ -35,17 +35,22 @@ export function PriceOutlook({
   error,
   onRetry,
 }: PriceOutlookProps) {
+  const restaurantCopy = restaurantTrend ? describePriceTrend(restaurantTrend) : null;
+
   const renderItem = ({ item }: { item: PriceTrend }) => {
     const comparison = describeQuote(item);
+    const itemCopy = describePriceTrend(item);
     return (
       <View style={styles.itemRow} testID={`price-outlook-item-${item.itemName}`}>
         <Text style={styles.itemName}>{item.itemName}</Text>
         <Text style={[styles.itemMeta, { color: verdictColor(item.verdict) }]}>
           {comparison ?? 'No crowd price for this item yet'}
         </Text>
-        <Text style={[styles.itemMeta, { color: directionColor(item.direction) }]}>
-          {describePriceTrend(item)}
-        </Text>
+        {itemCopy !== restaurantCopy ? (
+          <Text style={[styles.itemMeta, { color: directionColor(item.direction) }]}>
+            {itemCopy}
+          </Text>
+        ) : null}
       </View>
     );
   };

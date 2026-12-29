@@ -571,6 +571,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
+    paddingTop: THEME.spacing.md,
     paddingBottom: THEME.spacing.lg,
     gap: THEME.spacing.md,
   },
