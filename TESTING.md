@@ -204,6 +204,12 @@ What this suite checks:
   reset, a receipt or rating change still refreshes `city_dish_scores`.
   An excluded rating does not count, and one diner's extra receipts stop
   at the per-user cap.
+- Dish detail: `get_dish_detail` returns one dish aggregate, weekly
+  medians, rating averages, tags, and similar city dishes. Hidden and
+  blocked authors are excluded, and a block recomputes viewer-visible
+  sample counts. An excluded rating stays out of the averages. Anon
+  cannot call the RPC. Clients cannot write `item_bitter_score_weeks`
+  or call `snapshot_item_bitter_score_weeks`.
 - Verdicts: keys come from an owned scored receipt. Another diner's
   receipt is rejected. One verdict per diner per restaurant, editable.
   The twenty-first verdict insert in an hour is rejected. The tally
@@ -315,7 +321,9 @@ in demo mode opens from Home, shows the Austin Go now list and an
 eight-week sparkline, searches restaurants in the selected city, and
 searches sample dishes such as chicken burrito.
 Demo e2e sets `EXPO_PUBLIC_SKIP_ONBOARDING=1` so existing sample flows
-still land on Home. A live-stack e2e signs up a fresh diner, skips
+still land on Home. The demo dish suite opens a sample chicken burrito
+from Discover dish search, checks the Bitter Scale and price trend, then
+opens the restaurant and the same dish from a restaurant item row. A live-stack e2e signs up a fresh diner, skips
 onboarding, and checks the empty history state.
 The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.

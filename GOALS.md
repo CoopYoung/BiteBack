@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q22 dish detail page** — see Completed.
+
 - [x] **Q20 modern visual redesign** — see Completed.
 
 - [x] **Q17 citywide dish search** — see Completed.
@@ -124,6 +126,16 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q22 dish detail page** — 2026-12-29
+  Notes: `/(tabs)/dish` loads `get_dish_detail(city, restaurant, item)`.
+  The page shows typical price and calories with ranges, calories per
+  dollar, Bitter Scale, weekly price bars, ratings, tags, and up to 5
+  cheaper or better-value similar dishes. Blocks recompute viewer-visible
+  price, calories, and sample counts. Hidden authors, `score_excluded`
+  ratings, and per-user caps stay out. Discover dish rows and restaurant
+  item rows open the page. Apply `20261230050000_dish_detail.sql`.
+  Rebased onto the Q20 redesign. Lint 0 errors, tsc clean.
 
 - [x] **Q20 modern visual redesign** — 2026-12-29
   Notes: Layered near-black surfaces, restrained accent, neutral links,

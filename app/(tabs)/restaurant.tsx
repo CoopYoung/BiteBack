@@ -45,7 +45,7 @@ import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
-import { restaurantKey } from '@/lib/restaurantKeys';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
 import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import type { ContentReportReason, Receipt, RestaurantReview } from '@/types';
@@ -483,7 +483,22 @@ export default function RestaurantScreen() {
             scrollEnabled={false}
             keyExtractor={(item) => item.itemKey}
             renderItem={({ item }) => (
-              <View style={styles.itemRow} testID={`restaurant-item-${item.itemKey}`}>
+              <TouchableOpacity
+                style={styles.itemRow}
+                testID={`restaurant-item-${item.itemKey}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.itemKey} at ${name}`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/dish',
+                    params: {
+                      city_key: cityKey(city || user?.city),
+                      restaurant_key: restaurantKey(name),
+                      item_key: item.itemKey,
+                    },
+                  })
+                }
+              >
                 <Text style={styles.itemName}>{item.itemKey}</Text>
                 <BitterScaleBadge
                   score={itemBitterScores.find((row) => row.itemKey === item.itemKey) ?? null}
@@ -491,7 +506,7 @@ export default function RestaurantScreen() {
                   compact
                 />
                 <RatingChips summary={item} testID={`restaurant-item-chips-${item.itemKey}`} />
-              </View>
+              </TouchableOpacity>
             )}
           />
         )}
@@ -700,6 +715,7 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
     gap: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
   },
   itemName: {
     color: COLORS.white,

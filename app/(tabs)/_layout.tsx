@@ -112,6 +112,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="dish"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="compare"
         options={{
           href: null,

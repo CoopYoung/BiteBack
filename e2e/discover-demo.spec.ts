@@ -32,5 +32,6 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await expect(page.getByText('Chicken burrito (sample)').first()).toBeVisible();
   await expect(page.getByTestId('discover-dish-score').first()).toBeVisible();
   await page.getByTestId('discover-dish-row').first().click();
-  await expect(page.getByTestId('restaurant-bitter-sparkline')).toBeVisible();
+  await expect(page.getByTestId('dish-page-name')).toBeVisible();
+  await expect(page.getByTestId('dish-bitter-scale')).toBeVisible();
 });

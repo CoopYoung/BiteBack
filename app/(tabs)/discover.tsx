@@ -581,18 +581,13 @@ export default function DiscoverScreen() {
                 />
               }
               onPress={() =>
-                openRestaurant({
-                  restaurantKey: item.restaurantKey,
-                  cityKey: item.cityKey,
-                  restaurantName: item.restaurantName,
-                  city: item.city,
-                  score: item.score,
-                  band: item.band,
-                  confidence: item.confidence,
-                  sampleCount: item.sampleCount,
-                  reviewCount: 0,
-                  scoreDelta: null,
-                  sparkline: [],
+                router.push({
+                  pathname: '/(tabs)/dish',
+                  params: {
+                    city_key: item.cityKey,
+                    restaurant_key: item.restaurantKey,
+                    item_key: item.itemKey,
+                  },
                 })
               }
             />
