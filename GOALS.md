@@ -92,8 +92,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Own posts** — see Completed.
 - [x] **Diner page** — see Completed.
 - [x] **Notifications** — see Completed.
-- [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
-- [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
+- [x] Vision receipt scan and USDA calorie lookup — see Completed. Replaces the planned paid OCR + Nutritionix pipeline.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
 - [x] Social sharing — Instagram/TikTok image card (view-shot + expo-sharing; web downloads or uses the Web Share API)
 
@@ -112,6 +111,16 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Vision receipt scan and USDA calorie lookup** — 2026-12-29
+  Notes: `scan-receipt` reads a receipt photo through an OpenAI-compatible
+  vision API. `nutrition-lookup` maps items with USDA FoodData Central,
+  preferring Survey and SR Legacy. Secrets stay in Supabase. Demo mode
+  returns canned results. Manual entry remains the fallback. Nutritionix
+  code paths were comments and a local catalog; the catalog stays as
+  fallback and Nutritionix mentions were removed from current docs.
+  Apply `20261229180000_vision_scan_nutrition.sql`.
+  Lint 0 errors, tsc clean, unit 708, integration 111, Playwright 27.
 
 - [x] **Monthly budget and insights** — 2026-12-29
   Notes: Optional monthly food budget lives in owner-only `user_budgets`
@@ -696,11 +705,7 @@ The agent moves finished items here with date, commit hash, and notes.
 
 Agent documents anything that stopped progress here.
 
-**BLOCKER: OCR and Nutritionix are not approved**
-- Attempted: left them unwired
-- Error: ARCHITECTURE.md lists tesseract.js and nutritionix under Future (Not Yet Approved)
-- Needs from developer: approve the package and, for Nutritionix, provide an API key outside the repo
-- Workaround tried: local nutrition catalog plus manual calories. Restaurant pins use coordinates already stored on receipts. There is no geocoding key. Receipt photos now land in private storage so OCR can read `{userId}/{receiptId}/original.{ext}` once a package is approved.
+Vision scan and USDA lookup replaced the blocked OCR and Nutritionix packages. Hosted setup still needs the owner to set Edge Function secrets and deploy `scan-receipt` and `nutrition-lookup`.
 
 <!--
 Format:

@@ -130,6 +130,9 @@ export default function ScanScreen() {
             })();
           }}
         />
+        <Text testID="scan-privacy-note" style={styles.privacyNote}>
+          The photo is sent to the configured AI provider to read the receipt. You can edit every value before saving.
+        </Text>
         <View style={styles.permissionContainer}>
           <TouchableOpacity
             testID="scan-grant-permission"
@@ -162,6 +165,9 @@ export default function ScanScreen() {
           <View style={styles.header}>
             <Text style={styles.headerText}>Scan Receipt</Text>
             <Text style={styles.subtitle}>Frame your receipt clearly</Text>
+            <Text testID="scan-privacy-note" style={styles.privacyNote}>
+              The photo is sent to the configured AI provider to read the receipt. You can edit every value before saving.
+            </Text>
           </View>
 
           <View style={styles.receiptFrame}>
@@ -277,6 +283,13 @@ const styles = StyleSheet.create({
     color: COLORS.gray300,
     fontSize: THEME.fonts.base,
     marginTop: THEME.spacing.sm,
+  },
+  privacyNote: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.sm,
+    textAlign: 'center',
+    paddingHorizontal: THEME.spacing.md,
   },
   receiptFrame: {
     alignItems: 'center',

@@ -427,9 +427,10 @@ export async function updateDraftReceipt(
   }
 }
 
-/** Parse a receipt photo with the active parser. Default is manual entry. */
+/** Parse a receipt photo with the active parser. Default is the vision Edge Function. */
 export { parseReceiptImage } from '@/lib/receiptParser';
 export type { ParsedReceipt, ReceiptParser } from '@/lib/receiptParser';
+export { scanReceiptImage, lookupNutritionItems } from '@/lib/api/scan';
 
 interface ReceiptServiceModule {
   createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;

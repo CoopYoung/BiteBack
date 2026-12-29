@@ -66,7 +66,7 @@ describe('ResultsScreen line items', () => {
     await waitFor(() => {
       expect(screen.getByText('1× Big Mac')).toBeTruthy();
     });
-    expect(screen.getByText(/Matched 550 cal each/)).toBeTruthy();
+    expect(screen.getByText(/Estimated 550 cal each/)).toBeTruthy();
     expect(screen.getByText(/Typical price \$5\.49/)).toBeTruthy();
     expect(screen.getByTestId('results-calories').props.value).toBe('550');
   });

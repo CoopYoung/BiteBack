@@ -34,6 +34,12 @@ Storage. Studio, analytics, edge functions, realtime, vector, and the email
 inbox are off so CI stays smaller. Realtime subscriptions are covered with
 mocks in the unit suite.
 
+CI does not run `supabase functions serve`. The local config keeps
+`edge_runtime` off, and the suite must not need `VISION_API_KEY` or
+`USDA_API_KEY`. Shared handler modules in `lib/scanReceiptHandler.ts` and
+`lib/nutritionLookupHandler.ts` are unit-tested with mocked `fetch`.
+Integration tests cover RLS on `scan_daily_counts` and `nutrition_lookups`.
+
 `supabase/seed.sql` loads two public profiles (Ada Austin, Nia New York) and
 their receipts after every `supabase db reset`. They are not login accounts.
 Tests that need a session sign up their own users.
@@ -255,6 +261,9 @@ still land on Home. A live-stack e2e signs up a fresh diner, skips
 onboarding, and checks the empty history state.
 The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.
+The demo scan suite uploads a gallery photo, checks the canned Sample Grill
+review with estimated calories, and saves the receipt. Demo mode makes no
+vision or USDA network calls.
 The demo leaderboard defaults to the sample city, then switches Global,
 Country, and the restaurant board.
 The demo insights suite sets a monthly budget, checks spend and the

@@ -102,7 +102,12 @@ BiteBack/
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
 │   │   ├── errors.ts            ← Crash reports, never throws
 │   │   ├── read.ts              ← Retry wrapper for idempotent reads
-│   │   └── nutrition.ts         ← Local calorie catalog
+│   │   ├── scan.ts              ← scan-receipt and nutrition-lookup Edge Function wrappers
+│   │   └── nutrition.ts         ← USDA lookup with local catalog fallback
+│   ├── scanVision.ts            ← Vision receipt schema, mapping, and limits
+│   ├── usdaNutrition.ts         ← USDA FoodData Central match ranking
+│   ├── scanReceiptHandler.ts    ← scan-receipt request handler
+│   ├── nutritionLookupHandler.ts ← nutrition-lookup request handler
 │   ├── services/
 │   │   ├── realtime.ts          ← Subscription implementation
 │   │   ├── receipt.ts           ← Draft create, line-item insert, photo delete
@@ -110,7 +115,7 @@ BiteBack/
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   ├── restaurantKeys.ts        ← Shared restaurant and city keys
 │   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
-│   ├── receiptParser.ts         ← Pluggable receipt parser; default is manual entry
+│   ├── receiptParser.ts         ← Pluggable receipt parser; default is the vision Edge Function
 │   ├── receiptReview.ts         ← Review totals, mismatch, and validation
 │   ├── localDay.ts              ← Device-local calendar day and IANA zone
 │   ├── moderation.ts            ← Report reasons, note cap, hidden badge copy
@@ -145,7 +150,10 @@ BiteBack/
 ├── integration/                 ← API + SQL tests against local Supabase
 ├── e2e/                         ← Playwright tests against the Expo web build
 ├── scripts/                     ← runners that load local Supabase env
-├── supabase/                    ← CLI config, migrations, seed.sql
+├── supabase/                    ← CLI config, migrations, seed.sql, Edge Functions
+│   └── functions/
+│       ├── scan-receipt/        ← Vision model receipt parse
+│       └── nutrition-lookup/    ← USDA calorie lookup and cache
 ├── TESTING.md                   ← how to run each suite
 └── .github/workflows/ci.yml
 ```
@@ -708,7 +716,9 @@ ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
 - Diner-facing day buckets use the local calendar: current scan streak, consecutive-day badges, duplicate same-day matching, and week in review (today plus the previous six local days). Client math goes through `lib/localDay.ts`. Demo mode uses the same helper.
 - `get_my_monthly_insights(month)` returns the signed-in diner's scored receipts for that local month: spend, optional budget, pace projection, receipt count, average calories per dollar, average Bitter Scale of unique places, savings versus `item_medians` clamped to ± the median, and the top 3 meals. Drafts are skipped. Month bounds use `COALESCE(receipt_date, created_at AT TIME ZONE own_time_zone())`. Home shows a banner when the current month's projected spend exceeds the budget.
 - These windows stay global and are not converted to each diner's zone: `list_leaderboard` weekly rank is scored receipts in the last 7×24 hours from `now()`; the scoped diner and restaurant weekly boards use the UTC Monday `week_start`; `item_price_history.week_start` is the crowd Monday from `created_at`; `priceHistorySince` is a rolling 26-week crowd lookup.
-- `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
+- `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so `scan-receipt` can download it with the service role after it checks the caller owns that path. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
+- `scan_daily_counts` stores one row per diner per UTC day. `consume_scan_quota` is service-role only, caps a diner at 30 scans, and uses an advisory lock. The owner can read their own count. Migration: `20261229180000_vision_scan_nutrition.sql`.
+- `nutrition_lookups` caches USDA matches by normalized item name. Authenticated diners can read it. Writes go through `upsert_nutrition_lookup`, granted only to `service_role`.
 - Offline receipt saves persist in a per-user queue. Native stores a JSON file and a copied photo under `documentDirectory/scan-queue/{userId}/`. Web uses `localStorage`. Each entry has a `client_request_id`. `saveReceipt` writes that id; a retried insert that hits `UNIQUE (user_id, client_request_id)` returns the existing receipt. Sync reruns `find_possible_duplicate_receipts` and shows the same warning as a normal save. Automatic retries use exponential backoff and stop after 3 failures until the diner taps Retry. The queue is keyed by user id so a later sign-in cannot sync another diner's items. Migration: `20261229124000_offline_scan_queue.sql`.
 
 ---
@@ -722,6 +732,17 @@ Never hardcode these values anywhere in the codebase.
 EXPO_PUBLIC_SUPABASE_URL       Supabase project URL
 EXPO_PUBLIC_SUPABASE_ANON_KEY  Supabase anonymous key (safe for client)
 ```
+
+Edge Function secrets, set with `supabase secrets set` and never shipped in the app:
+
+```
+VISION_API_KEY         Provider key for the OpenAI-compatible vision API
+VISION_API_BASE_URL    Default https://api.x.ai/v1
+VISION_MODEL           Model name, no vendor lock-in
+USDA_API_KEY           USDA FoodData Central key; DEMO_KEY works for local testing
+```
+
+Deploy with `supabase functions deploy scan-receipt nutrition-lookup`.
 
 `.env` is gitignored. `.env.example` is committed with empty values
 as a template.
@@ -805,8 +826,8 @@ react-native-maps              nearby restaurant pins (bundled in Expo Go; no we
 
 ### Future (Not Yet Approved — Do Not Install)
 ```
-# tesseract.js      — OCR (pending evaluation)
-# nutritionix-api   — Nutrition data (pending API key)
+# Receipt reading uses a vision model through Supabase Edge Functions.
+# Calorie lookup uses USDA FoodData Central. No OCR or Nutritionix package.
 ```
 
 ### Explicitly Forbidden
@@ -877,21 +898,21 @@ violates these.
 
 Intentional shortcuts — do not "fix" without being told to.
 
-- **Manual calorie entry:** Calories are currently entered manually
-  by the user. OCR and Nutritionix API integration are planned but
-  not yet implemented. Do not block scan flow on automated lookup.
+- **Manual calorie entry remains available:** Vision scan and USDA
+  lookup fill the review form when the Edge Functions and secrets are
+  configured. A missing secret, timeout, or miss falls back to typing.
+  Do not block scan flow on automated lookup. Estimated calories stay
+  editable.
 
 - **Receipt parser slot:** `lib/receiptParser.ts` defines
-  `ReceiptParser.parse(imageUri)`. The default `ManualReceiptParser`
-  returns an empty receipt so the diner types the review form.
-  `UnconfiguredOcrReceiptParser` is a documented placeholder and does
-  not call a network. A future provider implements `ReceiptParser`,
-  is registered with `setReceiptParser`, and keeps its API key outside
-  this repo. Screens call `parseReceiptImage` through `lib/api.ts`.
-  After capture, results shows an editable review. Confirm writes the
-  scored receipt. Until then the draft total stays 0, so crowd prices
-  and stats skip it. The duplicate check runs on the corrected
-  restaurant, city, total, and date immediately before that save.
+  `ReceiptParser.parse(imageUri)`. The default `VisionReceiptParser`
+  calls `scan-receipt` through `lib/api.ts`. Demo mode returns a canned
+  Sample Grill receipt and makes no network call. If the function is
+  missing, results shows a friendly message and the diner types the
+  review form. After capture, results shows an editable review. Confirm
+  writes the scored receipt. Until then the draft total stays 0, so
+  crowd prices and stats skip it. The duplicate check runs on the
+  corrected restaurant, city, total, and date immediately before that save.
 
 - **Write rate limits:** a signed-in diner can insert 10 posts, 30
   comments, 60 likes, 30 follows, and 20 reports in an hour. Each

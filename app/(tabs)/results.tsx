@@ -53,6 +53,8 @@ interface DraftLineItem {
   price: number;
   quantity: number;
   calories: number | null;
+  estimated?: boolean;
+  foodDescription?: string | null;
 }
 
 export default function ResultsScreen() {
@@ -96,6 +98,8 @@ export default function ResultsScreen() {
   const [itemCalories, setItemCalories] = useState('');
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
+  const [isParsingReceipt, setIsParsingReceipt] = useState(false);
+  const [parseMessage, setParseMessage] = useState<string | null>(null);
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
@@ -152,8 +156,13 @@ export default function ResultsScreen() {
       }
       try {
         if (typeof parseReceiptImage !== 'function') return;
-        const parsed = await parseReceiptImage(imageUri as string);
+        setIsParsingReceipt(true);
+        setParseMessage(null);
+        const parsed = await parseReceiptImage(imageUri as string, {
+          imagePath: typeof imagePath === 'string' ? imagePath : storedPath || null,
+        });
         if (cancelled || !parsed) return;
+        if (parsed.message) setParseMessage(parsed.message);
         if (parsed.restaurantName.trim()) {
           setRestaurantName((current) => current || parsed.restaurantName.trim());
         }
@@ -164,29 +173,59 @@ export default function ResultsScreen() {
         if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
         if (parsed.total != null) setTotal((current) => current || String(parsed.total));
         if (parsed.items.length > 0) {
-          setDraftItems((current) =>
-            current.length > 0
-              ? current
-              : parsed.items.map((item, index) => ({
+          const withCalories = await Promise.all(
+            parsed.items.map(async (item, index) => {
+              if (item.calories != null) {
+                return {
                   key: `parsed-${index}`,
                   item_name: item.name,
                   price: item.price,
                   quantity: item.quantity,
                   calories: item.calories,
-                })),
+                  estimated: item.estimated === true,
+                  foodDescription: item.foodDescription ?? null,
+                };
+              }
+              try {
+                const nutrition = await getNutritionData(item.name);
+                return {
+                  key: `parsed-${index}`,
+                  item_name: item.name,
+                  price: item.price,
+                  quantity: item.quantity,
+                  calories: nutrition ? nutrition.calories * item.quantity : null,
+                  estimated: !!nutrition,
+                  foodDescription: nutrition?.description ?? null,
+                };
+              } catch {
+                return {
+                  key: `parsed-${index}`,
+                  item_name: item.name,
+                  price: item.price,
+                  quantity: item.quantity,
+                  calories: null,
+                };
+              }
+            }),
           );
+          if (cancelled) return;
+          setDraftItems((current) => (current.length > 0 ? current : withCalories));
         }
         if (user?.id && parsed.rawText) {
           void updateDraftReceipt(receiptId, user.id, { rawOcrText: parsed.rawText }).catch(() => undefined);
         }
       } catch {
-        // Manual entry stays available when parsing fails.
+        if (!cancelled) {
+          setParseMessage('Could not read this receipt. Enter the details yourself.');
+        }
+      } finally {
+        if (!cancelled) setIsParsingReceipt(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isViewMode, receiptId, imageUri, user?.city, user?.id]);
+  }, [isViewMode, receiptId, imageUri, imagePath, storedPath, user?.city, user?.id]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string') return;
@@ -577,6 +616,8 @@ export default function ResultsScreen() {
                 price,
                 quantity,
                 calories: resolvedCalories ?? item.calories,
+                estimated: typedCalories == null && !!nutrition,
+                foodDescription: nutrition?.description ?? item.foodDescription ?? null,
               }
             : item
         )
@@ -584,7 +625,7 @@ export default function ResultsScreen() {
       setEditingItemKey(null);
       setItemHint(
         nutrition
-          ? `Matched ${nutrition.calories} cal each`
+          ? `Estimated ${nutrition.calories} cal each${nutrition.description ? ` · ${nutrition.description}` : ''}`
           : 'No calorie match yet — you can type the meal total below'
       );
       setItemName('');
@@ -602,11 +643,13 @@ export default function ResultsScreen() {
         price,
         quantity,
         calories: resolvedCalories,
+        estimated: typedCalories == null && !!nutrition,
+        foodDescription: nutrition?.description ?? null,
       },
     ]);
 
     let hint = nutrition
-      ? `Matched ${nutrition.calories} cal each`
+      ? `Estimated ${nutrition.calories} cal each${nutrition.description ? ` · ${nutrition.description}` : ''}`
       : 'No calorie match yet — you can type the meal total below';
     try {
       const median = await fetchItemMedian(name, restaurantName, user?.city);
@@ -651,7 +694,9 @@ export default function ResultsScreen() {
           </Text>
           <Text style={styles.itemMeta}>
             {formatCurrency(item.price)}
-            {item.calories != null ? ` · ${item.calories} cal` : ' · calories unknown'}
+            {item.calories != null
+              ? ` · ${item.calories} cal${item.estimated ? ' · estimated' : ''}`
+              : ' · calories unknown'}
           </Text>
         </View>
         <TouchableOpacity
@@ -1108,6 +1153,17 @@ export default function ResultsScreen() {
         {!isViewMode ? (
           <Text testID="results-review-banner" style={styles.photoMissing}>
             Check the receipt before saving. Scores and crowd prices wait until you confirm.
+          </Text>
+        ) : null}
+        {!isViewMode && isParsingReceipt ? (
+          <View testID="results-parse-loading" style={styles.parseStatus}>
+            <ActivityIndicator color={COLORS.primary} />
+            <Text style={styles.photoMissing}>Reading the receipt photo…</Text>
+          </View>
+        ) : null}
+        {!isViewMode && !isParsingReceipt && parseMessage ? (
+          <Text testID="results-parse-message" style={styles.photoMissing}>
+            {parseMessage}
           </Text>
         ) : null}
         {editingDraft ? (
@@ -1699,6 +1755,12 @@ const styles = StyleSheet.create({
   photoMissing: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  parseStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.md,
   },
   viewSection: {

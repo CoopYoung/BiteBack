@@ -36,6 +36,7 @@ A mobile app that empowers budget-conscious consumers to maximize nutritional va
 - **Supabase** PostgreSQL database with Row Level Security
 - **Supabase Auth** for email/password authentication
 - **Supabase Realtime** for leaderboard updates
+- **Supabase Edge Functions** `scan-receipt` (vision model) and `nutrition-lookup` (USDA FoodData Central)
 
 ### Styling
 - Custom theme system with teal accent color (#00D9A3)
@@ -101,7 +102,21 @@ EXPO_PUBLIC_SUPABASE_URL=your_supabase_url
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_key
 ```
 
-3. Start development server:
+3. Optional receipt reading and calorie lookup. Keys stay in Supabase secrets, never in the Expo app:
+
+```bash
+supabase secrets set VISION_API_KEY=... VISION_API_BASE_URL=https://api.x.ai/v1 VISION_MODEL=grok-2-vision-latest USDA_API_KEY=...
+supabase functions deploy scan-receipt nutrition-lookup
+```
+
+Example vision settings:
+- xAI: `VISION_API_BASE_URL=https://api.x.ai/v1`, `VISION_MODEL=grok-2-vision-latest`
+- OpenAI: `VISION_API_BASE_URL=https://api.openai.com/v1`, `VISION_MODEL=gpt-4o-mini`
+- Gemini OpenAI-compatible endpoint: `VISION_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `VISION_MODEL=gemini-2.0-flash`
+
+`USDA_API_KEY=DEMO_KEY` works for local USDA testing and is rate-limited. A vision scan is typically a few cents per photo, depending on the model. USDA search is free with a key. Receipt images are sent to the configured AI provider. If a secret or function is missing, the app falls back to manual entry.
+
+4. Start development server:
 ```bash
 npm run dev
 ```
@@ -172,8 +187,6 @@ All tables have Row Level Security enabled for user privacy.
 
 ## Future Enhancements
 
-- OCR integration (Tesseract.js / Google Vision)
-- Nutritionix API integration
 - Advanced food item matching
 - Social sharing to Instagram/TikTok
 - Real-time multi-user synchronization

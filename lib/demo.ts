@@ -78,6 +78,8 @@ import {
 } from '@/lib/ratings';
 import { computeBitterScoreTables } from '@/lib/bitterCompute';
 import type { BitterScore } from '@/lib/bitterScale';
+import { emptyParsedReceipt, type ParsedReceipt } from '@/lib/scanVision';
+import type { NutritionMatch } from '@/lib/usdaNutrition';
 import {
   DISCOVER_SEARCH_PAGE_SIZE,
   buildDiscoverLists,
@@ -96,6 +98,100 @@ import {
  */
 export function isDemoMode(): boolean {
   return process.env.EXPO_PUBLIC_DEMO === '1';
+}
+
+const DEMO_NUTRITION: Record<string, NutritionMatch> = {
+  'chicken taco': {
+    calories: 170,
+    protein: 9,
+    carbs: 14,
+    fat: 8,
+    description: 'Taco, chicken',
+    fdcId: 270123,
+    confidence: 'high',
+    dataType: 'Survey (FNDDS)',
+    estimated: true,
+  },
+  taco: {
+    calories: 170,
+    protein: 9,
+    carbs: 14,
+    fat: 8,
+    description: 'Taco, NFS',
+    fdcId: 270124,
+    confidence: 'medium',
+    dataType: 'Survey (FNDDS)',
+    estimated: true,
+  },
+  chips: {
+    calories: 220,
+    protein: 3,
+    carbs: 24,
+    fat: 12,
+    description: 'Tortilla chips',
+    fdcId: 270125,
+    confidence: 'high',
+    dataType: 'Survey (FNDDS)',
+    estimated: true,
+  },
+  burger: {
+    calories: 500,
+    protein: 28,
+    carbs: 42,
+    fat: 22,
+    description: 'Hamburger, NFS',
+    fdcId: 270126,
+    confidence: 'medium',
+    dataType: 'Survey (FNDDS)',
+    estimated: true,
+  },
+};
+
+/** Canned receipt for the sample session. No network call. */
+export function demoParseReceipt(): ParsedReceipt {
+  return {
+    ...emptyParsedReceipt('ok', 'Sample scan. Estimated calories are filled in. You can edit every field.'),
+    restaurantName: 'Sample Grill',
+    city: 'Austin',
+    date: '2026-12-28',
+    items: [
+      {
+        name: 'Chicken Taco',
+        price: 4.5,
+        quantity: 2,
+        calories: 340,
+        estimated: true,
+        foodDescription: 'Taco, chicken',
+        fdcId: 270123,
+        confidence: 'high',
+      },
+      {
+        name: 'Chips',
+        price: 2,
+        quantity: 1,
+        calories: 220,
+        estimated: true,
+        foodDescription: 'Tortilla chips',
+        fdcId: 270125,
+        confidence: 'high',
+      },
+    ],
+    subtotal: 11,
+    tax: 0.91,
+    tip: 2,
+    total: 13.91,
+    rawText: '',
+  };
+}
+
+export function demoLookupNutrition(itemName: string): NutritionMatch | null {
+  const key = itemName.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!key) return null;
+  if (DEMO_NUTRITION[key]) return DEMO_NUTRITION[key];
+  for (const [name, match] of Object.entries(DEMO_NUTRITION)) {
+    if (key.includes(name) || name.includes(key)) return match;
+  }
+  return null;
 }
 
 export const DEMO_USER_ID = 'demo-user';

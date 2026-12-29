@@ -1,16 +1,23 @@
 import { fuzzyMatch } from '@/lib/utils';
+import { lookupNutritionItems } from '@/lib/api/scan';
+import { demoLookupNutrition, isDemoMode } from '@/lib/demo';
+import type { NutritionMatch } from '@/lib/usdaNutrition';
 
-interface NutritionData {
+export interface NutritionData {
   calories: number;
   protein?: number;
   carbs?: number;
   fat?: number;
+  description?: string;
+  fdcId?: number | null;
+  confidence?: 'high' | 'medium' | 'low';
+  estimated?: boolean;
 }
 
 /** Minimum fuzzyMatch score before a catalog hit replaces a manual calorie entry. */
 const FUZZY_NUTRITION_MIN = 0.75;
 
-// Mock nutrition data for MVP - in production, integrate with Nutritionix API
+// Local catalog used when USDA lookup is unavailable. Manual entry still works.
 const MOCK_NUTRITION_DB: Record<string, NutritionData> = {
   'big mac': { calories: 550, protein: 25, carbs: 45, fat: 28 },
   'mcchicken': { calories: 400, protein: 17, carbs: 39, fat: 20 },
@@ -29,21 +36,16 @@ const MOCK_NUTRITION_DB: Record<string, NutritionData> = {
   'coffee': { calories: 5, protein: 0, carbs: 1, fat: 0 },
 };
 
-/**
- * Match a receipt item to the local nutrition catalog.
- * Exact, then substring, then fuzzy. Empty names never match.
- * Nutritionix is not called — that package is not approved yet.
- */
-function findNutritionEntry(itemName: string): NutritionData | null {
+function catalogMatch(itemName: string): NutritionData | null {
   const normalizedName = itemName.toLowerCase().trim();
   if (!normalizedName) return null;
 
   const exact = MOCK_NUTRITION_DB[normalizedName];
-  if (exact) return exact;
+  if (exact) return { ...exact, estimated: true, description: itemName.trim(), confidence: 'medium' };
 
   for (const [dbItem, data] of Object.entries(MOCK_NUTRITION_DB)) {
     if (normalizedName.includes(dbItem) || dbItem.includes(normalizedName)) {
-      return data;
+      return { ...data, estimated: true, description: dbItem, confidence: 'medium' };
     }
   }
 
@@ -55,7 +57,7 @@ function findNutritionEntry(itemName: string): NutritionData | null {
     const score = fuzzyMatch(normalizedName, dbItem);
     if (score > bestScore) {
       bestScore = score;
-      best = data;
+      best = { ...data, estimated: true, description: dbItem, confidence: 'low' };
     }
   }
 
@@ -63,29 +65,74 @@ function findNutritionEntry(itemName: string): NutritionData | null {
   return null;
 }
 
+function fromRemote(match: NutritionMatch): NutritionData {
+  return {
+    calories: match.calories,
+    protein: match.protein,
+    carbs: match.carbs,
+    fat: match.fat,
+    description: match.description,
+    fdcId: match.fdcId,
+    confidence: match.confidence,
+    estimated: true,
+  };
+}
+
+/**
+ * Look up calories for a receipt item.
+ * Demo mode uses the local sample catalog. Live mode asks USDA through
+ * the nutrition-lookup Edge Function, then falls back to the local catalog.
+ * A miss returns null so the diner can type calories.
+ */
 export async function getNutritionData(itemName: string): Promise<NutritionData | null> {
   try {
-    return findNutritionEntry(itemName);
-  } catch (error) {
-    console.error('Error fetching nutrition data:', error);
-    return null;
+    const name = itemName.trim();
+    if (!name) return null;
+    if (isDemoMode()) {
+      const demo = demoLookupNutrition(name);
+      return demo ? fromRemote(demo) : catalogMatch(name);
+    }
+    const remote = await lookupNutritionItems([{ name, quantity: 1 }]);
+    const match = remote.get(name);
+    if (match) return fromRemote(match);
+    return catalogMatch(name);
+  } catch {
+    return catalogMatch(itemName);
   }
 }
 
 export async function batchGetNutrition(items: string[]): Promise<Map<string, NutritionData>> {
   const results = new Map<string, NutritionData>();
+  const names = items.map((item) => item.trim()).filter((item) => item.length > 0);
+  if (names.length === 0) return results;
 
-  for (const item of items) {
-    const nutrition = await getNutritionData(item);
-    if (nutrition) {
-      results.set(item, nutrition);
+  if (!isDemoMode()) {
+    try {
+      const remote = await lookupNutritionItems(names.map((name) => ({ name, quantity: 1 })));
+      for (const name of names) {
+        const match = remote.get(name);
+        if (match) results.set(name, fromRemote(match));
+      }
+    } catch {
+      // Fall through to the local catalog for anything still missing.
     }
+  }
+
+  for (const item of names) {
+    if (results.has(item)) continue;
+    const nutrition = isDemoMode()
+      ? (() => {
+          const demo = demoLookupNutrition(item);
+          return demo ? fromRemote(demo) : catalogMatch(item);
+        })()
+      : catalogMatch(item);
+    if (nutrition) results.set(item, nutrition);
   }
 
   return results;
 }
 
 export function estimateCalories(itemName: string, quantity: number = 1): number {
-  const nutrition = findNutritionEntry(itemName);
+  const nutrition = catalogMatch(itemName);
   return nutrition ? nutrition.calories * quantity : 0;
 }
