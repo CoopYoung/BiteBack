@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
+import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import type { RestaurantReviewBundle } from '@/lib/api';
@@ -667,7 +668,10 @@ export default function ResultsScreen() {
       } catch (err) {
         showAlert(
           'Share',
-          'Could not post this score to Bite Back. You can still share it from your phone.'
+          writeFailureMessage(
+            err,
+            'Could not post this score to Bite Back. You can still share it from your phone.'
+          )
         );
       }
     }

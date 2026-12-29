@@ -423,10 +423,11 @@ export async function fetchUnreadNotificationCount(userId: string): Promise<numb
   }
 }
 
-/** Mark the diner's unread notifications as read. */
-export async function markNotificationsRead(userId: string): Promise<void> {
+/** Mark the given unread notifications as read. Other unread rows stay unread. */
+export async function markNotificationsRead(userId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
   if (isDemoMode()) {
-    demoMarkNotificationsRead(userId);
+    demoMarkNotificationsRead(userId, ids);
     return;
   }
   try {
@@ -434,6 +435,7 @@ export async function markNotificationsRead(userId: string): Promise<void> {
       .from('notifications')
       .update({ read_at: new Date().toISOString() })
       .eq('user_id', userId)
+      .in('id', ids)
       .is('read_at', null);
     if (error) throw error;
   } catch (error) {

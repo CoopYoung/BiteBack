@@ -48,6 +48,8 @@ When writing goals, be specific about:
 
 (All completed.)
 
+- [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — see Completed.
+
 ---
 
 ## Backlog (Future Sessions)
@@ -94,6 +96,21 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — 2026-12-29
+  Notes: Write caps take a per-user, per-kind advisory lock and prune
+  `write_events` older than one hour. Screens show the rate-limit
+  message. Unread alerts go away when the like, follow, or comment is
+  undone; read alerts stay. Opening notifications marks only the rows
+  shown. Premium stays locked for every role except `service_role`.
+  Crowd picks read distinct scored restaurant names from the database.
+  Other diners cannot select bio, dietary preferences, or premium.
+  Apply, in order:
+  `20261229090000_write_rate_limit_lock.sql`,
+  `20261229091000_notification_followups.sql`,
+  `20261229092000_lock_premium_roles.sql`,
+  `20261229093000_scanned_restaurant_names.sql`,
+  `20261229094000_private_profile_columns.sql`.
 
 ### MVP (Pre-agent baseline — completed before agent sessions began)
 - [x] **User authentication (email/password)** — Supabase Auth via AuthContext

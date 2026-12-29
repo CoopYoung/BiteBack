@@ -84,6 +84,7 @@ BiteBack/
 │   │   ├── receipt.ts           ← Draft create, line-item insert, photo delete
 │   │   └── storage.ts           ← Private photo upload
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
+│   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, and follow
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
@@ -230,11 +231,20 @@ city          text
 total_scans   int   default 0
 best_score    float
 is_premium    boolean default false
+bio           text
+dietary_preferences jsonb
 created_at    timestamptz
 ```
-A signed-in diner cannot set `is_premium`. The service role can.
-Profile shows Free plan or Premium. Checkout is not in the app.
-Migration: `20261218100000_lock_premium.sql`.
+A signed-in diner cannot set `is_premium`. Every role except
+`service_role` is locked. Profile shows Free plan or Premium. Checkout
+is not in the app. Migrations: `20261218100000_lock_premium.sql`,
+`20261229092000_lock_premium_roles.sql`.
+Signed-in diners and anon can select public columns (`id`, `username`,
+`display_name`, `avatar_url`, `city`, `total_scans`, `best_value_score`,
+`leaderboard_rank`, `created_at`, `updated_at`). `bio`,
+`dietary_preferences`, and `is_premium` are private. The owner loads the
+full row through `get_own_profile()`. Migration:
+`20261229094000_private_profile_columns.sql`.
 
 **receipts**
 ```
@@ -357,9 +367,13 @@ read_at     timestamptz
 Triggers write a row when someone else likes or comments on a post, or
 follows the diner. A second like or follow from the same diner does not
 write another row. Each comment writes its own row. The recipient can
-read the row and mark it read. They cannot insert one. Migration:
-`20261218090000_notifications.sql`. Account export includes the diner's
-notifications and the actor name.
+read the row and mark it read. They cannot insert one. Opening the
+screen marks only the alerts that were shown. Undoing a like, follow,
+or comment deletes the matching unread alert and leaves a read alert
+in place. Deleting the post or either account still removes the row.
+Migrations: `20261218090000_notifications.sql`,
+`20261229091000_notification_followups.sql`. Account export includes
+the diner's notifications and the actor name.
 
 **post_likes**
 ```
@@ -438,7 +452,10 @@ POOR:      score < 50     →  #E74C3C (red)
 Defined in `supabase/migrations` and covered by `integration/`:
 
 - `recalculate_user_stats` sets `total_scans` to the count of that user's receipts with `total > 0`, and `best_value_score` to the max calories per dollar. A draft does not count. Saving the same receipt again does not add a scan. Deleting the last scored receipt clears both. The stored `leaderboard_rank` is always cleared. A receipt change updates that diner only. `refresh_leaderboard_ranks` does not rewrite other users. A per-user advisory lock runs before the recount. `saveReceipt` does not write these columns.
-- `list_leaderboard(period, city, limit, offset)` returns rank, user id, display name, city, score, and scan count for one page. It does not return bio, dietary preferences, premium status, or other profile fields. Rank is computed over the filtered board before the page is applied. `alltime` uses `best_value_score` for users with scans. `weekly` uses the max calories per dollar and the count of receipts with `total > 0` and `created_at` in the last 7 days. An empty city means every city. Limit is clamped to 1–100. The leaderboard screen still asks for the top 50. Migration: `20261218030000_leaderboard_read_ranks.sql`. The owner's own profile read is unchanged. Direct `select` of `users` is still allowed by the existing profile policies so the signed-in user can load their own row and realtime can deliver a change. The published `users` columns are only `id`.
+- `list_leaderboard(period, city, limit, offset)` returns rank, user id, display name, city, score, and scan count for one page. It does not return bio, dietary preferences, premium status, or other profile fields. Rank is computed over the filtered board before the page is applied. `alltime` uses `best_value_score` for users with scans. `weekly` uses the max calories per dollar and the count of receipts with `total > 0` and `created_at` in the last 7 days. An empty city means every city. Limit is clamped to 1–100. The leaderboard screen still asks for the top 50. Migration: `20261218030000_leaderboard_read_ranks.sql`. Direct `select` of public `users` columns is still allowed so the feed, diner page, and notification actor names can load. Private columns are not granted. The owner reads the full row through `get_own_profile()`. Realtime can still deliver a change. The published `users` columns are only `id`.
+- `get_own_profile()` returns the signed-in diner's full `users` row, including bio, dietary preferences, and premium. Migration: `20261229094000_private_profile_columns.sql`.
+- `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
+- Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, and 30 follows. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.

@@ -24,17 +24,15 @@ import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 
-/** Restaurant names this diner has already scanned. */
+/** Distinct restaurant names from this diner's scored receipts. Drafts are skipped. */
 export async function fetchScannedRestaurantNames(userId: string): Promise<string[]> {
   if (isDemoMode()) return demoScannedRestaurantNames(userId);
   try {
-    const { data, error } = await supabase
-      .from('receipts')
-      .select('restaurant_name')
-      .eq('user_id', userId);
+    const { data, error } = await supabase.rpc('list_scanned_restaurant_names');
     if (error) throw error;
-    return ((data ?? []) as Array<{ restaurant_name: string | null }>)
-      .map((row) => row.restaurant_name?.trim() ?? '')
+    const rows = (data ?? []) as Array<{ restaurant_name?: string | null } | string>;
+    return rows
+      .map((row) => (typeof row === 'string' ? row : row.restaurant_name)?.trim() ?? '')
       .filter((name) => name.length > 0);
   } catch (error) {
     throw new Error(

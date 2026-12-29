@@ -34,8 +34,9 @@ jest.mock('@/lib/supabase', () => {
     }),
     insert: jest.fn().mockResolvedValue({ error: null }),
   });
+  const mockRpc = jest.fn().mockResolvedValue({ data: null, error: null });
   return {
-    supabase: { auth: mockAuth, from: mockFrom },
+    supabase: { auth: mockAuth, from: mockFrom, rpc: mockRpc },
   };
 });
 
@@ -45,6 +46,7 @@ import { supabase } from '@/lib/supabase';
 // Get typed references to the mocked functions
 const mockAuth = supabase.auth as jest.Mocked<typeof supabase.auth>;
 const mockFrom = supabase.from as jest.Mock;
+const mockRpc = supabase.rpc as jest.Mock;
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <AuthProvider>{children}</AuthProvider>
@@ -69,6 +71,7 @@ describe('AuthContext', () => {
       }),
       insert: jest.fn().mockResolvedValue({ error: null }),
     });
+    mockRpc.mockResolvedValue({ data: null, error: null });
   });
 
   it('starts loading then resolves to signed out', async () => {
@@ -115,14 +118,17 @@ describe('AuthContext', () => {
       return { data: { subscription: { unsubscribe: jest.fn() } } };
     });
 
-    let releaseStaleRead: (value: { data: { id: string; username: string; display_name: string } }) => void =
-      () => {};
-    const staleRead = new Promise<{ data: { id: string; username: string; display_name: string } }>(
-      (resolve) => {
-        releaseStaleRead = resolve;
-      }
-    );
-    let selectCount = 0;
+    let releaseStaleRead: (value: {
+      data: { id: string; username: string; display_name: string };
+      error: null;
+    }) => void = () => {};
+    const staleRead = new Promise<{
+      data: { id: string; username: string; display_name: string };
+      error: null;
+    }>((resolve) => {
+      releaseStaleRead = resolve;
+    });
+    let readCount = 0;
 
     (mockAuth.signUp as jest.Mock).mockImplementation(async () => {
       onAuthChange('SIGNED_IN', { user: { id: 'u1', email: 'ada@biteback.test' } });
@@ -133,16 +139,12 @@ describe('AuthContext', () => {
     });
 
     const chosen = { id: 'u1', username: 'chosenname', display_name: 'chosenname' };
+    mockRpc.mockImplementation(() => {
+      readCount += 1;
+      if (readCount === 1) return staleRead;
+      return Promise.resolve({ data: chosen, error: null });
+    });
     mockFrom.mockImplementation(() => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: () => {
-            selectCount += 1;
-            if (selectCount === 1) return staleRead;
-            return Promise.resolve({ data: chosen });
-          },
-        }),
-      }),
       insert: () =>
         Promise.resolve({
           error: { code: '23505', message: 'duplicate key value violates unique constraint' },
@@ -161,6 +163,7 @@ describe('AuthContext', () => {
       await result.current.signUp('ada@biteback.test', 'password123', 'chosenname');
       releaseStaleRead({
         data: { id: 'u1', username: 'ada', display_name: 'ada' },
+        error: null,
       });
       await staleRead;
     });
@@ -174,14 +177,9 @@ describe('AuthContext', () => {
       data: { user: { id: 'u1' }, session: {} },
       error: null,
     });
-    mockFrom.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        eq: jest.fn().mockReturnValue({
-          maybeSingle: jest.fn().mockResolvedValue({
-            data: { id: 'u1', username: 'test', display_name: 'Test' },
-          }),
-        }),
-      }),
+    mockRpc.mockResolvedValue({
+      data: { id: 'u1', username: 'test', display_name: 'Test' },
+      error: null,
     });
 
     const { result } = renderHook(() => useAuth(), { wrapper });
