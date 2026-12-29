@@ -129,6 +129,14 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q25 center score dial and trim Bitter Scale wording** — 2026-12-29
+  Notes: RollingDigits sizes from the visible drum, not a mismatched
+  measure string, so 1-, 2-, and 3-digit scores sit in the ring center.
+  List rows show the band-colored score and band name. The how-it-works
+  copy stays on onboarding, About, and the restaurant info sheet.
+  No migration.
+  Lint 0 errors, tsc clean, unit 837, integration 155, Playwright 41.
+
 - [x] **Q22 dish detail page** — 2026-12-29
   Notes: `/(tabs)/dish` loads `get_dish_detail(city, restaurant, item)`.
   The page shows typical price and calories with ranges, calories per

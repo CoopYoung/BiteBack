@@ -425,9 +425,9 @@ export default function DiscoverScreen() {
             options={[
               {
                 id: 'bitter',
-                label: 'Bitter Scale',
+                label: 'Score',
                 testID: 'discover-dish-sort-bitter',
-                accessibilityLabel: 'Sort by Bitter Scale',
+                accessibilityLabel: 'Sort by score',
               },
               {
                 id: 'price',
@@ -732,10 +732,10 @@ export default function DiscoverScreen() {
                       </Text>
                       <Text
                         testID="discover-score-label"
-                        style={styles.scoreLabel}
+                        style={[styles.scoreLabel, { color: bitterBandColor(row.score) }]}
                         numberOfLines={1}
                       >
-                        Bitter Scale
+                        {bitterBandLabel(row.score)}
                       </Text>
                     </View>
                   </TouchableOpacity>

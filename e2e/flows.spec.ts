@@ -208,7 +208,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('home-notifications').click();
     await expect(page.getByTestId('notifications-back')).toBeVisible();
     const emptyNotes = page.getByTestId('notifications-empty');
-    const trendNote = page.getByText('Bitter Scale changed at Gallery Grill');
+    const trendNote = page.getByText('Score changed at Gallery Grill');
     await expect(emptyNotes.or(trendNote)).toBeVisible();
     await page.getByTestId('notifications-back').click();
     await page.getByTestId('home-post-comments').first().click();

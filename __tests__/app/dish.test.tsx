@@ -93,7 +93,10 @@ describe('Dish screen', () => {
     });
     expect(screen.getByTestId('dish-bitter-scale')).toBeTruthy();
     expect(screen.getByTestId('dish-bitter-scale').props.accessibilityLabel).toBe(
-      'Bitter Scale 81, Sweet deal',
+      'Score 81 out of 100, Sweet deal',
+    );
+    expect(screen.getByTestId('dish-bitter-history').props.accessibilityLabel).toBe(
+      'Weekly score history',
     );
     expect(screen.getByTestId('dish-bitter-scale-band').props.children).toBe('Sweet deal');
     expect(screen.queryByText('Bitter Scale')).toBeNull();

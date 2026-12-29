@@ -19,7 +19,7 @@ const TOGGLES: {
   { key: 'comments', label: 'Comments', testID: 'notify-pref-comments' },
   { key: 'follows', label: 'Follows', testID: 'notify-pref-follows' },
   { key: 'go_verdicts', label: "Friends' Go verdicts", testID: 'notify-pref-go' },
-  { key: 'bitter_trends', label: 'Bitter Scale and restaurant trends', testID: 'notify-pref-bitter' },
+  { key: 'bitter_trends', label: 'Score and restaurant trends', testID: 'notify-pref-bitter' },
   { key: 'budget_reminders', label: 'Budget reminders', testID: 'notify-pref-budget' },
 ];
 

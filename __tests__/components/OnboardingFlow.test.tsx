@@ -20,7 +20,7 @@ describe('OnboardingFlow', () => {
 
     expect(screen.getByTestId('onboarding-title').props.children).toBe('Scan a receipt');
     fireEvent.press(screen.getByTestId('onboarding-next'));
-    expect(screen.getByTestId('onboarding-title').props.children).toBe('The Bitter Scale');
+    expect(screen.getByTestId('onboarding-title').props.children).toBe('How the score works');
     fireEvent.press(screen.getByTestId('onboarding-next'));
     expect(screen.getByTestId('onboarding-title').props.children).toBe('Discover and leaderboards');
     fireEvent.press(screen.getByTestId('onboarding-next'));

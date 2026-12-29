@@ -321,8 +321,10 @@ The offline banner appears after Playwright aborts API routes and
 disappears after those routes recover and the page reloads.
 
 After the live-stack suite, `npm run test:e2e` exports a second web
-bundle with `EXPO_PUBLIC_DEMO=1` and checks that the Bitter Scale badge
-renders on the sample receipt, restaurant page, and map. The demo suite
+bundle with `EXPO_PUBLIC_DEMO=1` and checks that the score badge
+renders on the sample receipt, restaurant page, and map. Demo mode also
+checks that the dial number stays within 2px of the ring center on
+Discover, the restaurant page, and the dish page. The demo suite
 also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
@@ -330,7 +332,7 @@ eight-week sparkline, searches restaurants in the selected city, and
 searches sample dishes such as chicken burrito.
 Demo e2e sets `EXPO_PUBLIC_SKIP_ONBOARDING=1` so existing sample flows
 still land on Home. The demo dish suite opens a sample chicken burrito
-from Discover dish search, checks the Bitter Scale and price trend, then
+from Discover dish search, checks the score dial and price trend, then
 opens the restaurant and the same dish from a restaurant item row. A live-stack e2e signs up a fresh diner, skips
 onboarding, and checks the empty history state.
 The demo verdict suite opens a friend's Go pick, posts a Go verdict,
@@ -340,7 +342,7 @@ Country, and the restaurant board.
 The demo moderation suite opens the seeded hidden-review notice, sends an
 appeal, then signs in as the sample moderator, restores the appeal, and
 filters the action log.
-The demo score-flag suite opens a sample receipt, checks the Bitter Scale
+The demo score-flag suite opens a sample receipt, checks the score
 badge, then signs in as the sample moderator, clears the seeded rating
 burst, and confirms the flag leaves the review queue.
 The demo app-health suite signs in as the sample moderator, opens App

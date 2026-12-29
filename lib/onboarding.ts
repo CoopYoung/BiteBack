@@ -1,5 +1,7 @@
 /** First-run onboarding steps and visibility rules. */
 
+import { SCORE_EXPLANATION, SCORE_EXPLANATION_TITLE } from '@/lib/scoreCopy';
+
 export const ONBOARDING_STEP_COUNT = 4;
 
 export const ONBOARDING_STEPS = [
@@ -10,8 +12,8 @@ export const ONBOARDING_STEPS = [
   },
   {
     id: 'bitter',
-    title: 'The Bitter Scale',
-    body: 'Sweet deal, Solid, Meh, and Bitter - avoid. The bands rank how a restaurant scores in your city.',
+    title: SCORE_EXPLANATION_TITLE,
+    body: SCORE_EXPLANATION,
   },
   {
     id: 'discover',

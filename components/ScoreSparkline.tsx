@@ -86,7 +86,7 @@ export function ScoreSparkline({ points, testID = 'score-sparkline' }: ScoreSpar
       testID={testID}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Eight week Bitter Scale trend"
+      accessibilityLabel="Eight week score trend"
       style={styles.wrap}
     >
       <Svg width={WIDTH} height={HEIGHT}>

@@ -25,7 +25,7 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await expect(page.getByTestId('results-bitter-scale-band')).toBeVisible();
   await expect(page.getByTestId('results-bitter-scale')).toHaveAttribute(
     'aria-label',
-    /Bitter Scale \d+, /,
+    /Score \d+ out of 100, /,
   );
 
   await page.getByTestId('tab-profile').click();

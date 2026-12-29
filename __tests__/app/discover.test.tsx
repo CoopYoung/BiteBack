@@ -138,7 +138,8 @@ describe('Discover screen', () => {
     });
     expect(fetchDiscoverLists).toHaveBeenCalledWith('Austin');
     expect(screen.getByTestId('discover-section-go_now')).toBeTruthy();
-    expect(screen.getByTestId('discover-score-label').props.children).toBe('Bitter Scale');
+    expect(screen.getByTestId('discover-score-label').props.children).not.toBe('Bitter Scale');
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
     expect(screen.getByTestId('discover-section-friends')).toBeTruthy();
     expect(screen.getByTestId('discover-friends-row')).toBeTruthy();
     fireEvent.press(screen.getAllByTestId('discover-row')[0]);

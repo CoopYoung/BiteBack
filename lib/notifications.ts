@@ -104,7 +104,7 @@ export function notificationText(
   if (kind === 'follow') return `${who} followed you`;
   if (kind === 'bitter_trend') {
     const place = restaurantName?.trim();
-    return place ? `Bitter Scale changed at ${place}` : 'Bitter Scale changed at a saved restaurant';
+    return place ? `Score changed at ${place}` : 'Score changed at a saved restaurant';
   }
   if (kind === 'budget_reminder') return 'You may go over your monthly budget';
   if (kind === 'moderation') return 'A moderation update is ready';

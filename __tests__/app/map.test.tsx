@@ -88,7 +88,8 @@ describe('MapScreen', () => {
     expect(screen.getByTestId('map-city').props.children).toBe('Austin');
     expect(screen.getByTestId('restaurant-map')).toBeTruthy();
     expect(screen.getByTestId('map-bitter-scale')).toBeTruthy();
-    expect(screen.getByText('82 Bitter Scale, Sweet deal')).toBeTruthy();
+    expect(screen.getByText('82 Sweet deal')).toBeTruthy();
+    expect(screen.queryByText(/Bitter Scale/)).toBeNull();
     fireEvent.press(screen.getByTestId('restaurant-spot'));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/(tabs)/restaurant',

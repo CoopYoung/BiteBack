@@ -216,7 +216,7 @@ export function formatBitterConfidence(confidence: BitterConfidence): string {
 }
 
 export function bitterAccessibilityLabel(score: BitterScore): string {
-  return `Bitter Scale ${formatBitterScore(score.score)}, ${score.bandLabel}, ${formatBitterConfidence(score.confidence)}`;
+  return `Score ${formatBitterScore(score.score)} out of 100, ${score.bandLabel}, ${formatBitterConfidence(score.confidence)}`;
 }
 
 export function emptyBitterComponents(): BitterComponents {

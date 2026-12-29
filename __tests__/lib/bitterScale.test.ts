@@ -4,6 +4,7 @@ import {
   BITTER_CONFIDENCE_HIGH_MIN,
   BITTER_CONFIDENCE_MED_MIN,
   BITTER_PRIOR_WEIGHT,
+  bitterAccessibilityLabel,
   bitterBand,
   bitterBandColor,
   bitterBandLabel,
@@ -162,5 +163,31 @@ describe('Bitter Scale math', () => {
     expect(finished.score).toBe(60);
     expect(finished.bandLabel).toBe('Solid');
     expect(finished.confidence).toBe('low');
+  });
+
+  it('describes the score without relying on the Bitter Scale name', () => {
+    expect(
+      bitterAccessibilityLabel({
+        restaurantKey: 'taco stand',
+        cityKey: 'austin',
+        restaurantName: 'Taco Stand',
+        city: 'Austin',
+        itemKey: null,
+        score: 73,
+        rawScore: 73,
+        band: 'solid',
+        bandLabel: 'Solid',
+        confidence: 'med',
+        sampleCount: 8,
+        components: {
+          value: 70,
+          taste: 70,
+          quality: 70,
+          portion: 70,
+          wouldOrderAgain: 70,
+          consistency: 70,
+        },
+      }),
+    ).toBe('Score 73 out of 100, Solid, Medium confidence');
   });
 });
