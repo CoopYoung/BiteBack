@@ -6,8 +6,13 @@ import {
   fetchIsModerator,
   fetchMyBlocks,
   fetchOpenReportQueue,
+  decideContentAppeal,
+  fetchModerationActions,
+  fetchOpenAppealQueue,
+  fetchOwnAppeals,
   hideContentTarget,
   setUserBlock,
+  submitContentAppeal,
   submitContentReport,
   unhideContentTarget,
 } from '@/lib/api';
@@ -118,5 +123,86 @@ describe('content moderation API', () => {
     await expect(setUserBlock('u1', 'u2', true)).resolves.toBeUndefined();
     await expect(setUserBlock('u1', 'u2', false)).resolves.toBeUndefined();
     await expect(setUserBlock('u1', 'u1', true)).rejects.toThrow('cannot block yourself');
+  });
+
+  it('submits an appeal and lists moderator queues', async () => {
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: {
+        id: 'ap1',
+        author_id: 'u1',
+        target_type: 'review',
+        target_id: 'r1',
+        reason: 'It was a real lunch',
+        status: 'open',
+        decision_note: null,
+        decided_by: null,
+        decided_at: null,
+        created_at: '2026-12-29T00:00:00.000Z',
+      },
+      error: null,
+    });
+    await expect(
+      submitContentAppeal({ targetType: 'review', targetId: 'r1', reason: 'It was a real lunch' }),
+    ).resolves.toMatchObject({ id: 'ap1' });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('submit_content_appeal', {
+      p_target_type: 'review',
+      p_target_id: 'r1',
+      p_reason: 'It was a real lunch',
+    });
+
+    mockSupabase.rpc.mockResolvedValueOnce({ data: [], error: null });
+    await expect(fetchOwnAppeals()).resolves.toEqual([]);
+
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'ap1',
+          author_id: 'u1',
+          target_type: 'review',
+          target_id: 'r1',
+          reason: 'It was a real lunch',
+          created_at: '2026-12-29T00:00:00.000Z',
+          preview: 'Crowd Kitchen',
+          report_count: 3,
+          reports: [],
+          hidden: true,
+        },
+      ],
+      error: null,
+    });
+    await expect(fetchOpenAppealQueue()).resolves.toHaveLength(1);
+
+    mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
+    await decideContentAppeal('ap1', 'restored', 'Looks fine');
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('decide_content_appeal', {
+      p_appeal_id: 'ap1',
+      p_decision: 'restored',
+      p_note: 'Looks fine',
+    });
+
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'act1',
+          actor_id: 'mod-1',
+          actor_name: 'Riley',
+          action: 'hide',
+          target_type: 'review',
+          target_id: 'r1',
+          target_preview: 'Fast lunch',
+          target_available: true,
+        },
+      ],
+      error: null,
+    });
+    await expect(fetchModerationActions('hide', 'review')).resolves.toEqual([
+      expect.objectContaining({ id: 'act1', actor_name: 'Riley', target_available: true }),
+    ]);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_moderation_actions', {
+      p_action: 'hide',
+      p_target_type: 'review',
+      p_limit: 20,
+      p_offset: 0,
+    });
   });
 });

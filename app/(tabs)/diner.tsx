@@ -164,6 +164,21 @@ export default function DinerScreen() {
       <View style={styles.post}>
         <Text style={styles.caption}>{item.caption || 'Shared a score'}</Text>
         {isHidden(item.hidden_at) ? <HiddenBadge testID="diner-post-hidden" /> : null}
+        {isHidden(item.hidden_at) && item.user_id === user?.id ? (
+          <TouchableOpacity
+            testID="diner-post-appeal"
+            accessibilityRole="button"
+            accessibilityLabel="Appeal hidden post"
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/appeal',
+                params: { targetType: 'post', targetId: item.id },
+              })
+            }
+          >
+            <Text style={styles.date}>Appeal</Text>
+          </TouchableOpacity>
+        ) : null}
         <View style={styles.postFooter}>
           <Text style={styles.date}>{formatDate(item.created_at)}</Text>
           {score == null ? null : (

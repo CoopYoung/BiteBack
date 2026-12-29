@@ -615,12 +615,26 @@ export default function ProfileScreen() {
 
       <View style={styles.settingsList}>
       {isModerator ? (
-        <ListRow
-          testID="profile-moderation"
-          title="Review queue"
-          accessibilityLabel="Open review queue"
-          onPress={() => router.push('/(tabs)/moderation')}
-        />
+        <>
+          <ListRow
+            testID="profile-moderation"
+            title="Review queue"
+            accessibilityLabel="Open review queue"
+            onPress={() => router.push('/(tabs)/moderation')}
+          />
+          <ListRow
+            testID="profile-appeals"
+            title="Appeals"
+            accessibilityLabel="Open appeals queue"
+            onPress={() => router.push('/(tabs)/moderation-appeals')}
+          />
+          <ListRow
+            testID="profile-moderation-log"
+            title="Action log"
+            accessibilityLabel="Open moderation action log"
+            onPress={() => router.push('/(tabs)/moderation-log')}
+          />
+        </>
       ) : null}
 
       <ListRow

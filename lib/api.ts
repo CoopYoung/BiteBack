@@ -144,12 +144,17 @@ export { isDemoMode } from '@/lib/demo';
 
 export {
   actionContentReports,
+  decideContentAppeal,
   dismissContentReports,
   fetchIsModerator,
+  fetchModerationActions,
   fetchMyBlocks,
+  fetchOpenAppealQueue,
   fetchOpenReportQueue,
+  fetchOwnAppeals,
   hideContentTarget,
   setUserBlock,
+  submitContentAppeal,
   submitContentReport,
   unhideContentTarget,
 } from '@/lib/api/moderation';

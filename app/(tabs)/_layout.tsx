@@ -152,6 +152,24 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="moderation-appeals"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="moderation-log"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="appeal"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="about"
         options={{
           href: null,
