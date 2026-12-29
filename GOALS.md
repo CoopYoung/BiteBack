@@ -108,7 +108,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Offline scan queue** — 2026-12-29
+- [x] **Offline scan queue** — 2026-12-29, commit a39e9bc
   Notes: A receipt save that fails offline or on a network error is stored
   locally instead of being lost. Native uses a JSON file and a copied photo
   under documentDirectory; web uses localStorage. Each entry has a
