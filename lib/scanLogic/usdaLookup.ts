@@ -22,6 +22,7 @@ export interface UsdaLookupOptions {
 const USDA_SEARCH = 'https://api.nal.usda.gov/fdc/v1/foods/search';
 const PREFERRED_TYPES = ['Survey (FNDDS)', 'SR Legacy', 'Foundation'];
 const FALLBACK_TYPES = ['Branded'];
+export const CONDIMENT_PACKET_GRAMS = 10;
 const PER_100G_TYPES = new Set(['Survey (FNDDS)', 'SR Legacy', 'Foundation']);
 
 const MATCH_STOP_WORDS = new Set([
@@ -53,8 +54,23 @@ const CONDIMENT_WORDS = ['picante', 'ketchup', 'catsup', 'salsa', 'sauce', 'must
 const CANDY_OR_GIFT_WORDS = ['truffle', 'truffles', 'candy', 'gift', 'chocolate box', 'artisan'];
 const SODA_WORDS = ['cola', 'coke', 'pepsi', 'sprite', 'soda', 'soft drink'];
 
+const MODIFIER_WORDS =
+  '(?:easy|no|light|extra|add|added|without|hold|only|sub|substitute|side|plain|well|dry|wet)';
+
+/**
+ * Receipt modifiers are appended to the item they belong to ("SM COKE, EASY ICE").
+ * They describe preparation, not the food, so drop them before matching.
+ */
+export function stripItemModifiers(name: string): string {
+  let value = name;
+  const trailing = new RegExp('\\s*[,;(]\\s*' + MODIFIER_WORDS + '\\b.*$', 'i');
+  value = value.replace(trailing, '');
+  value = value.replace(/\s*\([^)]*\)\s*$/, '');
+  return value.trim() || name.trim();
+}
+
 export function normalizeItemName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+  return stripItemModifiers(name).toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
 }
 
 function expandAbbreviations(value: string): string {
@@ -191,7 +207,8 @@ function portionGramsFromFood(food: Record<string, unknown>): number | null {
 
 export function typicalPortionGrams(query: string): number {
   const lower = expandAbbreviations(query);
-  if (isCondimentPacket(query)) return 28;
+  // A fast-food sauce packet holds roughly 9-12 g, far less than a 2 Tbsp serving.
+  if (isCondimentPacket(query)) return CONDIMENT_PACKET_GRAMS;
   if (isSodaQuery(query)) {
     if (/\b(small|sm)\b/.test(query.toLowerCase()) || /\bsm\b/.test(lower)) return 355;
     if (/\b(large|lg)\b/.test(query.toLowerCase())) return 591;
@@ -214,7 +231,15 @@ export function kcalForTypicalServing(
   query: string,
   food: Record<string, unknown>,
 ): number {
-  if (!PER_100G_TYPES.has(dataType)) return Math.round(kcalValue);
+  if (!PER_100G_TYPES.has(dataType)) {
+    if (isCondimentPacket(query)) {
+      const servingGrams = portionGramsFromFood(food);
+      if (servingGrams != null && servingGrams > CONDIMENT_PACKET_GRAMS) {
+        return Math.max(0, Math.round((kcalValue * CONDIMENT_PACKET_GRAMS) / servingGrams));
+      }
+    }
+    return Math.round(kcalValue);
+  }
   const grams = portionGramsFromFood(food) ?? typicalPortionGrams(query);
   return Math.max(0, Math.round((kcalValue * grams) / 100));
 }
@@ -274,19 +299,17 @@ export async function searchUsdaFoodDetailed(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const search = searchQueryForItem(normalized);
-    const url = `${USDA_SEARCH}?query=${encodeURIComponent(search)}&pageSize=15&api_key=${encodeURIComponent(apiKey)}`;
+    // Branded products crowd out generic per-100 g entries for sauces, so read a
+    // larger page for condiment packets. Repeating dataType makes USDA's gateway
+    // return intermittent 400s, so filter by data type locally instead.
+    const pageSize = isCondimentPacket(normalized) ? 50 : 15;
+    const url = `${USDA_SEARCH}?query=${encodeURIComponent(search)}&pageSize=${pageSize}&api_key=${encodeURIComponent(apiKey)}`;
     const response = await fetchImpl(url, { signal: controller.signal });
     if (response.status === 429) return { ok: false, reason: 'rate_limit' };
     if (!response.ok) return { ok: false, reason: 'provider' };
     const body = (await response.json()) as { foods?: unknown[] };
     const foods = Array.isArray(body.foods) ? body.foods : [];
     const match = pickFood(normalized, foods, PREFERRED_TYPES) ?? pickFood(normalized, foods, FALLBACK_TYPES);
-    if (match && isCondimentPacket(normalized) && match.kcalPerServing > 40) {
-      return {
-        ok: true,
-        match: { ...match, kcalPerServing: Math.min(match.kcalPerServing, 25), confidence: 'medium' },
-      };
-    }
     return { ok: true, match };
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') return { ok: false, reason: 'timeout' };

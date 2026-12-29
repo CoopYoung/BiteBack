@@ -67,6 +67,11 @@ describe('Whataburger receipt fixture', () => {
     expect(result.receipt.restaurantName.toLowerCase()).toBe('whataburger');
     expect(result.attempts).toHaveLength(2);
     expect(result.usage.totalTokens).toBeGreaterThan(0);
+    const primaryCost = result.attempts[0]
+      ? result.attempts[0].usage.totalTokens
+      : 0;
+    expect(result.estimatedCostUsd).toBeGreaterThan(0);
+    expect(primaryCost).toBeGreaterThan(0);
   });
 
   it('does not retry a consistent first read', async () => {

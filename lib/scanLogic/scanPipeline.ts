@@ -4,6 +4,7 @@ import {
   validateVisionReceipt,
   type ValidatedScan,
 } from './scanSchema.ts';
+import { prepareScanImage } from './scanImagePrep.ts';
 import { readScanTimeouts } from './scanTimeouts.ts';
 import {
   callVisionOnce,
@@ -86,14 +87,20 @@ export async function runReceiptScanPipeline(
     return { ok: false, reason: 'unavailable', attempts: [], usage: emptyUsage() };
   }
 
+  const prepared = prepareScanImage(imageBase64, mimeType);
+  imageBase64 = prepared.imageBase64;
+  mimeType = prepared.mimeType;
+
   const timeouts = readScanTimeouts(env);
   const timeoutMs = options.timeoutMs ?? timeouts.timeoutMs;
+  const fallbackTimeoutMs = timeouts.fallbackTimeoutMs;
   const totalBudgetMs = options.totalBudgetMs ?? timeouts.totalBudgetMs;
   const now = options.now ?? Date.now;
   const startedAt = now();
   const clientOptions = {
     fetchImpl: options.fetchImpl,
     timeoutMs,
+    fallbackTimeoutMs,
     totalBudgetMs,
     sleep: options.sleep,
     retries: options.retries,
@@ -138,7 +145,13 @@ export async function runReceiptScanPipeline(
         retryProvider,
         imageBase64,
         mimeType,
-        { ...clientOptions, retries: 0, totalBudgetMs: remaining, startedAt: now() },
+        {
+          ...clientOptions,
+          retries: 0,
+          timeoutMs: retryLabel === 'fallback' ? fallbackTimeoutMs : timeoutMs,
+          totalBudgetMs: remaining,
+          startedAt: now(),
+        },
         retryLabel,
       );
       if (second.ok) {
@@ -171,6 +184,9 @@ export async function runReceiptScanPipeline(
     usage,
     model: winner.model,
     provider: winner.provider,
-    estimatedCostUsd: estimateScanCostUsd(winner.model, usage),
+    estimatedCostUsd: attempts.reduce(
+      (sum, attempt) => sum + estimateScanCostUsd(attempt.model, attempt.usage),
+      0,
+    ),
   };
 }

@@ -29,6 +29,7 @@ export type VisionOutcome = VisionCallResult | VisionCallFailure;
 export interface VisionClientOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  fallbackTimeoutMs?: number;
   totalBudgetMs?: number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -64,7 +65,7 @@ export function visionSystemPrompt(): string {
   return [
     'You extract restaurant receipts into strict JSON.',
     'Copy the restaurant name exactly as printed. Correct an obvious OCR typo of a well-known chain only when you are confident.',
-    'Read the printed date and convert it to YYYY-MM-DD.',
+    'Read the printed date and convert it to YYYY-MM-DD. US receipts print month/day/year. Read each digit of the date carefully, including digits near the edge of the photo.',
     'city is the city name only, with no state or ZIP. Put state and postal code in optional state and postalCode fields.',
     'Ignore informational lines such as lane, order number, cashier, table, survey, or thank-you lines.',
     'Indented lines and modifiers such as EASY ICE or NO ONION belong to the previous item. Do not emit them as separate items.',
@@ -80,7 +81,7 @@ export function visionPrompt(): string {
     'Read this restaurant receipt photo.',
     'Return only strict JSON with keys:',
     'isReceipt (boolean), restaurantName, address, city, state, postalCode,',
-    'date (YYYY-MM-DD or null),',
+    'date (YYYY-MM-DD or null), dateAsPrinted (the date exactly as printed, or null),',
     'items (array of {name, quantity, unitPrice, price}),',
     'subtotal, tax, tip, total, currency.',
     'price is the line total. unitPrice is the price of one unit.',
@@ -278,7 +279,14 @@ export async function callVisionWithFallback(
   const remaining = remainingBudgetMs(timed);
   if (remaining != null && remaining <= 0) return primary;
 
-  const fallback = await callProvider(providers.fallback, imageBase64, mimeType, timed, 'fallback');
+  const fallbackTimeoutMs = options.fallbackTimeoutMs ?? timed.timeoutMs ?? 40_000;
+  const fallback = await callProvider(
+    providers.fallback,
+    imageBase64,
+    mimeType,
+    { ...timed, timeoutMs: fallbackTimeoutMs },
+    'fallback',
+  );
   if (fallback.ok) return fallback;
   return fallback;
 }

@@ -25,6 +25,9 @@ const { runReceiptScanPipeline } = await import(pathToFileURL(path.resolve('lib/
 const { caloriesForQuantity, searchUsdaFoodDetailed } = await import(
   pathToFileURL(path.resolve('lib/scanLogic/usdaLookup.ts')).href
 );
+const { itemMatchesExpected, unexpectedScanItems } = await import(
+  pathToFileURL(path.resolve('lib/scanLogic/evalReceiptMatch.ts')).href
+);
 
 function mimeFromPath(filePath) {
   const lower = filePath.toLowerCase();
@@ -43,9 +46,7 @@ function closeMoney(actual, expected) {
 }
 
 function nameHit(actual, expectedItem) {
-  const hay = actual.toLowerCase();
-  const needles = expectedItem.nameIncludes ?? [expectedItem.name];
-  return needles.some((needle) => hay.includes(String(needle).toLowerCase()));
+  return itemMatchesExpected(actual, expectedItem);
 }
 
 function quantityOk(actual, expected) {
@@ -130,6 +131,12 @@ for (const forbidden of expected.forbiddenItemNames ?? []) {
   const pass = allowedModifier ? !asOwnItem : !hit && !asOwnItem;
   check(`no item ${forbidden}`, scan.receipt.items.map((item) => item.name), `absent as its own item`, pass);
 }
+
+const extras = unexpectedScanItems(
+  scan.receipt.items.map((item) => item.name),
+  expected.items ?? [],
+);
+check('no unexpected extra items', extras, [], extras.length === 0);
 
 for (const expectedItem of expected.items ?? []) {
   const found = scan.receipt.items.find((item) => nameHit(item.name, expectedItem));

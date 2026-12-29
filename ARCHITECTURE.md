@@ -876,8 +876,9 @@ VISION_MODEL                   required; recommend grok-4.20-0309-non-reasoning
 VISION_FALLBACK_BASE_URL       optional second OpenAI-compatible endpoint
 VISION_FALLBACK_MODEL          optional fallback model; grok-4.5 is the recommended xAI fallback
 VISION_FALLBACK_API_KEY        optional fallback key; defaults to VISION_API_KEY
-VISION_TIMEOUT_MS              default 20000 per attempt
-VISION_TOTAL_BUDGET_MS         default 45000 for the whole scan, including one arithmetic retry
+VISION_TIMEOUT_MS              default 20000 per primary attempt
+VISION_FALLBACK_TIMEOUT_MS     default 40000 per fallback attempt; grok-4.5 can exceed 20s
+VISION_TOTAL_BUDGET_MS         default 65000 for the whole scan, including one arithmetic retry
 VISION_FREE_DAILY_CAP          default 10
 VISION_PREMIUM_DAILY_CAP       default 100
 VISION_DAILY_GLOBAL_CAP        default 2000

@@ -43,7 +43,7 @@ const CHAIN_CORRECTIONS: Array<{ pattern: RegExp; name: string }> = [
 ];
 
 const INFORMATIONAL_LINE =
-  /^(?:\d+\s+)?(?:\*{0,2}\s*)?(?:lane\s*[a-z0-9]+|order\s*(?:#|number|no\.?)?\s*\d*|cashier|server|guest\s*count|table\s*\d+|thank you|visit us|survey|www\.|http)/i;
+  /^(?:\d+\s+)?(?:\*{0,2}\s*)?(?:lane\b(?:\s*[a-z0-9]+)?|order\s*(?:#|number|no\.?)?\s*\d*|cashier|server|guest\s*count|table\s*\d+|thank you|visit us|survey|www\.|http)/i;
 
 const MODIFIER_LINE =
   /^(?:no|easy|extra|add|without|hold|light|only|sub|substitute)\b|\b(?:easy ice|no ice|light ice|no onion|extra cheese)\b/i;
@@ -255,7 +255,10 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
   const city = cityFromAddress(address, asText(root.city, SCAN_CITY_MAX));
   const stateRaw = asText(root.state ?? root.region, SCAN_STATE_MAX);
   const postalRaw = asText(root.postalCode ?? root.postal_code ?? root.zip, SCAN_POSTAL_MAX);
-  const date = parseReceiptDate(root.date ?? root.receiptDate ?? root.receipt_date);
+  // Prefer the verbatim printed date: the normalized date is sometimes
+  // converted with the wrong month even when the printed text was read right.
+  const printedDate = parseReceiptDate(root.dateAsPrinted ?? root.date_as_printed);
+  const date = printedDate ?? parseReceiptDate(root.date ?? root.receiptDate ?? root.receipt_date);
   const subtotal = clampMoney(root.subtotal);
   const tax = clampMoney(root.tax);
   const tip = clampMoney(root.tip);

@@ -7,6 +7,8 @@
     {
       "name": "Bacon & Chz Taquito",
       "nameIncludes": ["taquito"],
+      "nameRequiresAll": ["bacon"],
+      "nameRejects": ["chicken or beef"],
       "quantity": [1, 2],
       "lineTotal": 7.58,
       "caloriesTotal": { "min": 300, "max": 700 }
