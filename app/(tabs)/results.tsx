@@ -1103,7 +1103,7 @@ export default function ResultsScreen() {
     const name = isViewMode
       ? receipt?.restaurant_name ?? 'a restaurant'
       : restaurantName.trim() || 'a restaurant';
-    const message = `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on Bite Back!`;
+    const message = `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on BiteBack!`;
 
     if (user?.id && receiptId) {
       try {
@@ -1116,7 +1116,7 @@ export default function ResultsScreen() {
           'Share',
           writeFailureMessage(
             err,
-            'Could not post this score to Bite Back. You can still share it from your phone.'
+            'Could not post this score to BiteBack. You can still share it from your phone.'
           )
         );
       }

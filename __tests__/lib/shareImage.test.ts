@@ -166,7 +166,7 @@ describe('sharePngOnWeb', () => {
     });
 
     await expect(sharePngOnWeb('data:image/png;base64,aaa')).resolves.toBe('shared');
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bite Back' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'BiteBack' }));
   });
 
   it('downloads the png when file sharing is unavailable', async () => {

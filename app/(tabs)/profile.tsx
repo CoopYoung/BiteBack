@@ -641,6 +641,38 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <TouchableOpacity
+        testID="profile-privacy"
+        style={styles.settingsButton}
+        onPress={() => router.push('/(tabs)/privacy')}
+      >
+        <Text style={styles.settingsText}>Privacy policy</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID="profile-terms"
+        style={styles.settingsButton}
+        onPress={() => router.push('/(tabs)/terms')}
+      >
+        <Text style={styles.settingsText}>Terms of use</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID="profile-about"
+        style={styles.settingsButton}
+        onPress={() => router.push('/(tabs)/about')}
+      >
+        <Text style={styles.settingsText}>About</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        testID="profile-licenses"
+        style={styles.settingsButton}
+        onPress={() => router.push('/(tabs)/licenses')}
+      >
+        <Text style={styles.settingsText}>Open-source licenses</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         testID="profile-delete"
         style={[styles.settingsButton, styles.signOutButton]}
         onPress={handleDeleteAccount}

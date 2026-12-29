@@ -33,7 +33,7 @@ export function SplashScreen() {
         ]}
       >
         <Text style={styles.logo}>🧾</Text>
-        <Text style={styles.title}>BITE BACK</Text>
+        <Text style={styles.title}>BITEBACK</Text>
         <Text style={styles.tagline}>More bread for your bread</Text>
       </Animated.View>
     </View>

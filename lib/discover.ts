@@ -276,7 +276,7 @@ export function buildDiscoverLists(
 }
 
 export function discoverShareText(city: string, rows: DiscoverRestaurant[]): string {
-  const heading = city.trim() ? `Bite Back Go now in ${city.trim()}` : 'Bite Back Go now';
+  const heading = city.trim() ? `BiteBack Go now in ${city.trim()}` : 'BiteBack Go now';
   if (rows.length === 0) return `${heading}\nNo Go now restaurants yet.`;
   const lines = rows.slice(0, DISCOVER_SHARE_TOP_N).map((row, index) => {
     return `${index + 1}. ${row.restaurantName} — ${Math.round(row.score)}`;
