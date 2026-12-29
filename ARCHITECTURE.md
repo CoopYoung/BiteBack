@@ -57,7 +57,8 @@ BiteBack/
 │       ├── notifications.tsx    ← Likes, comments, and follows
 │       ├── picks.tsx            ← Crowd picks from city scores
 │       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
-│       └── moderation.tsx       ← Moderator review queue, hidden from the tab bar
+│       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
+│       └── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -93,6 +94,7 @@ BiteBack/
 │   │   ├── prices.ts
 │   │   ├── ratings.ts           ← Meal ratings and aggregate summaries
 │   │   ├── bitter.ts            ← Stored Bitter Scale aggregates
+│   │   ├── insights.ts          ← Monthly budget and owner-only insights
 │   │   ├── discover.ts          ← Weekly snapshots, Discover lists, city search
 │   │   ├── social.ts            ← Posts
 │   │   ├── verdicts.ts          ← Go/Avoid verdicts, tally, friends picks
@@ -124,6 +126,7 @@ BiteBack/
 │   ├── bitterScale.ts           ← Bitter Scale math, bands, confidence, colors
 │   ├── bitterCompute.ts         ← Demo and local Bitter Scale aggregation
 │   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
+│   ├── insights.ts              ← Monthly pace, median savings, and local month bounds
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -180,7 +183,8 @@ app/_layout.tsx  ←  Root layout
     ├── notifications    → /notifications — Likes, comments, and follows
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
-    └── moderation       → /moderation — Moderator review queue, hidden from the tab bar
+    ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
+    └── insights         → /insights — Monthly budget, pace, and value insights
 ```
 
 **Crash isolation:** `app/_layout.tsx` wraps the tree in `ErrorBoundary`.
@@ -352,6 +356,17 @@ median_price  numeric
 median_cals   int
 sample_count  int
 ```
+
+**user_budgets**
+```
+user_id         uuid  PK, FK → users.id
+monthly_amount  numeric  CHECK > 0 and <= 100000
+updated_at      timestamptz
+```
+Optional monthly food budget in the same dollar units `formatCurrency`
+already uses. Owner-only RLS. Clients can SELECT their own row. Writes
+go through `set_my_monthly_budget()`, which uses `auth.uid()`. Migration:
+`20261229170000_monthly_budget_insights.sql`.
 
 **item_price_history**
 ```
@@ -691,6 +706,7 @@ ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
 - A diner can block another diner in `user_blocks`. The blocker no longer sees that diner's posts or comments. Migration: `20261229113000_user_blocks.sql`.
 - `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE own_time_zone())::date)`, where `own_time_zone()` is the caller's `users.time_zone` or `UTC` when that column is null. The client passes the device's local day. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`, `20261229120000_local_calendar_day.sql`.
 - Diner-facing day buckets use the local calendar: current scan streak, consecutive-day badges, duplicate same-day matching, and week in review (today plus the previous six local days). Client math goes through `lib/localDay.ts`. Demo mode uses the same helper.
+- `get_my_monthly_insights(month)` returns the signed-in diner's scored receipts for that local month: spend, optional budget, pace projection, receipt count, average calories per dollar, average Bitter Scale of unique places, savings versus `item_medians` clamped to ± the median, and the top 3 meals. Drafts are skipped. Month bounds use `COALESCE(receipt_date, created_at AT TIME ZONE own_time_zone())`. Home shows a banner when the current month's projected spend exceeds the budget.
 - These windows stay global and are not converted to each diner's zone: `list_leaderboard` weekly rank is scored receipts in the last 7×24 hours from `now()`; the scoped diner and restaurant weekly boards use the UTC Monday `week_start`; `item_price_history.week_start` is the crowd Monday from `created_at`; `priceHistorySince` is a rolling 26-week crowd lookup.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 - Offline receipt saves persist in a per-user queue. Native stores a JSON file and a copied photo under `documentDirectory/scan-queue/{userId}/`. Web uses `localStorage`. Each entry has a `client_request_id`. `saveReceipt` writes that id; a retried insert that hits `UNIQUE (user_id, client_request_id)` returns the existing receipt. Sync reruns `find_possible_duplicate_receipts` and shows the same warning as a normal save. Automatic retries use exponential backoff and stop after 3 failures until the diner taps Retry. The queue is keyed by user id so a later sign-in cannot sync another diner's items. Migration: `20261229124000_offline_scan_queue.sql`.
@@ -850,6 +866,7 @@ violates these.
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
+| Insights | `app/(tabs)/insights.tsx` | `/insights` | Monthly budget, pace, savings, and best-value meals |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

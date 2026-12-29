@@ -50,6 +50,8 @@ export type { DuplicateReceiptQuery, PossibleDuplicateReceipt } from '@/types';
 export type { HistoryCursor, TimeIdCursor } from '@/lib/paging';
 export { timeIdCursorFrom } from '@/lib/paging';
 export type { WeekInReview } from '@/lib/week';
+export { fetchMyMonthlyInsights, setMyMonthlyBudget } from '@/lib/api/insights';
+export type { MonthlyInsights, MonthlyInsightsMeal } from '@/lib/insights';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';
 export { fetchRestaurantFavorites, setRestaurantFavorite } from '@/lib/api/favorites';

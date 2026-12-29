@@ -539,6 +539,14 @@ export default function ProfileScreen() {
         ))
       )}
 
+      <TouchableOpacity
+        testID="profile-insights"
+        onPress={() => router.push('/(tabs)/insights')}
+      >
+        <Text style={styles.sectionTitle}>Monthly insights</Text>
+        <Text style={styles.weekBest}>Budget, pace, and best-value meals</Text>
+      </TouchableOpacity>
+
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
         <View style={styles.errorState}>
