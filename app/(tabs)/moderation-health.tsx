@@ -2,18 +2,18 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card } from '@/components/Card';
-import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
+import { GrowBar } from '@/components/GrowBar';
 import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { StatTile } from '@/components/StatTile';
 import { fetchIsModerator, fetchOpsHealth } from '@/lib/api';
 import {
   OPS_HEALTH_PERIODS,
   formatOpsHealthWhen,
-  opsHealthBarWidth,
   opsHealthMaxCount,
   opsHealthPeriodLabel,
   opsHealthScanTotal,
@@ -182,9 +182,11 @@ export default function ModerationHealthScreen() {
       <Card testID={`ops-health-${item.key}`}>
         <View accessible accessibilityLabel={`${item.title}, ${item.detail}`} style={styles.barBody}>
           <Text style={styles.barTitle}>{item.title}</Text>
-          <View style={styles.barTrack}>
-            <View style={[styles.barFill, { width: opsHealthBarWidth(item.count, item.max) }]} />
-          </View>
+          <GrowBar
+            progress={item.max <= 0 || item.count <= 0 ? 0 : Math.max(0.08, item.count / item.max)}
+            appearanceKey={`ops-health-bar-${item.key}`}
+            color={COLORS.white}
+          />
           <Text style={styles.barDetail}>{item.detail}</Text>
         </View>
       </Card>
@@ -202,16 +204,19 @@ export default function ModerationHealthScreen() {
       />
       {allowed ? (
         <View style={styles.periods}>
-          {OPS_HEALTH_PERIODS.map((days) => (
-            <Chip
-              key={days}
-              testID={`ops-health-period-${opsHealthPeriodLabel(days)}`}
-              label={opsHealthPeriodLabel(days)}
-              selected={period === days}
-              accessibilityLabel={`Show last ${opsHealthPeriodLabel(days)}`}
-              onPress={() => setPeriod(days)}
-            />
-          ))}
+        <SegmentedControl
+          testID="ops-health-period"
+          value={opsHealthPeriodLabel(period)}
+          onChange={(label) => {
+            setPeriod(label === '24h' ? 1 : label === '30d' ? 30 : 7);
+          }}
+          options={OPS_HEALTH_PERIODS.map((days) => ({
+            id: opsHealthPeriodLabel(days),
+            label: opsHealthPeriodLabel(days),
+            testID: `ops-health-period-${opsHealthPeriodLabel(days)}`,
+            accessibilityLabel: `Show last ${opsHealthPeriodLabel(days)}`,
+          }))}
+        />
         </View>
       ) : null}
       {isLoading ? (
@@ -282,8 +287,6 @@ export default function ModerationHealthScreen() {
 
 const styles = StyleSheet.create({
   periods: {
-    flexDirection: 'row',
-    gap: THEME.spacing.sm,
     paddingBottom: THEME.spacing.sm,
   },
   loader: {
@@ -326,16 +329,6 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
     fontWeight: THEME.weight.semibold,
-  },
-  barTrack: {
-    height: THEME.spacing.sm,
-    borderRadius: THEME.borderRadius.sm,
-    backgroundColor: COLORS.surfaceOverlay,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: THEME.spacing.sm,
-    backgroundColor: COLORS.white,
   },
   barDetail: {
     color: COLORS.textSecondary,
