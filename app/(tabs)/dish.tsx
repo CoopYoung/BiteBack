@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Screen } from '@/components/Screen';
 import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -52,7 +52,7 @@ function rangeLabel(
   format: (value: number) => string,
 ): string | null {
   if (min == null || max == null) return null;
-  if (min === max) return format(min);
+  if (min === max) return null;
   return `${format(min)}–${format(max)}`;
 }
 
@@ -63,10 +63,29 @@ export default function DishScreen() {
     city_key?: string;
     restaurant_key?: string;
     item_key?: string;
+    return_to?: string;
+    return_restaurant?: string;
+    return_city?: string;
   }>();
   const city = routeParam(params.city_key);
   const restaurant = routeParam(params.restaurant_key);
   const item = routeParam(params.item_key);
+  const returnTo = routeParam(params.return_to);
+  const returnRestaurant = routeParam(params.return_restaurant);
+  const returnCity = routeParam(params.return_city);
+
+  const handleBack = () => {
+    if (returnTo === 'discover') {
+      router.navigate('/(tabs)/discover');
+    } else if (returnTo === 'restaurant' && returnRestaurant) {
+      router.navigate({
+        pathname: '/(tabs)/restaurant',
+        params: { name: returnRestaurant, city: returnCity },
+      });
+    } else {
+      router.back();
+    }
+  };
 
   const [detail, setDetail] = useState<DishDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,7 +94,10 @@ export default function DishScreen() {
   const [isFavorite, setIsFavorite] = useState(false);
   const [isSavingFavorite, setIsSavingFavorite] = useState(false);
 
+  const requestRef = useRef(0);
+
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     if (!city || !restaurant || !item) {
       setDetail(null);
       setIsLoading(false);
@@ -86,17 +108,22 @@ export default function DishScreen() {
     setError(null);
     try {
       const row = await fetchDishDetail(city, restaurant, item);
-      setDetail(row);
+      if (request === requestRef.current) setDetail(row);
     } catch {
-      setError('Could not load this dish');
-      setDetail(null);
+      if (request === requestRef.current) {
+        setError('Could not load this dish');
+        setDetail(null);
+      }
     } finally {
-      setIsLoading(false);
+      if (request === requestRef.current) setIsLoading(false);
     }
   }, [city, restaurant, item]);
 
   useEffect(() => {
     void load();
+    return () => {
+      requestRef.current += 1;
+    };
   }, [load, attempt]);
 
   const loadFavorite = useCallback(async () => {
@@ -142,11 +169,11 @@ export default function DishScreen() {
   const bars = priceBarHeights(detail?.priceHistory ?? [], PRICE_BAR_MAX);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <Screen>
       <ScreenHeader
         title={detail?.itemName || 'Dish'}
         titleTestID="dish-page-name"
-        onBack={() => router.back()}
+        onBack={handleBack}
         backTestID="dish-back"
         trailing={
           detail?.restaurantName ? (
@@ -339,7 +366,7 @@ export default function DishScreen() {
               <FlatList
                 data={bars}
                 horizontal
-                scrollEnabled={false}
+                showsHorizontalScrollIndicator={false}
                 keyExtractor={(bar) => bar.weekStart}
                 renderItem={({ item: bar }) => (
                   <View style={styles.trendPoint}>
@@ -422,6 +449,9 @@ export default function DishScreen() {
                         city_key: hit.cityKey,
                         restaurant_key: hit.restaurantKey,
                         item_key: hit.itemKey,
+                        return_to: returnTo,
+                        return_restaurant: returnRestaurant,
+                        return_city: returnCity,
                       },
                     })
                   }
@@ -433,16 +463,11 @@ export default function DishScreen() {
         </ScrollView>
         </ContentReveal>
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.dark,
-    paddingHorizontal: THEME.pagePadding,
-  },
   loader: {
     marginTop: THEME.spacing.xl,
   },
@@ -538,8 +563,9 @@ const styles = StyleSheet.create({
     minHeight: PRICE_BAR_MAX + THEME.spacing.lg,
   },
   trendPoint: {
-    flex: 1,
+    minWidth: THEME.spacing.xxl,
     alignItems: 'center',
+    marginRight: THEME.spacing.xs,
     gap: THEME.spacing.xs,
   },
   trendBar: {

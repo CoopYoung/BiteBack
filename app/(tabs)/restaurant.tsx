@@ -495,6 +495,9 @@ export default function RestaurantScreen() {
                       city_key: cityKey(city || user?.city),
                       restaurant_key: restaurantKey(name),
                       item_key: item.itemKey,
+                      return_to: 'restaurant',
+                      return_restaurant: name,
+                      return_city: city || user?.city || '',
                     },
                   })
                 }

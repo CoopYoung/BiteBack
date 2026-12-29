@@ -171,6 +171,7 @@ describe('Discover screen', () => {
         city_key: 'austin',
         restaurant_key: 'crowd kitchen (sample)',
         item_key: 'chicken burrito (sample)',
+        return_to: 'discover',
       },
     });
     fireEvent.press(screen.getByTestId('discover-search-mode-restaurants'));

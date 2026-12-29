@@ -1,14 +1,16 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+
+let mockRestaurant = 'crowd kitchen (sample)';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: mockBack, push: mockPush }),
   useLocalSearchParams: () => ({
     city_key: 'austin',
-    restaurant_key: 'crowd kitchen (sample)',
+    restaurant_key: mockRestaurant,
     item_key: 'chicken burrito (sample)',
   }),
 }));
@@ -79,6 +81,7 @@ const detail = {
 
 describe('Dish screen', () => {
   beforeEach(() => {
+    mockRestaurant = 'crowd kitchen (sample)';
     mockPush.mockClear();
     (fetchDishDetail as jest.Mock).mockResolvedValue(detail);
   });
@@ -112,8 +115,37 @@ describe('Dish screen', () => {
         city_key: 'austin',
         restaurant_key: 'quiet gem (sample)',
         item_key: 'chicken burrito (sample)',
+        return_to: '',
+        return_restaurant: '',
+        return_city: '',
       },
     });
+  });
+
+  it('ignores an older response after opening another dish', async () => {
+    let resolveFirst: (value: typeof detail) => void = () => {};
+    (fetchDishDetail as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise<typeof detail>((resolve) => {
+          resolveFirst = resolve;
+        }),
+    );
+    const screen = render(<DishScreen />);
+    (fetchDishDetail as jest.Mock).mockResolvedValueOnce({
+      ...detail,
+      restaurantKey: 'quiet gem (sample)',
+      restaurantName: 'Quiet Gem (sample)',
+    });
+    mockRestaurant = 'quiet gem (sample)';
+    screen.rerender(<DishScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Quiet Gem (sample)')).toBeTruthy();
+    });
+    await act(async () => {
+      resolveFirst(detail);
+    });
+    expect(screen.getByText('Quiet Gem (sample)')).toBeTruthy();
+    expect(screen.queryByText('Crowd Kitchen (sample)')).toBeNull();
   });
 
   it('shows the empty state when samples are short', async () => {

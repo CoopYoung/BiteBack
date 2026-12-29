@@ -161,6 +161,34 @@ describe('dish detail helpers', () => {
     expect(detail?.priceHistory.length).toBeGreaterThan(0);
   });
 
+  it('returns no dish when only blocked contributors remain and uses exact tags', () => {
+    const sample = {
+      itemName: 'Chicken Burrito',
+      restaurantName: 'Crowd Kitchen',
+      city: 'Austin',
+      price: 10,
+      calories: 800,
+      seenAt: '2026-12-01T00:00:00.000Z',
+      userId: 'blocked',
+      blocked: true,
+    };
+    const base = {
+      city: 'Austin',
+      restaurant: 'Crowd Kitchen',
+      item: 'Chicken Burrito',
+      ratings: [],
+      tagVotes: [
+        { userId: 'a', itemName: 'chicken burrito bowl', restaurantName: 'crowd kitchen', tag: 'large', vote: 1 as const },
+        { userId: 'a', itemName: 'chicken burrito', restaurantName: 'crowd kitchen', tag: 'fresh', vote: 1 as const },
+      ],
+      bitterScore: 70,
+      hideWhenEmpty: true,
+    };
+    expect(aggregateDishDetail({ ...base, samples: [sample] })).toBeNull();
+    const visible = aggregateDishDetail({ ...base, samples: [{ ...sample, userId: 'a', blocked: false }] });
+    expect(visible?.tags.map((tag) => tag.tag)).toEqual(['fresh']);
+  });
+
   it('builds bar heights from weekly medians', () => {
     const bars = priceBarHeights(
       [

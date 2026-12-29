@@ -29,8 +29,15 @@ test('opens a sample chicken burrito dish from Discover and the restaurant page'
   await expect(page.getByTestId('dish-sample-count')).toBeVisible();
   await expect(page.getByTestId('dish-similar-row').first()).toBeVisible();
 
+  await page.getByTestId('dish-back').click();
+  await expect(page).toHaveURL(/\/discover/);
+  await page.getByTestId('discover-dish-row').first().click();
+
   await page.getByTestId('dish-restaurant-link').click();
   await expect(page.getByTestId('restaurant-page-name')).toBeVisible();
   await page.getByTestId('restaurant-item-chicken burrito (sample)').click();
   await expect(page.getByTestId('dish-page-name')).toHaveText('Chicken burrito (sample)');
+  await page.getByTestId('dish-back').click();
+  await expect(page.getByTestId('restaurant-page-name')).toBeVisible();
+  await expect(page).toHaveURL(/\/restaurant/);
 });

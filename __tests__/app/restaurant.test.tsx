@@ -170,6 +170,9 @@ describe('RestaurantScreen', () => {
         city_key: 'austin',
         restaurant_key: 'taco stand',
         item_key: 'chicken taco',
+        return_to: 'restaurant',
+        return_restaurant: 'Taco Stand',
+        return_city: 'Austin',
       },
     });
   });

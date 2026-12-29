@@ -132,6 +132,7 @@ import {
   type DishSearchHit,
   type DishSearchSample,
 } from '@/lib/dishSearch';
+import { BITTER_USER_RECEIPT_CAP } from '@/lib/bitterWeights';
 import {
   aggregateDishDetail,
   dishNamesClose,
@@ -3601,14 +3602,22 @@ export function demoFetchDishDetail(
         !(row.restaurantKey === restaurantKey(restaurant) && row.itemKey === itemKey(item)),
     )
     .map((row) => {
-      const hitSamples = samples.filter(
-        (sample) =>
-          !sample.hidden &&
-          !sample.blocked &&
-          cityKey(sample.city) === row.cityKey &&
-          restaurantKey(sample.restaurantName) === row.restaurantKey &&
-          itemKey(sample.itemName) === (row.itemKey ?? ''),
-      );
+      const perUser = new Map<string, number>();
+      const hitSamples = samples
+        .filter(
+          (sample) =>
+            !sample.hidden &&
+            !sample.blocked &&
+            cityKey(sample.city) === row.cityKey &&
+            restaurantKey(sample.restaurantName) === row.restaurantKey &&
+            itemKey(sample.itemName) === (row.itemKey ?? ''),
+        )
+        .sort((left, right) => right.seenAt.localeCompare(left.seenAt))
+        .filter((sample) => {
+          const count = (perUser.get(sample.userId) ?? 0) + 1;
+          perUser.set(sample.userId, count);
+          return count <= BITTER_USER_RECEIPT_CAP;
+        });
       const prices = hitSamples.map((sample) => sample.price).filter((price) => price > 0);
       const calories = hitSamples
         .map((sample) => sample.calories)
@@ -3656,6 +3665,7 @@ export function demoFetchDishDetail(
     samples,
     ratings,
     tagVotes,
+    hideWhenEmpty: state.blocks.some((block) => block.blockerId === state.user.id),
     bitterScore: current?.score ?? null,
     bitterBand: current?.band ?? null,
     bitterConfidence: current?.confidence ?? null,

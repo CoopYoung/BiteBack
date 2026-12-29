@@ -413,6 +413,7 @@ export function aggregateDishDetail(options: {
   samples: DishDetailSample[];
   ratings: DishDetailRating[];
   tagVotes: DishDetailTagVote[];
+  hideWhenEmpty?: boolean;
   bitterScore?: number | null;
   bitterBand?: BitterBand | null;
   bitterConfidence?: BitterConfidence | null;
@@ -437,7 +438,7 @@ export function aggregateDishDetail(options: {
     BITTER_USER_RATING_CAP,
   );
 
-  if (rows.length === 0 && ratings.length === 0 && options.bitterScore == null) {
+  if (rows.length === 0 && ratings.length === 0 && (options.bitterScore == null || options.hideWhenEmpty)) {
     return null;
   }
 
@@ -485,7 +486,7 @@ export function aggregateDishDetail(options: {
   for (const vote of options.tagVotes) {
     if (vote.hidden || vote.blocked) continue;
     if (restaurantKey(vote.restaurantName) !== restaurantMatch) continue;
-    if (!dishNamesClose(vote.itemName, itemMatch) && itemKey(vote.itemName) !== itemMatch) continue;
+    if (itemKey(vote.itemName) !== itemMatch) continue;
     const current = tagMap.get(vote.tag) ?? { up: new Set<string>(), down: new Set<string>() };
     if (vote.vote === 1) current.up.add(vote.userId);
     else current.down.add(vote.userId);

@@ -208,8 +208,9 @@ What this suite checks:
   medians, rating averages, tags, and similar city dishes. Hidden and
   blocked authors are excluded, and a block recomputes viewer-visible
   sample counts. An excluded rating stays out of the averages. Anon
-  cannot call the RPC. Clients cannot write `item_bitter_score_weeks`
-  or call `snapshot_item_bitter_score_weeks`.
+  cannot call the RPC. Clients cannot read or write `item_bitter_score_weeks`
+  or call `snapshot_item_bitter_score_weeks`. Hiding or deleting the last author removes dish history,
+  and a dish with only blocked contributors returns no row.
 - Verdicts: keys come from an owned scored receipt. Another diner's
   receipt is rejected. One verdict per diner per restaurant, editable.
   The twenty-first verdict insert in an hour is rejected. The tally

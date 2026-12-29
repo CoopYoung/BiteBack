@@ -151,4 +151,76 @@ describe('dish detail', () => {
     expect(detail?.tasteAvg).toBeNull();
     expect(detail?.ratingCount).toBe(0);
   });
+  it('removes history and hides dishes whose only author is blocked or removed', async () => {
+    const city = 'Dishprivacy ' + Date.now().toString(36);
+    const otherCity = 'Dishother ' + Date.now().toString(36);
+    const author = await createTestUser(city);
+    const viewer = await createTestUser(city);
+    created.push(author, viewer);
+
+    await saveDish(author, 'Private Dish Grill', city, 'Hidden Noodles', 11, 700);
+    await saveDish(viewer, 'Other Grill', otherCity, 'Other Noodles', 8, 600);
+    await saveDish(viewer, 'Shared Grill', city, 'Hidden Noodles Special', 12, 500);
+
+    const weeks = () =>
+      service
+        .from('item_bitter_score_weeks')
+        .select('restaurant_key, city_key, item_key, score')
+        .eq('city_key', city.toLowerCase())
+        .eq('restaurant_key', 'private dish grill');
+
+    const initial = await weeks();
+    expect(initial.error).toBeNull();
+    expect(initial.data).toHaveLength(1);
+    const previous = await service.from('item_bitter_score_weeks').insert({
+      restaurant_key: 'private dish grill',
+      city_key: city.toLowerCase(),
+      item_key: 'hidden noodles',
+      week_start: '2020-01-06',
+      score: 50,
+      band: 'meh',
+      sample_count: 1,
+    });
+    expect(previous.error).toBeNull();
+
+    const direct = await viewer.client
+      .from('item_bitter_score_weeks')
+      .select('item_key')
+      .eq('city_key', city.toLowerCase());
+    expect(direct.error).not.toBeNull();
+
+    await setUserBlock(viewer.id, author.id, true);
+    await useApiAs(viewer);
+    const blocked = await viewer.client.rpc('get_dish_detail', {
+      p_city: city,
+      p_restaurant: 'Private Dish Grill',
+      p_item: 'Hidden Noodles',
+    });
+    expect(blocked.error).toBeNull();
+    expect(blocked.data).toEqual([]);
+    expect(await fetchDishDetail(city, 'Private Dish Grill', 'Hidden Noodles')).toBeNull();
+
+    const makeDraft = await service.from('receipts').update({ total: 0 }).eq('user_id', author.id);
+    expect(makeDraft.error).toBeNull();
+    expect((await weeks()).data).toEqual([]);
+    const other = await service
+      .from('item_bitter_score_weeks')
+      .select('item_key')
+      .eq('city_key', otherCity.toLowerCase());
+    expect(other.data).toEqual([{ item_key: 'other noodles' }]);
+    const shared = await service
+      .from('item_bitter_score_weeks')
+      .select('item_key')
+      .eq('city_key', city.toLowerCase());
+    expect(shared.data).toEqual([{ item_key: 'hidden noodles special' }]);
+
+    const restore = await service.from('receipts').update({ total: 11 }).eq('user_id', author.id);
+    expect(restore.error).toBeNull();
+    expect((await weeks()).data).toHaveLength(1);
+
+    const deleted = await service.from('receipts').delete().eq('user_id', author.id);
+    expect(deleted.error).toBeNull();
+    expect((await weeks()).data).toEqual([]);
+  });
+
 });

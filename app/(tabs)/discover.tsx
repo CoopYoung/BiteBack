@@ -590,6 +590,7 @@ export default function DiscoverScreen() {
                     city_key: item.cityKey,
                     restaurant_key: item.restaurantKey,
                     item_key: item.itemKey,
+                    return_to: 'discover',
                   },
                 })
               }
