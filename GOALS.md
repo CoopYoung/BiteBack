@@ -128,6 +128,7 @@ Competitive gaps that stay inside the approved packages, in order:
   authors are excluded. Filters cover max price, min calories, last 30
   or 90 days, and vegetarian tags when the profile supports that.
   Apply `20261230000000_city_dish_search.sql`.
+  Lint 0 errors, tsc clean, unit 772, integration 131, Playwright 34.
 
 - [x] **Q16 UI polish follow-ups** — 2026-12-29
   Notes: Card gaps on Profile, receipt detail, History, and the diner

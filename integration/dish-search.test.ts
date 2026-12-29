@@ -78,11 +78,13 @@ describe('city dish search', () => {
   afterEach(async () => {
     await signOutApi();
     await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
-    await service.from('city_dish_scores').delete().in('city_key', ['dishville', 'blockdish', 'indexdish']);
+    await service.from('city_dish_scores').delete().like('city_key', 'dishville%');
+    await service.from('city_dish_scores').delete().like('city_key', 'blockdish%');
+    await service.from('city_dish_scores').delete().like('city_key', 'indexdish%');
   });
 
   it('searches visible city dishes, pages with a keyset, and hides private rows', async () => {
-    const city = 'Dishville';
+    const city = `Dishville ${Date.now().toString(36)}`;
     const diners = await Promise.all([
       createTestUser(city),
       createTestUser(city),
@@ -146,7 +148,7 @@ describe('city dish search', () => {
   });
 
   it('drops hidden and blocked authors from dish aggregates', async () => {
-    const city = 'Blockdish';
+    const city = `Blockdish ${Date.now().toString(36)}`;
     const viewer = await createTestUser(city);
     const blocked = await createTestUser(city);
     const hidden = await createTestUser(city);
@@ -178,7 +180,7 @@ describe('city dish search', () => {
   });
 
   it('uses city dish indexes for a name search', async () => {
-    const city = 'Indexdish';
+    const city = `Indexdish ${Date.now().toString(36)}`;
     const diners = await Promise.all([createTestUser(city), createTestUser(city)]);
     created.push(...diners);
     for (let index = 0; index < 12; index += 1) {
@@ -190,7 +192,7 @@ describe('city dish search', () => {
       EXPLAIN
       SELECT item_key, restaurant_key
       FROM public.city_dish_scores
-      WHERE city_key = 'indexdish'
+      WHERE city_key = '${city.toLowerCase()}'
         AND item_key ILIKE '%chicken%'
     `);
     expect(plan.toLowerCase()).toMatch(/city_dish_scores_city_item_idx|city_dish_scores_item_trgm_idx|index/);
