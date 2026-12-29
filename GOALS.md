@@ -98,7 +98,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Restaurant and city keys, city-paged map spots, and query indexes** — 2026-12-29
+- [x] **Restaurant and city keys, city-paged map spots, and query indexes** — 2026-12-29, commit 8dcbf31
   Notes: `restaurant_key` and `city_key` live in SQL and in `lib/restaurantKeys.ts`.
   Reviews, favorites, map spots, crowd picks, prices, and tags use those keys.
   Receipts keep the typed name. Grouped spots show the most common spelling.
