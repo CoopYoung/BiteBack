@@ -128,7 +128,8 @@ Competitive gaps that stay inside the approved packages, in order:
   drop the display name. Exports are capped at 3 per day in
   `data_export_events`. Native writes JSON and a receipts CSV to the
   cache directory and opens the share sheet. Web downloads both files.
-  Apply `20261230010000_export_my_data.sql`.
+  Apply `20261230010000_export_my_data.sql` and
+  `20261230015000_export_notification_blocks.sql`.
 
 - [x] **Q16 UI polish follow-ups** — 2026-12-29
   Notes: Card gaps on Profile, receipt detail, History, and the diner

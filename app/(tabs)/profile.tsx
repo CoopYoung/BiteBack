@@ -8,6 +8,8 @@ import {
   SafeAreaView,
   ActivityIndicator,
   TextInput,
+  AccessibilityInfo,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -200,22 +202,30 @@ export default function ProfileScreen() {
     }
   };
 
+  const announceExportStatus = (message: string) => {
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+  };
+
   const handleExport = async () => {
     if (!user?.id || isExporting) return;
     setIsExporting(true);
     setExportStatus('progress');
     setExportError(null);
+    announceExportStatus('Preparing your export…');
     try {
       const data = await exportUserData(user.id);
       await deliverUserDataExport(data);
       setExportStatus('success');
+      announceExportStatus('Export ready');
     } catch (err) {
+      const message = isExportRateLimitError(err)
+        ? 'You can export your data 3 times a day. Try again later.'
+        : 'Could not export your data';
       setExportStatus('error');
-      setExportError(
-        isExportRateLimitError(err)
-          ? 'You can export your data 3 times a day. Try again later.'
-          : 'Could not export your data',
-      );
+      setExportError(message);
+      announceExportStatus(message);
     } finally {
       setIsExporting(false);
     }
@@ -676,17 +686,29 @@ export default function ProfileScreen() {
         trailing={isExporting ? <ActivityIndicator color={COLORS.primary} /> : undefined}
       />
       {exportStatus === 'progress' ? (
-        <Text testID="profile-export-progress" style={styles.exportStatus}>
+        <Text
+          testID="profile-export-progress"
+          style={styles.exportStatus}
+          accessibilityLiveRegion="polite"
+        >
           Preparing your export…
         </Text>
       ) : null}
       {exportStatus === 'success' ? (
-        <Text testID="profile-export-success" style={styles.exportStatus}>
+        <Text
+          testID="profile-export-success"
+          style={styles.exportStatus}
+          accessibilityLiveRegion="polite"
+        >
           Export ready
         </Text>
       ) : null}
       {exportStatus === 'error' && exportError ? (
-        <Text testID="profile-export-error" style={styles.exportError}>
+        <Text
+          testID="profile-export-error"
+          style={styles.exportError}
+          accessibilityLiveRegion="polite"
+        >
           {exportError}
         </Text>
       ) : null}

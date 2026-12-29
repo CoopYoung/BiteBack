@@ -147,6 +147,38 @@ describe('export_my_data', () => {
     expect(exported.user_follows[0]?.following_display_name).toBeNull();
   });
 
+  it('omits notifications hidden by a block, matching the inbox', async () => {
+    const owner = await createTestUser('Austin');
+    const actor = await createTestUser('Austin');
+    created.push(owner, actor);
+
+    const { error: followError } = await actor.client.from('user_follows').insert({
+      follower_id: actor.id,
+      following_id: owner.id,
+    });
+    expect(followError).toBeNull();
+
+    const { error: blockError } = await owner.client.from('user_blocks').insert({
+      blocker_id: owner.id,
+      blocked_id: actor.id,
+    });
+    expect(blockError).toBeNull();
+
+    const { error: noticeError } = await service.from('notifications').insert({
+      user_id: owner.id,
+      actor_id: null,
+      kind: 'moderation',
+      body: 'A moderator hid your post.',
+    });
+    expect(noticeError).toBeNull();
+
+    await useApiAs(owner);
+    const exported = await exportUserData(owner.id);
+    expect(exported.notifications.some((note) => note.kind === 'follow')).toBe(false);
+    expect(exported.notifications.some((note) => note.kind === 'moderation')).toBe(true);
+    expect(exported.moderation_notices.some((note) => note.kind === 'moderation')).toBe(true);
+  });
+
   it('rate-limits a fourth export in a day and denies anon', async () => {
     const owner = await createTestUser('Austin');
     created.push(owner);

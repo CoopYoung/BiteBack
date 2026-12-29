@@ -223,8 +223,10 @@ What this suite checks:
 - Personal data export: `export_my_data` returns the caller's private
   profile columns, receipts, reviews, and tag votes, and omits another
   diner's private bio and receipts. A hidden followed diner keeps the
-  id and drops the display name. A fourth export in a day is rejected.
-  Clients cannot read `data_export_events`. Anon cannot call the RPC.
+  id and drops the display name. Notifications hidden by a block stay
+  out of the export, matching the inbox. A fourth export in a day is
+  rejected. Clients cannot read `data_export_events`. Anon cannot call
+  the RPC.
 - Offline scan queue: saving the same `client_request_id` twice returns the
   first receipt, including `receipt_date`. Another diner cannot read that row
   or insert a receipt as the owner. The same client UUID on a second diner

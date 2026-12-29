@@ -112,6 +112,21 @@ async function writeNativeFile(filename: string, contents: string): Promise<stri
   return path;
 }
 
+async function deleteNativeExportFiles(): Promise<void> {
+  try {
+    const FileSystem = require('expo-file-system/legacy') as {
+      cacheDirectory: string | null;
+      deleteAsync: (path: string, options?: { idempotent?: boolean }) => Promise<void>;
+    };
+    const directory = FileSystem.cacheDirectory;
+    if (!directory) return;
+    await FileSystem.deleteAsync(`${directory}${EXPORT_JSON_FILENAME}`, { idempotent: true });
+    await FileSystem.deleteAsync(`${directory}${EXPORT_CSV_FILENAME}`, { idempotent: true });
+  } catch {
+    // Cache cleanup is best effort after the share sheet closes.
+  }
+}
+
 async function shareNativeFile(uri: string, mimeType: string, dialogTitle: string): Promise<void> {
   const Sharing = require('expo-sharing') as {
     isAvailableAsync: () => Promise<boolean>;
@@ -141,11 +156,15 @@ export async function deliverUserDataExport(data: UserDataExport): Promise<'shar
     return 'downloaded';
   }
 
-  const jsonUri = await writeNativeFile(EXPORT_JSON_FILENAME, json);
-  const csvUri = await writeNativeFile(EXPORT_CSV_FILENAME, csv);
-  await shareNativeFile(jsonUri, 'application/json', 'Export my data');
-  await shareNativeFile(csvUri, 'text/csv', 'Export receipts');
-  return 'shared';
+  try {
+    const jsonUri = await writeNativeFile(EXPORT_JSON_FILENAME, json);
+    const csvUri = await writeNativeFile(EXPORT_CSV_FILENAME, csv);
+    await shareNativeFile(jsonUri, 'application/json', 'Export my data');
+    await shareNativeFile(csvUri, 'text/csv', 'Export receipts');
+    return 'shared';
+  } finally {
+    await deleteNativeExportFiles();
+  }
 }
 
 export function isExportRateLimitError(error: unknown): boolean {

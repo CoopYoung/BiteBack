@@ -12,6 +12,7 @@ import type { UserDataExport } from '@/types';
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///cache/',
   writeAsStringAsync: jest.fn().mockResolvedValue(undefined),
+  deleteAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('expo-sharing', () => ({
@@ -149,6 +150,14 @@ describe('deliverUserDataExport', () => {
       expect.stringContaining('receipt_id'),
     );
     expect(Sharing.shareAsync).toHaveBeenCalledTimes(2);
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith(
+      `file:///cache/${EXPORT_JSON_FILENAME}`,
+      { idempotent: true },
+    );
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith(
+      `file:///cache/${EXPORT_CSV_FILENAME}`,
+      { idempotent: true },
+    );
   });
 
   it('downloads both files on web', async () => {
