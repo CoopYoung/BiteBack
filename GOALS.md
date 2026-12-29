@@ -139,7 +139,8 @@ Competitive gaps that stay inside the approved packages, in order:
   parenthetical together, weekly score bars use the band color, and the
   restaurant calories block and Go/Avoid buttons are tighter. No
   migration. Scan and results screens were left alone.
-  Lint 0 errors, tsc clean, unit 856, integration 158, Playwright 21 live + 23 demo.
+  Lint 0 errors, tsc clean, unit 880, integration 160, Playwright 21 live + 23 demo
+  after merging receipt scan accuracy main.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
