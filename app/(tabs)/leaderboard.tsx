@@ -30,6 +30,7 @@ import {
   type LeaderboardScope,
 } from '@/lib/leaderboardScope';
 import { formatBitterScore } from '@/lib/bitterScale';
+import { SegmentedControl } from '@/components/SegmentedControl';
 
 const SCOPES: { id: LeaderboardScope; label: string }[] = [
   { id: 'global', label: 'Global' },
@@ -250,54 +251,34 @@ export default function LeaderboardScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Leaderboard</Text>
-        <View style={styles.filterContainer}>
-          {SCOPES.map((item) => (
-            <TouchableOpacity
-              key={item.id}
-              testID={`leaderboard-scope-${item.id}`}
-              style={[styles.filterButton, scope === item.id && styles.filterActive]}
-              onPress={() => setScope(item.id)}
-            >
-              <Text style={[styles.filterText, scope === item.id && styles.filterTextActive]}>
-                {item.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <View style={styles.filterContainer}>
-          <TouchableOpacity
-            testID="leaderboard-board-diners"
-            style={[styles.filterButton, board === 'diners' && styles.filterActive]}
-            onPress={() => setBoard('diners')}
-          >
-            <Text style={[styles.filterText, board === 'diners' && styles.filterTextActive]}>Diners</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID="leaderboard-board-restaurants"
-            style={[styles.filterButton, board === 'restaurants' && styles.filterActive]}
-            onPress={() => setBoard('restaurants')}
-          >
-            <Text style={[styles.filterText, board === 'restaurants' && styles.filterTextActive]}>
-              Restaurants
-            </Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.filterContainer}>
-          <TouchableOpacity
-            testID="leaderboard-period-weekly"
-            style={[styles.filterButton, period === 'weekly' && styles.filterActive]}
-            onPress={() => setPeriod('weekly')}
-          >
-            <Text style={[styles.filterText, period === 'weekly' && styles.filterTextActive]}>Weekly</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID="leaderboard-period-alltime"
-            style={[styles.filterButton, period === 'alltime' && styles.filterActive]}
-            onPress={() => setPeriod('alltime')}
-          >
-            <Text style={[styles.filterText, period === 'alltime' && styles.filterTextActive]}>All Time</Text>
-          </TouchableOpacity>
-        </View>
+        <SegmentedControl
+          testID="leaderboard-scope"
+          value={scope}
+          onChange={setScope}
+          options={SCOPES.map((item) => ({
+            id: item.id,
+            label: item.label,
+            testID: `leaderboard-scope-${item.id}`,
+          }))}
+        />
+        <SegmentedControl
+          testID="leaderboard-board"
+          value={board}
+          onChange={setBoard}
+          options={[
+            { id: 'diners', label: 'Diners', testID: 'leaderboard-board-diners' },
+            { id: 'restaurants', label: 'Restaurants', testID: 'leaderboard-board-restaurants' },
+          ]}
+        />
+        <SegmentedControl
+          testID="leaderboard-period"
+          value={period}
+          onChange={setPeriod}
+          options={[
+            { id: 'weekly', label: 'Weekly', testID: 'leaderboard-period-weekly' },
+            { id: 'alltime', label: 'All Time', testID: 'leaderboard-period-alltime' },
+          ]}
+        />
         {board === 'diners' && viewerRank != null ? (
           <Text testID="leaderboard-own-rank" style={styles.ownRank}>
             Your rank: {viewerRank}

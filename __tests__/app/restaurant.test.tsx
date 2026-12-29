@@ -142,7 +142,7 @@ describe('RestaurantScreen', () => {
 
     expect(await screen.findByTestId('restaurant-page-name')).toBeTruthy();
     expect(await screen.findByTestId('restaurant-bitter-scale-score')).toBeTruthy();
-    expect(screen.getByTestId('restaurant-bitter-scale-score').props.children).toBe('82');
+    expect(screen.getByTestId('restaurant-bitter-scale-score').props.accessibilityLabel).toBe('82');
     expect(screen.getByTestId('restaurant-bitter-scale-band').props.children).toBe('Sweet deal');
     expect(await screen.findByTestId('restaurant-crowd-score')).toBeTruthy();
     expect(screen.getByTestId('restaurant-crowd-score').props.children).toBe('200');

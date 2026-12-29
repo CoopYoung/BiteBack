@@ -23,6 +23,14 @@ import {
   type VerdictTally,
 } from '@/lib/verdicts';
 import { COLORS, THEME } from '@/constants/colors';
+import { PressableScale } from '@/components/PressableScale';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { SPRING_TOGGLE, hapticLight, useReduceMotion } from '@/lib/motion';
 
 interface VerdictCardProps {
   userId?: string;
@@ -39,6 +47,9 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const reduceMotion = useReduceMotion();
+  const goScale = useSharedValue(1);
+  const avoidScale = useSharedValue(1);
 
   const load = useCallback(async () => {
     if (restaurantName.trim().length < 2) return;
@@ -80,6 +91,12 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
           setMine(saved);
           setNote(saved.caption ?? '');
           setAttempt((value) => value + 1);
+          hapticLight();
+          if (!reduceMotion) {
+            const target = verdict === 'go' ? goScale : avoidScale;
+            target.set(1.06);
+            target.set(withSpring(1, { ...SPRING_TOGGLE, reduceMotion: ReduceMotion.System }));
+          }
         } catch (err) {
           showAlert('Error', writeFailureMessage(err, 'Could not save your verdict'));
         } finally {
@@ -87,8 +104,11 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
         }
       })();
     },
-    [city, isSaving, note, receiptId, restaurantName, userId],
+    [avoidScale, city, goScale, isSaving, note, receiptId, reduceMotion, restaurantName, userId],
   );
+
+  const goStyle = useAnimatedStyle(() => ({ transform: [{ scale: goScale.get() }] }));
+  const avoidStyle = useAnimatedStyle(() => ({ transform: [{ scale: avoidScale.get() }] }));
 
   if (restaurantName.trim().length < 2) return null;
 
@@ -114,8 +134,10 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
           {userId ? (
             <>
               <View style={styles.actions}>
-                <TouchableOpacity
+                <Animated.View style={goStyle}>
+                <PressableScale
                   testID="verdict-go"
+                  haptic="light"
                   style={[styles.choice, mine?.verdict === 'go' ? styles.choiceGo : null]}
                   onPress={() => handleSave('go')}
                   disabled={isSaving}
@@ -123,9 +145,12 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
                   <Text style={[styles.choiceText, mine?.verdict === 'go' ? styles.choiceTextOn : null]}>
                     Go
                   </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
+                </PressableScale>
+                </Animated.View>
+                <Animated.View style={avoidStyle}>
+                <PressableScale
                   testID="verdict-avoid"
+                  haptic="light"
                   style={[styles.choice, mine?.verdict === 'avoid' ? styles.choiceAvoid : null]}
                   onPress={() => handleSave('avoid')}
                   disabled={isSaving}
@@ -135,7 +160,8 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
                   >
                     Avoid
                   </Text>
-                </TouchableOpacity>
+                </PressableScale>
+                </Animated.View>
               </View>
               <TextInput
                 testID="verdict-note"

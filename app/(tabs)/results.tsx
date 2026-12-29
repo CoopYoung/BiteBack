@@ -46,6 +46,9 @@ import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
+import { SuccessMark } from '@/components/SuccessMark';
+import { PressableScale } from '@/components/PressableScale';
+import { ErrorShake } from '@/components/ErrorShake';
 
 interface DraftLineItem {
   key: string;
@@ -89,6 +92,8 @@ export default function ResultsScreen() {
   const [total, setTotal] = useState('');
   const [calories, setCalories] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showSaveSuccess, setShowSaveSuccess] = useState(false);
+  const [saveShake, setSaveShake] = useState(0);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [duplicateMatches, setDuplicateMatches] = useState<PossibleDuplicateReceipt[]>([]);
   const [pendingImageHash, setPendingImageHash] = useState<string | null>(null);
@@ -935,6 +940,7 @@ export default function ResultsScreen() {
   const handleSave = async (skipDuplicateCheck = false) => {
     const validationError = validateReceiptReview(reviewInput);
     if (validationError) {
+      setSaveShake((value) => value + 1);
       showAlert('Error', validationError);
       return;
     }
@@ -1043,6 +1049,7 @@ export default function ResultsScreen() {
         router.replace({ pathname: '/(tabs)/results', params: { receiptId: receiptId as string } });
       };
       const finish = (title: string, message: string) => {
+        setShowSaveSuccess(true);
         showAlert(title, message, [{ text: 'OK', onPress: openSaved }]);
       };
 
@@ -1233,6 +1240,7 @@ export default function ResultsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <SuccessMark visible={showSaveSuccess} testID="results-save-success" />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -1756,8 +1764,10 @@ export default function ResultsScreen() {
             </TouchableOpacity>
           ) : null}
           {!isViewMode && (
-            <TouchableOpacity
+            <ErrorShake trigger={saveShake}>
+            <PressableScale
               testID="results-save"
+              haptic="light"
               style={[styles.button, styles.saveButton, isLoading && styles.buttonDisabled]}
               onPress={() => {
                 void handleSave();
@@ -1772,7 +1782,8 @@ export default function ResultsScreen() {
                   <Text style={styles.buttonText}>Confirm and save</Text>
                 </>
               )}
-            </TouchableOpacity>
+            </PressableScale>
+            </ErrorShake>
           )}
 
           {isViewMode ? (

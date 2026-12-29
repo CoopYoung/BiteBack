@@ -16,7 +16,11 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await expect(page.getByTestId('discover-sparkline-crowd kitchen (sample)').first()).toBeVisible();
   await expect(page.getByTestId('discover-share-card')).toBeVisible();
   await expect(page.getByTestId('discover-share-dial')).toBeVisible();
-  await expect(page.getByTestId('discover-share-card').getByText('Bitter Scale').first()).toBeVisible();
+  await expect(page.getByTestId('discover-share-dial')).toHaveAttribute(
+    'aria-label',
+    /Bitter Scale \d+, /,
+  );
+  await expect(page.getByTestId('discover-share-dial-band')).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('discover-share-card-button').click();

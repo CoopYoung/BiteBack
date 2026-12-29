@@ -200,7 +200,7 @@ describe('ResultsScreen saved receipt', () => {
     const screen = render(<ResultsScreen />);
 
     expect(await screen.findByTestId('results-bitter-scale-score')).toBeTruthy();
-    expect(screen.getByTestId('results-bitter-scale-score').props.children).toBe('42');
+    expect(screen.getByTestId('results-bitter-scale-score').props.accessibilityLabel).toBe('42');
     expect(screen.getByTestId('results-bitter-scale-band').props.children).toBe('Meh');
     expect(screen.getByTestId('results-cal-per-dollar').props.children).toBe('200');
     expect(screen.getByText('calories per dollar')).toBeTruthy();

@@ -20,6 +20,7 @@ export default defineConfig({
     '**/ops-health-demo.spec.ts',
     '**/notifications-demo.spec.ts',
     '**/redesign-demo.spec.ts',
+    '**/motion-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

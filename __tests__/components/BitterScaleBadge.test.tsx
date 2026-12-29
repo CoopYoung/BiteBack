@@ -44,9 +44,12 @@ describe('BitterScaleBadge', () => {
 
   it('shows the hero score and band as the primary verdict', () => {
     const screen = render(<BitterScaleBadge score={score} hero testID="hero-bitter" />);
-    expect(screen.getByTestId('hero-bitter-score').props.children).toBe('82');
+    expect(screen.getByTestId('hero-bitter-score').props.accessibilityLabel).toBe('82');
     expect(screen.getByTestId('hero-bitter-band').props.children).toBe('Sweet deal');
-    expect(screen.getByText('Bitter Scale')).toBeTruthy();
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
+    expect(screen.getByTestId('hero-bitter').props.accessibilityLabel).toBe(
+      'Bitter Scale 82, Sweet deal',
+    );
   });
 
   it('lists each component on the breakdown', () => {
