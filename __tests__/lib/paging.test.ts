@@ -31,6 +31,55 @@ describe('paging helpers', () => {
     ).toContain('calories_per_dollar.lt.180');
   });
 
+  it('keeps null scores reachable after a non-null cursor', () => {
+    const filter = historyAfterFilter('score', {
+      id: 'r2',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      sortValue: 50,
+    });
+    expect(filter).toContain('calories_per_dollar.is.null');
+    expect(
+      historyCursorFrom(
+        { id: 'draft', created_at: '2026-12-01T00:00:00.000Z', total: 0, calories_per_dollar: null },
+        'score',
+      ).sortValue,
+    ).toBeNull();
+  });
+
+  it('pages only within null scores once the cursor is null', () => {
+    const filter = historyAfterFilter('score', {
+      id: 'n2',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      sortValue: null,
+    });
+    expect(filter).toContain('calories_per_dollar.is.null');
+    expect(filter).not.toContain('calories_per_dollar.lt.');
+    expect(
+      isAfterHistory(
+        { id: 'scored', created_at: '2026-11-01T00:00:00.000Z', total: 8, calories_per_dollar: 10 },
+        'score',
+        { id: 'n2', createdAt: '2026-12-01T00:00:00.000Z', sortValue: null },
+      ),
+    ).toBe(false);
+    expect(
+      isAfterHistory(
+        { id: 'later-null', created_at: '2026-11-01T00:00:00.000Z', total: 0, calories_per_dollar: null },
+        'score',
+        { id: 'n2', createdAt: '2026-12-01T00:00:00.000Z', sortValue: null },
+      ),
+    ).toBe(true);
+  });
+
+  it('treats a null score as after a non-null cursor', () => {
+    expect(
+      isAfterHistory(
+        { id: 'null-score', created_at: '2026-12-02T00:00:00.000Z', total: 0, calories_per_dollar: null },
+        'score',
+        { id: 'r2', createdAt: '2026-12-01T00:00:00.000Z', sortValue: 50 },
+      ),
+    ).toBe(true);
+  });
+
   it('treats a later newest-first row as after the cursor', () => {
     const cursor = { id: 'b', createdAt: '2026-12-02T00:00:00.000Z' };
     expect(isAfterTimeId({ id: 'a', created_at: '2026-12-01T00:00:00.000Z' }, cursor)).toBe(true);

@@ -66,6 +66,65 @@ describe('keyset paging and review summaries', () => {
     expect(scoreNext[0]?.id).not.toBe(byScore[1]?.id);
   });
 
+  it('pages score sort across null and non-null calories_per_dollar', async () => {
+    const diner = await createTestUser('Austin');
+    created.push(diner);
+
+    const scores: Array<number | null> = [180, 120, 90, 40, 10, null, null];
+    const inserted: Array<{ id: string; calories_per_dollar: number | null; created_at: string }> = [];
+    for (let index = 0; index < scores.length; index += 1) {
+      const score = scores[index];
+      const { data, error } = await diner.client
+        .from('receipts')
+        .insert({
+          user_id: diner.id,
+          restaurant_name: `Null Score ${index}`,
+          subtotal: 8,
+          total: 8,
+          total_calories: score == null ? 0 : score * 8,
+          calories_per_dollar: score,
+        })
+        .select('id, calories_per_dollar, created_at')
+        .single();
+      expect(error).toBeNull();
+      inserted.push({
+        id: data!.id,
+        calories_per_dollar: data!.calories_per_dollar == null ? null : Number(data!.calories_per_dollar),
+        created_at: data!.created_at,
+      });
+    }
+
+    await useApiAs(diner);
+    const seen: string[] = [];
+    let cursor = null as ReturnType<typeof historyCursorFrom> | null;
+    for (let page = 0; page < 4; page += 1) {
+      const rows = await fetchReceiptHistory(diner.id, { limit: 2, sort: 'score', cursor });
+      if (rows.length === 0) break;
+      seen.push(...rows.map((row) => row.id));
+      cursor = historyCursorFrom(rows[rows.length - 1]!, 'score');
+      if (rows.length < 2) break;
+    }
+
+    expect(seen).toHaveLength(inserted.length);
+    expect(new Set(seen).size).toBe(inserted.length);
+
+    const expected = [...inserted].sort((left, right) => {
+      if (left.calories_per_dollar == null && right.calories_per_dollar == null) {
+        if (left.created_at !== right.created_at) return left.created_at < right.created_at ? 1 : -1;
+        return left.id < right.id ? 1 : -1;
+      }
+      if (left.calories_per_dollar == null) return 1;
+      if (right.calories_per_dollar == null) return -1;
+      if (left.calories_per_dollar !== right.calories_per_dollar) {
+        return right.calories_per_dollar - left.calories_per_dollar;
+      }
+      if (left.created_at !== right.created_at) return left.created_at < right.created_at ? 1 : -1;
+      return left.id < right.id ? 1 : -1;
+    });
+    expect(seen).toEqual(expected.map((row) => row.id));
+    expect(expected.slice(-2).every((row) => row.calories_per_dollar == null)).toBe(true);
+  });
+
   it('pages the community feed without repeating a boundary row', async () => {
     const author = await createTestUser('Austin');
     created.push(author);

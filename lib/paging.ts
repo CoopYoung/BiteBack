@@ -1,4 +1,3 @@
-import { asNumber } from '@/lib/utils';
 import type { HistorySort } from '@/lib/historySort';
 
 export interface TimeIdCursor {
@@ -7,7 +6,7 @@ export interface TimeIdCursor {
 }
 
 export interface HistoryCursor extends TimeIdCursor {
-  sortValue: number;
+  sortValue: number | null;
 }
 
 export interface TimeIdRow {
@@ -45,22 +44,39 @@ export function timeIdAfterFilter(cursor: TimeIdCursor): string {
  * Next-page filter for history sorts. Best deal and highest spend keep
  * the newer scan, then the smaller id, when the sort value ties.
  */
+function historySortValue(value: number | string | null | undefined): number | null {
+  if (value == null || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function historyAfterFilter(sort: HistorySort, cursor: HistoryCursor): string {
   if (sort === 'newest') return timeIdAfterFilter(cursor);
   const column = sort === 'score' ? 'calories_per_dollar' : 'total';
-  const value = String(cursor.sortValue);
   const created = quoteFilterValue(cursor.createdAt);
   const id = quoteFilterValue(cursor.id);
+  if (cursor.sortValue == null) {
+    return [
+      `and(${column}.is.null,created_at.lt.${created})`,
+      `and(${column}.is.null,created_at.eq.${created},id.lt.${id})`,
+    ].join(',');
+  }
+  const value = String(cursor.sortValue);
   return [
     `${column}.lt.${value}`,
     `and(${column}.eq.${value},created_at.lt.${created})`,
     `and(${column}.eq.${value},created_at.eq.${created},id.lt.${id})`,
+    `${column}.is.null`,
   ].join(',');
 }
 
 export function historyCursorFrom(row: HistoryPageRow, sort: HistorySort): HistoryCursor {
   const sortValue =
-    sort === 'score' ? asNumber(row.calories_per_dollar) : sort === 'spend' ? asNumber(row.total) : 0;
+    sort === 'score'
+      ? historySortValue(row.calories_per_dollar)
+      : sort === 'spend'
+        ? historySortValue(row.total)
+        : 0;
   return { id: row.id, createdAt: row.created_at, sortValue };
 }
 
@@ -77,7 +93,12 @@ export function isAfterTimeId(row: TimeIdRow, cursor: TimeIdCursor): boolean {
 
 export function isAfterHistory(row: HistoryPageRow, sort: HistorySort, cursor: HistoryCursor): boolean {
   if (sort === 'score' || sort === 'spend') {
-    const value = sort === 'score' ? asNumber(row.calories_per_dollar) : asNumber(row.total);
+    const value = historySortValue(sort === 'score' ? row.calories_per_dollar : row.total);
+    if (cursor.sortValue == null) {
+      if (value != null) return false;
+      return isAfterTimeId(row, cursor);
+    }
+    if (value == null) return true;
     if (value < cursor.sortValue) return true;
     if (value > cursor.sortValue) return false;
   }
