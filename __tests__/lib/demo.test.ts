@@ -45,8 +45,14 @@ import {
   demoFetchCityBitterScores,
   demoFetchDiscoverLists,
   demoSearchCityRestaurants,
+  demoFetchFriendsGoPicks,
+  demoFetchRestaurantVerdictTally,
+  demoSaveRestaurantVerdict,
+  demoFetchOwnRestaurantVerdict,
+  demoHideTarget,
   demoFetchLineItems,
   demoCurrentUser,
+  demoSignIn,
   demoUpdateProfile,
   demoFetchItemMedian,
   demoExport,
@@ -91,14 +97,15 @@ describe('demo sample session', () => {
 
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
-    expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-sam']);
-    expect(demoRecentPosts(5, demoFollowing(DEMO_USER_ID)).map((post) => post.id)).toEqual([
-      samPost.id,
-      'demo-p2',
-    ]);
-    expect(demoExport(DEMO_USER_ID).user_follows[0]?.following_id).toBe('demo-sam');
+    expect(demoFollowing(DEMO_USER_ID)).toEqual(expect.arrayContaining(['demo-sam', 'demo-lee']));
+    expect(demoRecentPosts(5, demoFollowing(DEMO_USER_ID)).map((post) => post.id)).toEqual(
+      expect.arrayContaining([samPost.id, 'demo-p2']),
+    );
+    expect(demoExport(DEMO_USER_ID).user_follows.map((row) => row.following_id)).toEqual(
+      expect.arrayContaining(['demo-sam', 'demo-lee']),
+    );
     demoSetFollow(DEMO_USER_ID, 'demo-sam', false);
-    expect(demoFollowing(DEMO_USER_ID)).toEqual([]);
+    expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-lee']);
   });
 
   it('names the author on a sample post and stores a comment', () => {
@@ -469,5 +476,87 @@ describe('demo sample session', () => {
     expect(demoSearchCityRestaurants('Austin', 'Quiet').some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(
       true,
     );
+  });
+
+  it('alerts the demo follower once per verdict across Avoid and Go toggles', () => {
+    const saved = demoSaveRestaurantVerdict({
+      userId: 'demo-lee',
+      verdict: 'go',
+      restaurantName: 'Toggle Demo Cafe',
+      city: 'Austin',
+    });
+    const goNotes = () =>
+      demoNotifications(DEMO_USER_ID, 50).filter(
+        (note) => note.kind === 'go_verdict' && note.post_id === saved.id,
+      );
+    expect(goNotes()).toHaveLength(1);
+    for (let i = 0; i < 3; i += 1) {
+      demoSaveRestaurantVerdict({
+        userId: 'demo-lee',
+        verdict: 'avoid',
+        restaurantName: 'Toggle Demo Cafe',
+        city: 'Austin',
+      });
+      expect(goNotes()).toHaveLength(0);
+      demoSaveRestaurantVerdict({
+        userId: 'demo-lee',
+        verdict: 'go',
+        restaurantName: 'Toggle Demo Cafe',
+        city: 'Austin',
+      });
+      expect(goNotes()).toHaveLength(0);
+    }
+  });
+
+  it('keeps a hidden demo verdict and blocks a replacement post', () => {
+    const saved = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'avoid',
+      restaurantName: 'Hidden Demo Cafe',
+      city: 'Austin',
+    });
+    demoSignIn('moderator@sample.test');
+    demoHideTarget('post', saved.id);
+    demoSignIn('ada@sample.test');
+    expect(() => demoDeleteOwnPost(DEMO_USER_ID, saved.id)).toThrow(/Hidden verdicts cannot be deleted/);
+    const edited = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'go',
+      restaurantName: 'Hidden Demo Cafe',
+      city: 'Austin',
+    });
+    expect(edited.id).toBe(saved.id);
+  });
+
+  it('tallies demo verdicts, lists friends picks, and edits one verdict', () => {
+    expect(demoFetchRestaurantVerdictTally('Crowd Kitchen (sample)', 'Austin')).toEqual({
+      goCount: 1,
+      avoidCount: 1,
+      totalCount: 2,
+      goPct: 50,
+    });
+    expect(demoFetchFriendsGoPicks('Austin').map((row) => row.restaurantKey)).toEqual([
+      'crowd kitchen (sample)',
+    ]);
+    const saved = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'go',
+      note: 'Back again',
+      restaurantName: 'Crowd Kitchen (sample)',
+      city: 'Austin',
+    });
+    expect(saved.verdict).toBe('go');
+    expect(demoFetchOwnRestaurantVerdict(DEMO_USER_ID, 'Crowd Kitchen (sample)', 'Austin')?.caption).toBe(
+      'Back again',
+    );
+    expect(demoFetchRestaurantVerdictTally('Crowd Kitchen (sample)', 'Austin').goCount).toBe(2);
+    const edited = demoSaveRestaurantVerdict({
+      userId: DEMO_USER_ID,
+      verdict: 'avoid',
+      restaurantName: 'Crowd Kitchen (sample)',
+      city: 'Austin',
+    });
+    expect(edited.id).toBe(saved.id);
+    expect(edited.verdict).toBe('avoid');
   });
 });

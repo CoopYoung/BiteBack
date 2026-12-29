@@ -95,6 +95,7 @@ BiteBack/
 │   │   ├── bitter.ts            ← Stored Bitter Scale aggregates
 │   │   ├── discover.ts          ← Weekly snapshots, Discover lists, city search
 │   │   ├── social.ts            ← Posts
+│   │   ├── verdicts.ts          ← Go/Avoid verdicts, tally, friends picks
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
 │   │   ├── errors.ts            ← Crash reports, never throws
@@ -424,6 +425,17 @@ read the receipt.
 `hidden_at` is set by auto-hide or a moderator. Public reads skip a
 hidden post. The author still sees it with a "Hidden pending review"
 badge. Clients cannot write `hidden_at`.
+A Go/Avoid verdict is a post with `verdict` set to `go` or `avoid`.
+The optional note is the caption, capped at 280. `restaurant_key` and
+`city_key` are derived from a scored receipt the diner owns, or from
+the restaurant name and city. One active verdict per diner per
+restaurant and city; the diner can edit it. Verdict inserts are capped
+at 20 an hour. A hidden verdict cannot be deleted by the author, so it
+still occupies the one-per-restaurant slot. `created_at` and the like,
+comment, and share counters are server-owned. Migrations, in order:
+`20261229150000_restaurant_verdicts.sql`,
+`20261229151000_go_verdict_notify_once.sql`,
+`20261229152000_verdict_moderation_and_post_locks.sql`.
 
 **post_comments**
 ```
@@ -460,12 +472,15 @@ can delete their post. Pulling the home list reloads it.
 id          uuid  PK
 user_id     uuid  FK → users.id  recipient
 actor_id    uuid  FK → users.id
-kind        text  like, comment, or follow
+kind        text  like, comment, follow, or go_verdict
 post_id     uuid  FK → posts.id, null for a follow
 read_at     timestamptz
 ```
 Triggers write a row when someone else likes or comments on a post, or
-follows the diner. A second like or follow from the same diner does not
+follows the diner. A Go verdict also notifies followers in the same
+city, skipping blocks and hidden authors. Each follower is alerted at
+most once per verdict. Fan-out is capped at 500 followers, newest
+follows first. A second like or follow from the same diner does not
 write another row. Each comment writes its own row. The recipient can
 read the row and mark it read. They cannot insert one. Opening the
 screen marks only the alerts that were shown. Undoing a like, follow,
@@ -645,6 +660,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
 - Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
 - Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, 30 follows, 20 reports, and 30 meal ratings. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`, `20261229122000_meal_ratings.sql`.
+- `get_restaurant_verdict_tally(restaurant, city)` returns Go count, Avoid count, total, and Go percent. It is SECURITY DEFINER and skips hidden posts, hidden authors, and diners the caller blocked. `list_friends_go_picks(city, limit, offset)` returns restaurants that people the caller follows marked Go in that city in the last 30 days.
 - `get_restaurant_rating_summary(restaurant, city)` and `get_item_rating_summaries(restaurant, city)` return count, average taste, average quality, average portion, would-order-again percent, and `last_rated_at`. Item summaries are one row per `item_key`. Both are SECURITY DEFINER and STABLE, skip hidden authors and blocked diners, and do not return individual ratings. A blank city aggregates every city. Migration: `20261229122000_meal_ratings.sql`.
 - `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`. After the rebuild it upserts the current UTC week into `restaurant_bitter_score_weeks` for the affected cities.
 - `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.

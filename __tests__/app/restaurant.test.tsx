@@ -26,6 +26,14 @@ jest.mock('@/lib/api', () => ({
   fetchRestaurantBitterScore: jest.fn(),
   fetchItemBitterScores: jest.fn(),
   fetchRestaurantSparkline: jest.fn(),
+  fetchOwnRestaurantVerdict: jest.fn().mockResolvedValue(null),
+  fetchRestaurantVerdictTally: jest.fn().mockResolvedValue({
+    goCount: 2,
+    avoidCount: 1,
+    totalCount: 3,
+    goPct: 67,
+  }),
+  saveRestaurantVerdict: jest.fn(),
 }));
 
 
@@ -141,6 +149,7 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();
     expect(screen.getByTestId('restaurant-rating-chips')).toBeTruthy();
+    expect(await screen.findByText('2 Go · 1 Avoid · 67% Go')).toBeTruthy();
     expect(screen.getByText('Taste 4.5')).toBeTruthy();
     expect(screen.getByText('chicken taco')).toBeTruthy();
     expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', { query: 'Taco Stand', limit: 20 });

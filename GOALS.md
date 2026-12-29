@@ -62,6 +62,7 @@ When writing goals, be specific about:
 - [x] **Bitter Scale** — see Completed.
 - [x] **Offline scan queue** — see Completed.
 - [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — see Completed.
+- [x] **Lightweight Go/Avoid verdicts** — see Completed.
 - [x] **City and country leaderboards** — see Completed.
 
 ---
@@ -110,6 +111,13 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Lightweight Go/Avoid verdicts** — 2026-12-29, commit 289d829
+  Notes: Verdicts reuse `posts` with a `verdict` column. Keys are derived
+  server-side. One editable verdict per diner per restaurant. Tally and
+  Friends' picks are SECURITY DEFINER reads. A same-city Go notifies
+  followers. Apply `20261229150000_restaurant_verdicts.sql`.
+  Lint 0 errors, tsc clean, unit 635, integration 99, Playwright 24.
 
 - [x] **City and country leaderboards** — 2026-12-29
   Notes: `users.country` and `receipts.country` store a nullable ISO

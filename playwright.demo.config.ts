@@ -9,6 +9,7 @@ export default defineConfig({
     '**/offline-queue-demo.spec.ts',
     '**/discover-demo.spec.ts',
     '**/leaderboard-demo.spec.ts',
+    '**/verdicts-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

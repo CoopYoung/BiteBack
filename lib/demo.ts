@@ -22,6 +22,17 @@ import {
   User,
   UserDataExport,
 } from '@/types';
+import {
+  FRIENDS_PICKS_DAYS,
+  GO_VERDICT_NOTIFY_FANOUT,
+  isVerdictKind,
+  tallyVerdicts,
+  verdictNote,
+  type FriendsGoPick,
+  type RestaurantVerdict,
+  type VerdictKind,
+  type VerdictTally,
+} from '@/lib/verdicts';
 import { commentBody } from '@/lib/comments';
 import { CAPTION_MAX, CITY_MAX, DISPLAY_NAME_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX, USERNAME_MAX, clipText } from '@/lib/textLimits';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
@@ -154,6 +165,8 @@ interface DemoState {
   comments: DemoComment[];
   follows: DemoFollow[];
   notifications: DemoNotification[];
+  /** (follower, verdict post) pairs already alerted, so a Go alerts once. */
+  goVerdictNotices: Set<string>;
   favorites: DemoFavorite[];
   reviews: DemoReview[];
   reports: DemoReport[];
@@ -398,6 +411,34 @@ function seed(): DemoState {
       comments_count: 1,
       created_at: '2026-12-09T19:00:00.000Z',
     },
+    {
+      id: 'demo-verdict-lee-crowd',
+      user_id: 'demo-lee',
+      caption: 'Worth the wait',
+      likes_count: 0,
+      comments_count: 0,
+      created_at: '2026-12-08T19:00:00.000Z',
+      updated_at: daysAgo(2),
+      verdict: 'go',
+      restaurant_key: 'crowd kitchen (sample)',
+      city_key: 'austin',
+      restaurant_name: 'Crowd Kitchen (sample)',
+      city: 'Austin',
+    },
+    {
+      id: 'demo-verdict-pat-crowd',
+      user_id: 'demo-pat',
+      caption: undefined,
+      likes_count: 0,
+      comments_count: 0,
+      created_at: '2026-12-08T18:00:00.000Z',
+      updated_at: daysAgo(3),
+      verdict: 'avoid',
+      restaurant_key: 'crowd kitchen (sample)',
+      city_key: 'austin',
+      restaurant_name: 'Crowd Kitchen (sample)',
+      city: 'Austin',
+    },
   ];
 
   const badges: Badge[] = [
@@ -457,8 +498,15 @@ function seed(): DemoState {
         hiddenAt: null,
       },
     ],
-    follows: [],
+    follows: [
+      {
+        followerId: DEMO_USER_ID,
+        followingId: 'demo-lee',
+        createdAt: '2026-12-08T12:00:00.000Z',
+      },
+    ],
     notifications: [],
+    goVerdictNotices: new Set<string>(),
     favorites: [],
     reports: [],
     blocks: [],
@@ -1257,6 +1305,8 @@ export function demoNotifications(
       created_at: note.createdAt,
       read_at: note.readAt,
       actor_name: demoAuthorName(note.actorId),
+      restaurant_name:
+        state.posts.find((post) => post.id === note.postId)?.restaurant_name ?? null,
     }))
     .sort(newestFirst);
   const page = cursor ? ordered.filter((note) => isAfterTimeId(note, cursor)) : ordered;
@@ -1407,10 +1457,16 @@ export function demoCreatePostComment(userId: string, postId: string, body: stri
 export function demoDeleteOwnPost(userId: string, postId: string): void {
   const post = state.posts.find((row) => row.id === postId && row.user_id === userId);
   if (!post) throw new Error('Failed to delete post: post not found');
+  if (isVerdictKind(post.verdict) && isHidden(post.hidden_at)) {
+    throw new Error('Failed to delete post: Hidden verdicts cannot be deleted');
+  }
   state.posts = state.posts.filter((row) => row.id !== postId);
   state.likes = state.likes.filter((like) => like.postId !== postId);
   state.comments = state.comments.filter((comment) => comment.postId !== postId);
   state.notifications = state.notifications.filter((note) => note.postId !== postId);
+  for (const key of [...state.goVerdictNotices]) {
+    if (key.endsWith(`|${postId}`)) state.goVerdictNotices.delete(key);
+  }
 }
 
 export function demoDeletePostComment(userId: string, commentId: string): void {
@@ -2304,4 +2360,203 @@ export function demoFetchItemRatingSummaries(
   return [...grouped.entries()]
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
     .map(([key, rows]) => ({ itemKey: key, ...summarizeMealRatings(rows) }));
+}
+
+function asRestaurantVerdict(post: Post): RestaurantVerdict | null {
+  if (!isVerdictKind(post.verdict) || !post.restaurant_key) return null;
+  return {
+    id: post.id,
+    user_id: post.user_id,
+    receipt_id: post.receipt_id ?? null,
+    verdict: post.verdict,
+    caption: post.caption ?? null,
+    restaurant_key: post.restaurant_key,
+    city_key: post.city_key ?? '',
+    restaurant_name: post.restaurant_name ?? post.restaurant_key,
+    city: post.city ?? '',
+    hidden_at: post.hidden_at ?? null,
+    created_at: post.created_at,
+    updated_at: post.updated_at ?? post.created_at,
+  };
+}
+
+function demoVisibleVerdict(post: Post): boolean {
+  if (!isVerdictKind(post.verdict)) return false;
+  if (isHidden(post.hidden_at) || demoAuthorHidden(post.user_id) || demoBlocked(post.user_id)) {
+    return false;
+  }
+  return true;
+}
+
+function demoNotifyGoVerdict(actorId: string, post: Post): void {
+  if (post.verdict !== 'go' || !post.city_key) return;
+  if (demoAuthorHidden(actorId) || isHidden(post.hidden_at)) return;
+  const followers = state.follows
+    .filter((follow) => follow.followingId === actorId && follow.followerId !== actorId)
+    .slice()
+    .sort((left, right) => (left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0))
+    .slice(0, GO_VERDICT_NOTIFY_FANOUT);
+  for (const follow of followers) {
+    const follower = demoPerson(follow.followerId);
+    if (!follower || cityKey(follower.city) !== post.city_key) continue;
+    if (demoAuthorHidden(follow.followerId)) continue;
+    const blocked =
+      state.blocks.some(
+        (block) =>
+          (block.blockerId === follow.followerId && block.blockedId === actorId) ||
+          (block.blockerId === actorId && block.blockedId === follow.followerId),
+      );
+    if (blocked) continue;
+    // One alert per follower per verdict, even if the unread alert was
+    // cleared by switching to Avoid and back to Go.
+    const noticeKey = `${follow.followerId}|${post.id}`;
+    if (state.goVerdictNotices.has(noticeKey)) continue;
+    state.goVerdictNotices.add(noticeKey);
+    demoNotify(follow.followerId, actorId, 'go_verdict', post.id);
+  }
+}
+
+function demoClearGoVerdictNotes(postId: string): void {
+  state.notifications = state.notifications.filter(
+    (note) => !(note.kind === 'go_verdict' && note.postId === postId && note.readAt == null),
+  );
+}
+
+export function demoFetchOwnRestaurantVerdict(
+  userId: string,
+  restaurantName: string,
+  city?: string | null,
+): RestaurantVerdict | null {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  const post = state.posts.find(
+    (row) =>
+      row.user_id === userId &&
+      isVerdictKind(row.verdict) &&
+      row.restaurant_key === key &&
+      (row.city_key ?? '') === cityMatch,
+  );
+  return post ? asRestaurantVerdict(post) : null;
+}
+
+export function demoSaveRestaurantVerdict(input: {
+  userId: string;
+  verdict: VerdictKind;
+  note?: string | null;
+  receiptId?: string | null;
+  restaurantName?: string | null;
+  city?: string | null;
+}): RestaurantVerdict {
+  if (!isVerdictKind(input.verdict)) {
+    throw new Error('Failed to save verdict: pick Go or Avoid');
+  }
+  let restaurantName = (input.restaurantName ?? '').trim();
+  let city = (input.city ?? '').trim();
+  let receiptId = input.receiptId ?? null;
+  if (receiptId) {
+    const receipt = state.receipts.find((row) => row.id === receiptId);
+    if (!receipt) throw new Error('Failed to save verdict: Receipt not found');
+    if (receipt.user_id !== input.userId) {
+      throw new Error('Failed to save verdict: You can only post a verdict from your own receipt');
+    }
+    if (!(receipt.total > 0)) {
+      throw new Error('Failed to save verdict: Save the receipt before posting a verdict');
+    }
+    restaurantName = receipt.restaurant_name;
+    city = receipt.location_city ?? '';
+  }
+  const key = restaurantKey(restaurantName);
+  if (key.length < 2) throw new Error('Failed to save verdict: Restaurant is required');
+  const cityMatch = cityKey(city);
+  const note = verdictNote(input.note);
+  const existing = state.posts.find(
+    (row) =>
+      row.user_id === input.userId &&
+      isVerdictKind(row.verdict) &&
+      row.restaurant_key === key &&
+      (row.city_key ?? '') === cityMatch,
+  );
+  const now = new Date().toISOString();
+  if (existing) {
+    const wasGo = existing.verdict === 'go';
+    existing.verdict = input.verdict;
+    existing.caption = note ?? undefined;
+    existing.updated_at = now;
+    if (wasGo && input.verdict !== 'go') demoClearGoVerdictNotes(existing.id);
+    if (!wasGo && input.verdict === 'go') demoNotifyGoVerdict(input.userId, existing);
+    const saved = asRestaurantVerdict(existing);
+    if (!saved) throw new Error('Failed to save verdict: verdict not saved');
+    return saved;
+  }
+  const post: Post = {
+    id: nextId('demo-verdict'),
+    user_id: input.userId,
+    receipt_id: receiptId ?? undefined,
+    caption: note ?? undefined,
+    likes_count: 0,
+    comments_count: 0,
+    created_at: now,
+    updated_at: now,
+    verdict: input.verdict,
+    restaurant_key: key,
+    city_key: cityMatch,
+    restaurant_name: restaurantName,
+    city,
+  };
+  state.posts.unshift(post);
+  if (input.verdict === 'go') demoNotifyGoVerdict(input.userId, post);
+  const saved = asRestaurantVerdict(post);
+  if (!saved) throw new Error('Failed to save verdict: verdict not saved');
+  return saved;
+}
+
+export function demoFetchRestaurantVerdictTally(
+  restaurantName: string,
+  city?: string | null,
+): VerdictTally {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  const rows = state.posts
+    .filter(demoVisibleVerdict)
+    .filter((post) => post.restaurant_key === key)
+    .filter((post) => !cityMatch || post.city_key === cityMatch)
+    .map((post) => ({ verdict: post.verdict as VerdictKind }));
+  return tallyVerdicts(rows);
+}
+
+export function demoFetchFriendsGoPicks(city?: string | null): FriendsGoPick[] {
+  const cityMatch = cityKey(city);
+  const following = new Set(
+    state.follows
+      .filter((follow) => follow.followerId === state.user.id)
+      .map((follow) => follow.followingId),
+  );
+  const cutoff = Date.now() - FRIENDS_PICKS_DAYS * 24 * 60 * 60 * 1000;
+  const grouped = new Map<string, FriendsGoPick>();
+  for (const post of state.posts) {
+    if (post.verdict !== 'go' || !following.has(post.user_id) || !demoVisibleVerdict(post)) continue;
+    if (cityMatch && post.city_key !== cityMatch) continue;
+    const seen = Date.parse(post.updated_at ?? post.created_at);
+    if (!Number.isFinite(seen) || seen < cutoff) continue;
+    const groupKey = `${post.restaurant_key}|${post.city_key ?? ''}`;
+    const current = grouped.get(groupKey);
+    if (!current) {
+      grouped.set(groupKey, {
+        restaurantKey: post.restaurant_key ?? '',
+        cityKey: post.city_key ?? '',
+        restaurantName: post.restaurant_name ?? post.restaurant_key ?? '',
+        city: post.city ?? '',
+        goCount: 1,
+        latestAt: post.updated_at ?? post.created_at,
+      });
+    } else {
+      current.goCount += 1;
+      if ((post.updated_at ?? post.created_at) > current.latestAt) {
+        current.latestAt = post.updated_at ?? post.created_at;
+      }
+    }
+  }
+  return [...grouped.values()].sort((left, right) =>
+    left.latestAt < right.latestAt ? 1 : left.latestAt > right.latestAt ? -1 : 0,
+  );
 }

@@ -301,7 +301,7 @@ export async function deleteOwnPostComment(userId: string, commentId: string): P
 }
 
 const POST_SELECT =
-  'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, hidden_at, author:users!posts_user_id_fkey(display_name)';
+  'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, hidden_at, verdict, restaurant_key, city_key, restaurant_name, city, updated_at, author:users!posts_user_id_fkey(display_name)';
 
 /** Public diner card. Does not load diet, bio, or premium. */
 export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
@@ -405,11 +405,15 @@ type NotificationRow = {
   created_at: string;
   read_at: string | null;
   actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
+  post?: { restaurant_name?: string | null } | { restaurant_name?: string | null }[] | null;
 };
 
 function attachActor(row: NotificationRow): AppNotification {
   const joined = Array.isArray(row.actor) ? row.actor[0] : row.actor;
   const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
+  const post = Array.isArray(row.post) ? row.post[0] : row.post;
+  const restaurant =
+    typeof post?.restaurant_name === 'string' ? post.restaurant_name.trim() : '';
   return {
     id: row.id,
     user_id: row.user_id,
@@ -419,6 +423,7 @@ function attachActor(row: NotificationRow): AppNotification {
     created_at: row.created_at,
     read_at: row.read_at,
     actor_name: name || 'A diner',
+    restaurant_name: restaurant || null,
   };
 }
 
@@ -435,7 +440,7 @@ export async function fetchNotifications(
       const selected = supabase
         .from('notifications')
         .select(
-          'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+          'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name), post:posts!notifications_post_id_fkey(restaurant_name)'
         )
         .eq('user_id', userId);
       const result = await applyNewestPage(selected, size, cursor);

@@ -36,6 +36,7 @@ import {
 } from '@/lib/api';
 import { RatingChips } from '@/components/RatingChips';
 import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
+import { VerdictCard } from '@/components/VerdictCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
@@ -420,6 +421,12 @@ export default function RestaurantScreen() {
               No Bitter Scale yet.
             </Text>
           )}
+
+          <VerdictCard
+            userId={user?.id}
+            restaurantName={name}
+            city={city || user?.city}
+          />
 
           <Text style={styles.sectionTitle}>Meal ratings</Text>
           {isLoadingRatings ? (

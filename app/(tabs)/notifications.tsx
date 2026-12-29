@@ -140,7 +140,9 @@ export default function NotificationsScreen() {
                 router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } })
               }
             >
-              <Text style={styles.body}>{notificationText(item.kind, item.actor_name)}</Text>
+              <Text style={styles.body}>
+                {notificationText(item.kind, item.actor_name, item.restaurant_name)}
+              </Text>
               <Text style={styles.date}>{formatDate(item.created_at)}</Text>
             </TouchableOpacity>
           )}

@@ -114,6 +114,13 @@ export interface Post {
   /** Name shown on the feed. Receipts stay private. */
   author_name?: string | null;
   user?: User;
+  /** Go or Avoid when this post is a restaurant verdict. */
+  verdict?: 'go' | 'avoid' | null;
+  restaurant_key?: string | null;
+  city_key?: string | null;
+  restaurant_name?: string | null;
+  city?: string | null;
+  updated_at?: string | null;
 }
 
 /** Public diner card. Diet, bio, and premium stay off this type. */
@@ -131,7 +138,7 @@ export interface FollowCounts {
   following: number;
 }
 
-export type NotificationKind = 'like' | 'comment' | 'follow';
+export type NotificationKind = 'like' | 'comment' | 'follow' | 'go_verdict';
 
 export interface AppNotification {
   id: string;
@@ -142,6 +149,7 @@ export interface AppNotification {
   created_at: string;
   read_at: string | null;
   actor_name: string;
+  restaurant_name?: string | null;
 }
 
 export interface UserFollow {

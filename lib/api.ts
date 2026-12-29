@@ -94,6 +94,18 @@ export {
   fetchRestaurantSparkline,
   searchCityRestaurants,
 } from '@/lib/api/discover';
+export {
+  fetchFriendsGoPicks,
+  fetchOwnRestaurantVerdict,
+  fetchRestaurantVerdictTally,
+  saveRestaurantVerdict,
+} from '@/lib/api/verdicts';
+export type {
+  FriendsGoPick,
+  RestaurantVerdict,
+  VerdictKind,
+  VerdictTally,
+} from '@/lib/api/verdicts';
 export type {
   BitterWeekSnapshot,
   DiscoverCity,
