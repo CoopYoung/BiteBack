@@ -356,7 +356,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
     marginBottom: THEME.spacing.sm,
   },
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   },
   rankNumber: {
     fontSize: THEME.fonts.lg,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.link,
   },
   userInfo: {
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
   },
   score: {
     fontSize: THEME.fonts.lg,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.link,
   },
   scoreLabel: {

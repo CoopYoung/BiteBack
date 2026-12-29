@@ -31,9 +31,8 @@ export default function TabLayout() {
             <View style={styles.tabItem}>
               <View style={[styles.tabIndicator, focused ? styles.tabIndicatorOn : null]} />
               <Text
+                testID={`tab-label-${String(children).toLowerCase()}`}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
                 style={[styles.tabLabel, { color }]}
               >
                 {children}
@@ -70,7 +69,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="leaderboard"
         options={{
-          title: 'Leaderboard',
+          title: 'Ranks',
           tabBarButtonTestID: 'tab-leaderboard',
           tabBarAccessibilityLabel: 'Leaderboard',
           tabBarIcon: ({ color, size }) => <Icon name="leaderboard" size={size} color={color} />,
@@ -224,8 +223,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.white,
   },
   tabLabel: {
-    fontSize: THEME.fonts.sm,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
     marginBottom: 4,
     textAlign: 'center',
     alignSelf: 'stretch',

@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   compareLink: {
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   },
   searchButtonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   sortRow: {
@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
   },
   pendingBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
   },
   draftBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   value: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   receiptFooter: {

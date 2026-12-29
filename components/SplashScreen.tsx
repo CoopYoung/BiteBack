@@ -22,7 +22,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   tagline: {

@@ -6,7 +6,6 @@ import {
   bitterBandColor,
   formatBitterConfidence,
   formatBitterScore,
-  isStandoutBitterBand,
   type BitterScore,
 } from '@/lib/bitterScale';
 
@@ -29,8 +28,7 @@ export function BitterScaleBadge({
     return <BitterScaleDial score={score} testID={testID} />;
   }
 
-  const standout = isStandoutBitterBand(score.band);
-  const color = standout ? bitterBandColor(score.score) : COLORS.white;
+  const color = bitterBandColor(score.score);
   const label = bitterAccessibilityLabel(score);
 
   return (
@@ -42,7 +40,7 @@ export function BitterScaleBadge({
       style={[
         styles.badge,
         compact && styles.compact,
-        standout ? { borderColor: color } : styles.neutral,
+        { borderColor: color },
       ]}
     >
       <Text
@@ -55,15 +53,9 @@ export function BitterScaleBadge({
         <Text testID={`${testID}-name`} style={styles.name}>
           Bitter Scale
         </Text>
-        {standout || !compact ? (
-          <Text testID={`${testID}-band`} style={styles.band}>
-            {score.bandLabel}
-          </Text>
-        ) : (
-          <Text testID={`${testID}-band`} style={styles.bandMuted}>
-            {score.bandLabel}
-          </Text>
-        )}
+        <Text testID={`${testID}-band`} style={[styles.band, { color }]}>
+          {score.bandLabel}
+        </Text>
         {compact ? null : (
           <Text testID={`${testID}-confidence`} style={styles.confidence}>
             {formatBitterConfidence(score.confidence)}
@@ -96,12 +88,26 @@ export function BitterScaleBreakdown({
     <View testID={testID} style={styles.breakdown}>
       {BREAKDOWN_ROWS.map((row) => {
         const value = score.components[row.key];
+        const width = value == null ? 0 : Math.max(0, Math.min(100, value));
         return (
           <View key={row.key} style={styles.breakdownRow}>
-            <Text style={styles.breakdownLabel}>{row.label}</Text>
-            <Text testID={`${testID}-${row.key}`} style={styles.breakdownValue}>
-              {value == null ? 'No data' : formatBitterScore(value)}
-            </Text>
+            <View style={styles.breakdownHead}>
+              <Text style={styles.breakdownLabel}>{row.label}</Text>
+              <Text testID={`${testID}-${row.key}`} style={styles.breakdownValue}>
+                {value == null ? 'No data' : formatBitterScore(value)}
+              </Text>
+            </View>
+            <View style={styles.track}>
+              <View
+                style={[
+                  styles.fill,
+                  {
+                    width: `${width}%`,
+                    backgroundColor: value == null ? COLORS.gray700 : bitterBandColor(value),
+                  },
+                ]}
+              />
+            </View>
           </View>
         );
       })}
@@ -158,9 +164,13 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   breakdown: {
+    alignSelf: 'stretch',
     gap: THEME.spacing.sm,
   },
   breakdownRow: {
+    gap: THEME.spacing.xs,
+  },
+  breakdownHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: THEME.spacing.md,
@@ -175,5 +185,15 @@ const styles = StyleSheet.create({
     fontWeight: THEME.weight.semibold,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
+  },
+  track: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: COLORS.hairline,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: 4,
+    borderRadius: 2,
   },
 });

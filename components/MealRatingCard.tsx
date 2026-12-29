@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
   },
   scoreMark: {
     fontSize: THEME.fonts.base,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   scoreOn: {
     color: COLORS.link,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   savedLine: {

@@ -325,7 +325,7 @@ export default function ProfileScreen() {
     <>
       <View style={[styles.header, isEditing ? styles.headerEditing : null]}>
         {isEditing ? null : (
-          <Avatar name={user?.display_name} size={64} testID="profile-avatar" />
+          <Avatar name={user?.display_name} handle={user?.username} size={64} testID="profile-avatar" />
         )}
         {isEditing ? (
           <View style={styles.editForm}>
@@ -464,16 +464,15 @@ export default function ProfileScreen() {
               {user?.display_name || 'User'}
             </Text>
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
-            <View style={styles.placeRow}>
-              {user?.city ? (
-                <Text style={styles.cityText}>{user.city}</Text>
-              ) : null}
-              {user?.country ? (
-                <Text testID="profile-country" style={styles.cityText}>
-                  {countryName(user.country)}
-                </Text>
-              ) : null}
-            </View>
+            {user?.city || user?.country ? (
+              <Text style={styles.cityText}>
+                {user?.city ?? ''}
+                {user?.city && user?.country ? ', ' : ''}
+                {user?.country ? (
+                  <Text testID="profile-country">{countryName(user.country)}</Text>
+                ) : null}
+              </Text>
+            ) : null}
             <View style={styles.planPill}>
               <Text testID="profile-plan" style={styles.planText}>
                 {planLabel(user?.is_premium === true)}
@@ -508,18 +507,25 @@ export default function ProfileScreen() {
       ) : streak == null ? (
         <ActivityIndicator color={COLORS.white} style={styles.weekSpinner} />
       ) : (
-        <Text testID="profile-streak" style={styles.weekBest}>
-          {streak === 1 ? '1 scored day' : `${streak} scored days`}
-        </Text>
+        <View style={styles.streakPill}>
+          <Icon name="calendar" size={16} color={COLORS.gray300} />
+          <Text testID="profile-streak" style={styles.streakText}>
+            {streak === 1 ? '1-day streak' : `${streak}-day streak`}
+          </Text>
+        </View>
       )}
 
       <Text style={styles.sectionTitle}>Saved restaurants</Text>
       {favoriteError ? (
         <Text style={styles.errorText}>{favoriteError}</Text>
       ) : favorites.length === 0 ? (
-        <Text testID="profile-favorites-empty" style={styles.weekBest}>
-          Save a restaurant from its page.
-        </Text>
+        <ListRow
+          testID="profile-favorites-empty"
+          title="No saved restaurants"
+          subtitle="Save a restaurant from its page."
+          leading={<Icon name="star" size={20} color={COLORS.gray400} />}
+          onPress={() => router.push('/(tabs)/map')}
+        />
       ) : (
         favorites.map((favorite) => (
           <ListRow
@@ -536,22 +542,24 @@ export default function ProfileScreen() {
         ))
       )}
 
-      <View style={styles.insightsRow}>
+      <Card padded={false} style={styles.settingsCard}>
         <ListRow
+          inset
           testID="profile-insights"
           title="Monthly insights"
           subtitle="Budget, pace, and best-value meals"
-          leading={<Icon name="scale" size={20} color={COLORS.gray300} />}
+          leading={<Icon name="scale" size={20} color={COLORS.gray400} />}
           onPress={() => router.push('/(tabs)/insights')}
         />
         <ListRow
+          inset
           testID="profile-notification-settings"
           title="Notification settings"
           accessibilityLabel="Notification settings"
-          leading={<Icon name="bell" size={20} color={COLORS.gray300} />}
+          leading={<Icon name="bell" size={20} color={COLORS.gray400} />}
           onPress={() => router.push({ pathname: '/(tabs)/notification-settings', params: { from: 'profile' } })}
         />
-      </View>
+      </Card>
 
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
@@ -930,6 +938,24 @@ const styles = StyleSheet.create({
   weekBest: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+  },
+  streakPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    borderRadius: THEME.borderRadius.full,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
+  },
+  streakText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: THEME.weight.semibold,
   },
   insightsRow: {
     marginTop: THEME.spacing.md,

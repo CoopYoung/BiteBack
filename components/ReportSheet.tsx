@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   reason: {
     borderWidth: 1,
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   },
   reasonTextOn: {
     color: COLORS.link,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   note: {
     backgroundColor: COLORS.gray900,
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
   },
   submitText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   disabled: {

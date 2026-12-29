@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   monthRow: {
     flexDirection: 'row',
@@ -334,14 +334,14 @@ const styles = StyleSheet.create({
   monthLabel: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     flex: 1,
     textAlign: 'center',
   },
   sectionTitle: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     paddingHorizontal: THEME.spacing.md,
     marginTop: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   },
   saveText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   spinner: {
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   statNumber: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
     fontVariant: ['tabular-nums'],
     letterSpacing: THEME.tracking.tight,
   },

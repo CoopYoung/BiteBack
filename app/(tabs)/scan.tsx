@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
   },
   permissionButtonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   galleryFallbackButton: {
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
   },
   galleryFallbackText: {
     color: COLORS.link,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   header: {
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   headerText: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
   subtitle: {
     color: COLORS.gray300,
@@ -457,6 +457,6 @@ const styles = StyleSheet.create({
   flipText: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
 });

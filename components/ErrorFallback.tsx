@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     textAlign: 'center',
   },
   body: {

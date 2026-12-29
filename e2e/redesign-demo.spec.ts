@@ -7,6 +7,13 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await page.getByTestId('login-password').fill('password123');
   await page.getByTestId('login-submit').click();
   await expect(page.getByTestId('home-username')).toBeVisible();
+  await expect(page.getByTestId('home-avatar')).toBeVisible();
+  await expect(page.getByTestId('home-avatar')).not.toContainText('(');
+  await expect(page.getByTestId('tab-leaderboard')).toContainText('Ranks');
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(page.getByTestId('tab-leaderboard')).toContainText('Ranks');
+  await expect(page.getByTestId('tab-label-ranks')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId('home-hero')).toBeVisible();
   await expect(page.getByTestId('home-hero-spend')).toBeVisible();
   await expect(page.getByTestId('home-hero-bitter')).toBeVisible();

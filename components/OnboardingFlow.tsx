@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     textAlign: 'center',
   },
   body: {
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
   },
-  primaryText: { color: COLORS.dark, fontWeight: '700' },
+  primaryText: { color: COLORS.dark, fontWeight: THEME.weight.semibold },
   secondary: {
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,

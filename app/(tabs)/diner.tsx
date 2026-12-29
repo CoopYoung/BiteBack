@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   name: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   city: {
     color: COLORS.gray400,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   statValue: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   statLabel: {
     color: COLORS.gray500,
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   },
   score: {
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   empty: {
     alignItems: 'center',

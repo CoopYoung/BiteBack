@@ -348,6 +348,7 @@ export default function RestaurantScreen() {
     <>
       <ScreenHeader
         title={name || 'Restaurant'}
+        subtitle={crowd?.city || undefined}
         titleTestID="restaurant-page-name"
         onBack={() => router.back()}
         backTestID="restaurant-back"
@@ -363,7 +364,6 @@ export default function RestaurantScreen() {
           )
         }
       />
-      {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
 
       {name.length < 2 ? (
         <Text style={styles.empty}>Pick a restaurant from the map or a saved receipt.</Text>
@@ -615,13 +615,13 @@ const styles = StyleSheet.create({
   },
   favoriteText: {
     color: COLORS.white,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   subtitle: {
     color: COLORS.gray400,
@@ -646,12 +646,12 @@ const styles = StyleSheet.create({
   },
   score: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
   },
   scoreSecondary: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     marginTop: THEME.spacing.md,
     fontVariant: ['tabular-nums'],
   },
@@ -688,7 +688,7 @@ const styles = StyleSheet.create({
   },
   visitScore: {
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   footer: {
     gap: THEME.spacing.md,

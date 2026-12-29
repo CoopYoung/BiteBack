@@ -30,7 +30,8 @@ export const ICON_NAMES = {
   info: 'information-circle-outline',
   trash: 'trash-outline',
   shield: 'shield-outline',
-} as const;
+  calendar: 'calendar-outline',
+} as const
 
 export type IconName = keyof typeof ICON_NAMES;
 

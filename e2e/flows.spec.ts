@@ -244,7 +244,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('profile-week-spent')).toHaveText('$8.00');
     await expect(page.getByTestId('profile-week-score')).toHaveText('200');
     await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill, 200 cal/$');
-    await expect(page.getByTestId('profile-streak')).toHaveText('1 scored day');
+    await expect(page.getByTestId('profile-streak')).toHaveText('1-day streak');
     await expect(page.getByTestId('profile-favorite')).toContainText('Gallery Grill');
   });
 

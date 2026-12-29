@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   empty: {
     color: COLORS.gray400,
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   voteUpOn: {
     color: COLORS.excellent,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   voteDown: {
     color: COLORS.gray400,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   voteDownOn: {
     color: COLORS.poor,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   addRow: {
     flexDirection: 'row',
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   addText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
 });

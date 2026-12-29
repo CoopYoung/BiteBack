@@ -58,7 +58,6 @@ import { Avatar } from '@/components/Avatar';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ListRow } from '@/components/ListRow';
-import { StatTile } from '@/components/StatTile';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
   return { id: row.id, createdAt: row.created_at };
@@ -651,6 +650,7 @@ export default function HomeScreen() {
             activeOpacity={0.7}
           >
             <View style={styles.receiptHeader}>
+              <Icon name="receipt" size={18} color={COLORS.gray400} />
               <Text testID="home-receipt-name" style={styles.restaurantName}>
                 {unfinished ? 'Unfinished scan' : item.restaurant_name}
               </Text>
@@ -708,7 +708,7 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <View style={styles.identity}>
-            <Avatar name={user?.display_name} size={40} testID="home-avatar" />
+            <Avatar name={user?.display_name} handle={user?.username} size={40} testID="home-avatar" />
             <View style={styles.identityCopy}>
               <Text testID="home-username" style={styles.username}>
                 {user?.display_name || 'Friend'}
@@ -737,22 +737,21 @@ export default function HomeScreen() {
 
       <Card testID="home-hero" raised style={styles.hero}>
         <Text style={styles.heroLabel}>{insights ? 'This month' : 'Recent meals'}</Text>
-        <View style={styles.heroStats}>
-          <StatTile
-            testID="home-hero-spend"
-            value={formatCurrency(monthSpend)}
-            label="Spent"
-          />
-          <StatTile
-            testID="home-hero-bitter"
-            value={avgBitter}
-            label="Avg Bitter Scale"
-          />
-          <StatTile
-            testID="home-hero-best"
-            value={asNumber(user?.best_value_score).toFixed(0)}
-            label="Best cal/$"
-          />
+        <Text testID="home-hero-spend" style={styles.heroSpend}>
+          {formatCurrency(monthSpend)}
+        </Text>
+        <Text style={styles.heroSpendLabel}>Spent</Text>
+        <View style={styles.heroSecondary}>
+          <View testID="home-hero-bitter" style={styles.heroSecondaryItem}>
+            <Text style={styles.heroSecondaryValue}>{avgBitter}</Text>
+            <Text style={styles.heroSecondaryLabel}>Avg score</Text>
+          </View>
+          <View testID="home-hero-best" style={styles.heroSecondaryItem}>
+            <Text style={styles.heroSecondaryValue}>
+              {asNumber(user?.best_value_score).toFixed(0)}
+            </Text>
+            <Text style={styles.heroSecondaryLabel}>Best cal/$</Text>
+          </View>
         </View>
         <TouchableOpacity
           style={styles.scanButton}
@@ -778,26 +777,29 @@ export default function HomeScreen() {
         </TouchableOpacity>
       ) : null}
 
-      <View style={styles.actionList}>
+      <Card padded={false} style={styles.actionList}>
         <ListRow
+          inset
           testID="home-insights"
           title="Monthly insights"
-          leading={<Icon name="scale" size={20} color={COLORS.gray300} />}
+          leading={<Icon name="scale" size={20} color={COLORS.gray400} />}
           onPress={() => router.push('/(tabs)/insights')}
         />
         <ListRow
+          inset
           testID="home-picks"
           title="Crowd picks"
-          leading={<Icon name="star" size={20} color={COLORS.gray300} />}
+          leading={<Icon name="star" size={20} color={COLORS.gray400} />}
           onPress={() => router.push('/(tabs)/picks')}
         />
         <ListRow
+          inset
           testID="home-discover"
           title="Discover"
-          leading={<Icon name="compass" size={20} color={COLORS.gray300} />}
+          leading={<Icon name="compass" size={20} color={COLORS.gray400} />}
           onPress={() => router.push('/(tabs)/discover')}
         />
-      </View>
+      </Card>
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent scans</Text>
@@ -985,13 +987,41 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     fontWeight: THEME.weight.medium,
   },
-  heroStats: {
+  heroSpend: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xxxl,
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.display,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSpendLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
+  },
+  heroSecondary: {
     flexDirection: 'row',
-    gap: THEME.spacing.sm,
+    gap: THEME.spacing.lg,
+  },
+  heroSecondaryItem: {
+    flex: 1,
+    gap: THEME.spacing.xs,
+  },
+  heroSecondaryValue: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xl,
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSecondaryLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
   },
   actionList: {
-    gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.lg,
+    overflow: 'hidden',
   },
   nudgeBanner: {
     backgroundColor: COLORS.gray800,
@@ -1027,7 +1057,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: THEME.fonts.xl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   seeAll: {
@@ -1151,7 +1181,7 @@ const styles = StyleSheet.create({
   },
   draftBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -1170,6 +1200,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.sm,
   },
   restaurantName: {
@@ -1179,7 +1210,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   value: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   receiptFooter: {

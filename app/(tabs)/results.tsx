@@ -1859,7 +1859,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
     flex: 1,
     textAlign: 'center',
@@ -2038,12 +2038,12 @@ const styles = StyleSheet.create({
   },
   scoreValue: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.bold,
     marginBottom: THEME.spacing.sm,
   },
   scoreValueSecondary: {
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
     marginTop: THEME.spacing.md,
     fontVariant: ['tabular-nums'],
@@ -2071,7 +2071,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     color: COLORS.white,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
   },
   duplicateCard: {
@@ -2086,7 +2086,7 @@ const styles = StyleSheet.create({
   duplicateTitle: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   duplicateMatch: {
     gap: THEME.spacing.xs,
@@ -2141,7 +2141,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   shareButtonText: {

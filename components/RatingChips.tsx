@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.xs,
     paddingHorizontal: THEME.spacing.sm,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     overflow: 'hidden',
   },
   empty: {

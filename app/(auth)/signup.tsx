@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
     letterSpacing: THEME.tracking.tight,
     marginBottom: THEME.spacing.sm,
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   footer: {
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   link: {
     color: COLORS.link,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
 });

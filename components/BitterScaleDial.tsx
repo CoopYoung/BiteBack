@@ -6,7 +6,6 @@ import {
   bitterBandColor,
   formatBitterConfidence,
   formatBitterScore,
-  isStandoutBitterBand,
   type BitterScore,
 } from '@/lib/bitterScale';
 
@@ -26,8 +25,7 @@ export function BitterScaleDial({
   size = 148,
   compact = false,
 }: BitterScaleDialProps) {
-  const standout = isStandoutBitterBand(score.band);
-  const color = standout ? bitterBandColor(score.score) : COLORS.white;
+  const color = bitterBandColor(score.score);
   const radius = (size - STROKE) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress = Math.max(0, Math.min(100, score.score)) / 100;
@@ -76,7 +74,7 @@ export function BitterScaleDial({
       <Text testID={`${testID}-name`} style={styles.name}>
         Bitter Scale
       </Text>
-      <Text testID={`${testID}-band`} style={[styles.band, standout ? { color } : null]}>
+      <Text testID={`${testID}-band`} style={[styles.band, { color }]}>
         {score.bandLabel}
       </Text>
       {compact ? null : (

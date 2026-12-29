@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   hint: {
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
   },
   badge: {
     fontSize: THEME.fonts.sm,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
   badgeWon: {
     color: COLORS.link,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
   columnScore: {
     fontSize: THEME.fonts.lg,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
   tie: {
     color: COLORS.gray400,
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   score: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   mealFooter: {

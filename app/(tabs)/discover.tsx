@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
   name: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   meta: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
   scoreBlock: { alignItems: 'flex-end', minWidth: THEME.spacing.xxxl, flexShrink: 0 },
-  score: { fontSize: THEME.fonts.lg, fontWeight: '700' },
+  score: { fontSize: THEME.fonts.lg, fontWeight: THEME.weight.semibold },
   scoreLabel: { color: COLORS.gray300, fontSize: THEME.fonts.xs, textAlign: 'right' },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
@@ -523,5 +523,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   shareDisabled: { opacity: 0.5 },
-  shareText: { color: COLORS.dark, fontWeight: '700' },
+  shareText: { color: COLORS.dark, fontWeight: THEME.weight.semibold },
 });

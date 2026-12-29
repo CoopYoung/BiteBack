@@ -1,5 +1,6 @@
 import { View, Text, StyleSheet } from 'react-native';
 import type { ShareMeal } from '@/lib/shareCard';
+import { getScoreColor } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 
 interface ShareCardProps {
@@ -24,7 +25,7 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
                 {meal.restaurantName}
               </Text>
             </View>
-            <Text style={[styles.score, index === 0 ? styles.leadScore : null]}>
+            <Text style={[styles.score, index === 0 ? styles.leadScore : null, { color: getScoreColor(meal.score) }]}>
               {meal.score.toFixed(0)}
             </Text>
           </View>

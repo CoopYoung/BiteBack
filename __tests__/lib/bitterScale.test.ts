@@ -108,10 +108,10 @@ describe('Bitter Scale math', () => {
     expect(bitterBandColor(80)).toBe(COLORS.bitterSweet);
     expect(bitterBand(79)).toBe('solid');
     expect(bitterBandLabel(60)).toBe('Solid');
-    expect(bitterBandColor(60)).toBe(COLORS.white);
+    expect(bitterBandColor(60)).toBe(COLORS.bitterSolid);
     expect(bitterBand(59)).toBe('meh');
     expect(bitterBandLabel(40)).toBe('Meh');
-    expect(bitterBandColor(40)).toBe(COLORS.white);
+    expect(bitterBandColor(40)).toBe(COLORS.bitterMeh);
     expect(bitterBand(39)).toBe('bitter');
     expect(bitterBandLabel(39)).toBe('Bitter - avoid');
     expect(bitterBandColor(39)).toBe(COLORS.bitterAvoid);

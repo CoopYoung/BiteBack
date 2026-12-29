@@ -3,23 +3,33 @@ import { COLORS, THEME } from '@/constants/colors';
 
 interface AvatarProps {
   name?: string | null;
+  handle?: string | null;
   size?: number;
   testID?: string;
 }
 
-function initialsFrom(name?: string | null): string {
+function lettersOnly(value: string): string {
+  return value.replace(/[^A-Za-z]/g, '');
+}
+
+export function initialsFrom(name?: string | null, handle?: string | null): string {
   const parts = (name ?? '')
     .trim()
     .split(/\s+/)
+    .map(lettersOnly)
     .filter(Boolean);
-  if (parts.length === 0) return 'U';
+  if (parts.length >= 2) {
+    return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`.toUpperCase();
+  }
   if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-  return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`.toUpperCase();
+  const fallback = lettersOnly(handle ?? '');
+  if (fallback) return fallback.slice(0, 1).toUpperCase();
+  return 'U';
 }
 
 /** Initials on a tinted circle. Flat fill, no gradient. */
-export function Avatar({ name, size = 40, testID }: AvatarProps) {
-  const initials = initialsFrom(name);
+export function Avatar({ name, handle, size = 40, testID }: AvatarProps) {
+  const initials = initialsFrom(name, handle);
   return (
     <View
       testID={testID}

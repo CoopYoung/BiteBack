@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { BitterScaleDial } from '@/components/BitterScaleDial';
-import { bitterBandLabel, formatBitterScore, type BitterScore } from '@/lib/bitterScale';
+import { bitterBandColor, bitterBandLabel, formatBitterScore, type BitterScore } from '@/lib/bitterScale';
 import type { DiscoverRestaurant } from '@/lib/discover';
 import { DISCOVER_SHARE_TOP_N } from '@/lib/discover';
 import { COLORS, THEME } from '@/constants/colors';
@@ -67,7 +67,11 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
                 <Text style={styles.meta}>{row.city || 'City unknown'}</Text>
               </View>
               <View style={styles.scoreBlock}>
-                <Text style={styles.score}>{formatBitterScore(row.score)}</Text>
+                {index === 0 ? null : (
+                  <Text style={[styles.score, { color: bitterBandColor(row.score) }]}>
+                    {formatBitterScore(row.score)}
+                  </Text>
+                )}
                 <Text testID="discover-share-score-label" style={styles.scoreLabel}>
                   Bitter Scale
                 </Text>

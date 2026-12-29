@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.lg,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   summary: {
     color: COLORS.gray400,
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   },
   submitText: {
     color: COLORS.dark,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   disabled: {
