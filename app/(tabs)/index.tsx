@@ -669,6 +669,14 @@ export default function HomeScreen() {
         <Text style={styles.picksText}>Crowd picks</Text>
       </TouchableOpacity>
 
+      <TouchableOpacity
+        testID="home-discover"
+        style={styles.picksButton}
+        onPress={() => router.push('/(tabs)/discover')}
+      >
+        <Text style={styles.picksText}>Discover</Text>
+      </TouchableOpacity>
+
       <View style={styles.statsContainer}>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{user?.total_scans || 0}</Text>

@@ -60,6 +60,7 @@ When writing goals, be specific about:
 - [x] **Multi-dimension meal ratings** — see Completed.
 - [x] **Bitter Scale** — see Completed.
 - [x] **Offline scan queue** — see Completed.
+- [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — see Completed.
 
 ---
 
@@ -107,6 +108,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — 2026-12-29, commit b309945
+  Notes: `restaurant_bitter_score_weeks` stores one aggregate snapshot per
+  restaurant, city, and UTC Monday. `snapshot_bitter_score_weeks` is
+  service-role only. Score refreshes upsert the current week for the
+  affected cities. Discover is reachable from Home, defaults to the
+  diner's city, and lists Go now, Hidden gems, Slipping, and Avoid from
+  SECURITY DEFINER aggregate reads. Sparklines use the existing
+  `react-native-svg` dependency. The Top 5 card shares with
+  react-native-view-shot and expo-sharing; web downloads or copies text.
+  City search is paged `ILIKE` with escaped literal characters and a `pg_trgm` index. Apply
+  `20261229125000_bitter_weekly_discover.sql`.
+  Lint 0 errors, tsc clean, unit 602, integration 83, Playwright 21.
 
 - [x] **Offline scan queue** — 2026-12-29, commit a39e9bc
   Notes: A receipt save that fails offline or on a network error is stored

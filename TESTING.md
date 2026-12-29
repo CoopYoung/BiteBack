@@ -142,6 +142,12 @@ What this suite checks:
   diner from the stored sample count. Blocking a diner does not change
   the stored score; the live rating summary still skips the blocked
   author.
+- Weekly Bitter snapshots and Discover: a score refresh upserts the
+  current UTC week. Anon can read the snapshot table and cannot insert.
+  A diner cannot call `snapshot_bitter_score_weeks`. Discover RPCs
+  classify Go now, hidden gems, slipping, and Avoid from aggregates.
+  City search matches `ILIKE` within one city and pages with limit and
+  offset.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
@@ -209,7 +215,9 @@ After the live-stack suite, `npm run test:e2e` exports a second web
 bundle with `EXPO_PUBLIC_DEMO=1` and checks that the Bitter Scale badge
 renders on the sample receipt, restaurant page, and map. The demo suite
 also goes offline, saves a receipt, confirms it appears as Pending sync,
-then restores the network and checks that the receipt syncs.
+then restores the network and checks that the receipt syncs. Discover
+in demo mode opens from Home, shows the Austin Go now list and an
+eight-week sparkline, and searches restaurants in the selected city.
 
 ## CI
 
