@@ -137,8 +137,9 @@ Competitive gaps that stay inside the approved packages, in order:
   price, calories, and sample counts. Hidden authors, `score_excluded`
   ratings, and per-user caps stay out. Discover dish rows and restaurant
   item rows open the page. Apply `20261230050000_dish_detail.sql`.
-  Rebased onto the Q20 redesign. Lint 0 errors, tsc clean, unit 817,
-  integration 149, Playwright 38.
+  Merged origin/main after Q21. `20261230050000_dish_detail.sql` still
+  sorts after `20261230041000`. Lint 0 errors, tsc clean, unit 829,
+  integration 157, Playwright 21 live + 18 demo.
 
 - [x] **Q21 operations health dashboard** — 2026-12-29
   Notes: Moderators and admins open App health from the review queue.
