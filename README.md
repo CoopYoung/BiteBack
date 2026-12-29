@@ -84,7 +84,7 @@ A mobile app that empowers budget-conscious consumers to maximize nutritional va
 ## Getting Started
 
 ### Prerequisites
-- Node.js 16+
+- Node.js 22
 - Expo CLI (`npm install -g eas-cli`)
 - Supabase account (configured in `.env`)
 
