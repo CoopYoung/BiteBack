@@ -88,6 +88,9 @@ What this suite checks:
   row and mark it read. Another diner cannot read it or insert one.
 - Premium: a diner update cannot set `is_premium`. The service role can.
   A display name update still saves.
+- Rate limits: the eleventh post in an hour is rejected, including after
+  one of the ten is deleted. Another diner can still post. A diner
+  cannot read the write record.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

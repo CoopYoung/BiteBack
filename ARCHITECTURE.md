@@ -616,8 +616,11 @@ Intentional shortcuts — do not "fix" without being told to.
   by the user. OCR and Nutritionix API integration are planned but
   not yet implemented. Do not block scan flow on automated lookup.
 
-- **No rate limiting:** API calls to Supabase have no client-side
-  rate limiting. Acceptable for MVP — track as future work.
+- **Write rate limits:** a signed-in diner can insert 10 posts, 30
+  comments, 60 likes, and 30 follows in an hour. Each accepted write is
+  recorded, and deleting the row does not reset the count. The database
+  rejects the next write. Clients cannot read the record. The service
+  role is not capped. Migration: `20261218110000_write_rate_limits.sql`.
 
 - **City is a free-text field:** users.city is a plain string with
   no validation or normalization. Leaderboard city grouping uses
