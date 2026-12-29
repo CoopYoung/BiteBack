@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { runRead } from '@/lib/api/read';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
@@ -17,7 +18,11 @@ import {
 export async function fetchOwnProfile(): Promise<User | null> {
   if (isDemoMode()) return null;
   try {
-    const { data, error } = await supabase.rpc('get_own_profile');
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('get_own_profile');
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     if (!data || typeof data !== 'object' || !('id' in data) || !(data as { id?: unknown }).id) {
       return null;
@@ -74,6 +79,15 @@ export async function updateUserProfile(
 export async function exportUserData(userId: string): Promise<UserDataExport> {
   if (isDemoMode()) return demoExport(userId);
   try {
+    return await runRead(() => exportUserDataOnce(userId));
+  } catch (error) {
+    throw new Error(
+      `Failed to export user data: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
     const user = await fetchOwnProfile();
     if (!user || user.id !== userId) throw new Error('profile not found');
 
@@ -181,11 +195,6 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       content_reports: (reports ?? []) as UserDataExport['content_reports'],
       user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],
     };
-  } catch (error) {
-    throw new Error(
-      `Failed to export user data: ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
 }
 
 /**

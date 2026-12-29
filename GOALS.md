@@ -56,6 +56,7 @@ When writing goals, be specific about:
 - [x] **Warn before saving a duplicate receipt** — see Completed.
 - [x] **Content moderation for posts, comments, reviews, and profiles** — see Completed.
 - [x] **Local calendar day instead of the UTC day** — see Completed.
+- [x] **Production resilience: boundaries, offline banner, retries, and error logs** — see Completed.
 
 ---
 

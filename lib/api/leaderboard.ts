@@ -34,7 +34,7 @@ export async function fetchLeaderboard(
         p_limit: limit,
         p_offset: offset,
       });
-      if (error) throw new Error(error.message);
+      if (error) throw error;
 
       return ((data ?? []) as LeaderboardRow[]).map((row) => ({
         rank: Number(row.rank),

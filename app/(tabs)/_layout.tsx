@@ -3,12 +3,16 @@ import { Tabs } from 'expo-router';
 import { Home, Camera, TrendingUp, User, MapPin } from 'lucide-react-native';
 import { COLORS } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 export default function TabLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.dark }}>
       <DemoBanner />
       <Tabs
+        screenLayout={({ children, route }) => (
+          <ErrorBoundary screen={route.name}>{children}</ErrorBoundary>
+        )}
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: COLORS.primary,

@@ -33,6 +33,7 @@ import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
+import { runRead } from '@/lib/api/read';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import {
@@ -47,7 +48,11 @@ import {
 export async function fetchScannedRestaurantNames(userId: string): Promise<string[]> {
   if (isDemoMode()) return demoScannedRestaurantNames(userId);
   try {
-    const { data, error } = await supabase.rpc('list_scanned_restaurant_names');
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_scanned_restaurant_names');
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     const rows = (data ?? []) as Array<{ restaurant_name?: string | null } | string>;
     return rows
@@ -554,7 +559,7 @@ export async function retryReceiptPhoto(
 /** Signed URL for a private receipt photo. Screens call this, not storage. */
 export async function resolveReceiptImageUrl(imagePath: string): Promise<string> {
   try {
-    return await getReceiptImageUrl(imagePath);
+    return await runRead(() => getReceiptImageUrl(imagePath));
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Failed to load receipt photo')) {
       throw error;
@@ -583,15 +588,18 @@ export async function findPossibleDuplicateReceipts(
     const reviewed = query.receiptDate?.trim() ?? '';
     const day = reviewed && isRealCalendarDate(reviewed) ? reviewed : localDay(query.createdAt);
     if (!day) return [];
-    const { data, error } = await supabase.rpc('find_possible_duplicate_receipts', {
-      p_restaurant: query.restaurantName,
-      p_city: query.city ?? '',
-      p_total: query.total,
-      p_day: day,
-      p_image_hash: query.imageHash?.trim() ? query.imageHash.trim().toLowerCase() : null,
-      p_exclude_id: query.excludeReceiptId ?? null,
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('find_possible_duplicate_receipts', {
+        p_restaurant: query.restaurantName,
+        p_city: query.city ?? '',
+        p_total: query.total,
+        p_day: day,
+        p_image_hash: query.imageHash?.trim() ? query.imageHash.trim().toLowerCase() : null,
+        p_exclude_id: query.excludeReceiptId ?? null,
+      });
+      if (result.error) throw result.error;
+      return result;
     });
-    if (error) throw new Error(error.message);
     return ((data ?? []) as Array<Record<string, unknown>>)
       .map((row) => {
         const rule = asDuplicateRule(row.matched_rule);
@@ -610,7 +618,13 @@ export async function findPossibleDuplicateReceipts(
       .filter((row): row is PossibleDuplicateReceipt => row != null);
   } catch (error) {
     throw new Error(
-      `Failed to check duplicate receipts: ${error instanceof Error ? error.message : String(error)}`,
+      `Failed to check duplicate receipts: ${
+        error instanceof Error
+          ? error.message
+          : error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+            ? (error as { message: string }).message
+            : String(error)
+      }`,
     );
   }
 }
@@ -621,11 +635,15 @@ export async function findPossibleDuplicateReceipts(
 export async function fetchReceipt(receiptId: string): Promise<Receipt> {
   if (isDemoMode()) return demoFetchReceipt(receiptId);
   try {
-    const { data, error } = await supabase
-      .from('receipts')
-      .select('*')
-      .eq('id', receiptId)
-      .single();
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('receipts')
+        .select('*')
+        .eq('id', receiptId)
+        .single();
+      if (result.error) throw result.error;
+      return result;
+    });
 
     if (error) throw error;
     return data as Receipt;
@@ -642,11 +660,15 @@ export async function fetchReceipt(receiptId: string): Promise<Receipt> {
 export async function fetchLineItems(receiptId: string): Promise<LineItem[]> {
   if (isDemoMode()) return demoFetchLineItems(receiptId);
   try {
-    const { data, error } = await supabase
-      .from('line_items')
-      .select('*')
-      .eq('receipt_id', receiptId)
-      .order('created_at', { ascending: true });
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('line_items')
+        .select('*')
+        .eq('receipt_id', receiptId)
+        .order('created_at', { ascending: true });
+      if (result.error) throw result.error;
+      return result;
+    });
 
     if (error) throw error;
     return (data ?? []) as LineItem[];
@@ -680,7 +702,11 @@ export async function fetchItemMedian(
       query = query.eq('city_key', cityKey(city));
     }
 
-    const { data, error } = await query.limit(1);
+    const { data, error } = await runRead(async () => {
+      const result = await query.limit(1);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     const row = ((data ?? []) as ItemMedian[])[0];
     return row ?? null;

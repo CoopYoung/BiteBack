@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { runRead } from '@/lib/api/read';
 import {
   demoRestaurantFavorites,
   demoSetRestaurantFavorite,
@@ -13,10 +14,14 @@ export type { RestaurantFavorite };
 export async function fetchRestaurantFavorites(userId: string): Promise<RestaurantFavorite[]> {
   if (isDemoMode()) return demoRestaurantFavorites(userId);
   try {
-    const { data, error } = await supabase
-      .from('restaurant_favorites')
-      .select('restaurant_key, restaurant_name, created_at')
-      .eq('user_id', userId);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('restaurant_favorites')
+        .select('restaurant_key, restaurant_name, created_at')
+        .eq('user_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return ((data ?? []) as RestaurantFavorite[]).sort((left, right) =>
       left.created_at < right.created_at ? 1 : left.created_at > right.created_at ? -1 : 0,
