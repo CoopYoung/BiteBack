@@ -144,7 +144,8 @@ Competitive gaps that stay inside the approved packages, in order:
   US month/day parse. Faded JPEGs are contrast-stretched; low confidence
   asks the diner to check items or retake the photo. USDA rejects Combo
   and sauce-to-wrap misses. No migration. Redeploy `scan-receipt` and
-  `nutrition-lookup`. Depends on #79.
+  `nutrition-lookup`. Built on #79, now merged to main as `dd250a4`.
+  Lint 0 errors, tsc clean, unit 889, integration 161, Playwright 21 live + 22 demo.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
