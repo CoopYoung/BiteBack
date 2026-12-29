@@ -9,11 +9,13 @@ import {
   demoListModerationActions,
   demoListOpenAppeals,
   demoListOpenReports,
+  demoListOpenScoreFlags,
   demoListOwnAppeals,
   demoMyBlocks,
   demoSetBlock,
   demoSubmitAppeal,
   demoSubmitReport,
+  demoReviewScoreFlag,
   demoUnhideTarget,
   isDemoMode,
 } from '@/lib/demo';
@@ -38,6 +40,7 @@ import type {
   ModerationActionTarget,
   OpenAppealGroup,
   OpenReportGroup,
+  OpenScoreFlag,
 } from '@/types';
 
 function errorMessage(error: unknown): string {
@@ -371,6 +374,50 @@ export async function fetchModerationActions(
   } catch (error) {
     throw new Error(
       `Could not load the action log: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function fetchOpenScoreFlags(
+  limit: number = 20,
+  offset: number = 0,
+): Promise<OpenScoreFlag[]> {
+  if (isDemoMode()) return demoListOpenScoreFlags(limit, offset);
+  try {
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_open_score_flags', {
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (result.error) throw result.error;
+      return result;
+    });
+    if (error) throw error;
+    return (data ?? []) as OpenScoreFlag[];
+  } catch (error) {
+    throw new Error(
+      `Could not load score flags: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+export async function reviewScoreFlag(
+  flagId: string,
+  decision: 'cleared' | 'confirmed',
+): Promise<void> {
+  if (isDemoMode()) {
+    demoReviewScoreFlag(flagId, decision);
+    return;
+  }
+  try {
+    const { error } = await supabase.rpc('review_score_flag', {
+      p_flag_id: flagId,
+      p_decision: decision,
+    });
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Could not review the score flag: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }

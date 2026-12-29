@@ -73,6 +73,16 @@ export function toUserMessage(error: unknown, fallback: string = GENERIC_MESSAGE
   if (status === 429 || lower.includes('too many writes') || lower.includes('too many requests')) {
     return RATE_LIMIT_MESSAGE;
   }
+  if (
+    lower.includes("today's rating limit") ||
+    lower.includes('rated this restaurant enough this week') ||
+    lower.includes("today's review limit") ||
+    lower.includes('reviewed this restaurant enough this week') ||
+    lower.includes("today's go/avoid limit") ||
+    lower.includes('go/avoid verdicts for this restaurant this week')
+  ) {
+    return text.replace(/^Failed to save (rating|review|verdict): /, '');
+  }
   if (status === 401 || code === 'PGRST301' || lower.includes('jwt')) return AUTH_MESSAGE;
   if (status === 403 || code === '42501' || lower.includes('row-level security')) {
     return PERMISSION_MESSAGE;

@@ -17,6 +17,7 @@ interface ScanBody {
   imageBase64?: unknown;
   imagePath?: unknown;
   imageHash?: unknown;
+  receiptId?: unknown;
   mimeType?: unknown;
   quotaOnly?: unknown;
   isPremium?: unknown;
@@ -170,6 +171,18 @@ Deno.serve(async (req) => {
       .eq('image_hash', imageHash)
       .maybeSingle();
     if (cached.data?.result) {
+      // Cache rows are keyed by this user. Another diner's hash is not reused.
+      await service.rpc('record_receipt_scan_success', {
+        p_user_id: userId,
+        p_image_hash: imageHash,
+      });
+      const receiptId = asString(body.receiptId);
+      if (receiptId) {
+        await service.rpc('mark_receipt_score_backed', {
+          p_receipt_id: receiptId,
+          p_user_id: userId,
+        });
+      }
       return jsonResponse({
         ok: true,
         cached: true,
@@ -260,6 +273,18 @@ Deno.serve(async (req) => {
       user_id: userId,
       image_hash: imageHash,
       result: receipt,
+    });
+    await service.rpc('record_receipt_scan_success', {
+      p_user_id: userId,
+      p_image_hash: imageHash,
+    });
+  }
+
+  const receiptId = asString(body.receiptId);
+  if (receiptId) {
+    await service.rpc('mark_receipt_score_backed', {
+      p_receipt_id: receiptId,
+      p_user_id: userId,
     });
   }
 

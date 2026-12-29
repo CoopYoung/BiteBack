@@ -17,7 +17,7 @@ import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetch
 import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
 import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
-import { writeFailureMessage } from '@/lib/writeErrors';
+import { isRateLimitError, writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import {
   computedReceiptTotal,
@@ -200,6 +200,7 @@ export default function ResultsScreen() {
         const parsed = await parseReceiptImage(imageUri as string, {
           imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
           imageHash,
+          receiptId: typeof receiptId === 'string' ? receiptId : null,
         });
         if (cancelled || !parsed) return;
         if (parsed.scanMessage) {
@@ -298,6 +299,7 @@ export default function ResultsScreen() {
           const parsed = await parseReceiptImage(imageUri, {
             imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
             imageHash,
+            receiptId: typeof receiptId === 'string' ? receiptId : null,
           });
           if (!parsed.restaurantName.trim() && parsed.items.length === 0) {
             if (parsed.scanMessage) setScanMessage(parsed.scanMessage);
@@ -475,7 +477,7 @@ export default function ResultsScreen() {
       });
       setReviewAttempt((attempt) => attempt + 1);
     } catch (err) {
-      showAlert('Error', 'Could not save your review');
+      showAlert('Error', writeFailureMessage(err, 'Could not save your review'));
     } finally {
       setIsSavingReview(false);
     }
@@ -1656,7 +1658,9 @@ export default function ResultsScreen() {
               })
                 .then(() => setRatingAttempt((attempt) => attempt + 1))
                 .catch((err) => {
-                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                  const message = writeFailureMessage(err, 'Could not save your rating');
+                  if (isRateLimitError(err)) setRatingError(message);
+                  else showAlert('Error', message);
                 })
                 .finally(() => setIsSavingRating(false));
             }}
@@ -1675,7 +1679,9 @@ export default function ResultsScreen() {
               })
                 .then(() => setRatingAttempt((attempt) => attempt + 1))
                 .catch((err) => {
-                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                  const message = writeFailureMessage(err, 'Could not save your rating');
+                  if (isRateLimitError(err)) setRatingError(message);
+                  else showAlert('Error', message);
                 })
                 .finally(() => setIsSavingRating(false));
             }}
@@ -1883,8 +1889,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   viewSection: {
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: THEME.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     marginBottom: THEME.spacing.lg,
     gap: THEME.spacing.md,
