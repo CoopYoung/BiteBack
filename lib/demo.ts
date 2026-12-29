@@ -513,7 +513,7 @@ export function demoSaveReceipt(
     locationCity?: string;
     imageHash?: string | null;
     tax?: number;
-    createdAt?: string;
+    receiptDate?: string | null;
   }
 ): Receipt {
   const tax =
@@ -536,7 +536,13 @@ export function demoSaveReceipt(
     value_score: valueScore,
     image_url: existing?.image_url,
     image_hash: params.imageHash?.trim().toLowerCase() || existing?.image_hash || null,
-    created_at: params.createdAt?.trim() || existing?.created_at || new Date().toISOString(),
+    receipt_date:
+      params.receiptDate !== undefined
+        ? params.receiptDate?.trim()
+          ? params.receiptDate.trim()
+          : null
+        : existing?.receipt_date ?? null,
+    created_at: existing?.created_at || new Date().toISOString(),
   };
   if (existing) {
     Object.assign(existing, saved);
@@ -1036,7 +1042,8 @@ export function demoSetReceiptImageHash(receiptId: string, imageHash: string): v
 export function demoFindPossibleDuplicateReceipts(
   query: DuplicateReceiptQuery,
 ): PossibleDuplicateReceipt[] {
-  const day = utcDay(query.createdAt);
+  const reviewed = query.receiptDate?.trim() ?? '';
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(reviewed) ? reviewed : utcDay(query.createdAt);
   const restaurant = restaurantKey(query.restaurantName);
   const city = cityKey(query.city);
   const hash = query.imageHash?.trim().toLowerCase() ?? '';
@@ -1054,7 +1061,7 @@ export function demoFindPossibleDuplicateReceipts(
       restaurantKey(receipt.restaurant_name) === restaurant &&
       cityKey(receipt.location_city) === city &&
       receipt.total === query.total &&
-      utcDay(receipt.created_at) === day;
+      (receipt.receipt_date?.trim() || utcDay(receipt.created_at)) === day;
     const matchedPhoto =
       hash.length > 0 &&
       typeof receipt.image_hash === 'string' &&
@@ -1083,7 +1090,7 @@ export function demoUpdateDraftReceipt(
     locationCity?: string;
     subtotal?: number;
     tax?: number;
-    createdAt?: string;
+    receiptDate?: string | null;
     rawOcrText?: string;
   },
 ): void {
@@ -1099,7 +1106,9 @@ export function demoUpdateDraftReceipt(
   if (params.tax != null && Number.isFinite(params.tax) && params.tax >= 0) {
     receipt.tax = params.tax;
   }
-  if (params.createdAt?.trim()) receipt.created_at = params.createdAt.trim();
+  if (params.receiptDate !== undefined) {
+    receipt.receipt_date = params.receiptDate?.trim() ? params.receiptDate.trim() : null;
+  }
   if (params.rawOcrText != null) receipt.raw_ocr_text = params.rawOcrText;
 }
 

@@ -109,8 +109,10 @@ The agent moves finished items here with date, commit hash, and notes.
   total. `ReceiptParser` defaults to manual entry; an OCR provider can
   plug in later and must keep its key outside the repo. Draft total stays
   0 until confirm, so crowd prices skip uncorrected data. The duplicate
-  check runs on the corrected values. No migration. Lint 0 errors, tsc
-  clean, unit 445, integration 51, Playwright 15.
+  check runs on the corrected values. `created_at` stays the scan time.
+  The reviewed day is `receipts.receipt_date`. Apply
+  `20261229104000_receipt_date.sql`. Lint 0 errors, tsc clean, unit 453,
+  integration 53, Playwright 15.
 
 - [x] **Warn before saving a duplicate receipt** — 2026-12-29, commit 4082b02
   Notes: Before the final save, the results screen asks

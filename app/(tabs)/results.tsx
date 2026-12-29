@@ -21,9 +21,10 @@ import {
   computedReceiptTotal,
   impliedTip,
   receiptDateInput,
-  receiptDateToIso,
+  receiptDisplayDate,
   resolveReviewValues,
   totalsMismatch,
+  validateReceiptDate,
   validateReceiptReview,
 } from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
@@ -124,12 +125,12 @@ export default function ResultsScreen() {
         const data = await fetchReceipt(receiptId);
         if (cancelled || !data) return;
         setCity((current) => current || data.location_city?.trim() || user?.city || '');
-        setReceiptDate((current) => current || receiptDateInput(data.created_at));
+        setReceiptDate((current) => current || receiptDateInput(data.receipt_date));
         if (data.image_hash) setPendingImageHash(data.image_hash);
       } catch {
         if (!cancelled) {
           setCity((current) => current || user?.city || '');
-          setReceiptDate((current) => current || receiptDateInput(new Date().toISOString()));
+          setReceiptDate((current) => current);
         }
       }
       try {
@@ -438,7 +439,7 @@ export default function ResultsScreen() {
           if (photo) setStoredPath(photo);
           setRestaurantName(draftRestaurantInput(data.restaurant_name));
           setCity(data.location_city?.trim() || user?.city || '');
-          setReceiptDate(receiptDateInput(data.created_at));
+          setReceiptDate(receiptDateInput(data.receipt_date));
           setSubtotal(draftAmountInput(data.subtotal));
           setTax(draftAmountInput(data.tax));
           setTip('');
@@ -639,12 +640,12 @@ export default function ResultsScreen() {
     matches: PossibleDuplicateReceipt[];
     imageHash: string | null;
   }> => {
-    let createdAt = receiptDateToIso(receiptDate) || new Date().toISOString();
+    let createdAt = new Date().toISOString();
     let storedCity = city || user?.city || '';
     let imageHash: string | null = pendingImageHash;
     try {
       const current = await fetchReceipt(receiptId as string);
-      createdAt = receiptDateToIso(receiptDate, current?.created_at) || current?.created_at || createdAt;
+      createdAt = current?.created_at || createdAt;
       storedCity = city || current?.location_city || storedCity;
       if (!imageHash && current?.image_hash) imageHash = current.image_hash;
     } catch {
@@ -669,6 +670,7 @@ export default function ResultsScreen() {
       city: review.city || storedCity,
       total: review.total,
       createdAt,
+      receiptDate: receiptDate.trim() || null,
       imageHash,
       excludeReceiptId: receiptId as string,
     });
@@ -695,6 +697,7 @@ export default function ResultsScreen() {
     draftItems.length > 0 &&
     Number.isFinite(enteredTotal) &&
     totalsMismatch(draftItems, taxAmount, tipAmount, enteredTotal);
+  const dateError = !isViewMode ? validateReceiptDate(receiptDate) : null;
 
   const persistDraftCorrections = async () => {
     if (!receiptId || !user?.id || editingSaved || isViewMode) return;
@@ -705,7 +708,7 @@ export default function ResultsScreen() {
         locationCity: city,
         subtotal: parseFloat(subtotal) || totals.itemsTotal,
         tax: taxAmount,
-        createdAt: receiptDateToIso(receiptDate),
+        ...(dateError ? {} : { receiptDate: receiptDate.trim() || null }),
       });
     } catch {
       // Leaving the form still keeps the unfinished draft.
@@ -750,7 +753,7 @@ export default function ResultsScreen() {
         totalCalories: review.calories,
         locationCity: review.city || user.city,
         imageHash,
-        createdAt: receiptDateToIso(review.date),
+        receiptDate: review.date || null,
       });
       await refreshUser();
 
@@ -811,7 +814,7 @@ export default function ResultsScreen() {
     if (!receipt || typeof receiptId !== 'string') return;
     setRestaurantName(receipt.restaurant_name);
     setCity(receipt.location_city?.trim() || user?.city || '');
-    setReceiptDate(receiptDateInput(receipt.created_at));
+    setReceiptDate(receiptDateInput(receipt.receipt_date));
     setSubtotal(draftAmountInput(receipt.subtotal));
     setTax(draftAmountInput(receipt.tax));
     setTip(draftAmountInput(impliedTip(asNumber(receipt.subtotal), asNumber(receipt.tax), asNumber(receipt.total))));
@@ -1022,10 +1025,12 @@ export default function ResultsScreen() {
                 <Text style={styles.viewValue}>{receipt.location_city}</Text>
               </View>
             ) : null}
-            {receipt.created_at ? (
+            {receipt.receipt_date || receipt.created_at ? (
               <View style={styles.viewRow}>
                 <Text style={styles.viewLabel}>Date</Text>
-                <Text style={styles.viewValue}>{formatDate(receipt.created_at)}</Text>
+                <Text testID="results-view-date" style={styles.viewValue}>
+                  {receiptDisplayDate(receipt.receipt_date, receipt.created_at)}
+                </Text>
               </View>
             ) : null}
             {receipt.restaurant_name.trim().length >= 2 ? (
@@ -1105,6 +1110,11 @@ export default function ResultsScreen() {
                   onChangeText={setReceiptDate}
                   editable={!isLoading}
                 />
+                {dateError ? (
+                  <Text testID="results-date-error" style={styles.dateError}>
+                    {dateError}
+                  </Text>
+                ) : null}
               </View>
             </View>
 
@@ -1608,6 +1618,11 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
+  },
+  dateError: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
   },
   itemRow: {
     flexDirection: 'row',

@@ -57,6 +57,21 @@ describe('findPossibleDuplicateReceipts', () => {
     });
   });
 
+  it('uses the reviewed receipt date as the duplicate day', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: [], error: null });
+    await findPossibleDuplicateReceipts({
+      restaurantName: 'Gallery Grill',
+      city: 'Austin',
+      total: 8,
+      createdAt: '2026-12-29T23:30:00.000Z',
+      receiptDate: '2026-12-20',
+    });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith(
+      'find_possible_duplicate_receipts',
+      expect.objectContaining({ p_day: '2026-12-20' }),
+    );
+  });
+
   it('returns no rows when the timestamp is not a date', async () => {
     await expect(
       findPossibleDuplicateReceipts({

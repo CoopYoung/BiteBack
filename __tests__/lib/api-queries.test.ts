@@ -326,11 +326,12 @@ describe('saveReceipt', () => {
       total: 10,
       totalCalories: 1600,
       locationCity: 'Dallas',
-      createdAt: '2026-12-28T12:00:00.000Z',
+      receiptDate: '2026-12-28',
     });
 
     expect(receiptUpdates[0]?.tax).toBe(1);
-    expect(receiptUpdates[0]?.created_at).toBe('2026-12-28T12:00:00.000Z');
+    expect(receiptUpdates[0]?.receipt_date).toBe('2026-12-28');
+    expect(receiptUpdates[0]?.created_at).toBeUndefined();
     expect(receiptUpdates[0]?.location_city).toBe('Dallas');
   });
 
@@ -369,7 +370,7 @@ describe('updateDraftReceipt', () => {
       locationCity: 'Dallas',
       subtotal: 7,
       tax: 1,
-      createdAt: '2026-12-28T12:00:00.000Z',
+      receiptDate: '2026-12-28',
     });
 
     expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
@@ -379,9 +380,11 @@ describe('updateDraftReceipt', () => {
         location_city: 'Dallas',
         subtotal: 7,
         tax: 1,
+        receipt_date: '2026-12-28',
       }),
     );
     expect(builder.update.mock.calls[0][0].total).toBeUndefined();
+    expect(builder.update.mock.calls[0][0].created_at).toBeUndefined();
     expect(builder.lte).toHaveBeenCalledWith('total', 0);
   });
 });

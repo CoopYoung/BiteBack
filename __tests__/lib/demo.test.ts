@@ -237,6 +237,20 @@ describe('demo sample session', () => {
     expect(isUnfinishedDraft(draft)).toBe(true);
   });
 
+  it('saves a sample receipt_date without rewriting created_at', () => {
+    const id = demoCreateDraftReceipt(DEMO_USER_ID);
+    const createdAt = demoFetchReceipt(id).created_at;
+    const saved = demoSaveReceipt(id, DEMO_USER_ID, {
+      restaurantName: 'Dated Grill',
+      subtotal: 8,
+      total: 8,
+      totalCalories: 800,
+      receiptDate: '2026-12-20',
+    });
+    expect(saved.receipt_date).toBe('2026-12-20');
+    expect(saved.created_at).toBe(createdAt);
+  });
+
   it('replaces line items on a saved sample receipt and refuses a draft', () => {
     const id = demoCreateDraftReceipt(DEMO_USER_ID);
     expect(() =>

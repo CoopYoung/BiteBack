@@ -92,18 +92,64 @@ export function impliedTip(subtotal: number, tax: number, total: number): number
   return roundMoney(Math.max(0, total - subtotal - tax));
 }
 
-export function receiptDateInput(iso: string | null | undefined): string {
-  const value = iso?.trim() ?? '';
-  if (/^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toISOString().slice(0, 10);
+export function receiptDateInput(value: string | null | undefined): string {
+  const day = value?.trim() ?? '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
 }
 
-export function receiptDateToIso(date: string, fallbackIso?: string): string | undefined {
-  const day = date.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fallbackIso;
-  return `${day}T12:00:00.000Z`;
+export function localCalendarDay(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isRealCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day;
+}
+
+function oneYearBack(now: Date): string {
+  const min = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+  return localCalendarDay(min);
+}
+
+/** Blank is allowed. A filled date must be a real day, not future, and not more than 1 year back. */
+export function validateReceiptDate(value: string, now: Date = new Date()): string | null {
+  const day = value.trim();
+  if (!day) return null;
+  if (!isRealCalendarDate(day)) return 'Enter a real calendar date';
+  if (day > localCalendarDay(now)) return 'Date cannot be in the future';
+  if (day < oneYearBack(now)) return 'Date cannot be more than 1 year back';
+  return null;
+}
+
+export function receiptDisplayDate(
+  receiptDate: string | null | undefined,
+  createdAt: string,
+): string {
+  const day = receiptDateInput(receiptDate);
+  if (day && isRealCalendarDate(day)) {
+    const year = Number(day.slice(0, 4));
+    const month = Number(day.slice(5, 7));
+    const date = Number(day.slice(8, 10));
+    return new Date(year, month - 1, date).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+  const parsed = new Date(createdAt);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return parsed.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 function isNegative(value: number | null): boolean {
@@ -149,9 +195,8 @@ export function validateReceiptReview(input: ReceiptReviewInput): string | null 
     return 'Add at least one item or enter a total';
   }
 
-  if (input.date.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(input.date.trim())) {
-    return 'Enter the date as YYYY-MM-DD';
-  }
+  const dateError = validateReceiptDate(input.date);
+  if (dateError) return dateError;
 
   if (calories == null || !(calories > 0)) {
     return 'Total and calories must be positive numbers';

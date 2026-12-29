@@ -37,6 +37,8 @@ export interface Receipt {
   /** MD5 on native, SHA-256 on web. Null on receipts saved before hashing. */
   image_hash?: string | null;
   raw_ocr_text?: string;
+  /** Diner-reviewed calendar day. Null when they left the date blank. */
+  receipt_date?: string | null;
   created_at: string;
   line_items?: LineItem[];
 }
@@ -56,6 +58,8 @@ export interface DuplicateReceiptQuery {
   city?: string | null;
   total: number;
   createdAt: string;
+  /** Reviewed receipt day. When set, the duplicate check uses this instead of createdAt. */
+  receiptDate?: string | null;
   imageHash?: string | null;
   excludeReceiptId?: string | null;
 }

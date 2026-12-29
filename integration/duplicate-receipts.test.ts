@@ -17,6 +17,7 @@ async function saveScoredReceipt(
     total: number;
     imageHash?: string;
     createdAt?: string;
+    receiptDate?: string | null;
   },
 ): Promise<string> {
   const receiptId = await createDraftReceipt(user.id, 'file:///dup.jpg');
@@ -27,6 +28,7 @@ async function saveScoredReceipt(
     totalCalories: 800,
     locationCity: params.city,
     imageHash: params.imageHash,
+    receiptDate: params.receiptDate,
   });
   if (params.createdAt) {
     const { error } = await service
@@ -182,5 +184,65 @@ describe('find_possible_duplicate_receipts', () => {
       excludeReceiptId: savedId,
     });
     expect(matches).toEqual([]);
+  });
+
+  it('stores receipt_date and leaves created_at unchanged', async () => {
+    const diner = await createTestUser('Austin');
+    created.push(diner);
+    await useApiAs(diner);
+
+    const receiptId = await createDraftReceipt(diner.id, 'file:///date.jpg');
+    const before = await diner.client.from('receipts').select('created_at').eq('id', receiptId).single();
+    expect(before.error).toBeNull();
+
+    await saveReceipt(receiptId, diner.id, {
+      restaurantName: `Date Grill ${Date.now().toString(36)}`,
+      subtotal: 8,
+      total: 8,
+      totalCalories: 800,
+      locationCity: 'Austin',
+      receiptDate: '2026-12-20',
+    });
+
+    const after = await diner.client
+      .from('receipts')
+      .select('created_at, receipt_date')
+      .eq('id', receiptId)
+      .single();
+    expect(after.error).toBeNull();
+    expect(after.data?.receipt_date).toBe('2026-12-20');
+    expect(after.data?.created_at).toBe(before.data?.created_at);
+  });
+
+  it('matches the reviewed receipt_date even when created_at is another UTC day', async () => {
+    const diner = await createTestUser('Austin');
+    created.push(diner);
+    await useApiAs(diner);
+
+    const restaurant = `Reviewed Grill ${Date.now().toString(36)}`;
+    const savedId = await saveScoredReceipt(diner, {
+      restaurantName: restaurant,
+      city: 'Austin',
+      total: 14,
+      receiptDate: '2026-12-20',
+      createdAt: '2026-12-29T15:00:00.000Z',
+    });
+
+    const byReviewedDay = await findPossibleDuplicateReceipts({
+      restaurantName: restaurant,
+      city: 'Austin',
+      total: 14,
+      createdAt: '2026-12-29T18:00:00.000Z',
+      receiptDate: '2026-12-20',
+    });
+    expect(byReviewedDay.map((row) => row.id)).toEqual([savedId]);
+
+    const byScanDay = await findPossibleDuplicateReceipts({
+      restaurantName: restaurant,
+      city: 'Austin',
+      total: 14,
+      createdAt: '2026-12-29T18:00:00.000Z',
+    });
+    expect(byScanDay).toEqual([]);
   });
 });

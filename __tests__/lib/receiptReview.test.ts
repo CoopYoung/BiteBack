@@ -1,11 +1,12 @@
 import {
   computedReceiptTotal,
   impliedTip,
+  localCalendarDay,
   receiptDateInput,
-  receiptDateToIso,
   resolveReviewValues,
   sumLineItems,
   totalsMismatch,
+  validateReceiptDate,
   validateReceiptReview,
 } from '@/lib/receiptReview';
 
@@ -35,9 +36,9 @@ describe('receipt review totals', () => {
     expect(impliedTip(7, 1, 10)).toBe(2);
   });
 
-  it('reads and writes a calendar date', () => {
-    expect(receiptDateInput('2026-12-29T18:00:00.000Z')).toBe('2026-12-29');
-    expect(receiptDateToIso('2026-12-28')).toBe('2026-12-28T12:00:00.000Z');
+  it('reads a stored receipt date and ignores a timestamp', () => {
+    expect(receiptDateInput('2026-12-29')).toBe('2026-12-29');
+    expect(receiptDateInput('2026-12-29T18:00:00.000Z')).toBe('');
   });
 });
 
@@ -45,7 +46,7 @@ describe('receipt review validation', () => {
   const base = {
     restaurantName: 'Gallery Grill',
     city: 'Austin',
-    date: '2026-12-29',
+    date: localCalendarDay(),
     subtotal: '7',
     tax: '1',
     tip: '0',
@@ -74,5 +75,31 @@ describe('receipt review validation', () => {
     const values = resolveReviewValues({ ...base, total: '', items, tax: '1', tip: '2' });
     expect(values.total).toBe(14);
     expect(values.subtotal).toBe(7);
+  });
+});
+
+describe('receipt date validation', () => {
+  const now = new Date(2026, 11, 29);
+
+  it('allows a blank date', () => {
+    expect(validateReceiptDate('', now)).toBeNull();
+    expect(validateReceiptDate('   ', now)).toBeNull();
+  });
+
+  it('rejects an impossible calendar day', () => {
+    expect(validateReceiptDate('2026-02-31', now)).toBe('Enter a real calendar date');
+  });
+
+  it('rejects a future date using the local calendar day', () => {
+    expect(validateReceiptDate('2026-12-30', now)).toBe('Date cannot be in the future');
+  });
+
+  it('rejects a date more than 1 year back', () => {
+    expect(validateReceiptDate('2025-12-28', now)).toBe('Date cannot be more than 1 year back');
+  });
+
+  it('accepts today and a date exactly 1 year back', () => {
+    expect(validateReceiptDate('2026-12-29', now)).toBeNull();
+    expect(validateReceiptDate('2025-12-29', now)).toBeNull();
   });
 });

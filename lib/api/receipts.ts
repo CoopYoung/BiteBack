@@ -27,6 +27,7 @@ import {
 } from '@/types';
 import { asNumber, calculateValueScore } from '@/lib/utils';
 import { utcDay } from '@/lib/streak';
+import { isRealCalendarDate } from '@/lib/receiptReview';
 import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { currentStreak } from '@/lib/streak';
@@ -247,7 +248,7 @@ export async function saveReceipt(
     locationCity?: string;
     imageHash?: string | null;
     tax?: number;
-    createdAt?: string;
+    receiptDate?: string | null;
   }
 ): Promise<Receipt> {
   if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
@@ -256,13 +257,11 @@ export async function saveReceipt(
       throw new Error('missing user');
     }
 
-    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash, tax, createdAt } =
+    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash, tax, receiptDate } =
       params;
     const storedTax = tax != null && Number.isFinite(tax) ? Math.max(0, tax) : Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
     const storedHash = imageHash?.trim().toLowerCase() ?? '';
-    const storedDate = createdAt?.trim() ?? '';
-
     const { data, error } = await supabase
       .from('receipts')
       .update({
@@ -273,9 +272,11 @@ export async function saveReceipt(
         total_calories: totalCalories,
         calories_per_dollar: parseFloat(valueScore.toFixed(2)),
         value_score: Math.round(valueScore),
+        ...(receiptDate !== undefined
+          ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
+          : {}),
         ...(locationCity ? { location_city: locationCity } : {}),
         ...(storedHash ? { image_hash: storedHash } : {}),
-        ...(storedDate ? { created_at: storedDate } : {}),
       })
       .eq('id', receiptId)
       .select()
@@ -302,7 +303,7 @@ export async function updateDraftReceipt(
     locationCity?: string;
     subtotal?: number;
     tax?: number;
-    createdAt?: string;
+    receiptDate?: string | null;
     rawOcrText?: string;
   },
 ): Promise<void> {
@@ -312,7 +313,7 @@ export async function updateDraftReceipt(
   }
   try {
     if (!userId) throw new Error('missing user');
-    const patch: Record<string, string | number> = {};
+    const patch: Record<string, string | number | null> = {};
     if (params.restaurantName?.trim()) patch.restaurant_name = params.restaurantName.trim();
     if (params.locationCity != null) patch.location_city = params.locationCity.trim();
     if (params.subtotal != null && Number.isFinite(params.subtotal) && params.subtotal >= 0) {
@@ -321,7 +322,9 @@ export async function updateDraftReceipt(
     if (params.tax != null && Number.isFinite(params.tax) && params.tax >= 0) {
       patch.tax = params.tax;
     }
-    if (params.createdAt?.trim()) patch.created_at = params.createdAt.trim();
+    if (params.receiptDate !== undefined) {
+      patch.receipt_date = params.receiptDate?.trim() ? params.receiptDate.trim() : null;
+    }
     if (params.rawOcrText != null) patch.raw_ocr_text = params.rawOcrText;
     if (Object.keys(patch).length === 0) return;
 
@@ -576,7 +579,8 @@ export async function findPossibleDuplicateReceipts(
 ): Promise<PossibleDuplicateReceipt[]> {
   if (isDemoMode()) return demoFindPossibleDuplicateReceipts(query);
   try {
-    const day = utcDay(query.createdAt);
+    const reviewed = query.receiptDate?.trim() ?? '';
+    const day = reviewed && isRealCalendarDate(reviewed) ? reviewed : utcDay(query.createdAt);
     if (!day) return [];
     const { data, error } = await supabase.rpc('find_possible_duplicate_receipts', {
       p_restaurant: query.restaurantName,
