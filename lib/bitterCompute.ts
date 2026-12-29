@@ -5,6 +5,7 @@ import {
   percentileWithinCity,
   type BitterScore,
 } from '@/lib/bitterScale';
+import { BITTER_USER_RATING_CAP, BITTER_USER_RECEIPT_CAP } from '@/lib/bitterWeights';
 import { itemKey } from '@/lib/ratings';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 
@@ -15,6 +16,8 @@ export interface BitterReceiptSample {
   city: string | null;
   total: number;
   caloriesPerDollar: number;
+  weight?: number;
+  createdAt?: string;
 }
 
 export interface BitterLineSample {
@@ -33,6 +36,9 @@ export interface BitterRatingSample {
   quality: number | null;
   portion: number | null;
   wouldOrderAgain: boolean | null;
+  weight?: number;
+  createdAt?: string;
+  excluded?: boolean;
 }
 
 interface GroupMeta {
@@ -43,9 +49,45 @@ interface GroupMeta {
   itemKey: string | null;
 }
 
-function mean(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+function sampleWeight(weight: number | undefined): number {
+  return typeof weight === 'number' && Number.isFinite(weight) && weight > 0 ? weight : 1;
+}
+
+function weightedMean(pairs: Array<{ value: number; weight: number }>): number | null {
+  let weighted = 0;
+  let weightSum = 0;
+  for (const pair of pairs) {
+    weighted += pair.value * pair.weight;
+    weightSum += pair.weight;
+  }
+  if (weightSum === 0) return null;
+  return weighted / weightSum;
+}
+
+function capByUser<T extends { userId: string; weight: number; createdAt?: string; id?: string }>(
+  rows: T[],
+  cap: number,
+  groupKeyFor: (row: T) => string,
+): T[] {
+  const grouped = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = `${row.userId}|${groupKeyFor(row)}`;
+    const list = grouped.get(key) ?? [];
+    list.push(row);
+    grouped.set(key, list);
+  }
+  const kept: T[] = [];
+  for (const list of grouped.values()) {
+    list.sort((left, right) => {
+      if (right.weight !== left.weight) return right.weight - left.weight;
+      const leftAt = left.createdAt ?? '';
+      const rightAt = right.createdAt ?? '';
+      if (leftAt !== rightAt) return leftAt < rightAt ? 1 : -1;
+      return (left.id ?? '') < (right.id ?? '') ? -1 : 1;
+    });
+    kept.push(...list.slice(0, cap));
+  }
+  return kept;
 }
 
 function mostCommon(values: string[]): string {
@@ -59,15 +101,32 @@ function mostCommon(values: string[]): string {
   })[0]?.[0] ?? '';
 }
 
-function averageRating(values: Array<number | null>): number | null {
-  const scored = values.filter((value): value is number => typeof value === 'number');
-  return mean(scored);
+function averageRating(
+  ratings: BitterRatingSample[],
+  pick: (rating: BitterRatingSample) => number | null,
+): number | null {
+  return weightedMean(
+    ratings
+      .map((rating) => {
+        const value = pick(rating);
+        return typeof value === 'number' ? { value, weight: sampleWeight(rating.weight) } : null;
+      })
+      .filter((row): row is { value: number; weight: number } => row != null),
+  );
 }
 
-function wouldOrderAgainPct(values: Array<boolean | null>): number | null {
-  const answered = values.filter((value): value is boolean => typeof value === 'boolean');
+function wouldOrderAgainPct(ratings: BitterRatingSample[]): number | null {
+  const answered = ratings.filter(
+    (rating): rating is BitterRatingSample & { wouldOrderAgain: boolean } =>
+      typeof rating.wouldOrderAgain === 'boolean',
+  );
   if (answered.length === 0) return null;
-  return (100 * answered.filter(Boolean).length) / answered.length;
+  const yes = answered
+    .filter((rating) => rating.wouldOrderAgain)
+    .reduce((sum, rating) => sum + sampleWeight(rating.weight), 0);
+  const total = answered.reduce((sum, rating) => sum + sampleWeight(rating.weight), 0);
+  if (total === 0) return null;
+  return (100 * yes) / total;
 }
 
 function groupKey(restaurant: string, city: string, item?: string | null): string {
@@ -83,12 +142,23 @@ export function computeBitterScoreTables(input: {
   lineItems: BitterLineSample[];
   ratings: BitterRatingSample[];
 }): { restaurants: BitterScore[]; items: BitterScore[] } {
-  const receipts = input.receipts.filter((row) => row.total > 0 && row.caloriesPerDollar >= 0);
+  const receipts = capByUser(
+    input.receipts
+      .filter((row) => row.total > 0 && row.caloriesPerDollar >= 0)
+      .map((row) => ({ ...row, weight: sampleWeight(row.weight) })),
+    BITTER_USER_RECEIPT_CAP,
+    (row) => `${restaurantKey(row.restaurantName)}|${cityKey(row.city)}`,
+  );
   const receiptById = new Map(receipts.map((row) => [row.id, row]));
 
   const restaurantGroups = new Map<
     string,
-    GroupMeta & { values: number[]; names: string[]; cities: string[] }
+    GroupMeta & {
+      values: number[];
+      weighted: Array<{ value: number; weight: number }>;
+      names: string[];
+      cities: string[];
+    }
   >();
   for (const receipt of receipts) {
     const rKey = restaurantKey(receipt.restaurantName);
@@ -103,11 +173,13 @@ export function computeBitterScoreTables(input: {
         city: receipt.city ?? '',
         itemKey: null,
         values: [receipt.caloriesPerDollar],
+        weighted: [{ value: receipt.caloriesPerDollar, weight: receipt.weight }],
         names: [receipt.restaurantName],
         cities: [receipt.city ?? ''],
       });
     } else {
       existing.values.push(receipt.caloriesPerDollar);
+      existing.weighted.push({ value: receipt.caloriesPerDollar, weight: receipt.weight });
       existing.names.push(receipt.restaurantName);
       existing.cities.push(receipt.city ?? '');
     }
@@ -115,7 +187,12 @@ export function computeBitterScoreTables(input: {
 
   const itemGroups = new Map<
     string,
-    GroupMeta & { values: number[]; names: string[]; cities: string[] }
+    GroupMeta & {
+      values: number[];
+      weighted: Array<{ value: number; weight: number }>;
+      names: string[];
+      cities: string[];
+    }
   >();
   for (const line of input.lineItems) {
     const receipt = receiptById.get(line.receiptId);
@@ -135,11 +212,13 @@ export function computeBitterScoreTables(input: {
         city: receipt.city ?? '',
         itemKey: iKey,
         values: [value],
+        weighted: [{ value, weight: receipt.weight }],
         names: [receipt.restaurantName],
         cities: [receipt.city ?? ''],
       });
     } else {
       existing.values.push(value);
+      existing.weighted.push({ value, weight: receipt.weight });
       existing.names.push(receipt.restaurantName);
       existing.cities.push(receipt.city ?? '');
     }
@@ -148,7 +227,7 @@ export function computeBitterScoreTables(input: {
   const restaurantMeansByCity = new Map<string, number[]>();
   const restaurantSamplesByCity = new Map<string, number[]>();
   for (const group of restaurantGroups.values()) {
-    const avg = mean(group.values);
+    const avg = weightedMean(group.weighted);
     if (avg == null) continue;
     const means = restaurantMeansByCity.get(group.cityKey) ?? [];
     means.push(avg);
@@ -161,7 +240,7 @@ export function computeBitterScoreTables(input: {
   const itemMeansByCity = new Map<string, number[]>();
   const itemSamplesByCity = new Map<string, number[]>();
   for (const group of itemGroups.values()) {
-    const avg = mean(group.values);
+    const avg = weightedMean(group.weighted);
     if (avg == null) continue;
     const means = itemMeansByCity.get(group.cityKey) ?? [];
     means.push(avg);
@@ -171,9 +250,17 @@ export function computeBitterScoreTables(input: {
     itemSamplesByCity.set(group.cityKey, samples);
   }
 
+  const usableRatings = capByUser(
+    input.ratings
+      .filter((rating) => rating.excluded !== true)
+      .map((rating) => ({ ...rating, weight: sampleWeight(rating.weight) })),
+    BITTER_USER_RATING_CAP,
+    (rating) => `${rating.restaurantKey}|${rating.cityKey}|${rating.itemKey ?? ''}`,
+  );
+
   const ratingsByRestaurant = new Map<string, BitterRatingSample[]>();
   const ratingsByItem = new Map<string, BitterRatingSample[]>();
-  for (const rating of input.ratings) {
+  for (const rating of usableRatings) {
     if (rating.itemKey) {
       const key = groupKey(rating.restaurantKey, rating.cityKey, rating.itemKey);
       const list = ratingsByItem.get(key) ?? [];
@@ -188,7 +275,15 @@ export function computeBitterScoreTables(input: {
   }
 
   function finishGroups(
-    groups: Map<string, GroupMeta & { values: number[]; names: string[]; cities: string[] }>,
+    groups: Map<
+      string,
+      GroupMeta & {
+        values: number[];
+        weighted: Array<{ value: number; weight: number }>;
+        names: string[];
+        cities: string[];
+      }
+    >,
     meansByCity: Map<string, number[]>,
     samplesByCity: Map<string, number[]>,
     ratingsByGroup: Map<string, BitterRatingSample[]>,
@@ -200,7 +295,7 @@ export function computeBitterScoreTables(input: {
     }> = [];
 
     for (const group of groups.values()) {
-      const avg = mean(group.values);
+      const avg = weightedMean(group.weighted);
       const peers = meansByCity.get(group.cityKey) ?? [];
       const valuePercentile = avg == null ? null : percentileWithinCity(avg, peers);
       const citySamples = samplesByCity.get(group.cityKey) ?? [];
@@ -219,10 +314,10 @@ export function computeBitterScoreTables(input: {
         city: mostCommon(group.cities) || group.city,
         itemKey: group.itemKey,
         valuePercentile,
-        avgTaste: averageRating(ratings.map((rating) => rating.taste)),
-        avgQuality: averageRating(ratings.map((rating) => rating.quality)),
-        avgPortion: averageRating(ratings.map((rating) => rating.portion)),
-        wouldOrderAgainPct: wouldOrderAgainPct(ratings.map((rating) => rating.wouldOrderAgain)),
+        avgTaste: averageRating(ratings, (rating) => rating.taste),
+        avgQuality: averageRating(ratings, (rating) => rating.quality),
+        avgPortion: averageRating(ratings, (rating) => rating.portion),
+        wouldOrderAgainPct: wouldOrderAgainPct(ratings),
         valueSamples,
         tasteSamples,
         sampleCount: Math.max(group.values.length, ratings.length),

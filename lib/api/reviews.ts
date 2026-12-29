@@ -3,6 +3,7 @@ import { CITY_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import { demoRestaurantReviews, isDemoMode } from '@/lib/demo';
 import { RestaurantReview } from '@/types';
 import { dropCached, withOfflineCache } from '@/lib/api/cache';
+import { scoreLimitMessage } from '@/lib/scoreLimits';
 import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
 import {
   parseRating,
@@ -135,6 +136,8 @@ export async function saveRestaurantReview(input: {
     await dropCached(`cache:reviews:${input.userId}:${key}:${REVIEW_LIST_LIMIT}:start`);
     return data as RestaurantReview;
   } catch (error) {
+    const limit = scoreLimitMessage(error);
+    if (limit) throw new Error(limit);
     throw new Error(
       `Failed to save review: ${error instanceof Error ? error.message : String(error)}`
     );

@@ -139,13 +139,15 @@ export async function scanReceiptPhoto(input: {
   imageUri: string;
   imagePath?: string | null;
   imageHash?: string | null;
+  receiptId?: string | null;
 }): Promise<ParsedReceipt> {
-  if (isDemoMode()) return demoScanReceipt(input.imageUri);
+  if (isDemoMode()) return demoScanReceipt(input.imageUri, input.receiptId);
   if (!isOnline()) return fallbackReceipt('offline', null, null);
 
   try {
     const body: Record<string, unknown> = {};
     if (input.imageHash?.trim()) body.imageHash = input.imageHash.trim().toLowerCase();
+    if (input.receiptId?.trim()) body.receiptId = input.receiptId.trim();
     if (input.imagePath && isReceiptImagePath(input.imagePath)) {
       body.imagePath = input.imagePath;
     } else {

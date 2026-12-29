@@ -15,6 +15,7 @@ import {
   type MealRating,
   type MealRatingInput,
 } from '@/lib/ratings';
+import { isScoreLimitError } from '@/lib/scoreLimits';
 import type { LineItem } from '@/types';
 
 const SCORES = [1, 2, 3, 4, 5] as const;
@@ -232,10 +233,18 @@ export function MealRatingCard({
       <Text style={styles.title}>Rate this meal</Text>
       {error ? (
         <View style={styles.errorBlock}>
-          <Text style={styles.error}>{error}</Text>
-          <TouchableOpacity testID="meal-rating-retry" onPress={onRetry}>
-            <Text style={styles.retry}>Retry</Text>
-          </TouchableOpacity>
+          {isScoreLimitError(error) ? (
+            <Text testID="meal-rating-limit-note" style={styles.limitNote}>
+              {error}
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.error}>{error}</Text>
+              <TouchableOpacity testID="meal-rating-retry" onPress={onRetry}>
+                <Text style={styles.retry}>Retry</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       ) : null}
 
@@ -422,6 +431,10 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.xs,
   },
   error: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+  },
+  limitNote: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
   },
