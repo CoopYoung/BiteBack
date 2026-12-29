@@ -304,7 +304,7 @@ export default function ProfileScreen() {
             !item.earned && styles.badgeIconLocked,
           ]}
         >
-          <Icon name="trophy" size={24} color={item.earned ? COLORS.primary : COLORS.gray500} />
+          <Icon name="trophy" size={24} color={item.earned ? COLORS.dark : COLORS.gray500} />
         </View>
         <Text style={styles.badgeName}>{item.name}</Text>
         {!item.earned && (
@@ -764,10 +764,8 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   dietRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: THEME.spacing.sm,
+    gap: THEME.spacing.xs,
+    marginBottom: THEME.spacing.sm,
   },
   dietButton: {
     paddingVertical: THEME.spacing.sm,

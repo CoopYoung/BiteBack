@@ -35,20 +35,22 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
       <Text style={styles.chipCount}>
         {chip.upVotes} up, {chip.downVotes} down
       </Text>
-      <TouchableOpacity
-        testID={`tag-up-${lineItemId}-${chip.tag}`}
-        onPress={() => onVote(itemName, chip, 1)}
-        style={styles.voteButton}
-      >
-        <Text style={chip.myVote === 1 ? styles.voteUpOn : styles.voteUp}>Up</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        testID={`tag-down-${lineItemId}-${chip.tag}`}
-        onPress={() => onVote(itemName, chip, -1)}
-        style={styles.voteButton}
-      >
-        <Text style={chip.myVote === -1 ? styles.voteDownOn : styles.voteDown}>Down</Text>
-      </TouchableOpacity>
+      <View style={styles.voteRow}>
+        <TouchableOpacity
+          testID={`tag-up-${lineItemId}-${chip.tag}`}
+          onPress={() => onVote(itemName, chip, 1)}
+          style={styles.voteButton}
+        >
+          <Text style={chip.myVote === 1 ? styles.voteUpOn : styles.voteUp}>Up</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          testID={`tag-down-${lineItemId}-${chip.tag}`}
+          onPress={() => onVote(itemName, chip, -1)}
+          style={styles.voteButton}
+        >
+          <Text style={chip.myVote === -1 ? styles.voteDownOn : styles.voteDown}>Down</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gray900,
     borderRadius: THEME.borderRadius.md,
     padding: THEME.spacing.sm,
-    marginRight: THEME.spacing.sm,
+    marginBottom: THEME.spacing.sm,
     gap: THEME.spacing.xs,
   },
   chipLabel: {
@@ -175,6 +177,10 @@ const styles = StyleSheet.create({
   chipCount: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.xs,
+  },
+  voteRow: {
+    flexDirection: 'row',
+    gap: THEME.spacing.sm,
   },
   voteButton: {
     minHeight: THEME.minTouch,

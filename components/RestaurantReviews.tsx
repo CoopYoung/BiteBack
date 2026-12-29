@@ -99,7 +99,7 @@ export function RestaurantReviews({
       {!isLoading && !error && summary.count > 0 ? (
         <Text style={styles.summary} testID="reviews-distribution">
           {([5, 4, 3, 2, 1] as const)
-            .map((star) => `${star} stars ${summary.distribution?.[star] ?? 0}`)
+            .map((star) => `${star} ${star === 1 ? 'star' : 'stars'} ${summary.distribution?.[star] ?? 0}`)
             .join(', ')}
         </Text>
       ) : null}

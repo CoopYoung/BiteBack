@@ -262,7 +262,7 @@ test.describe('signed-in diner', () => {
       .poll(async () =>
         page.evaluate(() => (window as Window & { __sharedFile?: string }).__sharedFile ?? '')
       )
-      .toBe('bite-back-card.png');
+      .toBe('biteback-card.png');
   });
 
   test('lists the diner on the leaderboard', async ({ page }) => {

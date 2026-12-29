@@ -585,7 +585,7 @@ export default function ResultsScreen() {
       setItemHint(
         nutrition
           ? `Matched ${nutrition.calories} cal each`
-          : 'No calorie match yet — you can type the meal total below'
+          : 'No calorie match yet. You can type the meal total below.'
       );
       setItemName('');
       setItemPrice('');
@@ -607,7 +607,7 @@ export default function ResultsScreen() {
 
     let hint = nutrition
       ? `Matched ${nutrition.calories} cal each`
-      : 'No calorie match yet — you can type the meal total below';
+      : 'No calorie match yet. You can type the meal total below.';
     try {
       const median = await fetchItemMedian(name, restaurantName, user?.city);
       if (median?.average_price != null && median.sample_count > 0) {

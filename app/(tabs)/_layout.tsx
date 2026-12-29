@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
@@ -27,11 +27,16 @@ export default function TabLayout() {
           headerShown: false,
           tabBarActiveTintColor: COLORS.primary,
           tabBarInactiveTintColor: COLORS.gray400,
-          tabBarLabelStyle: {
-            fontSize: THEME.fonts.sm,
-            lineHeight: 16,
-            marginBottom: 4,
-          },
+          tabBarLabel: ({ color, children }) => (
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={[styles.tabLabel, { color }]}
+            >
+              {children}
+            </Text>
+          ),
           tabBarStyle: {
             backgroundColor: COLORS.dark,
             borderTopColor: COLORS.gray800,
@@ -151,3 +156,13 @@ export default function TabLayout() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  tabLabel: {
+    fontSize: THEME.fonts.sm,
+    lineHeight: 16,
+    marginBottom: 4,
+    textAlign: 'center',
+    alignSelf: 'stretch',
+  },
+});

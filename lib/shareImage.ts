@@ -3,9 +3,9 @@ import { Platform, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 
-export const SHARE_CARD_FILENAME = 'bite-back-card.png';
+export const SHARE_CARD_FILENAME = 'biteback-card.png';
 export const SHARE_CARD_ELEMENT_ID = 'share-card-root';
-export const DISCOVER_SHARE_CARD_FILENAME = 'bite-back-go-now.png';
+export const DISCOVER_SHARE_CARD_FILENAME = 'biteback-go-now.png';
 export const DISCOVER_SHARE_CARD_ELEMENT_ID = 'discover-share-card-root';
 
 interface WebViewShot {

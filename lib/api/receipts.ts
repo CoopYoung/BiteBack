@@ -218,6 +218,9 @@ export async function fetchWeekInReview(userId: string): Promise<WeekInReview> {
  * The signed-in user's highest calories-per-dollar meals for the share card.
  */
 export async function fetchBestMeals(userId: string): Promise<ShareMeal[]> {
+  if (isDemoMode()) {
+    return bestMeals(demoRecentReceipts(userId, 50), SHARE_CARD_MEAL_LIMIT);
+  }
   const cacheKey = `cache:best-meals:${userId}`;
   return withOfflineCache(
     cacheKey,

@@ -200,7 +200,7 @@ export default function LeaderboardScreen() {
         </View>
         <View style={styles.scoreContainer}>
           <Text style={styles.score}>{formatBitterScore(item.score)}</Text>
-          <Text style={styles.scoreLabel}>Bitter</Text>
+          <Text style={styles.scoreLabel}>Bitter Scale</Text>
         </View>
       </TouchableOpacity>
     ),

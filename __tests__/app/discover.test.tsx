@@ -31,7 +31,7 @@ jest.mock('@/lib/shareImage', () => ({
   sharePng: jest.fn(),
   copyShareText: jest.fn(),
   DISCOVER_SHARE_CARD_ELEMENT_ID: 'discover-share-card-root',
-  DISCOVER_SHARE_CARD_FILENAME: 'bite-back-go-now.png',
+  DISCOVER_SHARE_CARD_FILENAME: 'biteback-go-now.png',
 }));
 
 jest.mock('lucide-react-native', () => ({

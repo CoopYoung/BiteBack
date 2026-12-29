@@ -398,7 +398,7 @@ function seed(): DemoState {
     {
       id: 'demo-li1',
       receipt_id: 'demo-r1',
-      item_name: 'Big Mac (sample)',
+      item_name: 'Burger combo (sample)',
       price: 7.2,
       quantity: 1,
       calories: 1440,
@@ -503,7 +503,7 @@ function seed(): DemoState {
     },
     {
       id: 'demo-m2',
-      item_name: 'big mac (sample)',
+      item_name: 'burger combo (sample)',
       restaurant_name: 'Sample Burger (sample)',
       city: 'Austin',
       median_price: 6.49,
@@ -576,7 +576,7 @@ function seed(): DemoState {
     itemTagTallies: [
       {
         id: 'demo-tally-1',
-        item_name: 'big mac (sample)',
+        item_name: 'burger combo (sample)',
         restaurant_name: 'sample burger (sample)',
         tag: 'filling',
         up_votes: 2,
@@ -608,7 +608,7 @@ function seed(): DemoState {
         line_item_id: 'demo-li1',
         restaurant_key: 'sample burger (sample)',
         city_key: 'austin',
-        item_key: 'big mac (sample)',
+        item_key: 'burger combo (sample)',
         taste: 5,
         quality: 4,
         portion: 4,
