@@ -140,7 +140,7 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230071000_scan_usage_and_nutrition_misses.sql`,
   `20261230072000_ops_health_scan_cost.sql`. Redeploy `scan-receipt` and
   `nutrition-lookup`. Eval harness: `scripts/eval-receipt.mjs`.
-  Lint 0 errors, tsc clean, unit 829.
+  Lint 0 errors, tsc clean, unit 836.
 
 - [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
   Notes: Glass tab bar, headers, sheets, and Discover share card.
