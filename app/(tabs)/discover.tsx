@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -220,10 +221,7 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity testID="discover-back" onPress={() => router.back()} style={styles.back}>
-          <Icon name="back" size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Discover</Text>
+        <ScreenHeader title="Discover" onBack={() => router.back()} backTestID="discover-back" />
       </View>
       <Text testID="discover-city-label" style={styles.note}>
         Nearby Go and Avoid lists for {cityLabel}. No live GPS.

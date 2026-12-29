@@ -6,43 +6,55 @@ import { COLORS, THEME } from '@/constants/colors';
 interface ListRowProps {
   title: string;
   subtitle?: string;
+  leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
   testID?: string;
   accessibilityLabel?: string;
   selected?: boolean;
+  disabled?: boolean;
   showChevron?: boolean;
+  tone?: 'default' | 'danger';
 }
 
 /** Full-row press target with a chevron and a pressed highlight. */
 export function ListRow({
   title,
   subtitle,
+  leading,
   trailing,
   onPress,
   testID,
   accessibilityLabel,
   selected = false,
+  disabled = false,
   showChevron = true,
+  tone = 'default',
 }: ListRowProps) {
   const label = accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title);
+  const canPress = Boolean(onPress) && !disabled;
 
   return (
     <Pressable
       testID={testID}
       onPress={onPress}
-      disabled={!onPress}
+      disabled={!canPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={label}
-      accessibilityState={selected ? { selected: true } : undefined}
+      accessibilityState={{
+        ...(selected ? { selected: true } : {}),
+        ...(disabled ? { disabled: true } : {}),
+      }}
       style={({ pressed }) => [
         styles.row,
         selected ? styles.selected : null,
-        pressed && onPress ? styles.pressed : null,
+        disabled ? styles.disabled : null,
+        pressed && canPress ? styles.pressed : null,
       ]}
     >
+      {leading}
       <View style={styles.copy}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, tone === 'danger' ? styles.danger : null]} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -52,7 +64,7 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
-      {showChevron && onPress ? <Icon name="chevron" size={20} color={COLORS.gray400} /> : null}
+      {showChevron && canPress ? <Icon name="chevron" size={20} color={COLORS.gray400} /> : null}
     </Pressable>
   );
 }
@@ -76,6 +88,12 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: COLORS.gray700,
+  },
+  disabled: {
+    opacity: 0.5,
+  },
+  danger: {
+    color: COLORS.danger,
   },
   copy: {
     flex: 1,

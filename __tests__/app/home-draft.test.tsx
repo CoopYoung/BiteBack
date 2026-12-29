@@ -80,6 +80,7 @@ describe('home unfinished drafts', () => {
     expect(screen.getByText('Gallery Grill')).toBeTruthy();
     expect(screen.getByText('200 cal/$')).toBeTruthy();
     expect(screen.queryByText('0 cal/$')).toBeNull();
+    expect(screen.queryByText('Calories per dollar is shown as cal/$.')).toBeNull();
   });
 
   it('discards the draft from history', async () => {

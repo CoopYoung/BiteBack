@@ -119,8 +119,12 @@ Competitive gaps that stay inside the approved packages, in order:
   Notes: Shared spacing, type, and radius tokens; Ionicons; Bitter Scale
   as the primary verdict; calories per dollar as a plain metric; tab
   labels; safe-area padding; Discover and Leaderboard filters in the URL;
-  demo receipt totals, tags, notifications, and sparklines. No migration.
-  Lint 0 errors, tsc clean, unit 682, integration 108, Playwright 26.
+  demo receipt totals, tags, notifications, and sparklines. Review
+  follow-up: receipt and restaurant pages lead with the Bitter Scale
+  score and band; ListRow and ScreenHeader are used on settings, lists,
+  and screen titles; review breakdown stays on one line. Merged
+  release-readiness main and kept the BiteBack name. No migration.
+  Lint 0 errors, tsc clean, unit 702, integration 108, Playwright 28.
 
 - [x] **Release readiness** — 2026-12-29
   Notes: `app.json` is the source of truth for version `1.0.0` and

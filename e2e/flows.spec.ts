@@ -154,7 +154,7 @@ test.describe('signed-in diner', () => {
     await restaurantPage.getByTestId('review-body').fill('Worth the scan');
     await restaurantPage.getByTestId('review-submit').click();
     await expect(restaurantPage.getByTestId('reviews-summary')).toHaveText('5.0 average, 1 review.');
-    await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5 stars 1');
+    await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5: 1');
     await page.getByTestId('restaurant-back').click();
     const storedPhoto = page.getByTestId('results-receipt-image');
     await expect(storedPhoto).toBeVisible();
@@ -237,7 +237,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('profile-week-score')).toHaveText('200');
     await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill, 200 cal/$');
     await expect(page.getByTestId('profile-streak')).toHaveText('1 scored day');
-    await expect(page.getByTestId('profile-favorite')).toHaveText('Gallery Grill');
+    await expect(page.getByTestId('profile-favorite')).toContainText('Gallery Grill');
   });
 
   test('shares a branded card of the best meal', async ({ page }) => {

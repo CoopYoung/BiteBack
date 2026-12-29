@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import {
   actionContentReports,
   dismissContentReports,
@@ -126,16 +126,11 @@ export default function ModerationScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="moderation-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <Icon name="back" size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Review queue</Text>
+        <ScreenHeader
+          title="Review queue"
+          onBack={() => router.back()}
+          backTestID="moderation-back"
+        />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />

@@ -662,7 +662,6 @@ export default function HomeScreen() {
             <Text testID="home-week-summary" style={styles.welcome}>
               {receipts.filter((row) => row.total > 0).length} meals saved, {formatCurrency(receipts.reduce((sum, row) => sum + (row.total > 0 ? row.total : 0), 0))} spent
             </Text>
-            <Text style={styles.metricHint}>Calories per dollar is shown as cal/$.</Text>
           </View>
           <TouchableOpacity
             testID="home-notifications"
@@ -897,11 +896,6 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
     color: COLORS.gray400,
     marginBottom: THEME.spacing.xs,
-  },
-  metricHint: {
-    fontSize: THEME.fonts.sm,
-    color: COLORS.gray500,
-    marginBottom: THEME.spacing.sm,
   },
   username: {
     fontSize: THEME.fonts.xxxl,

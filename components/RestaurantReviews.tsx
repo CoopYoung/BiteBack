@@ -97,11 +97,18 @@ export function RestaurantReviews({
         </Text>
       ) : null}
       {!isLoading && !error && summary.count > 0 ? (
-        <Text style={styles.summary} testID="reviews-distribution">
-          {([5, 4, 3, 2, 1] as const)
-            .map((star) => `${star} ${star === 1 ? 'star' : 'stars'} ${summary.distribution?.[star] ?? 0}`)
-            .join(', ')}
-        </Text>
+        <View style={styles.distribution} testID="reviews-distribution">
+          {([5, 4, 3, 2, 1] as const).map((star) => (
+            <Text
+              key={star}
+              style={styles.distributionItem}
+              numberOfLines={1}
+              accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'} ${summary.distribution?.[star] ?? 0}`}
+            >
+              {`${star}: ${summary.distribution?.[star] ?? 0}`}
+            </Text>
+          ))}
+        </View>
       ) : null}
 
       <FlatList
@@ -189,6 +196,19 @@ const styles = StyleSheet.create({
   summary: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.base,
+  },
+  distribution: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: THEME.spacing.xs,
+  },
+  distributionItem: {
+    flex: 1,
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   errorBlock: {
     gap: THEME.spacing.sm,

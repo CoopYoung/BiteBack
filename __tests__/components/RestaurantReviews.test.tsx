@@ -51,7 +51,12 @@ describe('RestaurantReviews', () => {
     const screen = render(
       <RestaurantReviews
         reviews={[ada]}
-        summary={{ count: 1, averageRating: 5, capped: false }}
+        summary={{
+          count: 1,
+          averageRating: 5,
+          capped: false,
+          distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 1 },
+        }}
         mine={ada}
         isLoading={false}
         isSaving={false}
@@ -64,6 +69,10 @@ describe('RestaurantReviews', () => {
 
     expect(screen.getByText('Ada, 5 of 5')).toBeTruthy();
     expect(screen.getByText('Huge portions')).toBeTruthy();
+    expect(screen.getByTestId('reviews-distribution')).toBeTruthy();
+    expect(screen.getByText('5: 1')).toBeTruthy();
+    expect(screen.getByText('1: 0')).toBeTruthy();
+    expect(screen.getByLabelText('1 star 0')).toBeTruthy();
     expect(screen.getByText('Update review')).toBeTruthy();
     fireEvent.press(screen.getByTestId('review-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);

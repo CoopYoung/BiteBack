@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchDinerPosts,
@@ -178,10 +178,7 @@ export default function DinerScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity testID="diner-back" onPress={() => router.back()} style={styles.back}>
-          <Icon name="back" size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Diner</Text>
+        <ScreenHeader title="Diner" onBack={() => router.back()} backTestID="diner-back" />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />

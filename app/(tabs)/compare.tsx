@@ -11,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchCityBitterScores,
@@ -149,15 +150,10 @@ export default function CompareScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity testID="compare-back" onPress={() => router.back()} style={styles.back}>
-          <Icon name="back" size={24} color={COLORS.white} />
-        </TouchableOpacity>
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>Compare meals</Text>
-          <Text style={styles.hint}>
-            {comparison ? 'The higher calories per dollar is the better deal.' : 'Pick two scored meals.'}
-          </Text>
-        </View>
+        <ScreenHeader title="Compare meals" onBack={() => router.back()} backTestID="compare-back" />
+        <Text style={styles.hint}>
+          {comparison ? 'The higher calories per dollar is the better deal.' : 'Pick two scored meals.'}
+        </Text>
       </View>
       <FlatList
         data={scored}

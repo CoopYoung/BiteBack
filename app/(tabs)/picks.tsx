@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Icon } from '@/components/Icon';
+import { ListRow } from '@/components/ListRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRestaurantSpots, fetchScannedRestaurantNames } from '@/lib/api';
 import { recommendationLimit } from '@/lib/premium';
@@ -52,10 +53,7 @@ export default function PicksScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity testID="picks-back" onPress={() => router.back()} style={styles.back}>
-          <Icon name="back" size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Crowd picks</Text>
+        <ScreenHeader title="Crowd picks" onBack={() => router.back()} backTestID="picks-back" />
       </View>
       <Text testID="picks-note" style={styles.note}>
         Best calories per dollar in {user?.city?.trim() || 'every city'}. Places you already scanned are left out. This is crowd data, not a trained model.
@@ -83,19 +81,19 @@ export default function PicksScreen() {
             </Text>
           }
           renderItem={({ item }) => (
-            <TouchableOpacity
+            <ListRow
               testID="picks-row"
-              style={styles.row}
+              title={item.restaurantName}
+              subtitle={item.city || 'City unknown'}
               onPress={() =>
                 router.push({ pathname: '/(tabs)/restaurant', params: { name: item.restaurantName } })
               }
-            >
-              <Text style={styles.name}>{item.restaurantName}</Text>
-              <Text style={styles.city}>{item.city || 'City unknown'}</Text>
-              <Text testID="picks-score" style={[styles.score, { color: getScoreColor(item.bestScore) }]}>
-                {item.bestScore.toFixed(0)} cal/$
-              </Text>
-            </TouchableOpacity>
+              trailing={
+                <Text testID="picks-score" style={[styles.score, { color: getScoreColor(item.bestScore) }]}>
+                  {item.bestScore.toFixed(0)} cal/$
+                </Text>
+              }
+            />
           )}
         />
       )}

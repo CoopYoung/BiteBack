@@ -30,7 +30,7 @@ import {
 } from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
-import { calculateValueScore, getScoreColor, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
+import { calculateValueScore, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -213,12 +213,14 @@ export default function ResultsScreen() {
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
 
   useEffect(() => {
-    if (!isViewMode || !receipt?.restaurant_name) {
+    const restaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+    const cityName = isViewMode ? receipt?.location_city : city;
+    if (restaurant.length < 2) {
       setBitterScore(null);
       return;
     }
     let cancelled = false;
-    fetchRestaurantBitterScore(receipt.restaurant_name, receipt.location_city)
+    fetchRestaurantBitterScore(restaurant, cityName)
       .then((row) => {
         if (!cancelled) setBitterScore(row);
       })
@@ -228,7 +230,7 @@ export default function ResultsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isViewMode, receipt?.restaurant_name, receipt?.location_city]);
+  }, [isViewMode, receipt?.restaurant_name, receipt?.location_city, restaurantName, city]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string' || !user?.id) {
@@ -1401,17 +1403,18 @@ export default function ResultsScreen() {
         {hasInput && (
           <View style={styles.preview}>
             <View style={styles.scoreCard}>
-              <Text style={styles.scoreLabel}>Value Score</Text>
-              <Text
-                style={[
-                  styles.scoreValue,
-                  { color: getScoreColor(valueScore) },
-                ]}
-              >
+              {bitterScore ? (
+                <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" hero />
+              ) : (
+                <View testID="results-bitter-empty" style={styles.bitterEmpty}>
+                  <Text style={styles.scoreLabel}>Bitter Scale</Text>
+                  <Text style={styles.bitterEmptyText}>No Bitter Scale yet</Text>
+                </View>
+              )}
+              <Text testID="results-cal-per-dollar" style={styles.scoreValueSecondary}>
                 {valueScore.toFixed(0)}
               </Text>
               <Text style={styles.scoreUnit}>calories per dollar</Text>
-              <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" />
             </View>
           </View>
         )}
@@ -1841,6 +1844,21 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: 'bold',
     marginBottom: THEME.spacing.sm,
+  },
+  scoreValueSecondary: {
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+    color: COLORS.white,
+    marginTop: THEME.spacing.md,
+    fontVariant: ['tabular-nums'],
+  },
+  bitterEmpty: {
+    alignItems: 'center',
+    gap: THEME.spacing.xs,
+  },
+  bitterEmptyText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
   },
   scoreUnit: {
     fontSize: THEME.fonts.sm,

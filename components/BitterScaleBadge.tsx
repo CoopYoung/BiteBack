@@ -13,12 +13,14 @@ interface BitterScaleBadgeProps {
   score: BitterScore | null;
   testID?: string;
   compact?: boolean;
+  hero?: boolean;
 }
 
 export function BitterScaleBadge({
   score,
   testID = 'bitter-scale-badge',
   compact = false,
+  hero = false,
 }: BitterScaleBadgeProps) {
   if (!score) return null;
 
@@ -35,18 +37,22 @@ export function BitterScaleBadge({
       style={[
         styles.badge,
         compact && styles.compact,
+        hero && styles.hero,
         standout ? { borderColor: color } : styles.neutral,
       ]}
     >
-      <Text testID={`${testID}-score`} style={[styles.score, { color }]}>
+      <Text
+        testID={`${testID}-score`}
+        style={[styles.score, hero && styles.heroScore, { color }]}
+      >
         {formatBitterScore(score.score)}
       </Text>
-      <View style={styles.copy}>
+      <View style={[styles.copy, hero && styles.heroCopy]}>
         <Text testID={`${testID}-name`} style={styles.name}>
           Bitter Scale
         </Text>
-        {standout || !compact ? (
-          <Text testID={`${testID}-band`} style={styles.band}>
+        {standout || !compact || hero ? (
+          <Text testID={`${testID}-band`} style={[styles.band, hero && styles.heroBand]}>
             {score.bandLabel}
           </Text>
         ) : (
@@ -54,7 +60,7 @@ export function BitterScaleBadge({
             {score.bandLabel}
           </Text>
         )}
-        {compact ? null : (
+        {compact && !hero ? null : (
           <Text testID={`${testID}-confidence`} style={styles.confidence}>
             {formatBitterConfidence(score.confidence)}
           </Text>
@@ -114,6 +120,25 @@ const styles = StyleSheet.create({
   compact: {
     paddingVertical: THEME.spacing.xs,
     paddingHorizontal: THEME.spacing.sm,
+  },
+  hero: {
+    alignSelf: 'stretch',
+    flexDirection: 'column',
+    alignItems: 'center',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    gap: THEME.spacing.sm,
+  },
+  heroScore: {
+    fontSize: THEME.fonts.xxxl,
+  },
+  heroCopy: {
+    alignItems: 'center',
+  },
+  heroBand: {
+    fontSize: THEME.fonts.xl,
   },
   neutral: {
     borderColor: COLORS.gray700,

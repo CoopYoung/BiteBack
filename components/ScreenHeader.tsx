@@ -4,12 +4,19 @@ import { COLORS, THEME } from '@/constants/colors';
 
 interface ScreenHeaderProps {
   title: string;
+  titleTestID?: string;
   onBack?: () => void;
   backTestID?: string;
   trailing?: React.ReactNode;
 }
 
-export function ScreenHeader({ title, onBack, backTestID, trailing }: ScreenHeaderProps) {
+export function ScreenHeader({
+  title,
+  titleTestID,
+  onBack,
+  backTestID,
+  trailing,
+}: ScreenHeaderProps) {
   return (
     <View style={styles.header}>
       {onBack ? (
@@ -23,7 +30,7 @@ export function ScreenHeader({ title, onBack, backTestID, trailing }: ScreenHead
           <Icon name="back" size={24} color={COLORS.white} />
         </Pressable>
       ) : null}
-      <Text style={styles.title} accessibilityRole="header">
+      <Text testID={titleTestID} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
       {trailing ?? <View style={styles.spacer} />}

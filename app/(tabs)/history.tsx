@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
@@ -424,12 +425,14 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.toolbar}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>All scans</Text>
-          <TouchableOpacity testID="history-compare" onPress={() => router.push('/(tabs)/compare')}>
-            <Text style={styles.compareLink}>Compare</Text>
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader
+          title="All scans"
+          trailing={
+            <TouchableOpacity testID="history-compare" onPress={() => router.push('/(tabs)/compare')}>
+              <Text style={styles.compareLink}>Compare</Text>
+            </TouchableOpacity>
+          }
+        />
         <View style={styles.searchRow}>
           <TextInput
             testID="history-search"
