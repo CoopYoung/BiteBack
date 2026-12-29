@@ -22,7 +22,8 @@ What we protect:
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows, write-rate records, and score-write records
 - Score-abuse flags, except for moderators and admins
-- Operations health aggregates, job-run timestamps, and scan refund rows
+- Operations health aggregates, job-run timestamps, anonymous scan and export
+  metrics, and scan refund rows
 
 What is public by product design:
 
@@ -52,8 +53,8 @@ rating summaries, not to the stored aggregates.
   `is_moderator()` in SQL. `user_roles.role` is `moderator` or `admin`.
   `is_moderator()` is true for both.
 - `get_ops_health(p_days)` is a moderator/admin RPC. It returns
-  aggregate counts only. Crash messages are truncated and emails and
-  UUIDs are redacted. Stacks, user ids, scan cache payloads, and private
+  aggregate counts only. Crash messages are truncated, and emails,
+  UUIDs and common tokens are redacted. Stacks, user ids, scan cache payloads, and private
   profile columns stay out of the result. Clients cannot read
   `ops_job_runs` or `receipt_scan_refunds`.
 - Default EXECUTE for new `public` functions is revoked from `PUBLIC`,

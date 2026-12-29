@@ -218,7 +218,9 @@ What this suite checks:
   read `ops_job_runs` or `receipt_scan_refunds`. A moderator and an
   admin receive aggregate counts. The payload does not include another
   diner's id, email, stack, or cache payload. Cleanup jobs record the
-  last run. A refunded scan increments the refunded count.
+  last run. A refunded scan increments the refunded count once.
+  Diners and moderators cannot grant themselves admin. Actual cache hits and
+  retained export history are counted, and error messages redact tokens.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous

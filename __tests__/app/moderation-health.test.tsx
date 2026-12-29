@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 
@@ -89,5 +89,35 @@ describe('moderation health screen', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ops-health-list')).toBeTruthy();
     });
+  });
+  it('ignores an older response after the period changes', async () => {
+    let resolveOld!: (value: typeof sample) => void;
+    const oldRequest = new Promise<typeof sample>((resolve) => {
+      resolveOld = resolve;
+    });
+    (fetchOpsHealth as jest.Mock).mockImplementation((days: number) => {
+      if (days === 7) return oldRequest;
+      return Promise.resolve({
+        ...sample,
+        days: 1,
+        global_scans_today: 99,
+      });
+    });
+
+    const screen = render(<ModerationHealthScreen />);
+    await waitFor(() => {
+      expect(fetchOpsHealth).toHaveBeenCalledWith(7);
+    });
+    fireEvent.press(screen.getByTestId('ops-health-period-30d'));
+    await waitFor(() => {
+      expect(screen.getByText('99 of 2000')).toBeTruthy();
+    });
+
+    await act(async () => {
+      resolveOld(sample);
+      await oldRequest;
+    });
+    expect(screen.getByText('99 of 2000')).toBeTruthy();
+    expect(screen.queryByText('412 of 2000')).toBeNull();
   });
 });

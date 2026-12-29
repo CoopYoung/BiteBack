@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Card } from '@/components/Card';
@@ -40,29 +40,39 @@ export default function ModerationHealthScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const requestId = useRef(0);
+
   const load = useCallback(async () => {
+    const current = ++requestId.current;
     setIsLoading(true);
     setError(null);
     try {
       const moderator = await fetchIsModerator();
+      if (current !== requestId.current) return;
       setAllowed(moderator);
       if (!moderator) {
         setHealth(null);
         setError('Moderator access required');
         return;
       }
-      setHealth(await fetchOpsHealth(period));
+      const nextHealth = await fetchOpsHealth(period);
+      if (current !== requestId.current) return;
+      setHealth(nextHealth);
     } catch {
+      if (current !== requestId.current) return;
       setHealth(null);
       setError('Could not load app health');
     } finally {
-      setIsLoading(false);
+      if (current === requestId.current) setIsLoading(false);
     }
   }, [period]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
+      return () => {
+        requestId.current += 1;
+      };
     }, [load]),
   );
 
@@ -207,6 +217,8 @@ export default function ModerationHealthScreen() {
       {isLoading ? (
         <ActivityIndicator
           testID="ops-health-loading"
+          accessibilityLabel="Loading app health"
+          accessibilityRole="progressbar"
           size="large"
           color={COLORS.white}
           style={styles.loader}
@@ -216,9 +228,13 @@ export default function ModerationHealthScreen() {
           testID="ops-health-error"
           icon={<Icon name="settings" size={32} color={COLORS.textMuted} />}
           title={error ?? 'Moderator access required'}
-          body="Retry to load operations counts."
-          ctaLabel="Retry"
-          onCtaPress={() => void load()}
+          body={
+            error === 'Moderator access required'
+              ? 'Only moderators and admins can view app health.'
+              : 'Retry to load operations counts.'
+          }
+          ctaLabel={error === 'Moderator access required' ? undefined : 'Retry'}
+          onCtaPress={error === 'Moderator access required' ? undefined : () => void load()}
           ctaTestID="ops-health-retry"
         />
       ) : !health || rows.length === 0 ? (
