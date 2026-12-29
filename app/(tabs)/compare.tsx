@@ -196,7 +196,7 @@ export default function CompareScreen() {
         onEndReachedThreshold={0.4}
         ListFooterComponent={
           isLoadingMore ? (
-            <ActivityIndicator color={COLORS.primary} style={styles.loadMore} />
+            <ActivityIndicator color={COLORS.white} style={styles.loadMore} />
           ) : hasMore ? (
             <TouchableOpacity
               testID="compare-load-more"
@@ -317,7 +317,7 @@ function CompareEmpty({
   onScan: () => void;
 }) {
   if (isLoading) {
-    return <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />;
+    return <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />;
   }
   if (error) {
     return (
@@ -332,7 +332,7 @@ function CompareEmpty({
   return (
     <EmptyState
       testID="compare-empty"
-      icon={<Icon name="compare" size={32} color={COLORS.primary} />}
+      icon={<Icon name="compare" size={32} color={COLORS.gray300} />}
       title={mealCount === 1 ? 'One more meal to compare' : 'Need two meals'}
       body="Save two scored meals, then pick them here to see which is the better deal."
       ctaLabel="Scan a receipt"
@@ -344,7 +344,7 @@ function CompareEmpty({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   header: {
     paddingHorizontal: THEME.spacing.md,
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   hint: {
@@ -388,10 +388,10 @@ const styles = StyleSheet.create({
   },
   badge: {
     fontSize: THEME.fonts.sm,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
   badgeWon: {
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   badgeHidden: {
     color: COLORS.dark,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
   columnScore: {
     fontSize: THEME.fonts.lg,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
   },
   tie: {
     color: COLORS.gray400,
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
   },
   mealSelected: {
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   mealHeader: {
     flexDirection: 'row',
@@ -439,7 +439,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   score: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
   mealFooter: {
@@ -448,7 +448,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   selectedLabel: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -472,13 +472,13 @@ const styles = StyleSheet.create({
   },
   retry: {
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
   },
   loadMore: {
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.md,
   },
   loadMoreText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
   },
   endText: {

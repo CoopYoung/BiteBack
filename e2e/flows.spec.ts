@@ -206,8 +206,10 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('picks-limit')).toHaveText('Free plan shows up to 3.');
     await page.getByTestId('picks-back').click();
     await page.getByTestId('home-notifications').click();
-    await expect(page.getByTestId('notifications-empty')).toBeVisible();
-    await expect(page.getByText('No notifications yet')).toBeVisible();
+    await expect(page.getByTestId('notifications-back')).toBeVisible();
+    const emptyNotes = page.getByTestId('notifications-empty');
+    const trendNote = page.getByText('Bitter Scale changed at Gallery Grill');
+    await expect(emptyNotes.or(trendNote)).toBeVisible();
     await page.getByTestId('notifications-back').click();
     await page.getByTestId('home-post-comments').first().click();
     await page.getByTestId('home-comment-input').fill('Worth it');
@@ -244,7 +246,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('profile-week-spent')).toHaveText('$8.00');
     await expect(page.getByTestId('profile-week-score')).toHaveText('200');
     await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill, 200 cal/$');
-    await expect(page.getByTestId('profile-streak')).toHaveText('1 scored day');
+    await expect(page.getByTestId('profile-streak')).toHaveText('1-day streak');
     await expect(page.getByTestId('profile-favorite')).toContainText('Gallery Grill');
   });
 

@@ -47,13 +47,13 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.sm,
   },
   chip: {
-    color: COLORS.dark,
-    backgroundColor: COLORS.primary,
+    color: COLORS.white,
+    backgroundColor: COLORS.surfaceOverlay,
     borderRadius: THEME.borderRadius.md,
     paddingVertical: THEME.spacing.xs,
     paddingHorizontal: THEME.spacing.sm,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
     overflow: 'hidden',
   },
   empty: {

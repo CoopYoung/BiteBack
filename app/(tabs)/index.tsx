@@ -54,6 +54,10 @@ import { ListSkeleton } from '@/components/ListSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { shouldShowBudgetNudge } from '@/lib/insights';
 import { Icon } from '@/components/Icon';
+import { Avatar } from '@/components/Avatar';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { ListRow } from '@/components/ListRow';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
   return { id: row.id, createdAt: row.created_at };
@@ -646,6 +650,7 @@ export default function HomeScreen() {
             activeOpacity={0.7}
           >
             <View style={styles.receiptHeader}>
+              <Icon name="receipt" size={18} color={COLORS.gray400} />
               <Text testID="home-receipt-name" style={styles.restaurantName}>
                 {unfinished ? 'Unfinished scan' : item.restaurant_name}
               </Text>
@@ -692,17 +697,26 @@ export default function HomeScreen() {
 
   const keyExtractor = useCallback((item: Receipt) => item.id, []);
 
+  const scoredReceipts = receipts.filter((row) => row.total > 0);
+  const recentSpend = scoredReceipts.reduce((sum, row) => sum + row.total, 0);
+  const monthSpend = insights?.spent ?? recentSpend;
+  const avgBitter =
+    insights?.avgBitterScale == null ? 'No data' : String(Math.round(insights.avgBitterScale));
+
   const renderListHeader = () => (
     <>
       <View style={styles.header}>
         <View style={styles.headerRow}>
-          <View>
-            <Text testID="home-username" style={styles.username}>
-              {user?.display_name || 'Friend'}
-            </Text>
-            <Text testID="home-week-summary" style={styles.welcome}>
-              {receipts.filter((row) => row.total > 0).length} meals saved, {formatCurrency(receipts.reduce((sum, row) => sum + (row.total > 0 ? row.total : 0), 0))} spent
-            </Text>
+          <View style={styles.identity}>
+            <Avatar name={user?.display_name} handle={user?.username} size={40} testID="home-avatar" />
+            <View style={styles.identityCopy}>
+              <Text testID="home-username" style={styles.username}>
+                {user?.display_name || 'Friend'}
+              </Text>
+              <Text testID="home-week-summary" style={styles.welcome}>
+                {scoredReceipts.length} meals saved, {formatCurrency(recentSpend)} spent
+              </Text>
+            </View>
           </View>
           <TouchableOpacity
             testID="home-notifications"
@@ -711,7 +725,7 @@ export default function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel={unreadNotes > 0 ? `Notifications, ${unreadNotes} unread` : 'Notifications'}
           >
-            <Text style={styles.noteText}>Notifications</Text>
+            <Icon name="bell" size={22} color={COLORS.white} />
             {unreadNotes > 0 ? (
               <Text testID="home-notification-count" style={styles.noteCount}>
                 {unreadNotes}
@@ -721,15 +735,34 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.scanButton}
-        onPress={() => router.push('/(tabs)/scan')}
-        accessibilityRole="button"
-        accessibilityLabel="Scan receipt"
-      >
-        <Icon name="camera" size={24} color={COLORS.dark} />
-        <Text style={styles.scanButtonText}>Scan receipt</Text>
-      </TouchableOpacity>
+      <Card testID="home-hero" raised style={styles.hero}>
+        <Text style={styles.heroLabel}>{insights ? 'This month' : 'Recent meals'}</Text>
+        <Text testID="home-hero-spend" style={styles.heroSpend}>
+          {formatCurrency(monthSpend)}
+        </Text>
+        <Text style={styles.heroSpendLabel}>Spent</Text>
+        <View style={styles.heroSecondary}>
+          <View testID="home-hero-bitter" style={styles.heroSecondaryItem}>
+            <Text style={styles.heroSecondaryValue}>{avgBitter}</Text>
+            <Text style={styles.heroSecondaryLabel}>Avg score</Text>
+          </View>
+          <View testID="home-hero-best" style={styles.heroSecondaryItem}>
+            <Text style={styles.heroSecondaryValue}>
+              {asNumber(user?.best_value_score).toFixed(0)}
+            </Text>
+            <Text style={styles.heroSecondaryLabel}>Best cal/$</Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={styles.scanButton}
+          onPress={() => router.push('/(tabs)/scan')}
+          accessibilityRole="button"
+          accessibilityLabel="Scan receipt"
+        >
+          <Icon name="camera" size={22} color={COLORS.onAccent} />
+          <Text style={styles.scanButtonText}>Scan receipt</Text>
+        </TouchableOpacity>
+      </Card>
 
       {shouldShowBudgetNudge(insights) ? (
         <TouchableOpacity
@@ -744,43 +777,32 @@ export default function HomeScreen() {
         </TouchableOpacity>
       ) : null}
 
-      <TouchableOpacity
-        testID="home-insights"
-        style={styles.picksButton}
-        onPress={() => router.push('/(tabs)/insights')}
-      >
-        <Text style={styles.picksText}>Monthly insights</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        testID="home-picks"
-        style={styles.picksButton}
-        onPress={() => router.push('/(tabs)/picks')}
-      >
-        <Text style={styles.picksText}>Crowd picks</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        testID="home-discover"
-        style={styles.picksButton}
-        onPress={() => router.push('/(tabs)/discover')}
-      >
-        <Text style={styles.picksText}>Discover</Text>
-      </TouchableOpacity>
-
-      <View style={styles.statsContainer}>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{user?.total_scans || 0}</Text>
-          <Text style={styles.statLabel}>Scans</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
-          <Text style={styles.statLabel}>Best cal/$</Text>
-        </View>
-      </View>
+      <Card padded={false} style={styles.actionList}>
+        <ListRow
+          inset
+          testID="home-insights"
+          title="Monthly insights"
+          leading={<Icon name="scale" size={20} color={COLORS.gray400} />}
+          onPress={() => router.push('/(tabs)/insights')}
+        />
+        <ListRow
+          inset
+          testID="home-picks"
+          title="Crowd picks"
+          leading={<Icon name="star" size={20} color={COLORS.gray400} />}
+          onPress={() => router.push('/(tabs)/picks')}
+        />
+        <ListRow
+          inset
+          testID="home-discover"
+          title="Discover"
+          leading={<Icon name="compass" size={20} color={COLORS.gray400} />}
+          onPress={() => router.push('/(tabs)/discover')}
+        />
+      </Card>
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Recent Scans</Text>
+        <Text style={styles.sectionTitle}>Recent scans</Text>
         <TouchableOpacity
           testID="home-see-history"
           onPress={() => router.push('/(tabs)/history')}
@@ -808,7 +830,7 @@ export default function HomeScreen() {
     return (
       <EmptyState
         testID="home-empty"
-        icon={<Icon name="camera" size={32} color={COLORS.primary} />}
+        icon={<Icon name="camera" size={32} color={COLORS.gray300} />}
         title="No scans yet"
         body="Scan a receipt to see calories per dollar for your first meal."
         ctaLabel="Scan a receipt"
@@ -840,20 +862,18 @@ export default function HomeScreen() {
           <View style={styles.community}>
             <Text style={styles.sectionTitle}>Community</Text>
             <View style={styles.feedRow}>
-              <TouchableOpacity
+              <Chip
                 testID="home-feed-everyone"
+                label="Everyone"
+                selected={feed === 'everyone'}
                 onPress={() => setFeed('everyone')}
-                style={[styles.feedChip, feed === 'everyone' && styles.feedChipOn]}
-              >
-                <Text style={[styles.feedText, feed === 'everyone' && styles.feedTextOn]}>Everyone</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+              />
+              <Chip
                 testID="home-feed-following"
+                label="Following"
+                selected={feed === 'following'}
                 onPress={() => setFeed('following')}
-                style={[styles.feedChip, feed === 'following' && styles.feedChipOn]}
-              >
-                <Text style={[styles.feedText, feed === 'following' && styles.feedTextOn]}>Following</Text>
-              </TouchableOpacity>
+              />
             </View>
             {postError ? <Text style={styles.emptyText}>{postError}</Text> : null}
             <FlatList
@@ -875,7 +895,7 @@ export default function HomeScreen() {
               }
             />
             {postsLoadingMore ? (
-              <ActivityIndicator testID="home-feed-loading-more" color={COLORS.primary} />
+              <ActivityIndicator testID="home-feed-loading-more" color={COLORS.white} />
             ) : postsHasMore ? (
               <TouchableOpacity testID="home-feed-load-more" onPress={loadMorePosts}>
                 <Text style={styles.seeAll}>Load more scores</Text>
@@ -902,7 +922,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
@@ -915,41 +935,93 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+  },
+  identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    flex: 1,
+  },
+  identityCopy: {
+    flex: 1,
+    gap: THEME.spacing.xs,
   },
   noteButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: THEME.spacing.sm,
+    justifyContent: 'center',
+    gap: THEME.spacing.xs,
     minHeight: THEME.minTouch,
-    paddingVertical: THEME.spacing.sm,
+    minWidth: THEME.minTouch,
     paddingHorizontal: THEME.spacing.sm,
   },
-  noteText: {
-    color: COLORS.primary,
-    fontSize: THEME.fonts.sm,
-    fontWeight: '600',
-  },
   noteCount: {
-    color: COLORS.dark,
+    color: COLORS.onAccent,
     backgroundColor: COLORS.primary,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
     minWidth: 24,
     textAlign: 'center',
     borderRadius: THEME.borderRadius.full,
     overflow: 'hidden',
     paddingHorizontal: THEME.spacing.xs,
+    fontVariant: ['tabular-nums'],
   },
   welcome: {
-    fontSize: THEME.fonts.base,
-    color: COLORS.gray400,
-    marginBottom: THEME.spacing.xs,
+    fontSize: THEME.fonts.sm,
+    color: COLORS.textSecondary,
   },
   username: {
-    fontSize: THEME.fonts.xxxl,
-    fontWeight: 'bold',
+    fontSize: THEME.fonts.xl,
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
     color: COLORS.white,
+  },
+  hero: {
+    gap: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
+  },
+  heroLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.medium,
+  },
+  heroSpend: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xxxl,
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.display,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSpendLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
+  },
+  heroSecondary: {
+    flexDirection: 'row',
+    gap: THEME.spacing.lg,
+  },
+  heroSecondaryItem: {
+    flex: 1,
+    gap: THEME.spacing.xs,
+  },
+  heroSecondaryValue: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.xl,
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
+    fontVariant: ['tabular-nums'],
+  },
+  heroSecondaryLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
+  },
+  actionList: {
+    marginBottom: THEME.spacing.lg,
+    overflow: 'hidden',
   },
   nudgeBanner: {
     backgroundColor: COLORS.gray800,
@@ -962,54 +1034,21 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
-  picksButton: {
-    alignSelf: 'flex-start',
-    marginBottom: THEME.spacing.md,
-    paddingVertical: THEME.spacing.sm,
-  },
-  picksText: {
-    color: COLORS.primary,
-    fontSize: THEME.fonts.base,
-    fontWeight: '600',
-  },
   scanButton: {
     backgroundColor: COLORS.primary,
+    minHeight: THEME.minTouch,
     paddingVertical: THEME.spacing.md,
     paddingHorizontal: THEME.spacing.lg,
-    borderRadius: THEME.borderRadius.lg,
+    borderRadius: THEME.borderRadius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: THEME.spacing.lg,
     gap: THEME.spacing.sm,
   },
   scanButtonText: {
-    color: COLORS.dark,
-    fontWeight: 'bold',
-    fontSize: THEME.fonts.lg,
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    gap: THEME.spacing.md,
-    marginBottom: THEME.spacing.lg,
-  },
-  stat: {
-    flex: 1,
-    backgroundColor: COLORS.gray800,
-    paddingVertical: THEME.spacing.md,
-    paddingHorizontal: THEME.spacing.md,
-    borderRadius: THEME.borderRadius.md,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
-    color: COLORS.primary,
-  },
-  statLabel: {
-    fontSize: THEME.fonts.sm,
-    color: COLORS.gray400,
-    marginTop: THEME.spacing.xs,
+    color: COLORS.onAccent,
+    fontWeight: THEME.weight.bold,
+    fontSize: THEME.fonts.base,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -1018,22 +1057,24 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: THEME.fonts.xl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   seeAll: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   community: {
     marginTop: THEME.spacing.lg,
     gap: THEME.spacing.sm,
   },
   postCard: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     marginTop: THEME.spacing.sm,
   },
   authorRow: {
@@ -1118,9 +1159,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.sm,
   },
   commentSendText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   postCaption: {
     flex: 1,
@@ -1129,9 +1170,9 @@ const styles = StyleSheet.create({
     marginRight: THEME.spacing.sm,
   },
   receiptCard: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
   },
@@ -1140,7 +1181,7 @@ const styles = StyleSheet.create({
   },
   draftBadge: {
     color: COLORS.warning,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.sm,
     marginLeft: THEME.spacing.sm,
   },
@@ -1159,6 +1200,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.sm,
   },
   restaurantName: {
@@ -1168,7 +1210,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   value: {
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   receiptFooter: {
@@ -1197,7 +1239,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   likeTextOn: {
-    color: COLORS.primary,
+    color: COLORS.white,
   },
   likeCount: {
     color: COLORS.white,
@@ -1221,10 +1263,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

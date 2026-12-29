@@ -883,7 +883,12 @@ function seed(): DemoState {
       },
     ],
     itemTagVotes: [],
-    scoreWrites: [],
+    scoreWrites: Array.from({ length: 8 }, (_, index) => ({
+      userId: DEMO_USER_ID,
+      kind: 'rating' as const,
+      restaurantKey: 'sample salad (sample)',
+      createdAt: new Date(Date.now() - index * 60_000).toISOString(),
+    })),
     scoreFlags: [
       {
         id: 'demo-score-flag-1',

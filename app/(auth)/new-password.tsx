@@ -109,7 +109,7 @@ export default function NewPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     flexGrow: 1,
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
   },
   form: {
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
 });

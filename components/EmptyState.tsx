@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
 
 interface EmptyStateProps {
@@ -46,15 +46,15 @@ export function EmptyState({
         <Text style={styles.body}>{body}</Text>
       </View>
       {ctaLabel && onCtaPress ? (
-        <TouchableOpacity
+        <Pressable
           testID={ctaTestID ?? `${testID}-cta`}
-          style={styles.cta}
+          style={({ pressed }) => [styles.cta, pressed ? styles.pressed : null]}
           onPress={onCtaPress}
           accessibilityRole="button"
           accessibilityLabel={ctaLabel}
         >
           <Text style={styles.ctaText}>{ctaLabel}</Text>
-        </TouchableOpacity>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -72,15 +72,23 @@ const styles = StyleSheet.create({
   },
   icon: {
     marginBottom: THEME.spacing.sm,
+    width: 56,
+    height: 56,
+    borderRadius: THEME.borderRadius.lg,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     color: COLORS.white,
-    fontSize: THEME.fonts.lg,
-    fontWeight: '600',
+    fontSize: THEME.fonts.xl,
+    fontWeight: THEME.weight.semibold,
     textAlign: 'center',
   },
   body: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.base,
     textAlign: 'center',
   },
@@ -93,9 +101,12 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md,
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.88,
+  },
   ctaText: {
-    color: COLORS.dark,
-    fontWeight: '600',
+    color: COLORS.onAccent,
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
 });

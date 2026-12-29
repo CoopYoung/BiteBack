@@ -15,6 +15,7 @@ interface ListRowProps {
   disabled?: boolean;
   showChevron?: boolean;
   tone?: 'default' | 'danger';
+  inset?: boolean;
 }
 
 /** Full-row press target with a chevron and a pressed highlight. */
@@ -30,6 +31,7 @@ export function ListRow({
   disabled = false,
   showChevron = true,
   tone = 'default',
+  inset = false,
 }: ListRowProps) {
   const label = accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title);
   const canPress = Boolean(onPress) && !disabled;
@@ -47,6 +49,7 @@ export function ListRow({
       }}
       style={({ pressed }) => [
         styles.row,
+        inset ? styles.inset : null,
         selected ? styles.selected : null,
         disabled ? styles.disabled : null,
         pressed && canPress ? styles.pressed : null,
@@ -64,7 +67,7 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
-      {showChevron && canPress ? <Icon name="chevron" size={20} color={COLORS.gray400} /> : null}
+      {showChevron && canPress ? <Icon name="chevron" size={20} color={COLORS.gray500} /> : null}
     </Pressable>
   );
 }
@@ -74,20 +77,26 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     gap: THEME.spacing.sm,
   },
+  inset: {
+    borderRadius: 0,
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.hairline,
+    backgroundColor: 'transparent',
+  },
   selected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceRaised,
   },
   pressed: {
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceRaised,
   },
   disabled: {
     opacity: 0.5,
@@ -102,10 +111,10 @@ const styles = StyleSheet.create({
   title: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   subtitle: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
   },
 });

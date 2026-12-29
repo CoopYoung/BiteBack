@@ -62,7 +62,7 @@ export function LegalDocument({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   top: {
     paddingHorizontal: THEME.spacing.md,

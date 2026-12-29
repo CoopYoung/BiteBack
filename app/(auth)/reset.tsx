@@ -100,7 +100,7 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     flexGrow: 1,
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     color: COLORS.white,
     marginBottom: THEME.spacing.sm,
   },
@@ -165,15 +165,15 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: COLORS.dark,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.lg,
   },
   footer: {
     alignItems: 'center',
   },
   link: {
-    color: COLORS.primary,
-    fontWeight: 'bold',
+    color: COLORS.link,
+    fontWeight: THEME.weight.semibold,
     fontSize: THEME.fonts.base,
   },
 });

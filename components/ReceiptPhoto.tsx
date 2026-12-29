@@ -46,7 +46,7 @@ export function ReceiptPhoto({ localUri, storagePath }: ReceiptPhotoProps) {
   if (isLoading && !uri) {
     return (
       <View style={styles.frame}>
-        <ActivityIndicator color={COLORS.primary} />
+        <ActivityIndicator color={COLORS.white} />
       </View>
     );
   }
@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
   },
   retry: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

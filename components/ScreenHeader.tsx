@@ -4,6 +4,7 @@ import { COLORS, THEME } from '@/constants/colors';
 
 interface ScreenHeaderProps {
   title: string;
+  subtitle?: string;
   titleTestID?: string;
   onBack?: () => void;
   backTestID?: string;
@@ -12,6 +13,7 @@ interface ScreenHeaderProps {
 
 export function ScreenHeader({
   title,
+  subtitle,
   titleTestID,
   onBack,
   backTestID,
@@ -25,14 +27,17 @@ export function ScreenHeader({
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          style={styles.back}
+          style={({ pressed }) => [styles.back, pressed ? styles.pressed : null]}
         >
           <Icon name="back" size={24} color={COLORS.white} />
         </Pressable>
       ) : null}
-      <Text testID={titleTestID} style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.copy}>
+        <Text testID={titleTestID} style={styles.title} accessibilityRole="header" numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
       {trailing ?? <View style={styles.spacer} />}
     </View>
   );
@@ -52,11 +57,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: {
+  pressed: {
+    opacity: 0.7,
+  },
+  copy: {
     flex: 1,
+    gap: THEME.spacing.xs,
+  },
+  title: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
+    letterSpacing: THEME.tracking.tight,
+  },
+  subtitle: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
   },
   spacer: {
     width: THEME.minTouch,

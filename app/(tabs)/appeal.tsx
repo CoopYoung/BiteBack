@@ -76,7 +76,7 @@ export default function AppealScreen() {
         <ScreenHeader title="Appeal" onBack={() => router.back()} backTestID="appeal-back" />
       </View>
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : (
         <View style={styles.body}>
           <Text style={styles.copy}>
@@ -124,7 +124,7 @@ export default function AppealScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,

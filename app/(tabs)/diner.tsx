@@ -197,7 +197,7 @@ export default function DinerScreen() {
         <ScreenHeader title="Diner" onBack={() => router.back()} backTestID="diner-back" />
       </View>
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error || !profile ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error ?? 'Diner not found'}</Text>
@@ -297,7 +297,7 @@ export default function DinerScreen() {
           onEndReachedThreshold={0.4}
           ListFooterComponent={
             isLoadingMore ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={COLORS.white} />
             ) : hasMore ? (
               <Text style={styles.emptyText}>Load more scores</Text>
             ) : posts.length > 0 ? (
@@ -321,7 +321,7 @@ export default function DinerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   top: {
     flexDirection: 'row',
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   name: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   city: {
     color: COLORS.gray400,
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   statValue: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   statLabel: {
     color: COLORS.gray500,
@@ -430,7 +430,7 @@ const styles = StyleSheet.create({
   },
   score: {
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   empty: {
     alignItems: 'center',
@@ -445,13 +445,13 @@ const styles = StyleSheet.create({
   },
   retry: {
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
   },
 });

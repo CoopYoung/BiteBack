@@ -133,9 +133,10 @@ describe('MealRatingCard', () => {
         onSaveItem={() => {}}
       />,
     );
-    expect(screen.getByTestId('meal-rating-limit-note').props.children).toBe(
-      "You've reached today's rating limit. Try again tomorrow.",
-    );
+    expect(screen.getByTestId('meal-rating-limit-note')).toBeTruthy();
+    expect(
+      screen.getByText("You've reached today's rating limit. Try again tomorrow."),
+    ).toBeTruthy();
     expect(screen.queryByTestId('meal-rating-retry')).toBeNull();
   });
 });
