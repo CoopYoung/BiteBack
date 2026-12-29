@@ -102,14 +102,15 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Pre-save receipt review** — 2026-12-29
+- [x] **Pre-save receipt review** — 2026-12-29, commit 0782863
   Notes: After a scan, results is an editable review. The diner can fix
   restaurant, city, date, items, tax, tip, and total before confirm.
   A mismatch between items + tax + tip and the total offers Use computed
   total. `ReceiptParser` defaults to manual entry; an OCR provider can
   plug in later and must keep its key outside the repo. Draft total stays
   0 until confirm, so crowd prices skip uncorrected data. The duplicate
-  check runs on the corrected values. No migration.
+  check runs on the corrected values. No migration. Lint 0 errors, tsc
+  clean, unit 445, integration 51, Playwright 15.
 
 - [x] **Warn before saving a duplicate receipt** — 2026-12-29, commit 4082b02
   Notes: Before the final save, the results screen asks
