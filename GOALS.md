@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q22 dish detail page** — see Completed.
+
 - [x] **Q21 operations health dashboard** — see Completed.
 
 - [x] **Q20 modern visual redesign** — see Completed.
@@ -126,6 +128,22 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q22 dish detail page** — 2026-12-29
+  Notes: `/(tabs)/dish` loads `get_dish_detail(city, restaurant, item)`.
+  The page shows typical price and calories with ranges, calories per
+  dollar, Bitter Scale, weekly price bars, ratings, tags, and up to 5
+  cheaper or better-value similar dishes. Blocks recompute viewer-visible
+  price, calories, and sample counts. Hidden authors, `score_excluded`
+  ratings, and per-user caps stay out. Discover dish rows and restaurant
+  item rows open the page. Apply `20261230050000_dish_detail.sql`, then
+  `20261230051000_dish_detail_review_fixes.sql`.
+  Merged origin/main after Q21 and Q23. `20261230050000_dish_detail.sql`
+  still sorts after `20261230041000`. The dish page uses the Bitter Scale
+  dial, glass cards, GrowBar history, and motion wrappers. Review fixes
+  hide fully blocked dishes, keep weekly history off the client table
+  grant, and return to the opening screen. Lint 0 errors, tsc clean,
+  unit 838, integration 158, Playwright 21 live + 19 demo.
 
 - [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
   Notes: Glass tab bar, headers, sheets, and Discover share card.

@@ -148,7 +148,7 @@ describe('Discover screen', () => {
     });
   });
 
-  it('searches dishes from the Discover switch and opens the restaurant', async () => {
+  it('searches dishes from the Discover switch and opens the dish page', async () => {
     const screen = render(<DiscoverScreen />);
     await waitFor(() => {
       expect(screen.getByTestId('discover-search-mode-dishes')).toBeTruthy();
@@ -166,8 +166,13 @@ describe('Discover screen', () => {
     expect(screen.getByTestId('discover-dish-score')).toBeTruthy();
     fireEvent.press(screen.getByTestId('discover-dish-row'));
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/restaurant',
-      params: { name: 'Crowd Kitchen (sample)', city: 'Austin' },
+      pathname: '/(tabs)/dish',
+      params: {
+        city_key: 'austin',
+        restaurant_key: 'crowd kitchen (sample)',
+        item_key: 'chicken burrito (sample)',
+        return_to: 'discover',
+      },
     });
     fireEvent.press(screen.getByTestId('discover-search-mode-restaurants'));
     fireEvent.changeText(screen.getByTestId('discover-search'), 'Crowd');

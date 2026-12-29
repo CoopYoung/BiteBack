@@ -46,6 +46,7 @@ import {
   demoFetchCityBitterScores,
   demoFetchDiscoverLists,
   demoSearchCityDishes,
+  demoFetchDishDetail,
   demoSearchCityRestaurants,
   demoFetchScanQuota,
   demoScanReceipt,
@@ -491,6 +492,11 @@ describe('demo sample session', () => {
     expect(dishes.some((row) => row.itemName.includes('Chicken burrito'))).toBe(true);
     expect(dishes.every((row) => row.city === 'Austin')).toBe(true);
     expect(dishes[0]?.sampleCount).toBeGreaterThanOrEqual(5);
+    const dish = demoFetchDishDetail('austin', 'crowd kitchen (sample)', 'chicken burrito (sample)');
+    expect(dish?.itemName.toLowerCase()).toContain('chicken burrito');
+    expect(dish?.sampleCount).toBeGreaterThanOrEqual(2);
+    expect(dish?.similarDishes.length).toBeGreaterThan(0);
+    expect(dish?.priceHistory.length).toBeGreaterThan(0);
     const spark = lists.go_now.find((row) => row.restaurantName.includes('Crowd Kitchen'))?.sparkline ?? [];
     const unique = new Set(spark.filter((value) => value != null));
     expect(unique.size).toBeGreaterThan(1);

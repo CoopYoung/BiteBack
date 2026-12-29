@@ -1,8 +1,10 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
+
+const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
   useLocalSearchParams: () => ({ name: 'Taco Stand', city: 'Austin' }),
 }));
 
@@ -161,5 +163,17 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('chicken taco')).toBeTruthy();
     expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', { query: 'Taco Stand', limit: 20 });
     expect(fetchPriceOutlookData).toHaveBeenCalledWith('Taco Stand', 'Austin');
+    fireEvent.press(screen.getByTestId('restaurant-item-chicken taco'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/dish',
+      params: {
+        city_key: 'austin',
+        restaurant_key: 'taco stand',
+        item_key: 'chicken taco',
+        return_to: 'restaurant',
+        return_restaurant: 'Taco Stand',
+        return_city: 'Austin',
+      },
+    });
   });
 });
