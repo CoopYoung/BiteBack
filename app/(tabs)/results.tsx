@@ -13,10 +13,20 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
+import {
+  computedReceiptTotal,
+  impliedTip,
+  receiptDateInput,
+  receiptDisplayDate,
+  resolveReviewValues,
+  totalsMismatch,
+  validateReceiptDate,
+  validateReceiptReview,
+} from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
@@ -61,7 +71,11 @@ export default function ResultsScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [restaurantName, setRestaurantName] = useState('');
+  const [city, setCity] = useState(user?.city ?? '');
+  const [receiptDate, setReceiptDate] = useState('');
   const [subtotal, setSubtotal] = useState('');
+  const [tax, setTax] = useState('');
+  const [tip, setTip] = useState('');
   const [total, setTotal] = useState('');
   const [calories, setCalories] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -74,6 +88,7 @@ export default function ResultsScreen() {
   const [itemName, setItemName] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   const [itemQuantity, setItemQuantity] = useState('1');
+  const [itemCalories, setItemCalories] = useState('');
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
@@ -101,6 +116,60 @@ export default function ResultsScreen() {
       loadReceipt(receiptId as string);
     }
   }, [isViewMode, receiptId]);
+
+  useEffect(() => {
+    if (isViewMode || typeof receiptId !== 'string' || !imageUri) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await fetchReceipt(receiptId);
+        if (cancelled || !data) return;
+        setCity((current) => current || data.location_city?.trim() || user?.city || '');
+        setReceiptDate((current) => current || receiptDateInput(data.receipt_date));
+        if (data.image_hash) setPendingImageHash(data.image_hash);
+      } catch {
+        if (!cancelled) {
+          setCity((current) => current || user?.city || '');
+          setReceiptDate((current) => current);
+        }
+      }
+      try {
+        if (typeof parseReceiptImage !== 'function') return;
+        const parsed = await parseReceiptImage(imageUri as string);
+        if (cancelled || !parsed) return;
+        if (parsed.restaurantName.trim()) {
+          setRestaurantName((current) => current || parsed.restaurantName.trim());
+        }
+        if (parsed.city.trim()) setCity((current) => current || parsed.city.trim());
+        if (parsed.date) setReceiptDate((current) => current || parsed.date || '');
+        if (parsed.subtotal != null) setSubtotal((current) => current || String(parsed.subtotal));
+        if (parsed.tax != null) setTax((current) => current || String(parsed.tax));
+        if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
+        if (parsed.total != null) setTotal((current) => current || String(parsed.total));
+        if (parsed.items.length > 0) {
+          setDraftItems((current) =>
+            current.length > 0
+              ? current
+              : parsed.items.map((item, index) => ({
+                  key: `parsed-${index}`,
+                  item_name: item.name,
+                  price: item.price,
+                  quantity: item.quantity,
+                  calories: item.calories,
+                })),
+          );
+        }
+        if (user?.id && parsed.rawText) {
+          void updateDraftReceipt(receiptId, user.id, { rawOcrText: parsed.rawText }).catch(() => undefined);
+        }
+      } catch {
+        // Manual entry stays available when parsing fails.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isViewMode, receiptId, imageUri, user?.city, user?.id]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string') return;
@@ -277,7 +346,7 @@ export default function ResultsScreen() {
   }, [isViewMode, receipt?.restaurant_name, savedItems, user?.id, tagAttempt]);
 
   const outlookName = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
-  const outlookCity = isViewMode ? receipt?.location_city : user?.city;
+  const outlookCity = isViewMode ? receipt?.location_city : city || user?.city;
 
   useEffect(() => {
     if (outlookName.length < 2) {
@@ -369,10 +438,32 @@ export default function ResultsScreen() {
             typeof data.image_url === 'string' ? storagePathFromReference(data.image_url) : null;
           if (photo) setStoredPath(photo);
           setRestaurantName(draftRestaurantInput(data.restaurant_name));
+          setCity(data.location_city?.trim() || user?.city || '');
+          setReceiptDate(receiptDateInput(data.receipt_date));
           setSubtotal(draftAmountInput(data.subtotal));
+          setTax(draftAmountInput(data.tax));
+          setTip('');
           setTotal(draftAmountInput(data.total));
           setCalories(draftAmountInput(data.total_calories));
           setEditingDraft(true);
+        }
+        try {
+          const items = await fetchLineItems(id);
+          if (!isCurrent()) return;
+          if (items.length > 0) {
+            setDraftItems(
+              items.map((item) => ({
+                key: item.id,
+                id: item.id,
+                item_name: item.item_name,
+                price: asNumber(item.price),
+                quantity: item.quantity,
+                calories: item.calories ?? null,
+              })),
+            );
+          }
+        } catch {
+          // Draft items are optional. The diner can add them on this form.
         }
         return;
       }
@@ -403,13 +494,19 @@ export default function ResultsScreen() {
     const name = itemName.trim();
     const price = parseFloat(itemPrice);
     const quantity = parseInt(itemQuantity, 10);
-    if (!name || !(price > 0) || !(quantity > 0)) {
+    const typedCalories = itemCalories.trim() ? parseInt(itemCalories, 10) : null;
+    if (!name || !(price >= 0) || !(quantity > 0) || Number.isNaN(price)) {
       showAlert('Error', 'Enter an item name, price, and quantity');
+      return;
+    }
+    if (price < 0 || quantity < 0 || (typedCalories != null && typedCalories < 0)) {
+      showAlert('Error', 'Amounts cannot be negative');
       return;
     }
 
     const nutrition = await getNutritionData(name);
-    const itemCalories = nutrition ? nutrition.calories * quantity : null;
+    const catalogCalories = nutrition ? nutrition.calories * quantity : null;
+    const resolvedCalories = typedCalories != null && !Number.isNaN(typedCalories) ? typedCalories : catalogCalories;
     if (editingItemKey) {
       setDraftItems((current) =>
         current.map((item) =>
@@ -419,7 +516,7 @@ export default function ResultsScreen() {
                 item_name: name,
                 price,
                 quantity,
-                calories: nutrition ? itemCalories : item.calories,
+                calories: resolvedCalories ?? item.calories,
               }
             : item
         )
@@ -433,6 +530,7 @@ export default function ResultsScreen() {
       setItemName('');
       setItemPrice('');
       setItemQuantity('1');
+      setItemCalories('');
       return;
     }
     itemKey.current += 1;
@@ -443,7 +541,7 @@ export default function ResultsScreen() {
         item_name: name,
         price,
         quantity,
-        calories: itemCalories,
+        calories: resolvedCalories,
       },
     ]);
 
@@ -463,6 +561,7 @@ export default function ResultsScreen() {
     setItemName('');
     setItemPrice('');
     setItemQuantity('1');
+    setItemCalories('');
   };
 
   const handleRemoveItem = useCallback((key: string) => {
@@ -478,6 +577,7 @@ export default function ResultsScreen() {
       setItemName(item.item_name);
       setItemPrice(String(item.price));
       setItemQuantity(String(item.quantity));
+      setItemCalories(item.calories != null ? String(item.calories) : '');
     },
     [draftItems]
   );
@@ -541,12 +641,12 @@ export default function ResultsScreen() {
     imageHash: string | null;
   }> => {
     let createdAt = new Date().toISOString();
-    let storedCity = user?.city ?? '';
+    let storedCity = city || user?.city || '';
     let imageHash: string | null = pendingImageHash;
     try {
       const current = await fetchReceipt(receiptId as string);
       createdAt = current?.created_at || createdAt;
-      storedCity = current?.location_city || storedCity;
+      storedCity = city || current?.location_city || storedCity;
       if (!imageHash && current?.image_hash) imageHash = current.image_hash;
     } catch {
       // The duplicate check can still run from the form values.
@@ -554,29 +654,77 @@ export default function ResultsScreen() {
     if (!imageHash && typeof imageUri === 'string' && imageUri.length > 0) {
       imageHash = await hashReceiptImage(imageUri);
     }
-    const matches = await findPossibleDuplicateReceipts({
+    const review = resolveReviewValues({
       restaurantName,
-      city: user?.city || storedCity,
-      total: parseFloat(total),
+      city,
+      date: receiptDate,
+      subtotal,
+      tax,
+      tip,
+      total,
+      calories,
+      items: draftItems,
+    });
+    const matches = await findPossibleDuplicateReceipts({
+      restaurantName: review.restaurantName,
+      city: review.city || storedCity,
+      total: review.total,
       createdAt,
+      receiptDate: receiptDate.trim() || null,
       imageHash,
       excludeReceiptId: receiptId as string,
     });
     return { matches, imageHash };
   };
 
-  const handleSave = async (skipDuplicateCheck = false) => {
-    if (!restaurantName.trim() || !total || !calories) {
-      showAlert('Error', 'Please fill in all required fields');
-      return;
-    }
+  const reviewInput = {
+    restaurantName,
+    city,
+    date: receiptDate,
+    subtotal,
+    tax,
+    tip,
+    total,
+    calories,
+    items: draftItems,
+  };
+  const taxAmount = parseFloat(tax) || 0;
+  const tipAmount = parseFloat(tip) || 0;
+  const enteredTotal = parseFloat(total);
+  const totals = computedReceiptTotal(draftItems, taxAmount, tipAmount);
+  const showMismatch =
+    !isViewMode &&
+    draftItems.length > 0 &&
+    Number.isFinite(enteredTotal) &&
+    totalsMismatch(draftItems, taxAmount, tipAmount, enteredTotal);
+  const dateError = !isViewMode ? validateReceiptDate(receiptDate) : null;
 
-    if (parseFloat(total) <= 0 || parseInt(calories) <= 0) {
-      showAlert('Error', 'Total and calories must be positive numbers');
+  const persistDraftCorrections = async () => {
+    if (!receiptId || !user?.id || editingSaved || isViewMode) return;
+    if (typeof updateDraftReceipt !== 'function') return;
+    try {
+      await updateDraftReceipt(receiptId as string, user.id, {
+        restaurantName,
+        locationCity: city,
+        subtotal: parseFloat(subtotal) || totals.itemsTotal,
+        tax: taxAmount,
+        ...(dateError ? {} : { receiptDate: receiptDate.trim() || null }),
+      });
+    } catch {
+      // Leaving the form still keeps the unfinished draft.
+    }
+  };
+
+  const handleSave = async (skipDuplicateCheck = false) => {
+    const validationError = validateReceiptReview(reviewInput);
+    if (validationError) {
+      showAlert('Error', validationError);
       return;
     }
 
     if (!receiptId || !user?.id) return;
+
+    const review = resolveReviewValues(reviewInput);
 
     setIsLoading(true);
     try {
@@ -598,12 +746,14 @@ export default function ResultsScreen() {
 
       setDuplicateMatches([]);
       await saveReceipt(receiptId as string, user.id, {
-        restaurantName,
-        subtotal: parseFloat(subtotal) || 0,
-        total: parseFloat(total),
-        totalCalories: parseInt(calories),
-        locationCity: user.city,
+        restaurantName: review.restaurantName,
+        subtotal: review.subtotal,
+        tax: review.tax,
+        total: review.total,
+        totalCalories: review.calories,
+        locationCity: review.city || user.city,
         imageHash,
+        receiptDate: review.date || null,
       });
       await refreshUser();
 
@@ -663,7 +813,11 @@ export default function ResultsScreen() {
   const beginSavedEdit = () => {
     if (!receipt || typeof receiptId !== 'string') return;
     setRestaurantName(receipt.restaurant_name);
+    setCity(receipt.location_city?.trim() || user?.city || '');
+    setReceiptDate(receiptDateInput(receipt.receipt_date));
     setSubtotal(draftAmountInput(receipt.subtotal));
+    setTax(draftAmountInput(receipt.tax));
+    setTip(draftAmountInput(impliedTip(asNumber(receipt.subtotal), asNumber(receipt.tax), asNumber(receipt.total))));
     setTotal(draftAmountInput(receipt.total));
     setCalories(draftAmountInput(receipt.total_calories));
     setCaloriesEdited(true);
@@ -820,7 +974,7 @@ export default function ResultsScreen() {
                 setDraftItems([]);
                 return;
               }
-              router.back();
+              void persistDraftCorrections().finally(() => router.back());
             }}
           >
             {isViewMode ? (
@@ -830,11 +984,16 @@ export default function ResultsScreen() {
             )}
           </TouchableOpacity>
           <Text style={styles.title}>
-            {isViewMode ? receipt?.restaurant_name ?? 'Receipt' : 'Receipt Details'}
+            {isViewMode ? receipt?.restaurant_name ?? 'Receipt' : 'Review receipt'}
           </Text>
           <View style={styles.headerSpacer} />
         </View>
 
+        {!isViewMode ? (
+          <Text testID="results-review-banner" style={styles.photoMissing}>
+            Check the receipt before saving. Scores and crowd prices wait until you confirm.
+          </Text>
+        ) : null}
         {editingDraft ? (
           <Text testID="results-draft-banner" style={styles.photoMissing}>
             Unfinished scan. Save it to keep the score, or discard it and its photo.
@@ -860,6 +1019,20 @@ export default function ResultsScreen() {
               <Text style={styles.viewLabel}>Restaurant</Text>
               <Text style={styles.viewValue}>{receipt.restaurant_name}</Text>
             </View>
+            {receipt.location_city ? (
+              <View style={styles.viewRow}>
+                <Text style={styles.viewLabel}>City</Text>
+                <Text style={styles.viewValue}>{receipt.location_city}</Text>
+              </View>
+            ) : null}
+            {receipt.receipt_date || receipt.created_at ? (
+              <View style={styles.viewRow}>
+                <Text style={styles.viewLabel}>Date</Text>
+                <Text testID="results-view-date" style={styles.viewValue}>
+                  {receiptDisplayDate(receipt.receipt_date, receipt.created_at)}
+                </Text>
+              </View>
+            ) : null}
             {receipt.restaurant_name.trim().length >= 2 ? (
               <TouchableOpacity
                 testID="results-restaurant-page"
@@ -901,6 +1074,7 @@ export default function ResultsScreen() {
               <Text style={styles.label}>Restaurant Name *</Text>
               <TextInput
                 testID="results-restaurant"
+                accessibilityLabel="Restaurant name"
                 style={styles.input}
                 placeholder="e.g., McDonald's"
                 placeholderTextColor={COLORS.gray400}
@@ -912,9 +1086,44 @@ export default function ResultsScreen() {
 
             <View style={styles.formRow}>
               <View style={[styles.formGroup, styles.formGroupHalf]}>
-                <Text style={styles.label}>Subtotal *</Text>
+                <Text style={styles.label}>City</Text>
+                <TextInput
+                  testID="results-city"
+                  accessibilityLabel="City"
+                  style={styles.input}
+                  placeholder="City"
+                  placeholderTextColor={COLORS.gray400}
+                  value={city}
+                  onChangeText={setCity}
+                  editable={!isLoading}
+                />
+              </View>
+              <View style={[styles.formGroup, styles.formGroupHalf]}>
+                <Text style={styles.label}>Date</Text>
+                <TextInput
+                  testID="results-date"
+                  accessibilityLabel="Receipt date"
+                  style={styles.input}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor={COLORS.gray400}
+                  value={receiptDate}
+                  onChangeText={setReceiptDate}
+                  editable={!isLoading}
+                />
+                {dateError ? (
+                  <Text testID="results-date-error" style={styles.dateError}>
+                    {dateError}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+
+            <View style={styles.formRow}>
+              <View style={[styles.formGroup, styles.formGroupHalf]}>
+                <Text style={styles.label}>Subtotal</Text>
                 <TextInput
                   testID="results-subtotal"
+                  accessibilityLabel="Subtotal"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -925,9 +1134,41 @@ export default function ResultsScreen() {
                 />
               </View>
               <View style={[styles.formGroup, styles.formGroupHalf]}>
-                <Text style={styles.label}>Total *</Text>
+                <Text style={styles.label}>Tax</Text>
+                <TextInput
+                  testID="results-tax"
+                  accessibilityLabel="Tax"
+                  style={styles.input}
+                  placeholder="0.00"
+                  placeholderTextColor={COLORS.gray400}
+                  value={tax}
+                  onChangeText={setTax}
+                  keyboardType="decimal-pad"
+                  editable={!isLoading}
+                />
+              </View>
+            </View>
+
+            <View style={styles.formRow}>
+              <View style={[styles.formGroup, styles.formGroupHalf]}>
+                <Text style={styles.label}>Tip</Text>
+                <TextInput
+                  testID="results-tip"
+                  accessibilityLabel="Tip"
+                  style={styles.input}
+                  placeholder="0.00"
+                  placeholderTextColor={COLORS.gray400}
+                  value={tip}
+                  onChangeText={setTip}
+                  keyboardType="decimal-pad"
+                  editable={!isLoading}
+                />
+              </View>
+              <View style={[styles.formGroup, styles.formGroupHalf]}>
+                <Text style={styles.label}>Total</Text>
                 <TextInput
                   testID="results-total"
+                  accessibilityLabel="Total"
                   style={styles.input}
                   placeholder="0.00"
                   placeholderTextColor={COLORS.gray400}
@@ -939,10 +1180,27 @@ export default function ResultsScreen() {
               </View>
             </View>
 
+            {showMismatch ? (
+              <View testID="results-mismatch-hint" style={styles.mismatchCard}>
+                <Text style={styles.mismatchText}>
+                  Items, tax, and tip add up to {formatCurrency(totals.computedTotal)}, not{' '}
+                  {formatCurrency(enteredTotal)}.
+                </Text>
+                <TouchableOpacity
+                  testID="results-use-computed-total"
+                  accessibilityLabel="Use computed total"
+                  onPress={() => setTotal(String(totals.computedTotal))}
+                >
+                  <Text style={styles.useComputedText}>Use computed total</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
             <View style={styles.formGroup}>
               <Text style={styles.label}>Items</Text>
               <TextInput
                 testID="results-item-name"
+                accessibilityLabel="Item name"
                 style={styles.input}
                 placeholder="e.g., Big Mac"
                 placeholderTextColor={COLORS.gray400}
@@ -953,6 +1211,7 @@ export default function ResultsScreen() {
               <View style={styles.formRow}>
                 <TextInput
                   testID="results-item-price"
+                  accessibilityLabel="Item price"
                   style={[styles.input, styles.itemField]}
                   placeholder="Price"
                   placeholderTextColor={COLORS.gray400}
@@ -963,11 +1222,23 @@ export default function ResultsScreen() {
                 />
                 <TextInput
                   testID="results-item-quantity"
+                  accessibilityLabel="Item quantity"
                   style={[styles.input, styles.itemField]}
                   placeholder="Qty"
                   placeholderTextColor={COLORS.gray400}
                   value={itemQuantity}
                   onChangeText={setItemQuantity}
+                  keyboardType="number-pad"
+                  editable={!isLoading}
+                />
+                <TextInput
+                  testID="results-item-calories"
+                  accessibilityLabel="Item calories"
+                  style={[styles.input, styles.itemField]}
+                  placeholder="Cal"
+                  placeholderTextColor={COLORS.gray400}
+                  value={itemCalories}
+                  onChangeText={setItemCalories}
                   keyboardType="number-pad"
                   editable={!isLoading}
                 />
@@ -993,6 +1264,7 @@ export default function ResultsScreen() {
               <Text style={styles.label}>Total Calories *</Text>
               <TextInput
                 testID="results-calories"
+                accessibilityLabel="Total calories"
                 style={styles.input}
                 placeholder="0"
                 placeholderTextColor={COLORS.gray400}
@@ -1144,7 +1416,7 @@ export default function ResultsScreen() {
               ) : (
                 <>
                   <Check size={20} color={COLORS.dark} />
-                  <Text style={styles.buttonText}>Save Receipt</Text>
+                  <Text style={styles.buttonText}>Confirm and save</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -1328,6 +1600,29 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
     marginTop: THEME.spacing.sm,
+  },
+  mismatchCard: {
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.warning,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  mismatchText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
+  },
+  useComputedText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  dateError: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
   },
   itemRow: {
     flexDirection: 'row',

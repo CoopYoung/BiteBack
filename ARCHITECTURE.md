@@ -86,6 +86,8 @@ BiteBack/
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   ├── restaurantKeys.ts        ← Shared restaurant and city keys
 │   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
+│   ├── receiptParser.ts         ← Pluggable receipt parser; default is manual entry
+│   ├── receiptReview.ts         ← Review totals, mismatch, and validation
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, and follow
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
@@ -476,13 +478,14 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
 - `replace_receipt_line_items` replaces one saved receipt's line items in a single transaction. The owner calls it through `replaceReceiptLineItems`. A failed call leaves the previous items in place.
 - An unfinished draft stays on the owner's receipt history, labeled unfinished. Opening it returns the edit form, including the stored photo. Discard calls `deleteOwnReceipt`, which removes the private photo and then the row. Share and reviews stay on saved receipts. The sample session (`EXPO_PUBLIC_DEMO=1`) uses the same total rule.
-- A saved receipt opens read-only. Edit changes the restaurant, subtotal, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
+- A saved receipt opens read-only. Edit changes the restaurant, city, date, subtotal, tax, tip, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
+- Before a new scan is scored, results is a review form. `updateDraftReceipt` can store restaurant, city, tax, and `receipt_date` on the draft while `total` stays 0. `saveReceipt` writes the corrected values, including diner-entered tax and `receipt_date`. It never writes `created_at`. Tip is not a separate column: it is the remainder of total after subtotal and tax. A blank date stays null. A filled date must be a real calendar day, not in the future on the device, and not more than 1 year back. The saved receipt shows `receipt_date` as Date, or `created_at` when the reviewed date is empty.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
 - `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
-- `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and UTC calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. Receipts have no printed-date column, so the day is the UTC date of `created_at`. Old receipts with a null hash match only on the details rule. Migration: `20261229103000_duplicate_receipts.sql`.
+- `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE 'UTC')::date)`. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`. Streaks, week in review, and leaderboards still use `created_at`.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---
@@ -639,7 +642,7 @@ violates these.
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
-| Results | `app/(tabs)/results.tsx` | `/results` | Receipt details, score, heat map |
+| Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
 
 ---
@@ -651,6 +654,18 @@ Intentional shortcuts — do not "fix" without being told to.
 - **Manual calorie entry:** Calories are currently entered manually
   by the user. OCR and Nutritionix API integration are planned but
   not yet implemented. Do not block scan flow on automated lookup.
+
+- **Receipt parser slot:** `lib/receiptParser.ts` defines
+  `ReceiptParser.parse(imageUri)`. The default `ManualReceiptParser`
+  returns an empty receipt so the diner types the review form.
+  `UnconfiguredOcrReceiptParser` is a documented placeholder and does
+  not call a network. A future provider implements `ReceiptParser`,
+  is registered with `setReceiptParser`, and keeps its API key outside
+  this repo. Screens call `parseReceiptImage` through `lib/api.ts`.
+  After capture, results shows an editable review. Confirm writes the
+  scored receipt. Until then the draft total stays 0, so crowd prices
+  and stats skip it. The duplicate check runs on the corrected
+  restaurant, city, total, and date immediately before that save.
 
 - **Write rate limits:** a signed-in diner can insert 10 posts, 30
   comments, 60 likes, and 30 follows in an hour. Each accepted write is

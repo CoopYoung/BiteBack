@@ -73,7 +73,7 @@ describe('ResultsScreen unfinished draft', () => {
   it('opens the draft in edit mode and discard deletes it', async () => {
     const screen = render(<ResultsScreen />);
 
-    expect(await screen.findByText('Receipt Details')).toBeTruthy();
+    expect(await screen.findByText('Review receipt')).toBeTruthy();
     expect(screen.getByTestId('results-draft-banner')).toBeTruthy();
     expect(screen.getByTestId('results-restaurant').props.value).toBe('');
     expect(screen.getByTestId('results-save')).toBeTruthy();

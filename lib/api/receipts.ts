@@ -13,6 +13,7 @@ import {
   demoSaveReceipt,
   demoFindPossibleDuplicateReceipts,
   demoSetReceiptImageHash,
+  demoUpdateDraftReceipt,
   isDemoMode,
 } from '@/lib/demo';
 import { getReceiptImageUrl } from '@/lib/receiptImageStore';
@@ -26,6 +27,7 @@ import {
 } from '@/types';
 import { asNumber, calculateValueScore } from '@/lib/utils';
 import { utcDay } from '@/lib/streak';
+import { isRealCalendarDate } from '@/lib/receiptReview';
 import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { currentStreak } from '@/lib/streak';
@@ -245,6 +247,8 @@ export async function saveReceipt(
     totalCalories: number;
     locationCity?: string;
     imageHash?: string | null;
+    tax?: number;
+    receiptDate?: string | null;
   }
 ): Promise<Receipt> {
   if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
@@ -253,21 +257,24 @@ export async function saveReceipt(
       throw new Error('missing user');
     }
 
-    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash } = params;
-    const tax = Math.max(0, total - subtotal);
+    const { restaurantName, subtotal, total, totalCalories, locationCity, imageHash, tax, receiptDate } =
+      params;
+    const storedTax = tax != null && Number.isFinite(tax) ? Math.max(0, tax) : Math.max(0, total - subtotal);
     const valueScore = calculateValueScore(totalCalories, total);
     const storedHash = imageHash?.trim().toLowerCase() ?? '';
-
     const { data, error } = await supabase
       .from('receipts')
       .update({
         restaurant_name: restaurantName.trim(),
         subtotal,
-        tax,
+        tax: storedTax,
         total,
         total_calories: totalCalories,
         calories_per_dollar: parseFloat(valueScore.toFixed(2)),
         value_score: Math.round(valueScore),
+        ...(receiptDate !== undefined
+          ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
+          : {}),
         ...(locationCity ? { location_city: locationCity } : {}),
         ...(storedHash ? { image_hash: storedHash } : {}),
       })
@@ -283,6 +290,61 @@ export async function saveReceipt(
     );
   }
 }
+
+/**
+ * Keep review corrections on an unfinished draft. Total stays 0 so stats,
+ * badges, and crowd prices do not see the receipt until the diner confirms.
+ */
+export async function updateDraftReceipt(
+  receiptId: string,
+  userId: string,
+  params: {
+    restaurantName?: string;
+    locationCity?: string;
+    subtotal?: number;
+    tax?: number;
+    receiptDate?: string | null;
+    rawOcrText?: string;
+  },
+): Promise<void> {
+  if (isDemoMode()) {
+    demoUpdateDraftReceipt(receiptId, userId, params);
+    return;
+  }
+  try {
+    if (!userId) throw new Error('missing user');
+    const patch: Record<string, string | number | null> = {};
+    if (params.restaurantName?.trim()) patch.restaurant_name = params.restaurantName.trim();
+    if (params.locationCity != null) patch.location_city = params.locationCity.trim();
+    if (params.subtotal != null && Number.isFinite(params.subtotal) && params.subtotal >= 0) {
+      patch.subtotal = params.subtotal;
+    }
+    if (params.tax != null && Number.isFinite(params.tax) && params.tax >= 0) {
+      patch.tax = params.tax;
+    }
+    if (params.receiptDate !== undefined) {
+      patch.receipt_date = params.receiptDate?.trim() ? params.receiptDate.trim() : null;
+    }
+    if (params.rawOcrText != null) patch.raw_ocr_text = params.rawOcrText;
+    if (Object.keys(patch).length === 0) return;
+
+    const { error } = await supabase
+      .from('receipts')
+      .update(patch)
+      .eq('id', receiptId)
+      .eq('user_id', userId)
+      .lte('total', 0);
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to update draft receipt: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/** Parse a receipt photo with the active parser. Default is manual entry. */
+export { parseReceiptImage } from '@/lib/receiptParser';
+export type { ParsedReceipt, ReceiptParser } from '@/lib/receiptParser';
 
 interface ReceiptServiceModule {
   createDraftReceipt: (userId: string, imageUri?: string, ocrText?: string) => Promise<string>;
@@ -517,7 +579,8 @@ export async function findPossibleDuplicateReceipts(
 ): Promise<PossibleDuplicateReceipt[]> {
   if (isDemoMode()) return demoFindPossibleDuplicateReceipts(query);
   try {
-    const day = utcDay(query.createdAt);
+    const reviewed = query.receiptDate?.trim() ?? '';
+    const day = reviewed && isRealCalendarDate(reviewed) ? reviewed : utcDay(query.createdAt);
     if (!day) return [];
     const { data, error } = await supabase.rpc('find_possible_duplicate_receipts', {
       p_restaurant: query.restaurantName,

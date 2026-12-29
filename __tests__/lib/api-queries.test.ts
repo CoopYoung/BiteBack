@@ -8,6 +8,7 @@ import {
   fetchLeaderboard,
   fetchUserBadges,
   saveReceipt,
+  updateDraftReceipt,
   updateUserProfile,
   fetchReceipt,
   fetchLineItems,
@@ -312,6 +313,28 @@ describe('saveReceipt', () => {
     ).rejects.toThrow('missing user');
   });
 
+  it('stores diner-entered tax and date on save', async () => {
+    const { receiptUpdates } = mockReceiptSave({
+      id: 'r-tax',
+      restaurant_name: 'Gallery Grill',
+    });
+
+    await saveReceipt('r-tax', 'user-123', {
+      restaurantName: 'Gallery Grill',
+      subtotal: 7,
+      tax: 1,
+      total: 10,
+      totalCalories: 1600,
+      locationCity: 'Dallas',
+      receiptDate: '2026-12-28',
+    });
+
+    expect(receiptUpdates[0]?.tax).toBe(1);
+    expect(receiptUpdates[0]?.receipt_date).toBe('2026-12-28');
+    expect(receiptUpdates[0]?.created_at).toBeUndefined();
+    expect(receiptUpdates[0]?.location_city).toBe('Dallas');
+  });
+
   it('throws when receipt update fails', async () => {
     mockSupabase.from.mockReturnValue({
       update: jest.fn().mockReturnValue({
@@ -334,6 +357,35 @@ describe('saveReceipt', () => {
         totalCalories: 500,
       })
     ).rejects.toThrow('Failed to save receipt');
+  });
+});
+
+describe('updateDraftReceipt', () => {
+  it('writes corrections on an unfinished draft and leaves total unset', async () => {
+    const builder = createQueryBuilder({ data: null, error: null });
+    mockSupabase.from.mockReturnValue(builder);
+
+    await updateDraftReceipt('draft-1', 'user-123', {
+      restaurantName: 'Corrected Grill',
+      locationCity: 'Dallas',
+      subtotal: 7,
+      tax: 1,
+      receiptDate: '2026-12-28',
+    });
+
+    expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
+    expect(builder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        restaurant_name: 'Corrected Grill',
+        location_city: 'Dallas',
+        subtotal: 7,
+        tax: 1,
+        receipt_date: '2026-12-28',
+      }),
+    );
+    expect(builder.update.mock.calls[0][0].total).toBeUndefined();
+    expect(builder.update.mock.calls[0][0].created_at).toBeUndefined();
+    expect(builder.lte).toHaveBeenCalledWith('total', 0);
   });
 });
 

@@ -101,16 +101,30 @@ test.describe('signed-in diner', () => {
     await openTab(page, 'tab-scan');
     await chooseGalleryPhoto(page);
 
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await expect(page.getByTestId('results-receipt-image')).toBeVisible();
     await expect(page.getByTestId('results-photo-missing')).toHaveCount(0);
     const validation = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
-    expect(await validation).toContain('Please fill in all required fields');
+    expect(await validation).toContain('Enter a restaurant name');
 
+    await page.getByTestId('results-restaurant').fill('Galery Grill');
     await page.getByTestId('results-restaurant').fill('Gallery Grill');
+    await page.getByTestId('results-city').fill('Austin');
     await page.getByTestId('results-subtotal').fill('7');
+    await page.getByTestId('results-tax').fill('1');
+    await page.getByTestId('results-tip').fill('0');
     await page.getByTestId('results-total').fill('8');
+    await page.getByTestId('results-item-name').fill('Burger');
+    await page.getByTestId('results-item-price').fill('7');
+    await page.getByTestId('results-item-quantity').fill('1');
+    await page.getByTestId('results-item-calories').fill('1600');
+    await page.getByTestId('results-add-item').click();
+    await expect(page.getByText('1× Burger')).toBeVisible();
+    await page.getByTestId('results-edit-item-item-1').click();
+    await page.getByTestId('results-item-name').fill('Gallery Burger');
+    await page.getByTestId('results-add-item').click();
+    await expect(page.getByText('1× Gallery Burger')).toBeVisible();
     await page.getByTestId('results-calories').fill('1600');
     await expect(page.getByText('Excellent Deal')).toBeVisible();
     const saved = nextDialogMessage(page);
@@ -317,7 +331,7 @@ test.describe('signed-in diner', () => {
     await signIn(page, email, password);
     await openTab(page, 'tab-scan');
     await chooseGalleryPhoto(page);
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await page.getByTestId('results-back').click();
 
     await openTab(page, 'tab-home');
@@ -325,7 +339,7 @@ test.describe('signed-in diner', () => {
     await expect(unfinished.getByTestId('home-receipt-draft')).toHaveText('Unfinished');
     await unfinished.getByText('Unfinished scan').click();
 
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await expect(page.getByTestId('results-draft-banner')).toBeVisible();
     await expect(page.getByTestId('results-restaurant')).toHaveValue('');
     await expect(page.getByTestId('results-save')).toBeVisible();
@@ -353,7 +367,7 @@ test.describe('signed-in diner', () => {
 
     await openTab(page, 'tab-scan');
     await chooseGalleryPhoto(page);
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await page.getByTestId('results-back').click();
     await openTab(page, 'tab-home');
     const abandoned = page.getByTestId('home-receipt-card').filter({ hasText: 'Unfinished' });
@@ -380,7 +394,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByText('Share', { exact: true })).toBeVisible();
     await page.getByTestId('results-edit').click();
 
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await expect(page.getByTestId('results-restaurant')).toHaveValue('Gallery Grill');
     await expect(page.getByTestId('results-discard')).toHaveCount(0);
     const itemName = `Side ${stamp}`;
@@ -415,7 +429,7 @@ test.describe('signed-in diner', () => {
     await signIn(page, email, password);
     await openTab(page, 'tab-scan');
     await chooseGalleryPhoto(page);
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await page.getByTestId('results-restaurant').fill('Dup Diner');
     await page.getByTestId('results-subtotal').fill('9');
     await page.getByTestId('results-total').fill('10');
@@ -424,7 +438,7 @@ test.describe('signed-in diner', () => {
 
     await openTab(page, 'tab-scan');
     await chooseGalleryPhoto(page);
-    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await expect(page.getByText('Review receipt')).toBeVisible();
     await page.getByTestId('results-restaurant').fill('Dup Diner');
     await page.getByTestId('results-subtotal').fill('9');
     await page.getByTestId('results-total').fill('10');

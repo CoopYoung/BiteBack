@@ -512,9 +512,14 @@ export function demoSaveReceipt(
     totalCalories: number;
     locationCity?: string;
     imageHash?: string | null;
+    tax?: number;
+    receiptDate?: string | null;
   }
 ): Receipt {
-  const tax = Math.max(0, params.total - params.subtotal);
+  const tax =
+    params.tax != null && Number.isFinite(params.tax)
+      ? Math.max(0, params.tax)
+      : Math.max(0, params.total - params.subtotal);
   const caloriesPerDollar = calculateValueScore(params.totalCalories, params.total);
   const valueScore = Math.round(caloriesPerDollar);
   const existing = state.receipts.find((receipt) => receipt.id === receiptId);
@@ -531,7 +536,13 @@ export function demoSaveReceipt(
     value_score: valueScore,
     image_url: existing?.image_url,
     image_hash: params.imageHash?.trim().toLowerCase() || existing?.image_hash || null,
-    created_at: existing?.created_at ?? new Date().toISOString(),
+    receipt_date:
+      params.receiptDate !== undefined
+        ? params.receiptDate?.trim()
+          ? params.receiptDate.trim()
+          : null
+        : existing?.receipt_date ?? null,
+    created_at: existing?.created_at || new Date().toISOString(),
   };
   if (existing) {
     Object.assign(existing, saved);
@@ -1031,7 +1042,8 @@ export function demoSetReceiptImageHash(receiptId: string, imageHash: string): v
 export function demoFindPossibleDuplicateReceipts(
   query: DuplicateReceiptQuery,
 ): PossibleDuplicateReceipt[] {
-  const day = utcDay(query.createdAt);
+  const reviewed = query.receiptDate?.trim() ?? '';
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(reviewed) ? reviewed : utcDay(query.createdAt);
   const restaurant = restaurantKey(query.restaurantName);
   const city = cityKey(query.city);
   const hash = query.imageHash?.trim().toLowerCase() ?? '';
@@ -1049,7 +1061,7 @@ export function demoFindPossibleDuplicateReceipts(
       restaurantKey(receipt.restaurant_name) === restaurant &&
       cityKey(receipt.location_city) === city &&
       receipt.total === query.total &&
-      utcDay(receipt.created_at) === day;
+      (receipt.receipt_date?.trim() || utcDay(receipt.created_at)) === day;
     const matchedPhoto =
       hash.length > 0 &&
       typeof receipt.image_hash === 'string' &&
@@ -1068,6 +1080,36 @@ export function demoFindPossibleDuplicateReceipts(
   return matches
     .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0))
     .slice(0, 5);
+}
+
+export function demoUpdateDraftReceipt(
+  receiptId: string,
+  userId: string,
+  params: {
+    restaurantName?: string;
+    locationCity?: string;
+    subtotal?: number;
+    tax?: number;
+    receiptDate?: string | null;
+    rawOcrText?: string;
+  },
+): void {
+  const receipt = state.receipts.find((row) => row.id === receiptId);
+  if (!receipt || receipt.user_id !== userId || receipt.total > 0) {
+    throw new Error('Failed to update draft receipt: not allowed');
+  }
+  if (params.restaurantName?.trim()) receipt.restaurant_name = params.restaurantName.trim();
+  if (params.locationCity != null) receipt.location_city = params.locationCity.trim();
+  if (params.subtotal != null && Number.isFinite(params.subtotal) && params.subtotal >= 0) {
+    receipt.subtotal = params.subtotal;
+  }
+  if (params.tax != null && Number.isFinite(params.tax) && params.tax >= 0) {
+    receipt.tax = params.tax;
+  }
+  if (params.receiptDate !== undefined) {
+    receipt.receipt_date = params.receiptDate?.trim() ? params.receiptDate.trim() : null;
+  }
+  if (params.rawOcrText != null) receipt.raw_ocr_text = params.rawOcrText;
 }
 
 export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrText?: string): string {
