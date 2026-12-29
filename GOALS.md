@@ -130,7 +130,7 @@ Competitive gaps that stay inside the approved packages, in order:
   `get_ops_health(p_days)` returns aggregate counts only. Apply
   `20261230040000_ops_health.sql`. Demo mode shows sample numbers for
   `moderator@` and `admin@`.
-  Lint 0 errors, tsc clean, unit 800, integration 144, Playwright 21 live + 16 demo.
+  Lint 0 errors, tsc clean, unit 812, integration 149, Playwright 21 live + 16 demo.
 
 - [x] **Q17 citywide dish search** — 2026-12-30
   Notes: Discover search switches between restaurants and dishes.
