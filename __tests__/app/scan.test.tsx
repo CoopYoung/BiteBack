@@ -26,6 +26,12 @@ jest.mock('@/lib/api', () => ({
   storeReceiptPhoto: jest.fn(),
   isQueueableReceiptSaveFailure: jest.fn(() => false),
   createClientRequestId: jest.fn(() => 'local-draft-1'),
+  fetchScanQuota: jest.fn().mockResolvedValue({
+    scansUsed: 2,
+    scansRemaining: 8,
+    dailyCap: 10,
+    tier: 'free',
+  }),
 }));
 
 jest.mock('lucide-react-native', () => ({

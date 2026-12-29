@@ -453,7 +453,7 @@
   },
 
   "edge_runtime": {
-    "enabled": false,
+    "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
     // `per_worker` (default) — enables hot reload during local development.
     // `oneshot` — fallback mode if hot reload causes issues (e.g. in large repos or with symlinks).

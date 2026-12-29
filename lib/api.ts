@@ -138,6 +138,8 @@ export {
 } from '@/lib/api/social';
 export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
 export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api/nutrition';
+export { fetchScanQuota, scanReceiptPhoto } from '@/lib/api/scan';
+export type { ScanQuota } from '@/lib/api/scan';
 
 export {
   actionContentReports,
