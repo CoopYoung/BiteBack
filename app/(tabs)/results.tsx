@@ -818,6 +818,7 @@ export default function ResultsScreen() {
           await replaceReceiptLineItems(
             receiptId as string,
             draftItems.map((item) => ({
+              ...(item.id ? { id: item.id } : {}),
               item_name: item.item_name,
               price: item.price,
               quantity: item.quantity,
@@ -1370,6 +1371,7 @@ export default function ResultsScreen() {
 
         {isViewMode && receipt && asNumber(receipt.total) > 0 ? (
           <MealRatingCard
+            key={receipt.id}
             meal={mealRatings.find((row) => row.line_item_id == null) ?? null}
             itemRatings={mealRatings.filter((row) => row.line_item_id != null)}
             lineItems={savedItems}

@@ -674,6 +674,12 @@ export function demoSaveReceipt(
   } else {
     state.receipts.unshift(saved);
   }
+  for (const rating of state.ratings) {
+    if (rating.receipt_id === receiptId) {
+      rating.restaurant_key = restaurantKey(saved.restaurant_name);
+      rating.city_key = cityKey(saved.location_city);
+    }
+  }
   const scored = state.receipts.filter((receipt) => receipt.user_id === userId && receipt.total > 0);
   state.user.total_scans = scored.length;
   state.user.best_value_score = scored.reduce(
@@ -1338,6 +1344,7 @@ export function demoCreateDraftReceipt(userId: string, imageUri?: string, ocrTex
 export function demoReplaceLineItems(
   receiptId: string,
   rows: Array<{
+    id?: string;
     receipt_id: string;
     item_name: string;
     price: number;
@@ -1353,12 +1360,48 @@ export function demoReplaceLineItems(
   if (!receipt || receipt.user_id !== state.user.id || !(receipt.total > 0)) {
     throw new Error('Failed to save line items: not allowed');
   }
+  const previous = state.lineItems.filter((item) => item.receipt_id === receiptId);
+  const matches = new Map<number, string>();
+  const used = new Set<string>();
+
+  rows.forEach((row, index) => {
+    const match = row.id
+      ? previous.find((item) => item.id === row.id && !used.has(item.id))
+      : undefined;
+    if (match) {
+      matches.set(index, match.id);
+      used.add(match.id);
+    }
+  });
+  rows.forEach((row, index) => {
+    if (row.id) return;
+    const match = previous.find(
+      (item) => !used.has(item.id) && itemKey(item.item_name) === itemKey(row.item_name),
+    );
+    if (match) {
+      matches.set(index, match.id);
+      used.add(match.id);
+    }
+  });
+
   state.lineItems = state.lineItems.filter((item) => item.receipt_id !== receiptId);
-  state.ratings = state.ratings.filter(
-    (rating) => rating.receipt_id !== receiptId || rating.line_item_id == null,
-  );
-  if (rows.length === 0) return [];
-  return demoInsertLineItems(receiptId, rows);
+  const created = rows.length === 0 ? [] : demoInsertLineItems(receiptId, rows);
+  const replaced = created.map((item, index) => {
+    const previousId = matches.get(index);
+    return previousId ? { ...item, id: previousId } : item;
+  });
+  const createdIds = new Set(created.map((item) => item.id));
+  state.lineItems = [
+    ...state.lineItems.filter((item) => !createdIds.has(item.id)),
+    ...replaced.map((item) => ({ ...item })),
+  ];
+
+  state.ratings = state.ratings.flatMap((rating) => {
+    if (rating.receipt_id !== receiptId || rating.line_item_id == null) return [rating];
+    const item = replaced.find((row) => row.id === rating.line_item_id);
+    return item ? [{ ...rating, item_key: itemKey(item.item_name) }] : [];
+  });
+  return replaced;
 }
 
 export function demoInsertLineItems(

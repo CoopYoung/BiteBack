@@ -89,4 +89,33 @@ describe('MealRatingCard', () => {
       expect.objectContaining({ taste: 4 }),
     );
   });
+  it('keeps an unsaved meal edit when an item save refetches the same rating', () => {
+    const props = {
+      meal,
+      itemRatings: [] as MealRating[],
+      lineItems: [fries],
+      isLoading: false,
+      isSaving: false,
+      error: null,
+      onRetry: () => {},
+      onSaveMeal: jest.fn(),
+      onSaveItem: () => {},
+    };
+    const screen = render(<MealRatingCard {...props} />);
+    fireEvent.press(screen.getByTestId('meal-rating-edit'));
+    fireEvent.press(screen.getByTestId('meal-rating-taste-1'));
+
+    screen.rerender(<MealRatingCard {...props} isLoading />);
+    screen.rerender(<MealRatingCard {...props} meal={{ ...meal }} />);
+    fireEvent.press(screen.getByTestId('meal-rating-save'));
+    expect(props.onSaveMeal).toHaveBeenCalledWith(expect.objectContaining({ taste: 1 }));
+
+    screen.rerender(
+      <MealRatingCard
+        {...props}
+        meal={{ ...meal, taste: 1, updated_at: '2026-12-11T00:00:00.000Z' }}
+      />,
+    );
+    expect(screen.getByTestId('meal-rating-saved')).toBeTruthy();
+  });
 });

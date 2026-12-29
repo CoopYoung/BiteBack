@@ -189,10 +189,22 @@ export function MealRatingCard({
   const [itemsOpen, setItemsOpen] = useState(false);
   const [itemDrafts, setItemDrafts] = useState<Record<string, DraftRating>>({});
 
+  // Saving an item rating refetches the whole-meal rating as well. Only
+  // reset the editor when the whole-meal rating itself has changed.
   useEffect(() => {
     setMealDraft(draftFrom(meal));
     setEditing(meal == null);
-  }, [meal]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    meal?.id,
+    meal?.receipt_id,
+    meal?.taste,
+    meal?.quality,
+    meal?.portion,
+    meal?.would_order_again,
+    meal?.note,
+    meal?.updated_at,
+  ]);
 
   const ratingsByItem = useMemo(() => {
     const map = new Map<string, MealRating>();

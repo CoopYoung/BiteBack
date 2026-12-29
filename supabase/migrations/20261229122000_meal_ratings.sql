@@ -116,6 +116,15 @@ DECLARE
   line_receipt UUID;
   line_name TEXT;
 BEGIN
+  -- A rating stays attached to its original receipt, item, and author.
+  -- Restore those values before deriving keys so the keys always match.
+  IF TG_OP = 'UPDATE' THEN
+    NEW.created_at := OLD.created_at;
+    NEW.receipt_id := OLD.receipt_id;
+    NEW.line_item_id := OLD.line_item_id;
+    NEW.user_id := OLD.user_id;
+  END IF;
+
   IF auth.role() = 'authenticated' THEN
     NEW.user_id := auth.uid();
   END IF;
@@ -167,13 +176,6 @@ BEGIN
     IF NEW.note IS NOT NULL AND char_length(NEW.note) > 280 THEN
       RAISE EXCEPTION 'Note is too long';
     END IF;
-  END IF;
-
-  IF TG_OP = 'UPDATE' THEN
-    NEW.created_at := OLD.created_at;
-    NEW.receipt_id := OLD.receipt_id;
-    NEW.line_item_id := OLD.line_item_id;
-    NEW.user_id := OLD.user_id;
   END IF;
 
   NEW.updated_at := now();
@@ -439,3 +441,160 @@ $$;
 
 REVOKE ALL ON FUNCTION public.get_item_rating_summaries(text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_item_rating_summaries(text, text) TO anon, authenticated, service_role;
+
+-- Editing a saved receipt replaces its item list. Keep retained line items
+-- under their existing IDs so item ratings and notes survive the edit.
+CREATE OR REPLACE FUNCTION public.replace_receipt_line_items(
+  p_receipt_id UUID,
+  p_items JSONB
+)
+RETURNS SETOF public.line_items
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  incoming JSONB;
+  mapping JSONB;
+  used UUID[] := ARRAY[]::UUID[];
+  item JSONB;
+  idx INTEGER;
+  matched UUID;
+  saved public.line_items%ROWTYPE;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'not allowed';
+  END IF;
+
+  PERFORM 1 FROM public.receipts r
+  WHERE r.id = p_receipt_id
+    AND r.user_id = auth.uid()
+    AND r.total > 0
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not allowed';
+  END IF;
+
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'previous_id', e.value ->> 'id',
+        'item_name', TRIM(x.item_name),
+        'price', x.price,
+        'quantity', COALESCE(x.quantity, 1),
+        'calories', x.calories,
+        'protein_g', x.protein_g,
+        'carbs_g', x.carbs_g,
+        'fat_g', x.fat_g,
+        'matched_confidence', x.matched_confidence
+      ) ORDER BY e.ord
+    ),
+    '[]'::jsonb
+  )
+  INTO incoming
+  FROM jsonb_array_elements(COALESCE(p_items, '[]'::jsonb))
+       WITH ORDINALITY AS e(value, ord)
+  CROSS JOIN LATERAL jsonb_to_record(e.value) AS x(
+    item_name TEXT,
+    price NUMERIC,
+    quantity INT,
+    calories INT,
+    protein_g NUMERIC,
+    carbs_g NUMERIC,
+    fat_g NUMERIC,
+    matched_confidence NUMERIC
+  )
+  WHERE TRIM(COALESCE(x.item_name, '')) <> ''
+    AND x.price IS NOT NULL
+    AND x.price > 0;
+
+  SELECT COALESCE(jsonb_agg('null'::jsonb), '[]'::jsonb)
+  INTO mapping
+  FROM jsonb_array_elements(incoming);
+
+  -- Prefer the original item ID so renaming an item keeps its rating.
+  FOR idx IN 0 .. jsonb_array_length(incoming) - 1 LOOP
+    item := incoming -> idx;
+    matched := NULL;
+    SELECT li.id INTO matched
+    FROM public.line_items li
+    WHERE li.receipt_id = p_receipt_id
+      AND li.id::text = item ->> 'previous_id'
+      AND NOT (li.id = ANY(used))
+    LIMIT 1;
+
+    IF matched IS NOT NULL THEN
+      used := array_append(used, matched);
+      mapping := jsonb_set(mapping, ARRAY[idx::text], to_jsonb(matched::text));
+    END IF;
+  END LOOP;
+
+  -- Clients that do not send an ID are matched by item name.
+  FOR idx IN 0 .. jsonb_array_length(incoming) - 1 LOOP
+    CONTINUE WHEN jsonb_typeof(mapping -> idx) <> 'null';
+    item := incoming -> idx;
+    CONTINUE WHEN item ->> 'previous_id' IS NOT NULL;
+    matched := NULL;
+    SELECT li.id INTO matched
+    FROM public.line_items li
+    WHERE li.receipt_id = p_receipt_id
+      AND public.item_key(li.item_name) = public.item_key(item ->> 'item_name')
+      AND NOT (li.id = ANY(used))
+    ORDER BY li.created_at, li.ctid
+    LIMIT 1;
+
+    IF matched IS NOT NULL THEN
+      used := array_append(used, matched);
+      mapping := jsonb_set(mapping, ARRAY[idx::text], to_jsonb(matched::text));
+    END IF;
+  END LOOP;
+
+  DELETE FROM public.line_items li
+  WHERE li.receipt_id = p_receipt_id
+    AND NOT (li.id = ANY(used));
+
+  FOR idx IN 0 .. jsonb_array_length(incoming) - 1 LOOP
+    item := incoming -> idx;
+    matched := (mapping ->> idx)::uuid;
+
+    IF matched IS NOT NULL THEN
+      UPDATE public.line_items li
+      SET item_name = item ->> 'item_name',
+          price = (item ->> 'price')::numeric,
+          quantity = (item ->> 'quantity')::integer,
+          calories = (item ->> 'calories')::integer,
+          protein_g = (item ->> 'protein_g')::numeric,
+          carbs_g = (item ->> 'carbs_g')::numeric,
+          fat_g = (item ->> 'fat_g')::numeric,
+          nutrition_api_id = NULL,
+          matched_confidence = (item ->> 'matched_confidence')::numeric,
+          created_at = now()
+      WHERE li.id = matched
+      RETURNING li.* INTO saved;
+    ELSE
+      INSERT INTO public.line_items (
+        receipt_id, item_name, price, quantity, calories,
+        protein_g, carbs_g, fat_g, matched_confidence
+      ) VALUES (
+        p_receipt_id,
+        item ->> 'item_name',
+        (item ->> 'price')::numeric,
+        (item ->> 'quantity')::integer,
+        (item ->> 'calories')::integer,
+        (item ->> 'protein_g')::numeric,
+        (item ->> 'carbs_g')::numeric,
+        (item ->> 'fat_g')::numeric,
+        (item ->> 'matched_confidence')::numeric
+      )
+      RETURNING * INTO saved;
+    END IF;
+    RETURN NEXT saved;
+  END LOOP;
+
+  RETURN;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.replace_receipt_line_items(UUID, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_receipt_line_items(UUID, JSONB) TO authenticated;

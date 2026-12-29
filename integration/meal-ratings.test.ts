@@ -3,6 +3,7 @@ import {
   fetchItemRatingSummaries,
   fetchReceiptRatings,
   fetchRestaurantRatingSummary,
+  replaceReceiptLineItems,
   saveMealRating,
   saveReceipt,
 } from '@/lib/api';
@@ -294,5 +295,79 @@ describe('meal ratings', () => {
       taste: 4,
     });
     expect(blocked?.message).toMatch(/Too many writes/);
+  });
+  it('keeps item ratings when a saved receipt is edited and drops ratings for removed items', async () => {
+    const ada = await createTestUser('Austin');
+    created.push(ada);
+    const { receiptId, itemIds } = await saveScoredReceipt(ada, 'Edit Grill', 'Austin', [
+      { item_name: 'Burger', price: 4, quantity: 1, calories: 400 },
+      { item_name: 'Fries', price: 2, quantity: 1, calories: 200 },
+      { item_name: 'Soda', price: 2, quantity: 1, calories: 200 },
+      { item_name: 'Soda', price: 2, quantity: 1, calories: 200 },
+    ]);
+    const other = await saveScoredReceipt(ada, 'Other Grill', 'Dallas', [
+      { item_name: 'Salad', price: 8, quantity: 1, calories: 300 },
+    ]);
+
+    await useApiAs(ada);
+    const meal = await saveMealRating({ userId: ada.id, receiptId, taste: 5 });
+    const burger = await saveMealRating({
+      userId: ada.id,
+      receiptId,
+      lineItemId: itemIds[0],
+      taste: 4,
+      note: 'Good bun',
+    });
+    await saveMealRating({ userId: ada.id, receiptId, lineItemId: itemIds[1], taste: 2 });
+    const soda = await saveMealRating({ userId: ada.id, receiptId, lineItemId: itemIds[2], taste: 3 });
+
+    const replaced = await replaceReceiptLineItems(receiptId, [
+      { id: itemIds[0], item_name: 'Cheeseburger', price: 5, quantity: 1, calories: 450 },
+      { item_name: ' soda ', price: 2, quantity: 1, calories: 200 },
+      // An ID from another receipt must not move or reuse that receipt's item.
+      { id: itemIds[0], item_name: 'Duplicate reference', price: 1, quantity: 1 },
+      { id: other.itemIds[0], item_name: 'Water', price: 1, quantity: 1 },
+    ]);
+
+    expect(replaced).toHaveLength(4);
+    expect(replaced[0]).toMatchObject({ id: itemIds[0], item_name: 'Cheeseburger' });
+    expect(replaced[2]?.id).not.toBe(itemIds[0]);
+    expect(replaced[3]?.id).not.toBe(other.itemIds[0]);
+    expect(replaced.every((item) => item.receipt_id === receiptId)).toBe(true);
+
+    const ratings = await fetchReceiptRatings(receiptId, ada.id);
+    expect(ratings.map((row) => row.id).sort()).toEqual([meal.id, burger.id, soda.id].sort());
+    expect(ratings.find((row) => row.id === burger.id)).toMatchObject({
+      line_item_id: itemIds[0],
+      item_key: 'cheeseburger',
+      taste: 4,
+      note: 'Good bun',
+    });
+
+    const { data: otherItems } = await ada.client
+      .from('line_items')
+      .select('id, item_name')
+      .eq('receipt_id', other.receiptId);
+    expect(otherItems).toEqual([{ id: other.itemIds[0], item_name: 'Salad' }]);
+
+    // Updates cannot move a rating or change the keys derived from its receipt.
+    const { data: updated, error } = await ada.client
+      .from('meal_ratings')
+      .update({ receipt_id: other.receiptId, line_item_id: other.itemIds[0], taste: 3 })
+      .eq('id', meal.id)
+      .select('receipt_id, line_item_id, restaurant_key, city_key, item_key, taste')
+      .single();
+    expect(error).toBeNull();
+    expect(updated).toEqual({
+      receipt_id: receiptId,
+      line_item_id: null,
+      restaurant_key: 'edit grill',
+      city_key: 'austin',
+      item_key: null,
+      taste: 3,
+    });
+
+    expect(await replaceReceiptLineItems(receiptId, [])).toEqual([]);
+    expect((await fetchReceiptRatings(receiptId, ada.id)).map((row) => row.id)).toEqual([meal.id]);
   });
 });
