@@ -97,7 +97,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — 2026-12-29
+- [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — 2026-12-29, commit 4044ae1
   Notes: Write caps take a per-user, per-kind advisory lock and prune
   `write_events` older than one hour. Screens show the rate-limit
   message. Unread alerts go away when the like, follow, or comment is
