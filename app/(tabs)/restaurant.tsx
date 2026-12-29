@@ -24,6 +24,7 @@ import {
   fetchItemRatingSummaries,
   fetchRestaurantBitterScore,
   fetchItemBitterScores,
+  fetchRestaurantSparkline,
   saveRestaurantReview,
   setRestaurantFavorite,
   submitContentReport,
@@ -35,6 +36,7 @@ import {
 } from '@/lib/api';
 import { RatingChips } from '@/components/RatingChips';
 import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
+import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
@@ -96,6 +98,7 @@ export default function RestaurantScreen() {
   const [bitterError, setBitterError] = useState<string | null>(null);
   const [isLoadingBitter, setIsLoadingBitter] = useState(true);
   const [bitterAttempt, setBitterAttempt] = useState(0);
+  const [sparkline, setSparkline] = useState<(number | null)[]>([]);
 
   const loadFavorite = useCallback(async () => {
     if (!user?.id || name.length < 2) return;
@@ -229,12 +232,14 @@ export default function RestaurantScreen() {
     setBitterError(null);
     try {
       const cityArg = city || user?.city;
-      const [restaurantScore, items] = await Promise.all([
+      const [restaurantScore, items, weeks] = await Promise.all([
         fetchRestaurantBitterScore(name, cityArg),
         fetchItemBitterScores(name, cityArg),
+        fetchRestaurantSparkline(name, cityArg),
       ]);
       setBitterScore(restaurantScore);
       setItemBitterScores(items);
+      setSparkline(weeks);
     } catch {
       setBitterError('Could not load the Bitter Scale');
     } finally {
@@ -407,6 +412,7 @@ export default function RestaurantScreen() {
           ) : bitterScore ? (
             <View style={styles.scoreCard}>
               <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" />
+              <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
               <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
             </View>
           ) : (

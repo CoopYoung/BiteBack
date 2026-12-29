@@ -56,6 +56,7 @@ BiteBack/
 │       ├── diner.tsx            ← Public diner card and their shared scores
 │       ├── notifications.tsx    ← Likes, comments, and follows
 │       ├── picks.tsx            ← Crowd picks from city scores
+│       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
 │       └── moderation.tsx       ← Moderator review queue, hidden from the tab bar
 │
 ├── components/                  ← Shared reusable UI components
@@ -68,6 +69,8 @@ BiteBack/
 │   ├── MealRatingCard.tsx
 │   ├── RatingChips.tsx
 │   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
+│   ├── ScoreSparkline.tsx       ← Eight-week Bitter Scale bars
+│   ├── DiscoverShareCard.tsx    ← City Go-now top 5 share card
 │   ├── PendingSyncBanner.tsx    ← Count of receipts waiting to sync
 │   ├── ScanQueueSync.tsx        ← Auto-sync queued receipts on reconnect
 │   └── SplashScreen.tsx
@@ -90,6 +93,7 @@ BiteBack/
 │   │   ├── prices.ts
 │   │   ├── ratings.ts           ← Meal ratings and aggregate summaries
 │   │   ├── bitter.ts            ← Stored Bitter Scale aggregates
+│   │   ├── discover.ts          ← Weekly snapshots, Discover lists, city search
 │   │   ├── social.ts            ← Posts
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
@@ -118,6 +122,7 @@ BiteBack/
 │   ├── ratings.ts               ← Meal rating helpers
 │   ├── bitterScale.ts           ← Bitter Scale math, bands, confidence, colors
 │   ├── bitterCompute.ts         ← Demo and local Bitter Scale aggregation
+│   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -173,6 +178,7 @@ app/_layout.tsx  ←  Root layout
     ├── diner            → /diner — Public diner card
     ├── notifications    → /notifications — Likes, comments, and follows
     ├── picks            → /picks — Crowd picks
+    ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
     └── moderation       → /moderation — Moderator review queue, hidden from the tab bar
 ```
 
@@ -583,6 +589,23 @@ high at 15. Bands: 80+ Sweet deal, 60–79 Solid, 40–59 Meh, under 40
 Bitter - avoid. The results screen, restaurant page, map list, and
 compare screen show the badge. Migration: `20261229123000_bitter_scale.sql`.
 
+**restaurant_bitter_score_weeks**
+```
+restaurant_key  text
+city_key        text
+week_start      date     Monday of the UTC week
+score           numeric
+band            text
+sample_count    int
+```
+One aggregate snapshot per restaurant, city, and UTC week. Public reads
+are aggregates only. Clients cannot write the table.
+`snapshot_bitter_score_weeks(city_keys)` upserts the current
+`restaurant_bitter_scores` for the current UTC week and is granted only
+to `service_role`. `refresh_bitter_scores()` snapshots the affected
+cities after scores rebuild. Discover lists and city search read these
+aggregates. Migration: `20261229125000_bitter_weekly_discover.sql`.
+
 **item_tag_tallies**
 ```
 item_name        text
@@ -617,7 +640,9 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
 - Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, 30 follows, 20 reports, and 30 meal ratings. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`, `20261229122000_meal_ratings.sql`.
 - `get_restaurant_rating_summary(restaurant, city)` and `get_item_rating_summaries(restaurant, city)` return count, average taste, average quality, average portion, would-order-again percent, and `last_rated_at`. Item summaries are one row per `item_key`. Both are SECURITY DEFINER and STABLE, skip hidden authors and blocked diners, and do not return individual ratings. A blank city aggregates every city. Migration: `20261229122000_meal_ratings.sql`.
-- `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`.
+- `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`. After the rebuild it upserts the current UTC week into `restaurant_bitter_score_weeks` for the affected cities.
+- `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.
+- `list_discover_cities()`, `list_discover_restaurants(city, list, limit, offset)`, `search_city_restaurants(city, query, limit, offset)`, and `list_restaurant_bitter_weeks(restaurant, city)` are SECURITY DEFINER reads that return aggregates only. Discover lists: Go now is score 60+ with medium or high confidence and at least 5 samples; Hidden gems are score 60+ with 2–7 samples or at most 4 public reviews; Slipping is the largest drop versus the snapshot from 4 weeks ago, minimum 5 samples and a drop of at least 1; Avoid is the Bitter band with medium or high confidence and at least 5 samples. Search is city-scoped `ILIKE` on `restaurant_name` with wildcards stripped, paged, and uses `restaurant_bitter_scores_city_name_idx`. `pg_trgm` is not enabled. Hidden authors stay out of the stored scores. Review counts skip hidden reviews and hidden authors. Blocks remain per-viewer on live rating summaries.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
@@ -800,6 +825,7 @@ violates these.
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
+| Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |

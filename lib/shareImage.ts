@@ -5,6 +5,8 @@ import { captureRef } from 'react-native-view-shot';
 
 export const SHARE_CARD_FILENAME = 'bite-back-card.png';
 export const SHARE_CARD_ELEMENT_ID = 'share-card-root';
+export const DISCOVER_SHARE_CARD_FILENAME = 'bite-back-go-now.png';
+export const DISCOVER_SHARE_CARD_ELEMENT_ID = 'discover-share-card-root';
 
 interface WebViewShot {
   captureRef: (
@@ -13,8 +15,11 @@ interface WebViewShot {
   ) => Promise<string>;
 }
 
-export async function captureShareCard(view: RefObject<View | null>): Promise<string> {
-  if (Platform.OS === 'web') return captureShareCardOnWeb();
+export async function captureShareCard(
+  view: RefObject<View | null>,
+  elementId: string = SHARE_CARD_ELEMENT_ID,
+): Promise<string> {
+  if (Platform.OS === 'web') return captureShareCardOnWeb(elementId);
 
   const node = view.current;
   if (!node) throw new Error('Share card is not ready');
@@ -30,8 +35,8 @@ export async function captureShareCard(view: RefObject<View | null>): Promise<st
  * The package's public captureRef calls findNodeHandle, which react-native-web
  * rejects. The web build of the same package captures an element with html2canvas.
  */
-function captureShareCardOnWeb(): Promise<string> {
-  const root = globalThis.document?.getElementById(SHARE_CARD_ELEMENT_ID);
+function captureShareCardOnWeb(elementId: string = SHARE_CARD_ELEMENT_ID): Promise<string> {
+  const root = globalThis.document?.getElementById(elementId);
   if (!root) throw new Error('Share card is not ready');
 
   const loaded = require('react-native-view-shot/src/RNViewShot.web') as {
@@ -43,8 +48,11 @@ function captureShareCardOnWeb(): Promise<string> {
   return capture(root, { format: 'png', quality: 1, result: 'data-uri' });
 }
 
-export async function sharePng(uri: string): Promise<'shared' | 'downloaded'> {
-  if (Platform.OS === 'web') return sharePngOnWeb(uri);
+export async function sharePng(
+  uri: string,
+  options: { filename?: string; dialogTitle?: string; text?: string } = {},
+): Promise<'shared' | 'downloaded'> {
+  if (Platform.OS === 'web') return sharePngOnWeb(uri, options);
 
   const available = await Sharing.isAvailableAsync();
   if (!available) throw new Error('Sharing is not available on this device');
@@ -52,7 +60,7 @@ export async function sharePng(uri: string): Promise<'shared' | 'downloaded'> {
   await Sharing.shareAsync(uri, {
     mimeType: 'image/png',
     UTI: 'public.png',
-    dialogTitle: 'Share your Bite Back card',
+    dialogTitle: options.dialogTitle ?? 'Share your Bite Back card',
   });
   return 'shared';
 }
@@ -61,16 +69,20 @@ export async function sharePng(uri: string): Promise<'shared' | 'downloaded'> {
  * Web has no expo-sharing sheet. Use the Web Share API when it can send a
  * file, and otherwise download the PNG.
  */
-export async function sharePngOnWeb(uri: string): Promise<'shared' | 'downloaded'> {
+export async function sharePngOnWeb(
+  uri: string,
+  options: { filename?: string; text?: string } = {},
+): Promise<'shared' | 'downloaded'> {
   const response = await fetch(uri);
   if (!response.ok) throw new Error('Could not read the share card');
 
   const blob = await response.blob();
-  const file = new File([blob], SHARE_CARD_FILENAME, { type: 'image/png' });
+  const filename = options.filename ?? SHARE_CARD_FILENAME;
+  const file = new File([blob], filename, { type: 'image/png' });
   const payload = {
     files: [file],
     title: 'Bite Back',
-    text: 'My best calories per dollar',
+    text: options.text ?? 'My best calories per dollar',
   };
 
   if (
@@ -90,10 +102,19 @@ export async function sharePngOnWeb(uri: string): Promise<'shared' | 'downloaded
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = SHARE_CARD_FILENAME;
+  anchor.download = filename;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
   return 'downloaded';
+}
+
+/** Web fallback when a PNG cannot be captured: copy the list as text. */
+export async function copyShareText(text: string): Promise<boolean> {
+  if (typeof navigator === 'undefined' || typeof navigator.clipboard?.writeText !== 'function') {
+    return false;
+  }
+  await navigator.clipboard.writeText(text);
+  return true;
 }

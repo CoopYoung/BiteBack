@@ -39,6 +39,8 @@ import {
   demoFetchRestaurantRatingSummary,
   demoFetchRestaurantBitterScore,
   demoFetchCityBitterScores,
+  demoFetchDiscoverLists,
+  demoSearchCityRestaurants,
   demoFetchLineItems,
   demoCurrentUser,
   demoUpdateProfile,
@@ -406,5 +408,16 @@ describe('demo sample session', () => {
     expect(burger?.score).toBeGreaterThan(0);
     expect(burger?.bandLabel).toBeTruthy();
     expect(demoFetchCityBitterScores('Austin').length).toBeGreaterThan(0);
+  });
+
+  it('classifies demo Discover lists for Austin', () => {
+    const lists = demoFetchDiscoverLists('Austin');
+    expect(lists.go_now.some((row) => row.restaurantName.includes('Crowd Kitchen'))).toBe(true);
+    expect(lists.hidden_gems.some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(true);
+    expect(lists.slipping.some((row) => row.restaurantName.includes('Fading Tacos'))).toBe(true);
+    expect(lists.avoid.some((row) => row.restaurantName.includes('Grease Trap'))).toBe(true);
+    expect(demoSearchCityRestaurants('Austin', 'Quiet').some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(
+      true,
+    );
   });
 });

@@ -112,6 +112,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="discover"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="moderation"
         options={{
           href: null,

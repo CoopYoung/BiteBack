@@ -46,6 +46,16 @@ import {
 } from '@/lib/ratings';
 import { computeBitterScoreTables } from '@/lib/bitterCompute';
 import type { BitterScore } from '@/lib/bitterScale';
+import {
+  DISCOVER_SEARCH_PAGE_SIZE,
+  buildDiscoverLists,
+  sparklineWeekStarts,
+  utcWeekStart,
+  type BitterWeekSnapshot,
+  type DiscoverCity,
+  type DiscoverListKind,
+  type DiscoverRestaurant,
+} from '@/lib/discover';
 
 /**
  * Local sample session for the MVP.
@@ -156,6 +166,127 @@ function sampleUser(): User {
   };
 }
 
+const DISCOVER_DINER_IDS = [
+  'demo-lee',
+  'demo-pat',
+  'demo-kim',
+  'demo-jo',
+  'demo-max',
+  'demo-nina',
+] as const;
+
+interface DiscoverSeedSpot {
+  restaurant: string;
+  city: string;
+  caloriesPerDollar: number;
+  taste: number;
+  count: number;
+}
+
+const DISCOVER_SEED_SPOTS: DiscoverSeedSpot[] = [
+  { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', caloriesPerDollar: 190, taste: 5, count: 6 },
+  { restaurant: 'Quiet Gem (sample)', city: 'Austin', caloriesPerDollar: 175, taste: 5, count: 3 },
+  { restaurant: 'Fading Tacos (sample)', city: 'Austin', caloriesPerDollar: 55, taste: 2, count: 6 },
+  { restaurant: 'Grease Trap (sample)', city: 'Austin', caloriesPerDollar: 18, taste: 1, count: 6 },
+  { restaurant: 'Windy Tacos (sample)', city: 'Chicago', caloriesPerDollar: 160, taste: 4, count: 6 },
+  { restaurant: 'Deep Dish Avoid (sample)', city: 'Chicago', caloriesPerDollar: 22, taste: 1, count: 6 },
+];
+
+function discoverDiners(): User[] {
+  return DISCOVER_DINER_IDS.map((id, index) => ({
+    id,
+    username: id.replace('demo-', ''),
+    display_name: `${id.replace('demo-', '')} (sample)`,
+    city: index < 4 ? 'Austin' : 'Chicago',
+    total_scans: 6,
+    best_value_score: 10,
+    leaderboard_rank: 10 + index,
+    is_premium: false,
+    created_at: SEEDED_AT,
+  }));
+}
+
+function discoverReceipts(): Receipt[] {
+  const rows: Receipt[] = [];
+  for (const spot of DISCOVER_SEED_SPOTS) {
+    for (let index = 0; index < spot.count; index += 1) {
+      const userId = DISCOVER_DINER_IDS[index % DISCOVER_DINER_IDS.length];
+      const total = 10;
+      rows.push({
+        id: `demo-discover-${restaurantKey(spot.restaurant)}-${index}`,
+        user_id: userId,
+        restaurant_name: spot.restaurant,
+        location_city: spot.city,
+        subtotal: 9,
+        tax: 1,
+        total,
+        total_calories: Math.round(spot.caloriesPerDollar * total),
+        calories_per_dollar: spot.caloriesPerDollar,
+        value_score: spot.caloriesPerDollar,
+        created_at: daysAgo(40 + index),
+      });
+    }
+  }
+  return rows;
+}
+
+function discoverRatings(): MealRating[] {
+  const rows: MealRating[] = [];
+  for (const spot of DISCOVER_SEED_SPOTS) {
+    for (let index = 0; index < spot.count; index += 1) {
+      const userId = DISCOVER_DINER_IDS[index % DISCOVER_DINER_IDS.length];
+      rows.push({
+        id: `demo-discover-rate-${restaurantKey(spot.restaurant)}-${index}`,
+        user_id: userId,
+        receipt_id: `demo-discover-${restaurantKey(spot.restaurant)}-${index}`,
+        line_item_id: null,
+        restaurant_key: restaurantKey(spot.restaurant),
+        city_key: cityKey(spot.city),
+        item_key: null,
+        taste: spot.taste,
+        quality: spot.taste,
+        portion: spot.taste,
+        would_order_again: spot.taste >= 4,
+        note: null,
+        created_at: daysAgo(40 + index),
+        updated_at: daysAgo(3 + index),
+      });
+    }
+  }
+  return rows;
+}
+
+function discoverReviews(): RestaurantReview[] {
+  return [
+    {
+      id: 'demo-rev-quiet-gem',
+      user_id: 'demo-lee',
+      restaurant_name: 'Quiet Gem (sample)',
+      restaurant_key: 'quiet gem (sample)',
+      city: 'Austin',
+      rating: 5,
+      body: 'Tiny spot, huge value',
+      display_name: 'lee (sample)',
+      receipt_id: null,
+      created_at: daysAgo(4),
+      updated_at: daysAgo(4),
+    },
+    {
+      id: 'demo-rev-crowd-1',
+      user_id: 'demo-pat',
+      restaurant_name: 'Crowd Kitchen (sample)',
+      restaurant_key: 'crowd kitchen (sample)',
+      city: 'Austin',
+      rating: 5,
+      body: 'Always packed',
+      display_name: 'pat (sample)',
+      receipt_id: null,
+      created_at: daysAgo(5),
+      updated_at: daysAgo(5),
+    },
+  ];
+}
+
 function seed(): DemoState {
   const user = sampleUser();
   const others: User[] = [
@@ -181,6 +312,7 @@ function seed(): DemoState {
       is_premium: false,
       created_at: SEEDED_AT,
     },
+    ...discoverDiners(),
   ];
 
   const receipts: Receipt[] = [
@@ -210,6 +342,7 @@ function seed(): DemoState {
       value_score: 30,
       created_at: daysAgo(2),
     },
+    ...discoverReceipts(),
   ];
 
   const lineItems: LineItem[] = [
@@ -357,6 +490,7 @@ function seed(): DemoState {
         created_at: '2026-12-11T18:10:00.000Z',
         updated_at: '2026-12-11T18:10:00.000Z',
       },
+      ...discoverRatings(),
     ],
     isModerator: false,
     reviews: [
@@ -386,6 +520,7 @@ function seed(): DemoState {
         created_at: '2026-12-10T18:00:00.000Z',
         updated_at: '2026-12-10T18:00:00.000Z',
       },
+      ...discoverReviews(),
     ],
     badges,
     medians,
@@ -1833,6 +1968,119 @@ export function demoFetchItemBitterScores(
 export function demoFetchCityBitterScores(city?: string | null): BitterScore[] {
   const cityMatch = cityKey(city);
   return demoBitterTables().restaurants.filter((row) => !cityMatch || row.cityKey === cityMatch);
+}
+
+function demoReviewCounts(): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const review of state.reviews) {
+    if (isHidden(review.hidden_at) || demoAuthorHidden(review.user_id)) continue;
+    const key = `${review.restaurant_key}|${cityKey(review.city)}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function demoBitterWeeks(): BitterWeekSnapshot[] {
+  const weeks = sparklineWeekStarts();
+  const current = utcWeekStart();
+  const rows: BitterWeekSnapshot[] = [];
+  for (const score of demoBitterTables().restaurants) {
+    for (const weekStart of weeks) {
+      let value = score.score;
+      if (score.restaurantKey === 'fading tacos (sample)' && weekStart !== current) {
+        value = Math.min(100, score.score + 22);
+      }
+      rows.push({
+        restaurantKey: score.restaurantKey,
+        cityKey: score.cityKey,
+        weekStart,
+        score: value,
+        band: score.band,
+        sampleCount: score.sampleCount,
+      });
+    }
+  }
+  return rows;
+}
+
+export function demoFetchDiscoverCities(): DiscoverCity[] {
+  const cities = new Map<string, string>();
+  for (const score of demoBitterTables().restaurants) {
+    if (!score.cityKey) continue;
+    if (!cities.has(score.cityKey)) cities.set(score.cityKey, score.city || score.cityKey);
+  }
+  return [...cities.entries()]
+    .map(([key, city]) => ({ cityKey: key, city }))
+    .sort((left, right) => left.city.localeCompare(right.city));
+}
+
+export function demoFetchDiscoverLists(
+  city?: string | null,
+): Record<DiscoverListKind, DiscoverRestaurant[]> {
+  return buildDiscoverLists(demoBitterTables().restaurants, {
+    city,
+    reviewCounts: demoReviewCounts(),
+    snapshots: demoBitterWeeks(),
+  });
+}
+
+export function demoSearchCityRestaurants(
+  city: string | null | undefined,
+  query: string,
+  options: { limit?: number; offset?: number } = {},
+): DiscoverRestaurant[] {
+  const cityMatch = cityKey(city);
+  const needle = query.trim().toLowerCase();
+  if (!cityMatch || !needle) return [];
+  const lists = demoFetchDiscoverLists(city);
+  const seen = new Set<string>();
+  const rows: DiscoverRestaurant[] = [];
+  const snapshots = demoBitterWeeks();
+  const reviewCounts = demoReviewCounts();
+  for (const score of demoBitterTables().restaurants) {
+    if (score.cityKey !== cityMatch) continue;
+    if (!score.restaurantName.toLowerCase().includes(needle)) continue;
+    if (seen.has(score.restaurantKey)) continue;
+    seen.add(score.restaurantKey);
+    const fromList = [...lists.go_now, ...lists.hidden_gems, ...lists.slipping, ...lists.avoid].find(
+      (row) => row.restaurantKey === score.restaurantKey,
+    );
+    rows.push(
+      fromList ?? {
+        restaurantKey: score.restaurantKey,
+        cityKey: score.cityKey,
+        restaurantName: score.restaurantName,
+        city: score.city,
+        score: score.score,
+        band: score.band,
+        confidence: score.confidence,
+        sampleCount: score.sampleCount,
+        reviewCount: reviewCounts.get(`${score.restaurantKey}|${score.cityKey}`) ?? 0,
+        scoreDelta: null,
+        sparkline: snapshots
+          .filter(
+            (snap) =>
+              snap.restaurantKey === score.restaurantKey && snap.cityKey === score.cityKey,
+          )
+          .map((snap) => snap.score),
+      },
+    );
+  }
+  rows.sort((left, right) => left.restaurantName.localeCompare(right.restaurantName));
+  const limit = options.limit ?? DISCOVER_SEARCH_PAGE_SIZE;
+  const offset = options.offset ?? 0;
+  return rows.slice(offset, offset + limit);
+}
+
+export function demoFetchRestaurantBitterWeeks(
+  restaurantName: string,
+  city?: string | null,
+): BitterWeekSnapshot[] {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  return demoBitterWeeks().filter(
+    (row) => row.restaurantKey === key && (!cityMatch || row.cityKey === cityMatch),
+  );
 }
 
 export function demoFetchItemRatingSummaries(

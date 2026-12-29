@@ -25,6 +25,7 @@ jest.mock('@/lib/api', () => ({
   fetchItemRatingSummaries: jest.fn(),
   fetchRestaurantBitterScore: jest.fn(),
   fetchItemBitterScores: jest.fn(),
+  fetchRestaurantSparkline: jest.fn(),
 }));
 
 
@@ -42,6 +43,7 @@ import {
   fetchItemRatingSummaries,
   fetchRestaurantBitterScore,
   fetchItemBitterScores,
+  fetchRestaurantSparkline,
 } from '@/lib/api';
 
 const spots = [
@@ -109,6 +111,7 @@ beforeEach(() => {
     },
   });
   (fetchItemBitterScores as jest.Mock).mockResolvedValue([]);
+  (fetchRestaurantSparkline as jest.Mock).mockResolvedValue([70, 72, 74, 76, 78, 80, 81, 82]);
   (fetchItemRatingSummaries as jest.Mock).mockResolvedValue([
     {
       itemKey: 'chicken taco',
@@ -134,6 +137,7 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('No reviews yet. Be the first.')).toBeTruthy();
     expect(screen.getByText('Not enough crowd scans to predict a price yet.')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-scale')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-bitter-sparkline')).toBeTruthy();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();
     expect(screen.getByTestId('restaurant-rating-chips')).toBeTruthy();

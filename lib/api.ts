@@ -82,6 +82,21 @@ export {
 } from '@/lib/api/bitter';
 export type { BitterScore } from '@/lib/api/bitter';
 
+export {
+  fetchDiscoverCities,
+  fetchDiscoverList,
+  fetchDiscoverLists,
+  fetchRestaurantBitterWeeks,
+  fetchRestaurantSparkline,
+  searchCityRestaurants,
+} from '@/lib/api/discover';
+export type {
+  BitterWeekSnapshot,
+  DiscoverCity,
+  DiscoverListKind,
+  DiscoverRestaurant,
+} from '@/lib/api/discover';
+
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
 
