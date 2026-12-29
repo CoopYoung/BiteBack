@@ -74,6 +74,13 @@ describe('export_my_data', () => {
     });
     expect(reviewError).toBeNull();
 
+    const { error: ratingError } = await owner.client.from('meal_ratings').insert({
+      user_id: owner.id,
+      receipt_id: receiptId,
+      taste: 5,
+    });
+    expect(ratingError).toBeNull();
+
     const { error: voteError } = await owner.client.from('item_tag_votes').insert({
       user_id: owner.id,
       item_name: 'export taco',
@@ -111,6 +118,10 @@ describe('export_my_data', () => {
     expect(exported.reviews.some((row) => row.body === 'Great value')).toBe(true);
     expect(exported.reviews.some((row) => row.body === 'Other diner review')).toBe(false);
     expect(exported.tag_votes.some((row) => row.tag === 'fresh')).toBe(true);
+    expect(exported.receipts[0]).toHaveProperty('score_backed');
+    expect(exported.meal_ratings[0]?.score_excluded).toBe(false);
+    expect(JSON.stringify(exported)).not.toContain('score_flag_id');
+    expect(JSON.stringify(exported)).not.toContain('score_abuse_flags');
     expect(exported.user_follows[0]?.following_id).toBe(other.id);
     expect(exported.user_follows[0]?.following_display_name).toBe(other.username);
     expect(JSON.stringify(exported)).not.toContain('other private bio');

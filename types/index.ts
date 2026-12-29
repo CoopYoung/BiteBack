@@ -48,6 +48,8 @@ export interface Receipt {
   raw_ocr_text?: string;
   /** Diner-reviewed calendar day. Null when they left the date blank. */
   receipt_date?: string | null;
+  /** Set only by scan-receipt after a successful read. Clients cannot write it. */
+  score_backed?: boolean;
   /** Client-generated idempotency key for an offline or retried save. */
   client_request_id?: string | null;
   /** Local-only flag for a receipt waiting in the offline scan queue. */
@@ -344,6 +346,7 @@ export interface UserDataExport {
     portion: number | null;
     would_order_again: boolean | null;
     note: string | null;
+    score_excluded?: boolean;
     created_at: string;
     updated_at: string;
   }>;
@@ -446,10 +449,20 @@ export const MODERATION_ACTIONS = [
   'role_revoke',
   'appeal_uphold',
   'appeal_restore',
+  'score_flag',
+  'score_clear',
+  'score_confirm',
 ] as const;
 export type ModerationActionKind = (typeof MODERATION_ACTIONS)[number];
 
-export const MODERATION_ACTION_TARGETS = ['post', 'comment', 'review', 'user', 'appeal'] as const;
+export const MODERATION_ACTION_TARGETS = [
+  'post',
+  'comment',
+  'review',
+  'user',
+  'appeal',
+  'score_flag',
+] as const;
 export type ModerationActionTarget = (typeof MODERATION_ACTION_TARGETS)[number];
 
 export interface ModerationAction {
@@ -468,4 +481,15 @@ export interface ModerationAction {
   created_at: string;
   automatic: boolean;
   actor_deleted: boolean;
+}
+
+export interface OpenScoreFlag {
+  id: string;
+  restaurant_key: string;
+  city_key: string;
+  restaurant_name: string;
+  city: string;
+  rating_count: number;
+  window_started_at: string;
+  created_at: string;
 }

@@ -134,6 +134,8 @@ BiteBack/
 │   ├── ratings.ts               ← Meal rating helpers
 │   ├── bitterScale.ts           ← Bitter Scale math, bands, confidence, colors
 │   ├── bitterCompute.ts         ← Demo and local Bitter Scale aggregation
+│   ├── bitterWeights.ts         ← Receipt backing and new-account score weights
+│   ├── scoreLimits.ts           ← Daily and weekly rating, review, and verdict caps
 │   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
 │   ├── insights.ts              ← Monthly pace, median savings, and local month bounds
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
@@ -651,7 +653,9 @@ receipt is saved, and on the saved receipt view, the diner can rate
 the meal and expand per-item ratings. The restaurant page shows
 aggregate chips and per-item summaries. Migration:
 `20261229122000_meal_ratings.sql`. Account export includes the
-diner's ratings.
+diner's ratings. Daily cap is 30 ratings per diner. Weekly cap is 8
+ratings per diner per restaurant. The rating card shows a subtle note
+when either cap is hit. Migration: `20261230020000_score_write_limits.sql`.
 
 **restaurant_bitter_scores / item_bitter_scores**
 ```
@@ -686,6 +690,35 @@ prior weight 8, city sparse minimum 5, confidence med at 5 samples,
 high at 15. Bands: 80+ Sweet deal, 60–79 Solid, 40–59 Meh, under 40
 Bitter - avoid. The results screen, restaurant page, map list, and
 compare screen show the badge. Migration: `20261229123000_bitter_scale.sql`.
+
+Anti-gaming weights, applied in `refresh_bitter_scores_compute` and in
+demo `computeBitterScoreTables`:
+- A receipt is backed only when `receipts.score_backed` is true.
+  `scan-receipt` records a successful read for that user and image hash
+  in `receipt_scan_successes`. When the diner later saves the receipt
+  with the same hash, a trigger sets `score_backed` if that scan is
+  within 48 hours. A re-scan of an existing row still uses
+  `mark_receipt_score_backed()`. Both RPCs are `service_role` only. A
+  lock trigger ignores a client insert or update of `score_backed`. `image_url`, `image_hash`, and `receipt_date` do not
+  raise the weight. Backed rows weigh 1.0. Unbacked receipts weigh 0.5.
+- An account younger than 24 hours, or with fewer than 2 scored
+  receipts, multiplies that row by 0.4. Otherwise the account factor
+  is 1.0.
+- One diner contributes at most 4 scored receipts and 4 ratings to one
+  restaurant and city, and 4 item ratings per dish. Extra rows stay on
+  the receipt and do not move the stored score.
+- When every included row has the same weight, the averages match the
+  previous unweighted math, so ordinary seed and single-visit data stay
+  stable. Refresh stays limited to the affected cities.
+- Six or more meal ratings for one restaurant and city in 2 hours from
+  new accounts flag those ratings. Flagged rows stay stored for the
+  diner and drop out of score refresh until a moderator clears or
+  confirms the flag on the review queue. Migrations:
+  `20261230021000_bitter_score_weighting.sql`,
+  `20261230022000_score_burst_moderation.sql`,
+  `20261230025000_score_anti_gaming_review_fixes.sql`,
+  `20261230026000_receipt_score_backed.sql`,
+  `20261230027000_score_backed_from_scan_hash.sql`.
 
 **restaurant_bitter_score_weeks**
 ```
@@ -738,6 +771,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
 - Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
 - Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, 30 follows, 20 reports, and 30 meal ratings. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`, `20261229122000_meal_ratings.sql`.
+- Score writes also have daily and weekly caps: 30 ratings, 10 reviews, and 20 verdicts per diner per UTC day; 8 ratings, 2 reviews, and 3 verdicts per diner per restaurant per 7 days. The rejected write raises a diner-facing sentence. Review upserts of an existing row do not count again. Migration: `20261230020000_score_write_limits.sql`.
 - `get_restaurant_verdict_tally(restaurant, city)` returns Go count, Avoid count, total, and Go percent. It is SECURITY DEFINER and skips hidden posts, hidden authors, and diners the caller blocked. `list_friends_go_picks(city, limit, offset)` returns restaurants that people the caller follows marked Go in that city in the last 30 days.
 - `get_restaurant_rating_summary(restaurant, city)` and `get_item_rating_summaries(restaurant, city)` return count, average taste, average quality, average portion, would-order-again percent, and `last_rated_at`. Item summaries are one row per `item_key`. Both are SECURITY DEFINER and STABLE, skip hidden authors and blocked diners, and do not return individual ratings. A blank city aggregates every city. Migration: `20261229122000_meal_ratings.sql`.
 - `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`. After the rebuild it upserts the current UTC week into `restaurant_bitter_score_weeks` for the affected cities.
@@ -752,7 +786,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - A saved receipt opens read-only. Edit changes the restaurant, city, date, subtotal, tax, tip, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
 - Before a new scan is scored, results is a review form. `updateDraftReceipt` can store restaurant, city, tax, and `receipt_date` on the draft while `total` stays 0. `saveReceipt` writes the corrected values, including diner-entered tax and `receipt_date`. It never writes `created_at`. Tip is not a separate column: it is the remainder of total after subtotal and tax. A blank date stays null. A filled date must be a real calendar day, not in the future on the device, and not more than 1 year back. The saved receipt shows `receipt_date` as Date, or `created_at` when the reviewed date is empty.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
-- `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`.
+- `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. The export includes the caller's own `receipts.score_backed` and `meal_ratings.score_excluded`. It does not include `score_flag_id` or `score_abuse_flags`. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`, `20261230029000_export_score_flags.sql`.
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.

@@ -41,6 +41,7 @@ export interface ReceiptParser {
 export interface ParseReceiptOptions {
   imagePath?: string | null;
   imageHash?: string | null;
+  receiptId?: string | null;
 }
 
 export function emptyParsedReceipt(): ParsedReceipt {
@@ -77,6 +78,7 @@ export class VisionReceiptParser implements ReceiptParser {
       imageUri,
       imagePath: options?.imagePath,
       imageHash: options?.imageHash,
+      receiptId: options?.receiptId,
     });
   }
 }

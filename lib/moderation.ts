@@ -134,6 +134,9 @@ export const MODERATION_ACTION_LABELS: Record<ModerationActionKind, string> = {
   role_revoke: 'Role removed',
   appeal_uphold: 'Appeal upheld',
   appeal_restore: 'Appeal restored',
+  score_flag: 'Score burst flagged',
+  score_clear: 'Score burst cleared',
+  score_confirm: 'Score burst confirmed',
 };
 
 export const AUTOMATIC_HIDE_ACTOR = 'Automatic (report threshold)';
@@ -145,8 +148,12 @@ export function moderationActorLabel(input: {
   actor_name: string | null;
   automatic?: boolean;
   actor_deleted?: boolean;
+  action?: ModerationActionKind | string;
 }): string {
-  if (input.automatic) return AUTOMATIC_HIDE_ACTOR;
+  // Burst detection logs a null actor too, but it is not a report-threshold hide.
+  if (input.automatic) {
+    return input.action === 'score_flag' ? SYSTEM_ACTOR : AUTOMATIC_HIDE_ACTOR;
+  }
   if (input.actor_id == null) {
     return input.actor_deleted ? DELETED_ACCOUNT_ACTOR : SYSTEM_ACTOR;
   }

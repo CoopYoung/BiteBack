@@ -22,6 +22,7 @@ import {
   ItemTagTally,
   ItemTagVote,
   OpenReportGroup,
+  OpenScoreFlag,
   Post,
   PostComment,
   DuplicateReceiptQuery,
@@ -98,6 +99,17 @@ import {
   type RatingSummary,
 } from '@/lib/ratings';
 import { computeBitterScoreTables } from '@/lib/bitterCompute';
+import { bitterReceiptWeight } from '@/lib/bitterWeights';
+import {
+  DAILY_RATING_LIMIT_MESSAGE,
+  DAILY_VERDICT_LIMIT_MESSAGE,
+  SCORE_RATING_DAILY_CAP,
+  SCORE_RATING_WEEKLY_RESTAURANT_CAP,
+  SCORE_VERDICT_DAILY_CAP,
+  SCORE_VERDICT_WEEKLY_RESTAURANT_CAP,
+  WEEKLY_RESTAURANT_RATING_LIMIT_MESSAGE,
+  WEEKLY_RESTAURANT_VERDICT_LIMIT_MESSAGE,
+} from '@/lib/scoreLimits';
 import type { BitterScore } from '@/lib/bitterScale';
 import {
   DISCOVER_SEARCH_PAGE_SIZE,
@@ -237,6 +249,8 @@ interface DemoState {
   moderationActions: DemoModerationAction[];
   noticeState: Record<string, 'content_hidden' | 'content_unhidden'>;
   ratings: MealRating[];
+  scoreWrites: Array<{ userId: string; kind: 'rating' | 'verdict'; restaurantKey: string; createdAt: string }>;
+  scoreFlags: Array<OpenScoreFlag & { status: 'pending' | 'cleared' | 'confirmed' }>;
   itemTags: ItemTag[];
   itemTagTallies: ItemTagTally[];
   itemTagVotes: ItemTagVote[];
@@ -766,6 +780,17 @@ function seed(): DemoState {
         automatic: true,
         actorDeleted: false,
       },
+      {
+        id: 'demo-action-score-flag',
+        actorId: null,
+        action: 'score_flag',
+        targetType: 'score_flag',
+        targetId: 'demo-score-flag-1',
+        reason: 'Rating burst from new accounts',
+        createdAt: daysAgo(0),
+        automatic: true,
+        actorDeleted: false,
+      },
     ],
     noticeState: {
       'demo-user:review:demo-rev-crowd-ada': 'content_hidden',
@@ -794,6 +819,20 @@ function seed(): DemoState {
       },
     ],
     itemTagVotes: [],
+    scoreWrites: [],
+    scoreFlags: [
+      {
+        id: 'demo-score-flag-1',
+        restaurant_key: 'crowd kitchen (sample)',
+        city_key: 'austin',
+        restaurant_name: 'Crowd Kitchen (sample)',
+        city: 'Austin',
+        rating_count: 6,
+        window_started_at: daysAgo(0),
+        created_at: daysAgo(0),
+        status: 'pending',
+      },
+    ],
     ratings: [
       {
         id: 'demo-rate-1',
@@ -2082,6 +2121,7 @@ export function demoExport(userId: string): UserDataExport {
         portion: rating.portion,
         would_order_again: rating.would_order_again,
         note: rating.note,
+        score_excluded: false,
         created_at: rating.created_at,
         updated_at: rating.updated_at,
       })),
@@ -2831,27 +2871,76 @@ export function demoListModerationActions(
             ? demoTargetPreview(previewType, previewId)
             : row.targetType === 'user'
               ? demoPerson(row.targetId)?.display_name ?? null
-              : null,
+              : row.targetType === 'score_flag'
+                ? state.scoreFlags.find((flag) => flag.id === row.targetId)?.restaurant_name ?? null
+                : null,
         target_author_id:
           previewType === 'post' || previewType === 'comment' || previewType === 'review'
             ? demoTargetOwner(previewType, previewId)
             : row.targetType === 'user'
               ? row.targetId
               : preview?.authorId ?? null,
-        restaurant_name: review?.restaurant_name ?? post?.restaurant_name ?? null,
-        restaurant_city: review?.city ?? post?.city ?? null,
+        restaurant_name:
+          review?.restaurant_name ??
+          post?.restaurant_name ??
+          (row.targetType === 'score_flag'
+            ? state.scoreFlags.find((flag) => flag.id === row.targetId)?.restaurant_name ?? null
+            : null),
+        restaurant_city:
+          review?.city ??
+          post?.city ??
+          (row.targetType === 'score_flag'
+            ? state.scoreFlags.find((flag) => flag.id === row.targetId)?.city ?? null
+            : null),
         target_available:
           row.targetType === 'appeal'
             ? Boolean(preview)
             : row.targetType === 'user'
               ? Boolean(demoPerson(row.targetId))
-              : previewType === 'post' || previewType === 'comment' || previewType === 'review'
-                ? Boolean(demoTargetOwner(previewType, previewId))
-                : false,
+              : row.targetType === 'score_flag'
+                ? state.scoreFlags.some((flag) => flag.id === row.targetId)
+                : previewType === 'post' || previewType === 'comment' || previewType === 'review'
+                  ? Boolean(demoTargetOwner(previewType, previewId))
+                  : false,
         reason: row.reason,
         created_at: row.createdAt,
       };
     });
+}
+
+export function demoListOpenScoreFlags(limit: number, offset: number): OpenScoreFlag[] {
+  demoRequireModerator();
+  return state.scoreFlags
+    .filter((flag) => flag.status === 'pending')
+    .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit))
+    .map((flag) => ({
+      id: flag.id,
+      restaurant_key: flag.restaurant_key,
+      city_key: flag.city_key,
+      restaurant_name: flag.restaurant_name,
+      city: flag.city,
+      rating_count: flag.rating_count,
+      window_started_at: flag.window_started_at,
+      created_at: flag.created_at,
+    }));
+}
+
+export function demoReviewScoreFlag(flagId: string, decision: 'cleared' | 'confirmed'): void {
+  demoRequireModerator();
+  const flag = state.scoreFlags.find((row) => row.id === flagId && row.status === 'pending');
+  if (!flag) throw new Error('Score flag not found');
+  flag.status = decision;
+  state.moderationActions.unshift({
+    id: nextId('demo-action'),
+    actorId: state.user.id,
+    action: decision === 'cleared' ? 'score_clear' : 'score_confirm',
+    targetType: 'score_flag',
+    targetId: flagId,
+    reason: decision === 'cleared' ? 'Cleared rating burst' : 'Confirmed rating burst',
+    createdAt: new Date().toISOString(),
+    automatic: false,
+    actorDeleted: false,
+  });
 }
 
 export function demoMyBlocks(userId: string): string[] {
@@ -2872,6 +2961,47 @@ export function demoSetBlock(userId: string, targetId: string, blocked: boolean)
   } else if (!blocked && index !== -1) {
     state.blocks.splice(index, 1);
   }
+}
+
+function demoPersonAccount(userId: string): { createdAt: string; scoredReceiptCount: number } {
+  const person = demoPerson(userId);
+  const scoredReceiptCount = state.receipts.filter(
+    (receipt) => receipt.user_id === userId && Number(receipt.total) > 0,
+  ).length;
+  return {
+    createdAt: person?.created_at ?? new Date().toISOString(),
+    scoredReceiptCount,
+  };
+}
+
+function demoScoreWriteAllowed(
+  userId: string,
+  kind: 'rating' | 'verdict',
+  place: string,
+  dailyCap: number,
+  weeklyCap: number,
+  dailyMessage: string,
+  weeklyMessage: string,
+): void {
+  const now = Date.now();
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  const recent = state.scoreWrites.filter((row) => row.userId === userId && row.kind === kind);
+  const daily = recent.filter((row) => Date.parse(row.createdAt) >= dayStart.getTime()).length;
+  if (daily >= dailyCap) throw new Error(dailyMessage);
+  const weekly = recent.filter(
+    (row) => row.restaurantKey === place && now - Date.parse(row.createdAt) < 7 * 24 * 60 * 60 * 1000,
+  ).length;
+  if (weekly >= weeklyCap) throw new Error(weeklyMessage);
+}
+
+function demoRecordScoreWrite(userId: string, kind: 'rating' | 'verdict', place: string): void {
+  state.scoreWrites.push({
+    userId,
+    kind,
+    restaurantKey: place,
+    createdAt: new Date().toISOString(),
+  });
 }
 
 function demoRatingVisible(authorId: string): boolean {
@@ -2940,6 +3070,15 @@ export function demoSaveMealRating(input: {
     existing.updated_at = now;
     return { ...existing };
   }
+  demoScoreWriteAllowed(
+    input.userId,
+    'rating',
+    restaurantKey(receipt.restaurant_name),
+    SCORE_RATING_DAILY_CAP,
+    SCORE_RATING_WEEKLY_RESTAURANT_CAP,
+    DAILY_RATING_LIMIT_MESSAGE,
+    WEEKLY_RESTAURANT_RATING_LIMIT_MESSAGE,
+  );
   const saved: MealRating = {
     id: nextId('demo-rate'),
     user_id: input.userId,
@@ -2957,6 +3096,7 @@ export function demoSaveMealRating(input: {
     updated_at: now,
   };
   state.ratings.push(saved);
+  demoRecordScoreWrite(input.userId, 'rating', saved.restaurant_key);
   return { ...saved };
 }
 
@@ -2973,14 +3113,25 @@ function demoBitterTables(): { restaurants: BitterScore[]; items: BitterScore[] 
   );
   const visibleIds = new Set(visibleReceipts.map((receipt) => receipt.id));
   return computeBitterScoreTables({
-    receipts: visibleReceipts.map((receipt) => ({
-      id: receipt.id,
-      userId: receipt.user_id,
-      restaurantName: receipt.restaurant_name,
-      city: receipt.location_city ?? null,
-      total: Number(receipt.total) || 0,
-      caloriesPerDollar: Number(receipt.calories_per_dollar) || 0,
-    })),
+    receipts: visibleReceipts.map((receipt) => {
+      const account = demoPersonAccount(receipt.user_id);
+      return {
+        id: receipt.id,
+        userId: receipt.user_id,
+        restaurantName: receipt.restaurant_name,
+        city: receipt.location_city ?? null,
+        total: Number(receipt.total) || 0,
+        caloriesPerDollar: Number(receipt.calories_per_dollar) || 0,
+        createdAt: receipt.created_at,
+        weight: bitterReceiptWeight(
+          {
+            scoreBacked: receipt.score_backed === true,
+            total: Number(receipt.total) || 0,
+          },
+          account,
+        ),
+      };
+    }),
     lineItems: state.lineItems
       .filter((item) => visibleIds.has(item.receipt_id))
       .map((item) => ({
@@ -2991,16 +3142,28 @@ function demoBitterTables(): { restaurants: BitterScore[]; items: BitterScore[] 
       })),
     ratings: state.ratings
       .filter((rating) => !demoAuthorHidden(rating.user_id))
-      .map((rating) => ({
-        userId: rating.user_id,
-        restaurantKey: rating.restaurant_key,
-        cityKey: rating.city_key,
-        itemKey: rating.item_key,
-        taste: rating.taste,
-        quality: rating.quality,
-        portion: rating.portion,
-        wouldOrderAgain: rating.would_order_again,
-      })),
+      .map((rating) => {
+        const receipt = state.receipts.find((row) => row.id === rating.receipt_id);
+        const account = demoPersonAccount(rating.user_id);
+        return {
+          userId: rating.user_id,
+          restaurantKey: rating.restaurant_key,
+          cityKey: rating.city_key,
+          itemKey: rating.item_key,
+          taste: rating.taste,
+          quality: rating.quality,
+          portion: rating.portion,
+          wouldOrderAgain: rating.would_order_again,
+          createdAt: rating.created_at,
+          weight: bitterReceiptWeight(
+            {
+              scoreBacked: receipt?.score_backed === true,
+              total: Number(receipt?.total) || 0,
+            },
+            account,
+          ),
+        };
+      }),
   });
 }
 
@@ -3291,6 +3454,15 @@ export function demoSaveRestaurantVerdict(input: {
     if (!saved) throw new Error('Failed to save verdict: verdict not saved');
     return saved;
   }
+  demoScoreWriteAllowed(
+    input.userId,
+    'verdict',
+    key,
+    SCORE_VERDICT_DAILY_CAP,
+    SCORE_VERDICT_WEEKLY_RESTAURANT_CAP,
+    DAILY_VERDICT_LIMIT_MESSAGE,
+    WEEKLY_RESTAURANT_VERDICT_LIMIT_MESSAGE,
+  );
   const post: Post = {
     id: nextId('demo-verdict'),
     user_id: input.userId,
@@ -3307,6 +3479,7 @@ export function demoSaveRestaurantVerdict(input: {
     city,
   };
   state.posts.unshift(post);
+  demoRecordScoreWrite(input.userId, 'verdict', key);
   if (input.verdict === 'go') demoNotifyGoVerdict(input.userId, post);
   const saved = asRestaurantVerdict(post);
   if (!saved) throw new Error('Failed to save verdict: verdict not saved');
@@ -3478,7 +3651,7 @@ export function demoFetchScanQuota(): {
   };
 }
 
-export function demoScanReceipt(imageUri: string): ParsedReceipt {
+export function demoScanReceipt(imageUri: string, receiptId?: string | null): ParsedReceipt {
   void imageUri;
   const quota = demoFetchScanQuota();
   if (quota.scansRemaining <= 0) {
@@ -3521,6 +3694,10 @@ export function demoScanReceipt(imageUri: string): ParsedReceipt {
     }
   } catch {
     // Remaining count is display-only in demo mode.
+  }
+  if (receiptId) {
+    const receipt = state.receipts.find((row) => row.id === receiptId);
+    if (receipt) receipt.score_backed = true;
   }
   return {
     restaurantName: 'Sample Grill',

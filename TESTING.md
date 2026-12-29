@@ -175,6 +175,20 @@ What this suite checks:
   diner from the stored sample count. Blocking a diner does not change
   the stored score; the live rating summary still skips the blocked
   author.
+- Score anti-gaming: the ninth rating for one restaurant in a week is
+  rejected. Review and verdict weekly caps hold after the diner deletes
+  the earlier row. Renaming receipts cannot free a ninth rating at a
+  capped restaurant. One new diner rating several meals does not flag a
+  burst. A cleared burst stays cleared when another new diner rates the
+  same restaurant. A backed established rating outweighs an unbacked
+  new-account rating. A client update cannot set `score_backed`, and a
+  fake `image_url` leaves the receipt unbacked. A recorded scan by the
+  same user marks a later save with that hash backed. An unscanned hash,
+  or another diner's scanned hash, stays unbacked. One diner's fifth receipt at a restaurant does
+  not raise the sample count past four of theirs plus a peer. Six
+  ratings from new accounts flag the burst, drop those rows from the
+  stored score, and a moderator can clear the flag. Anon cannot list
+  the flags. Seed restaurant scores stay readable.
 - Weekly Bitter snapshots and Discover: a score refresh upserts the
   current UTC week. Anon can read the snapshot table and cannot insert.
   A diner cannot call `snapshot_bitter_score_weeks`. Discover RPCs
@@ -226,7 +240,8 @@ What this suite checks:
   id and drops the display name. Notifications hidden by a block stay
   out of the export, matching the inbox. A fourth export in a day is
   rejected. Clients cannot read `data_export_events`. Anon cannot call
-  the RPC.
+  the RPC. The payload includes the caller's `score_backed` and
+  `score_excluded` values and omits `score_flag_id`.
 - Offline scan queue: saving the same `client_request_id` twice returns the
   first receipt, including `receipt_date`. Another diner cannot read that row
   or insert a receipt as the owner. The same client UUID on a second diner
@@ -299,6 +314,9 @@ Country, and the restaurant board.
 The demo moderation suite opens the seeded hidden-review notice, sends an
 appeal, then signs in as the sample moderator, restores the appeal, and
 filters the action log.
+The demo score-flag suite opens a sample receipt, checks the Bitter Scale
+badge, then signs in as the sample moderator, clears the seeded rating
+burst, and confirms the flag leaves the review queue.
 Legal screens: Profile opens Privacy, Terms, About, and Open-source
 licenses. About shows version, build, and git commit. Delete Account
 stays on Profile. Demo mode covers the same About and Privacy path.

@@ -15,6 +15,7 @@ export default defineConfig({
     '**/scan-demo.spec.ts',
     '**/legal-demo.spec.ts',
     '**/export-demo.spec.ts',
+    '**/score-flags-demo.spec.ts',
     '**/notifications-demo.spec.ts',
   ],
   timeout: 90_000,
