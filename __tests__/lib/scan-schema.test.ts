@@ -31,6 +31,7 @@ describe('vision receipt schema', () => {
     expect(result.receipt.city).toBe('Austin');
     expect(result.receipt.items).toHaveLength(1);
     expect(result.receipt.items[0]?.price).toBe(18);
+    expect(result.receipt.items[0]?.unitPrice).toBe(9);
     expect(result.receipt.currency).toBe('USD');
   });
 

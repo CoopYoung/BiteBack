@@ -103,8 +103,12 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_key
 
 3. Optional hosted setup for automatic receipt reading:
 ```bash
-supabase secrets set VISION_API_KEY=... VISION_API_BASE_URL=https://api.x.ai/v1 VISION_MODEL=grok-2-vision-latest USDA_API_KEY=...
+supabase secrets set VISION_API_KEY=... VISION_API_BASE_URL=https://api.x.ai/v1 VISION_MODEL=grok-4.20-0309-non-reasoning USDA_API_KEY=...
 supabase secrets set VISION_FREE_DAILY_CAP=10 VISION_PREMIUM_DAILY_CAP=100 VISION_DAILY_GLOBAL_CAP=2000
+# Optional fallback model on the same xAI account, also used after an inconsistent read:
+# supabase secrets set VISION_FALLBACK_MODEL=grok-4.5
+# Optional timeout overrides (defaults 20000 ms primary, 40000 ms fallback, 65000 ms total):
+# supabase secrets set VISION_TIMEOUT_MS=20000 VISION_FALLBACK_TIMEOUT_MS=40000 VISION_TOTAL_BUDGET_MS=65000
 # Optional fallback provider, used after a 429 or 5xx from the primary:
 # supabase secrets set VISION_FALLBACK_API_KEY=... VISION_FALLBACK_BASE_URL=https://api.openai.com/v1 VISION_FALLBACK_MODEL=gpt-4o
 # Gemini OpenAI-compatible example:

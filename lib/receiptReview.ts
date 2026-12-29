@@ -117,13 +117,21 @@ function oneYearBack(now: Date): string {
   return localCalendarDay(min);
 }
 
-/** Blank is allowed. A filled date must be a real day, not future, and not more than 1 year back. */
+/** Blank is allowed. A filled date must be a real day and not in the future. */
 export function validateReceiptDate(value: string, now: Date = new Date()): string | null {
   const day = value.trim();
   if (!day) return null;
   if (!isRealCalendarDate(day)) return 'Enter a real calendar date';
   if (day > localCalendarDay(now)) return 'Date cannot be in the future';
-  if (day < oneYearBack(now)) return 'Date cannot be more than 1 year back';
+  return null;
+}
+
+export function receiptDateWarning(value: string, now: Date = new Date()): string | null {
+  const day = value.trim();
+  if (!day || validateReceiptDate(day, now)) return null;
+  if (day < oneYearBack(now)) {
+    return 'This receipt is more than a year old. It can still be saved, but it may be left out of weekly trends and leaderboards.';
+  }
   return null;
 }
 

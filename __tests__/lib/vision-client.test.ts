@@ -43,10 +43,11 @@ describe('vision client', () => {
       { fetchImpl: fetchImpl as unknown as typeof fetch, sleep: async () => undefined, retries: 2 },
     );
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       text: '{"restaurantName":"Fallback Cafe"}',
       provider: 'fallback',
+      model: 'gpt',
     });
     expect(fetchImpl).toHaveBeenCalledTimes(4);
   });

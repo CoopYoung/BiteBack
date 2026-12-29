@@ -609,7 +609,7 @@ export async function replaceReceiptLineItems(
       protein_g: match?.protein ?? null,
       carbs_g: match?.carbs ?? null,
       fat_g: match?.fat ?? null,
-      matched_confidence: match ? 0.7 : null,
+      matched_confidence: match ? (match.matchedConfidence ?? (match.confidence === 'low' ? 0.4 : 0.7)) : null,
     };
   });
 

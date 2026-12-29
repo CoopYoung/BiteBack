@@ -99,6 +99,15 @@ export function parseOpsHealth(value: unknown, fallbackDays: OpsHealthPeriod = 7
     exports_by_day: asDayCounts(row.exports_by_day),
     last_cleanup_app_errors: asIso(row.last_cleanup_app_errors),
     last_cleanup_read_notifications: asIso(row.last_cleanup_read_notifications),
+    scan_prompt_tokens: asInt(row.scan_prompt_tokens),
+    scan_completion_tokens: asInt(row.scan_completion_tokens),
+    scan_total_tokens: asInt(row.scan_total_tokens),
+    estimated_scan_cost_usd: (() => {
+      const parsed = typeof row.estimated_scan_cost_usd === 'number'
+        ? row.estimated_scan_cost_usd
+        : Number(row.estimated_scan_cost_usd);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    })(),
   };
 }
 

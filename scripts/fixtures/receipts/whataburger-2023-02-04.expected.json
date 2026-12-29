@@ -1,0 +1,36 @@
+{
+  "restaurantName": "WHATABURGER",
+  "restaurantMatch": "case-insensitive",
+  "city": "Callaway",
+  "date": "2023-02-04",
+  "items": [
+    {
+      "name": "Bacon & Chz Taquito",
+      "nameIncludes": ["taquito"],
+      "nameRequiresAll": ["bacon"],
+      "nameRejects": ["chicken or beef"],
+      "quantity": [1, 2],
+      "lineTotal": 7.58,
+      "caloriesTotal": { "min": 300, "max": 700 }
+    },
+    {
+      "name": "Sm Coke",
+      "nameIncludes": ["coke", "cola"],
+      "quantity": 1,
+      "lineTotal": 2.19,
+      "caloriesTotal": { "min": 100, "max": 220 }
+    },
+    {
+      "name": "Picante PC",
+      "nameIncludes": ["picante"],
+      "quantity": 5,
+      "lineTotal": 0,
+      "caloriesTotal": { "min": 0, "max": 30 }
+    }
+  ],
+  "forbiddenItemNames": ["LANE A", "Easy Ice"],
+  "allowedModifiers": ["Easy Ice"],
+  "subtotal": 9.77,
+  "tax": 0.68,
+  "total": 10.45
+}

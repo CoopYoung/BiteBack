@@ -1,6 +1,7 @@
 import { fuzzyMatch } from '@/lib/utils';
 import { supabase } from '@/lib/supabase';
 import { demoNutritionData, isDemoMode } from '@/lib/demo';
+import { matchedConfidenceScore } from '@/lib/scanLogic/usdaLookup';
 
 export interface NutritionData {
   calories: number;
@@ -11,6 +12,7 @@ export interface NutritionData {
   fdcId?: number | null;
   confidence?: string | null;
   estimated?: boolean;
+  matchedConfidence?: number | null;
 }
 
 /** Minimum fuzzyMatch score before a catalog hit replaces a manual calorie entry. */
@@ -69,30 +71,36 @@ function findNutritionEntry(itemName: string): NutritionData | null {
   return null;
 }
 
-async function lookupRemoteNutrition(itemName: string): Promise<NutritionData | null> {
-  const { data, error } = await supabase.functions.invoke('nutrition-lookup', {
-    body: { items: [{ name: itemName, quantity: 1 }] },
-  });
-  if (error) return null;
-  const payload = data as { items?: Array<Record<string, unknown>> } | null;
-  const row = payload?.items?.[0];
+function asNutritionRow(row: Record<string, unknown> | undefined): NutritionData | null {
   if (!row || row.found !== true) return null;
   const calories = Number(row.kcalPerServing ?? row.calories);
   if (!Number.isFinite(calories) || calories < 0) return null;
+  const confidence = typeof row.confidence === 'string' ? row.confidence : null;
   return {
     calories,
     description: typeof row.description === 'string' ? row.description : undefined,
     fdcId: typeof row.fdcId === 'number' ? row.fdcId : null,
-    confidence: typeof row.confidence === 'string' ? row.confidence : null,
+    confidence,
     estimated: true,
+    matchedConfidence: matchedConfidenceScore(confidence),
   };
+}
+
+async function lookupRemoteNutritionBatch(itemNames: string[]): Promise<Array<NutritionData | null>> {
+  const { data, error } = await supabase.functions.invoke('nutrition-lookup', {
+    body: { items: itemNames.map((name) => ({ name, quantity: 1 })) },
+  });
+  if (error) return itemNames.map(() => null);
+  const payload = data as { items?: Array<Record<string, unknown>> } | null;
+  const rows = Array.isArray(payload?.items) ? payload.items : [];
+  return itemNames.map((_, index) => asNutritionRow(rows[index]));
 }
 
 export async function getNutritionData(itemName: string): Promise<NutritionData | null> {
   try {
     if (isDemoMode()) return demoNutritionData(itemName) ?? findNutritionEntry(itemName);
     try {
-      const remote = await lookupRemoteNutrition(itemName);
+      const remote = (await lookupRemoteNutritionBatch([itemName]))[0] ?? null;
       if (remote) return remote;
     } catch {
       // USDA lookup is optional. The local catalog and manual entry still work.
@@ -105,15 +113,30 @@ export async function getNutritionData(itemName: string): Promise<NutritionData 
 
 export async function batchGetNutrition(items: string[]): Promise<Map<string, NutritionData>> {
   const results = new Map<string, NutritionData>();
+  if (items.length === 0) return results;
 
-  for (const item of items) {
-    const nutrition = await getNutritionData(item);
-    if (nutrition) {
-      results.set(item, nutrition);
+  if (isDemoMode()) {
+    for (const item of items) {
+      const nutrition = demoNutritionData(item) ?? findNutritionEntry(item);
+      if (nutrition) results.set(item, nutrition);
     }
+    return results;
   }
 
-  return results;
+  try {
+    const remote = await lookupRemoteNutritionBatch(items);
+    items.forEach((item, index) => {
+      const nutrition = remote[index] ?? findNutritionEntry(item);
+      if (nutrition) results.set(item, nutrition);
+    });
+    return results;
+  } catch {
+    for (const item of items) {
+      const nutrition = findNutritionEntry(item);
+      if (nutrition) results.set(item, nutrition);
+    }
+    return results;
+  }
 }
 
 export function estimateCalories(itemName: string, quantity: number = 1): number {

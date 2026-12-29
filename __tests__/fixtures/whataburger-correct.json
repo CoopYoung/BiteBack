@@ -1,0 +1,20 @@
+{
+  "isReceipt": true,
+  "restaurantName": "WHATABURGER",
+  "address": "Callaway, FL",
+  "city": "Callaway",
+  "state": "FL",
+  "date": "2/4/2023",
+  "items": [
+    { "name": "2 Bacon & Chz Taquito", "quantity": 2, "price": 7.58 },
+    { "name": "1 Sm Coke", "quantity": 1, "price": 2.19 },
+    { "name": "Easy Ice", "quantity": 1, "price": 0 },
+    { "name": "5 Picante PC", "quantity": 5, "price": 0 },
+    { "name": "1 **LANE A**", "quantity": 1, "price": 0 }
+  ],
+  "subtotal": 9.77,
+  "tax": 0.68,
+  "tip": 0,
+  "total": 10.45,
+  "currency": "USD"
+}
