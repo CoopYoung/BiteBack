@@ -9,6 +9,7 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { scoreLimitMessage } from '@/lib/scoreLimits';
 import {
   emptyVerdictTally,
   isVerdictKind,
@@ -152,6 +153,8 @@ export async function saveRestaurantVerdict(input: {
     if (!saved) throw new Error('verdict not saved');
     return saved;
   } catch (error) {
+    const limit = scoreLimitMessage(error);
+    if (limit) throw new Error(limit);
     throw new Error(
       `Failed to save verdict: ${errorMessage(error)}`,
     );

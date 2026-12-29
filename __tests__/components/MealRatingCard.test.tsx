@@ -118,4 +118,24 @@ describe('MealRatingCard', () => {
     );
     expect(screen.getByTestId('meal-rating-saved')).toBeTruthy();
   });
+
+  it('shows a subtle note when a rating limit is hit', () => {
+    const screen = render(
+      <MealRatingCard
+        meal={null}
+        itemRatings={[]}
+        lineItems={[]}
+        isLoading={false}
+        isSaving={false}
+        error="You've reached today's rating limit. Try again tomorrow."
+        onRetry={() => {}}
+        onSaveMeal={() => {}}
+        onSaveItem={() => {}}
+      />,
+    );
+    expect(screen.getByTestId('meal-rating-limit-note').props.children).toBe(
+      "You've reached today's rating limit. Try again tomorrow.",
+    );
+    expect(screen.queryByTestId('meal-rating-retry')).toBeNull();
+  });
 });

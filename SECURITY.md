@@ -19,7 +19,8 @@ What we protect:
   `dietary_preferences`, `is_premium`, `time_zone`, `onboarded_at`)
 - Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
-- Crash-report rows and write-rate records
+- Crash-report rows, write-rate records, and score-write records
+- Score-abuse flags, except for moderators
 
 What is public by product design:
 

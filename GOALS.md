@@ -119,6 +119,25 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q19 Bitter Scale anti-gaming protections** — 2026-12-29
+  Notes: Daily and weekly caps on ratings, reviews, and verdicts.
+  Backed receipts weigh more than unbacked ones. Accounts under 24h or
+  with fewer than 2 scored receipts weigh 0.4. One diner contributes at
+  most 4 receipts and 4 ratings to one restaurant score. Bursts of 6
+  new-account ratings in 2 hours are flagged, excluded from refresh,
+  and reviewed on the moderation queue and action log. Apply, in order:
+  `20261230020000_score_write_limits.sql`,
+  `20261230021000_bitter_score_weighting.sql`,
+  `20261230022000_score_burst_moderation.sql`,
+  `20261230025000_score_anti_gaming_review_fixes.sql`,
+  `20261230026000_receipt_score_backed.sql`,
+  `20261230027000_score_backed_from_scan_hash.sql`.
+  A successful scan records the user and image hash so a later save
+  marks the receipt backed even when the row did not exist yet.
+  Review follow-up: weekly caps survive receipt renames, burst detection
+  counts distinct diners and leaves cleared flags alone, and backing
+  uses server-set `score_backed`.
+
 - [x] **Q16 UI polish follow-ups** — 2026-12-29
   Notes: Card gaps on Profile, receipt detail, History, and the diner
   page. Follow is primary and Block is a quiet action. Home and Profile
