@@ -130,6 +130,11 @@ What this suite checks:
   and drops those reviews from the summary. The author still sees their
   own rows. Unhiding restores public reads. An author cannot clear
   `hidden_at` with a direct update.
+- `app_errors`: a signed-in diner and an anonymous client can insert.
+  Clients cannot read the table. Long message and stack values are
+  truncated. The signed-in cap is 20 inserts an hour. An anonymous
+  insert cannot spoof `user_id`. `cleanup_app_errors` is denied to a
+  diner and succeeds for the service role.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
@@ -180,6 +185,9 @@ deletion is also covered by the integration suite.
 A second diner reports a shared post. A moderator account is granted
 `user_roles` through the service role, opens the review queue from
 Profile, and dismisses the report.
+
+The offline banner appears after Playwright aborts API routes and
+disappears after those routes recover and the page reloads.
 
 ## CI
 

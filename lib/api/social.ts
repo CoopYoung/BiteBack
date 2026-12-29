@@ -22,6 +22,7 @@ import { commentBody } from '@/lib/comments';
 import { asNumber } from '@/lib/utils';
 import { AppNotification, DinerProfile, FollowCounts, NotificationKind, Post, PostComment } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
+import { runRead } from '@/lib/api/read';
 import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
 
 type PostRow = Post & {
@@ -91,7 +92,7 @@ export async function fetchRecentPosts(
   };
   if (cursor) {
     try {
-      return await load();
+      return await runRead(load);
     } catch (error) {
       throw new Error(
         `Failed to fetch posts: ${error instanceof Error ? error.message : String(error)}`,
@@ -105,10 +106,14 @@ export async function fetchRecentPosts(
 export async function fetchFollowing(userId: string): Promise<string[]> {
   if (isDemoMode()) return demoFollowing(userId);
   try {
-    const { data, error } = await supabase
-      .from('user_follows')
-      .select('following_id')
-      .eq('follower_id', userId);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('user_follows')
+        .select('following_id')
+        .eq('follower_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return (data ?? []).map((row) => String((row as { following_id: string }).following_id));
   } catch (error) {
@@ -152,10 +157,14 @@ export async function setFollow(userId: string, targetId: string, following: boo
 export async function fetchMyPostLikes(userId: string): Promise<string[]> {
   if (isDemoMode()) return demoMyPostLikes(userId);
   try {
-    const { data, error } = await supabase
-      .from('post_likes')
-      .select('post_id')
-      .eq('user_id', userId);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('post_likes')
+        .select('post_id')
+        .eq('user_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return (data ?? []).map((row) => String((row as { post_id: string }).post_id));
   } catch (error) {
@@ -223,12 +232,16 @@ export async function setPostLike(userId: string, postId: string, liked: boolean
 export async function fetchPostComments(postId: string): Promise<PostComment[]> {
   if (isDemoMode()) return demoPostComments(postId);
   try {
-    const { data, error } = await supabase
-      .from('post_comments')
-      .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
-      .eq('post_id', postId)
-      .order('created_at', { ascending: true })
-      .limit(30);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('post_comments')
+        .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
+        .eq('post_id', postId)
+        .order('created_at', { ascending: true })
+        .limit(30);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return (data ?? []) as PostComment[];
   } catch (error) {
@@ -292,11 +305,15 @@ const POST_SELECT =
 export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
   if (isDemoMode()) return demoDinerProfile(userId);
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('id, display_name, city, best_value_score, total_scans, hidden_at')
-      .eq('id', userId)
-      .maybeSingle();
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('users')
+        .select('id, display_name, city, best_value_score, total_scans, hidden_at')
+        .eq('id', userId)
+        .maybeSingle();
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     if (!data) throw new Error('diner not found');
     const row = data as {
@@ -326,16 +343,22 @@ export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
 export async function fetchFollowCounts(userId: string): Promise<FollowCounts> {
   if (isDemoMode()) return demoFollowCounts(userId);
   try {
-    const followers = await supabase
-      .from('user_follows')
-      .select('follower_id', { count: 'exact', head: true })
-      .eq('following_id', userId);
-    if (followers.error) throw followers.error;
-    const following = await supabase
-      .from('user_follows')
-      .select('following_id', { count: 'exact', head: true })
-      .eq('follower_id', userId);
-    if (following.error) throw following.error;
+    const followers = await runRead(async () => {
+      const result = await supabase
+        .from('user_follows')
+        .select('follower_id', { count: 'exact', head: true })
+        .eq('following_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
+    const following = await runRead(async () => {
+      const result = await supabase
+        .from('user_follows')
+        .select('following_id', { count: 'exact', head: true })
+        .eq('follower_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
     return {
       followers: followers.count ?? 0,
       following: following.count ?? 0,
@@ -356,8 +379,12 @@ export async function fetchDinerPosts(
   const size = pageLimit(limit, 20, 50);
   if (isDemoMode()) return demoDinerPosts(userId, size, cursor);
   try {
-    const selected = supabase.from('posts').select(POST_SELECT).eq('user_id', userId);
-    const { data, error } = await applyNewestPage(selected, size, cursor);
+    const { data, error } = await runRead(async () => {
+      const selected = supabase.from('posts').select(POST_SELECT).eq('user_id', userId);
+      const result = await applyNewestPage(selected, size, cursor);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return ((data ?? []) as PostRow[]).map(attachAuthor);
   } catch (error) {
@@ -402,13 +429,17 @@ export async function fetchNotifications(
   const size = pageLimit(limit, 30, 50);
   if (isDemoMode()) return demoNotifications(userId, size, cursor);
   try {
-    const selected = supabase
-      .from('notifications')
-      .select(
-        'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
-      )
-      .eq('user_id', userId);
-    const { data, error } = await applyNewestPage(selected, size, cursor);
+    const { data, error } = await runRead(async () => {
+      const selected = supabase
+        .from('notifications')
+        .select(
+          'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+        )
+        .eq('user_id', userId);
+      const result = await applyNewestPage(selected, size, cursor);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return ((data ?? []) as NotificationRow[]).map(attachActor);
   } catch (error) {
@@ -422,11 +453,15 @@ export async function fetchNotifications(
 export async function fetchUnreadNotificationCount(userId: string): Promise<number> {
   if (isDemoMode()) return demoUnreadNotificationCount(userId);
   try {
-    const { count, error } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .is('read_at', null);
+    const { count, error } = await runRead(async () => {
+      const result = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .is('read_at', null);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return count ?? 0;
   } catch (error) {

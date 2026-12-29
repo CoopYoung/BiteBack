@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { retryRead } from '@/lib/retry';
+import { toUserMessage } from '@/lib/errorMessages';
 
 interface OfflineCacheOptions {
   /** A corrupt cached value falls through to the original error. */
@@ -6,7 +8,7 @@ interface OfflineCacheOptions {
 }
 
 function failureDetail(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return toUserMessage(error, error instanceof Error ? error.message : String(error));
 }
 
 /**
@@ -20,7 +22,7 @@ export async function withOfflineCache<T>(
   options?: OfflineCacheOptions,
 ): Promise<T> {
   try {
-    const value = await load();
+    const value = await retryRead(load);
     await AsyncStorage.setItem(cacheKey, JSON.stringify(value)).catch(() => {});
     return value;
   } catch (error) {

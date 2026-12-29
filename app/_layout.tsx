@@ -1,9 +1,15 @@
 import { useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
 import { Stack, useSegments, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { SplashScreen } from '@/components/SplashScreen';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { OfflineBanner } from '@/components/OfflineBanner';
+import { startConnectivityTracking } from '@/lib/connectivity';
+import { installUnhandledRejectionHandler } from '@/lib/api';
+import { COLORS } from '@/constants/colors';
 
 function RootLayoutContent() {
   const { isSignedIn, isLoading, needsPasswordReset } = useAuth();
@@ -36,23 +42,38 @@ function RootLayoutContent() {
   }
 
   return (
-    <>
+    <View style={styles.root}>
+      <OfflineBanner />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="auto" />
-    </>
+    </View>
   );
 }
 
 export default function RootLayout() {
   useFrameworkReady();
 
+  useEffect(() => {
+    startConnectivityTracking();
+    installUnhandledRejectionHandler();
+  }, []);
+
   return (
-    <AuthProvider>
-      <RootLayoutContent />
-    </AuthProvider>
+    <ErrorBoundary screen="root">
+      <AuthProvider>
+        <RootLayoutContent />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: COLORS.dark,
+  },
+});

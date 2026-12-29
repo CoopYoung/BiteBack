@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { runRead } from '@/lib/api/read';
 import { getNutritionData, batchGetNutrition } from '@/lib/api';
 import { demoCreateDraftReceipt, demoInsertLineItems, isDemoMode } from '@/lib/demo';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
@@ -88,19 +89,40 @@ export async function addLineItems(
  * Get a full receipt with its line items.
  */
 export async function getReceiptWithItems(receiptId: string): Promise<ProcessedReceipt | null> {
-  const { data: receipt, error: receiptError } = await supabase
-    .from('receipts')
-    .select('*')
-    .eq('id', receiptId)
-    .single();
+  let receipt: unknown = null;
+  let receiptError: { message: string } | null = null;
+  try {
+    const result = await runRead(async () => {
+      const query = await supabase
+        .from('receipts')
+        .select('*')
+        .eq('id', receiptId)
+        .single();
+      if (query.error) throw query.error;
+      return query;
+    });
+    receipt = result.data;
+  } catch (error) {
+    receiptError = { message: error instanceof Error ? error.message : String(error) };
+  }
 
   if (receiptError || !receipt) return null;
 
-  const { data: lineItems } = await supabase
-    .from('line_items')
-    .select('*')
-    .eq('receipt_id', receiptId)
-    .order('created_at', { ascending: true });
+  let lineItems: unknown = [];
+  try {
+    const result = await runRead(async () => {
+      const query = await supabase
+        .from('line_items')
+        .select('*')
+        .eq('receipt_id', receiptId)
+        .order('created_at', { ascending: true });
+      if (query.error) throw query.error;
+      return query;
+    });
+    lineItems = result.data;
+  } catch {
+    lineItems = [];
+  }
 
   return {
     receipt: receipt as Receipt,
@@ -139,13 +161,16 @@ export async function getUserReceipts(
 ): Promise<Receipt[]> {
   const { limit = 20, offset = 0 } = options;
 
-  const { data, error } = await supabase
-    .from('receipts')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+  const { data } = await runRead(async () => {
+    const result = await supabase
+      .from('receipts')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (result.error) throw result.error;
+    return result;
+  });
 
-  if (error) throw new Error(`Failed to fetch receipts: ${error.message}`);
   return (data || []) as Receipt[];
 }

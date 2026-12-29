@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { runRead } from '@/lib/api/read';
 import {
   demoActionReports,
   demoDismissReports,
@@ -62,7 +63,11 @@ export async function submitContentReport(input: {
 export async function fetchIsModerator(): Promise<boolean> {
   if (isDemoMode()) return demoIsModerator();
   try {
-    const { data, error } = await supabase.rpc('is_moderator');
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('is_moderator');
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return data === true;
   } catch (error) {
@@ -78,9 +83,13 @@ export async function fetchOpenReportQueue(
 ): Promise<OpenReportGroup[]> {
   if (isDemoMode()) return demoListOpenReports(limit, offset);
   try {
-    const { data, error } = await supabase.rpc('list_open_content_reports', {
-      p_limit: limit,
-      p_offset: offset,
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('list_open_content_reports', {
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (result.error) throw result.error;
+      return result;
     });
     if (error) throw error;
     return ((data ?? []) as OpenReportGroup[]).map((row) => ({
@@ -184,10 +193,14 @@ export async function actionContentReports(
 export async function fetchMyBlocks(userId: string): Promise<string[]> {
   if (isDemoMode()) return demoMyBlocks(userId);
   try {
-    const { data, error } = await supabase
-      .from('user_blocks')
-      .select('blocked_id')
-      .eq('blocker_id', userId);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase
+        .from('user_blocks')
+        .select('blocked_id')
+        .eq('blocker_id', userId);
+      if (result.error) throw result.error;
+      return result;
+    });
     if (error) throw error;
     return (data ?? []).map((row) => String((row as { blocked_id: string }).blocked_id));
   } catch (error) {

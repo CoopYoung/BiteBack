@@ -84,6 +84,10 @@ export {
   unhideContentTarget,
 } from '@/lib/api/moderation';
 
+export { logAppError, reportAppError, installUnhandledRejectionHandler } from '@/lib/api/errors';
+export type { AppErrorReport } from '@/lib/api/errors';
+export { toUserMessage } from '@/lib/errorMessages';
+
 export {
   subscribeToUserTable,
   subscribeToLeaderboard,

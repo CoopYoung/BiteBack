@@ -60,7 +60,10 @@ BiteBack/
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
+│   ├── ErrorBoundary.tsx        ← Root and per-screen crash fallback
+│   ├── ErrorFallback.tsx
 │   ├── HiddenBadge.tsx
+│   ├── OfflineBanner.tsx        ← Shown after consecutive network failures
 │   ├── ReportSheet.tsx
 │   └── SplashScreen.tsx
 │
@@ -82,6 +85,8 @@ BiteBack/
 │   │   ├── social.ts            ← Posts
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
+│   │   ├── errors.ts            ← Crash reports, never throws
+│   │   ├── read.ts              ← Retry wrapper for idempotent reads
 │   │   └── nutrition.ts         ← Local calorie catalog
 │   ├── services/
 │   │   ├── realtime.ts          ← Subscription implementation
@@ -95,6 +100,9 @@ BiteBack/
 │   ├── localDay.ts              ← Device-local calendar day and IANA zone
 │   ├── moderation.ts            ← Report reasons, note cap, hidden badge copy
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, follow, and report
+│   ├── errorMessages.ts         ← Maps Supabase and network errors to diner-facing copy
+│   ├── retry.ts                 ← Idempotent read retries with backoff and jitter
+│   ├── connectivity.ts          ← Online/offline from fetch outcomes and navigator
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
@@ -154,6 +162,19 @@ app/_layout.tsx  ←  Root layout
     ├── picks            → /picks — Crowd picks
     └── moderation       → /moderation — Moderator review queue, hidden from the tab bar
 ```
+
+**Crash isolation:** `app/_layout.tsx` wraps the tree in `ErrorBoundary`.
+The tab and auth layouts wrap each screen the same way, so one crashing
+route leaves the rest of the app up. The fallback offers Try again, which
+resets that boundary, and Go home. Raw error text is shown only in
+`__DEV__`. Boundaries and the unhandled-promise handler log through
+`lib/api.ts` and never throw.
+
+**Offline banner:** Connectivity is inferred from API fetch outcomes.
+Two consecutive transport failures mark the app offline. Any successful
+fetch marks it online. On web, `navigator.onLine` and the online/offline
+events also apply. `useConnectivity()` exposes the flag. A small
+accessible banner sits at the top of the root layout. NetInfo is not used.
 
 **Auth gate:** `app/_layout.tsx` checks `AuthContext.user`. If null,
 it redirects to `(auth)`. A recovery link signs the diner in and sets
@@ -339,6 +360,24 @@ badge_id      uuid  FK → badges.id
 earned_at     timestamptz
 ```
 
+**app_errors**
+```
+id            uuid  PK
+user_id       uuid  nullable, default auth.uid(), FK → users.id
+message       text  capped at 500
+stack         text  capped at 4000
+screen        text
+app_version   text
+platform      text
+created_at    timestamptz
+```
+Anon and signed-in clients may insert. A trigger forces `user_id` to
+`auth.uid()` or null, truncates long text, and rate-limits the write.
+Signed-in diners are capped at 20 reports an hour. Anonymous inserts
+share a global cap of 100 an hour. Clients cannot select the table.
+`cleanup_app_errors()` deletes rows older than 30 days and is granted
+only to `service_role`. Migration: `20261229121000_app_errors.sql`.
+
 **posts**
 ```
 id                   uuid  PK
@@ -494,6 +533,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `list_leaderboard(period, city, limit, offset)` returns rank, user id, display name, city, score, and scan count for one page. It does not return bio, dietary preferences, premium status, or other profile fields. Rank is computed over the filtered board before the page is applied. `alltime` uses `best_value_score` for users with scans. `weekly` uses the max calories per dollar and the count of receipts with `total > 0` and `created_at` in the last 7 days. An empty city means every city. Limit is clamped to 1–100. The leaderboard screen still asks for the top 50. Migration: `20261218030000_leaderboard_read_ranks.sql`. Direct `select` of public `users` columns is still allowed so the feed, diner page, and notification actor names can load. Private columns are not granted. The owner reads the full row through `get_own_profile()`. Realtime can still deliver a change. The published `users` columns are only `id`.
 - `get_own_profile()` returns the signed-in diner's full `users` row, including bio, dietary preferences, and premium. Migration: `20261229094000_private_profile_columns.sql`.
 - `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
+- Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
 - Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, and 30 follows. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
