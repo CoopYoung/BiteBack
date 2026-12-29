@@ -24,6 +24,7 @@ jest.mock('@/lib/api', () => ({
   fetchFriendsGoPicks: jest.fn(),
   fetchFollowing: jest.fn(),
   searchCityRestaurants: jest.fn(),
+  searchCityDishes: jest.fn(),
 }));
 
 jest.mock('@/lib/shareImage', () => ({
@@ -54,7 +55,7 @@ jest.mock('react-native-svg', () => {
 });
 
 import DiscoverScreen from '@/app/(tabs)/discover';
-import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, searchCityRestaurants } from '@/lib/api';
+import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, searchCityDishes, searchCityRestaurants } from '@/lib/api';
 
 const crowd = {
   restaurantKey: 'crowd kitchen (sample)',
@@ -84,6 +85,27 @@ describe('Discover screen', () => {
       avoid: [],
     });
     (searchCityRestaurants as jest.Mock).mockResolvedValue([crowd]);
+    (searchCityDishes as jest.Mock).mockResolvedValue([
+      {
+        itemKey: 'chicken burrito (sample)',
+        itemName: 'Chicken burrito (sample)',
+        restaurantKey: 'crowd kitchen (sample)',
+        restaurantName: 'Crowd Kitchen (sample)',
+        cityKey: 'austin',
+        city: 'Austin',
+        typicalPrice: 8.5,
+        typicalCalories: 920,
+        caloriesPerDollar: 108.2,
+        score: 81,
+        band: 'sweet',
+        bandLabel: 'Sweet deal',
+        confidence: 'med',
+        sampleCount: 6,
+        lastSeenAt: '2026-12-20T00:00:00.000Z',
+        rankBucket: 1,
+        sortValue: 81,
+      },
+    ]);
     (fetchFollowing as jest.Mock).mockResolvedValue(['friend-1']);
     (fetchFriendsGoPicks as jest.Mock).mockImplementation(async (city: string) => {
       if (city !== 'Austin') return [];
@@ -115,6 +137,52 @@ describe('Discover screen', () => {
       pathname: '/(tabs)/restaurant',
       params: { name: 'Crowd Kitchen (sample)', city: 'Austin' },
     });
+  });
+
+  it('searches dishes from the Discover switch and opens the restaurant', async () => {
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-search-mode-dishes')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-search-mode-dishes'));
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'burrito');
+    await waitFor(() => {
+      expect(searchCityDishes).toHaveBeenCalledWith(
+        'Austin',
+        'burrito',
+        expect.objectContaining({ sort: 'bitter' }),
+      );
+    });
+    expect(screen.getByText('Chicken burrito (sample)')).toBeTruthy();
+    expect(screen.getByTestId('discover-dish-score')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('discover-dish-row'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/restaurant',
+      params: { name: 'Crowd Kitchen (sample)', city: 'Austin' },
+    });
+    fireEvent.press(screen.getByTestId('discover-search-mode-restaurants'));
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'Crowd');
+    await waitFor(() => {
+      expect(searchCityRestaurants).toHaveBeenCalled();
+    });
+  });
+
+  it('retries a failed dish search instead of reloading the lists', async () => {
+    (searchCityDishes as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-search-mode-dishes')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-search-mode-dishes'));
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'burrito');
+    await waitFor(() => {
+      expect(screen.getByText('Could not search dishes')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-retry'));
+    await waitFor(() => {
+      expect(screen.getByText('Chicken burrito (sample)')).toBeTruthy();
+    });
+    expect(screen.queryByText('Could not search dishes')).toBeNull();
   });
 
   it('searches restaurants in the selected city', async () => {

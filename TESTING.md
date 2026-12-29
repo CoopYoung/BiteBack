@@ -195,6 +195,15 @@ What this suite checks:
   classify Go now, hidden gems, slipping, and Avoid from aggregates.
   City search matches `ILIKE` within one city and pages with limit and
   offset.
+- City dish search: `search_city_dishes` matches normalized item names in
+  one city, pages with a keyset cursor, and returns dish, restaurant,
+  typical price, calories, and Bitter Scale aggregates. Hidden and
+  blocked authors are excluded. Anon cannot call the RPC. Clients cannot
+  write `city_dish_scores`. EXPLAIN of a city item-name search uses
+  `city_dish_scores_city_item_idx` or the trigram index. After a full
+  reset, a receipt or rating change still refreshes `city_dish_scores`.
+  An excluded rating does not count, and one diner's extra receipts stop
+  at the per-user cap.
 - Verdicts: keys come from an owned scored receipt. Another diner's
   receipt is rejected. One verdict per diner per restaurant, editable.
   The twenty-first verdict insert in an hour is rejected. The tally
@@ -303,7 +312,8 @@ renders on the sample receipt, restaurant page, and map. The demo suite
 also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
-eight-week sparkline, and searches restaurants in the selected city.
+eight-week sparkline, searches restaurants in the selected city, and
+searches sample dishes such as chicken burrito.
 Demo e2e sets `EXPO_PUBLIC_SKIP_ONBOARDING=1` so existing sample flows
 still land on Home. A live-stack e2e signs up a fresh diner, skips
 onboarding, and checks the empty history state.

@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q17 citywide dish search** — see Completed.
+
 - [x] **Q18 personal data export** — see Completed.
 
 - [x] **Q16 UI polish follow-ups** — see Completed.
@@ -120,6 +122,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q17 citywide dish search** — 2026-12-30
+  Notes: Discover search switches between restaurants and dishes.
+  `search_city_dishes` matches normalized item names in one city, pages
+  with a keyset cursor, and returns aggregates only. Hidden and blocked
+  authors are excluded. Filters cover max price, min calories, last 30
+  or 90 days, and vegetarian tags when the profile supports that.
+  Apply `20261230000000_city_dish_search.sql`,
+  `20261230001000_city_dish_search_review_fixes.sql`, and
+  `20261230028000_city_dish_search_anti_gaming.sql`. The last file
+  restores the dish rebuild hook after the anti-gaming score migrations
+  and skips excluded ratings and receipts past the per-user cap.
+  Lint 0 errors, tsc clean, unit 801, integration 147, Playwright 36.
 
 - [x] **Q18 personal data export** — 2026-12-30
   Notes: Profile Export my data calls SECURITY DEFINER `export_my_data()`.
