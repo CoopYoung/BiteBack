@@ -65,7 +65,7 @@ describe('profile week in review', () => {
     const screen = render(<ProfileScreen />);
 
     expect(await screen.findByText('$8.00')).toBeTruthy();
-    expect(screen.getByText('Gallery Grill · 200 cals/$')).toBeTruthy();
+    expect(screen.getByText('Gallery Grill, 200 cal/$')).toBeTruthy();
     expect(screen.getByTestId('profile-week-score')).toBeTruthy();
     expect(screen.getByTestId('profile-plan').props.children).toBe('Free plan');
     expect((await screen.findByTestId('profile-streak')).props.children).toBe('2 scored days');

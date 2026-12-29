@@ -109,7 +109,7 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
           <Text testID="verdict-tally" style={styles.tally}>
             {tally.totalCount === 0
               ? 'No Go or Avoid verdicts yet. Be the first to mark this restaurant.'
-              : `${tally.goCount} Go · ${tally.avoidCount} Avoid · ${tally.goPct ?? 0}% Go`}
+              : `${tally.goCount} Go, ${tally.avoidCount} Avoid, ${tally.goPct ?? 0}% Go`}
           </Text>
           {userId ? (
             <>

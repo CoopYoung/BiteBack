@@ -29,7 +29,7 @@ describe('toUserMessage', () => {
       'That item could not be found.',
     );
     expect(toUserMessage({ message: 'boom', status: 500 })).toBe(
-      'Something went wrong on our side. Try again.',
+      'The server could not complete that request. Try again.',
     );
   });
 

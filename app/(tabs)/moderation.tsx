@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import {
   actionContentReports,
   dismissContentReports,
@@ -71,7 +71,7 @@ export default function ModerationScreen() {
   const renderItem = ({ item }: { item: OpenReportGroup }) => (
     <View style={styles.card} testID={`moderation-row-${item.target_id}`}>
       <Text style={styles.kind}>
-        {item.target_type} · {item.report_count} {item.report_count === 1 ? 'report' : 'reports'}
+        {item.target_type}, {item.report_count} {item.report_count === 1 ? 'report' : 'reports'}
       </Text>
       <Text testID="moderation-preview" style={styles.preview}>
         {item.preview || 'No preview'}
@@ -126,16 +126,11 @@ export default function ModerationScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="moderation-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Review queue</Text>
+        <ScreenHeader
+          title="Review queue"
+          onBack={() => router.back()}
+          backTestID="moderation-back"
+        />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />

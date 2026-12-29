@@ -30,7 +30,7 @@ import {
 } from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
-import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
+import { calculateValueScore, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -44,7 +44,7 @@ import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
-import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 
 interface DraftLineItem {
   key: string;
@@ -117,6 +117,7 @@ export default function ResultsScreen() {
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(false);
   const [outlookAttempt, setOutlookAttempt] = useState(0);
   const [bitterScore, setBitterScore] = useState<BitterScore | null>(null);
+  const [isSharing, setIsSharing] = useState(false);
   const [mealRatings, setMealRatings] = useState<MealRating[]>([]);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [isLoadingRatings, setIsLoadingRatings] = useState(false);
@@ -303,12 +304,14 @@ export default function ResultsScreen() {
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
 
   useEffect(() => {
-    if (!isViewMode || !receipt?.restaurant_name) {
+    const restaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
+    const cityName = isViewMode ? receipt?.location_city : city;
+    if (restaurant.length < 2) {
       setBitterScore(null);
       return;
     }
     let cancelled = false;
-    fetchRestaurantBitterScore(receipt.restaurant_name, receipt.location_city)
+    fetchRestaurantBitterScore(restaurant, cityName)
       .then((row) => {
         if (!cancelled) setBitterScore(row);
       })
@@ -318,7 +321,7 @@ export default function ResultsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [isViewMode, receipt?.restaurant_name, receipt?.location_city]);
+  }, [isViewMode, receipt?.restaurant_name, receipt?.location_city, restaurantName, city]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string' || !user?.id) {
@@ -745,7 +748,7 @@ export default function ResultsScreen() {
           </Text>
           <Text style={styles.itemMeta}>
             {formatCurrency(item.price)}
-            {item.calories != null ? ` · ${item.calories} cal` : ' · calories unknown'}
+            {item.calories != null ? `, ${item.calories} cal` : ', calories unknown'}
           </Text>
         </View>
         <TouchableOpacity
@@ -774,7 +777,7 @@ export default function ResultsScreen() {
           </Text>
           <Text style={styles.itemMeta}>
             {formatCurrency(item.price)}
-            {item.calories != null ? ` · ${item.calories} cal` : ''}
+            {item.calories != null ? `, ${item.calories} cal` : ''}
           </Text>
         </View>
       </View>
@@ -1099,33 +1102,38 @@ export default function ResultsScreen() {
   };
 
   const handleShare = async () => {
-    const label = getScoreLabel(valueScore);
+    if (isSharing) return;
     const name = isViewMode
       ? receipt?.restaurant_name ?? 'a restaurant'
       : restaurantName.trim() || 'a restaurant';
-    const message = `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on BiteBack!`;
+    const message = `I scored ${valueScore.toFixed(0)} calories per dollar at ${name} on BiteBack.`;
 
-    if (user?.id && receiptId) {
-      try {
-        await createPost(user.id, {
-          receiptId: receiptId as string,
-          caption: message,
-        });
-      } catch (err) {
-        showAlert(
-          'Share',
-          writeFailureMessage(
-            err,
-            'Could not post this score to BiteBack. You can still share it from your phone.'
-          )
-        );
-      }
-    }
-
+    setIsSharing(true);
     try {
-      await Share.share({ message });
-    } catch (err) {
-      // User cancelled — no action needed
+      if (user?.id && receiptId) {
+        try {
+          await createPost(user.id, {
+            receiptId: receiptId as string,
+            caption: message,
+          });
+        } catch (err) {
+          showAlert(
+            'Share',
+            writeFailureMessage(
+              err,
+              'Could not post this score to BiteBack. You can still share it from your phone.'
+            )
+          );
+        }
+      }
+
+      try {
+        await Share.share({ message });
+      } catch (err) {
+        // User cancelled — no action needed
+      }
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -1188,9 +1196,9 @@ export default function ResultsScreen() {
             }}
           >
             {isViewMode ? (
-              <ArrowLeft size={24} color={COLORS.white} />
+              <Icon name="back" size={24} color={COLORS.white} />
             ) : (
-              <X size={24} color={COLORS.white} />
+              <Icon name="close" size={24} color={COLORS.white} />
             )}
           </TouchableOpacity>
           <Text style={styles.title}>
@@ -1213,8 +1221,11 @@ export default function ResultsScreen() {
           <TouchableOpacity
             testID="results-premium-link"
             onPress={() => router.push('/(tabs)/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Go premium for more scans"
+            style={styles.premiumLink}
           >
-            <Text style={styles.photoMissing}>Go premium for more scans</Text>
+            <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
           </TouchableOpacity>
         ) : null}
         {editingDraft ? (
@@ -1509,28 +1520,18 @@ export default function ResultsScreen() {
         {hasInput && (
           <View style={styles.preview}>
             <View style={styles.scoreCard}>
-              <Text style={styles.scoreLabel}>Value Score</Text>
-              <Text
-                style={[
-                  styles.scoreValue,
-                  { color: getScoreColor(valueScore) },
-                ]}
-              >
+              {bitterScore ? (
+                <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" hero />
+              ) : (
+                <View testID="results-bitter-empty" style={styles.bitterEmpty}>
+                  <Text style={styles.scoreLabel}>Bitter Scale</Text>
+                  <Text style={styles.bitterEmptyText}>No Bitter Scale yet</Text>
+                </View>
+              )}
+              <Text testID="results-cal-per-dollar" style={styles.scoreValueSecondary}>
                 {valueScore.toFixed(0)}
               </Text>
-              <Text style={styles.scoreUnit}>calories / dollar</Text>
-              <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" />
-
-              <View style={styles.scoreDescription}>
-                <View
-                  style={[
-                    styles.scoreBadge,
-                    { backgroundColor: getScoreColor(valueScore) },
-                  ]}
-                >
-                  <Text style={styles.badgeText}>{getScoreLabel(valueScore)}</Text>
-                </View>
-              </View>
+              <Text style={styles.scoreUnit}>calories per dollar</Text>
             </View>
           </View>
         )}
@@ -1701,7 +1702,7 @@ export default function ResultsScreen() {
                 <ActivityIndicator color={COLORS.dark} />
               ) : (
                 <>
-                  <Check size={20} color={COLORS.dark} />
+                  <Icon name="check" size={20} color={COLORS.dark} />
                   <Text style={styles.buttonText}>Confirm and save</Text>
                 </>
               )}
@@ -1726,12 +1727,15 @@ export default function ResultsScreen() {
                 <Text style={[styles.buttonText, styles.discardButtonText]}>Delete receipt</Text>
               </TouchableOpacity>
               <TouchableOpacity
+                testID="results-share"
                 style={[styles.button, styles.shareButton]}
-                disabled={isLoading || !hasInput}
+                disabled={isLoading || !hasInput || isSharing}
                 onPress={handleShare}
               >
-                <Share2 size={20} color={COLORS.primary} />
-                <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
+                <Icon name="share" size={20} color={COLORS.primary} />
+                <Text style={[styles.buttonText, styles.shareButtonText]}>
+                  {isSharing ? 'Sharing' : 'Share'}
+                </Text>
               </TouchableOpacity>
             </>
           ) : null}
@@ -1807,6 +1811,16 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
     marginBottom: THEME.spacing.md,
+  },
+  premiumLink: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+    marginBottom: THEME.spacing.md,
+  },
+  premiumLinkText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   viewSection: {
     backgroundColor: COLORS.gray800,
@@ -1960,6 +1974,21 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: 'bold',
     marginBottom: THEME.spacing.sm,
+  },
+  scoreValueSecondary: {
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+    color: COLORS.white,
+    marginTop: THEME.spacing.md,
+    fontVariant: ['tabular-nums'],
+  },
+  bitterEmpty: {
+    alignItems: 'center',
+    gap: THEME.spacing.xs,
+  },
+  bitterEmptyText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
   },
   scoreUnit: {
     fontSize: THEME.fonts.sm,

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Star } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { PriceOutlook } from '@/components/PriceOutlook';
@@ -37,6 +37,7 @@ import {
 } from '@/lib/api';
 import { RatingChips } from '@/components/RatingChips';
 import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { VerdictCard } from '@/components/VerdictCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { emptyRatingSummary } from '@/lib/ratings';
@@ -46,7 +47,7 @@ import { writeFailureMessage } from '@/lib/writeErrors';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
-import { asNumber, formatCurrency, formatDate, getScoreColor, getScoreLabel } from '@/lib/utils';
+import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import type { ContentReportReason, Receipt, RestaurantReview } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -343,85 +344,81 @@ export default function RestaurantScreen() {
     [router],
   );
 
-  const scoreColor = getScoreColor(crowd?.bestScore ?? 0);
-
   const header = (
     <>
-      <View style={styles.header}>
-        <TouchableOpacity testID="restaurant-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={24} color={COLORS.white} />
-        </TouchableOpacity>
-        <View style={styles.headerCopy}>
-          <Text testID="restaurant-page-name" style={styles.title}>
-            {name || 'Restaurant'}
-          </Text>
-          {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
-        </View>
-        {name.length < 2 ? null : (
-          <TouchableOpacity
-            testID="restaurant-favorite"
-            onPress={handleFavorite}
-            style={styles.favorite}
-          >
-            <Text style={styles.favoriteText}>{isFavorite ? 'Saved' : 'Save'}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <ScreenHeader
+        title={name || 'Restaurant'}
+        titleTestID="restaurant-page-name"
+        onBack={() => router.back()}
+        backTestID="restaurant-back"
+        trailing={
+          name.length < 2 ? null : (
+            <TouchableOpacity
+              testID="restaurant-favorite"
+              onPress={handleFavorite}
+              style={styles.favorite}
+            >
+              <Text style={styles.favoriteText}>{isFavorite ? 'Saved' : 'Save'}</Text>
+            </TouchableOpacity>
+          )
+        }
+      />
+      {crowd?.city ? <Text style={styles.subtitle}>{crowd.city}</Text> : null}
 
       {name.length < 2 ? (
         <Text style={styles.empty}>Pick a restaurant from the map or a saved receipt.</Text>
       ) : (
         <>
-          <Text style={styles.sectionTitle}>Crowd score</Text>
-          {isLoadingCrowd ? (
-            <ActivityIndicator color={COLORS.primary} />
-          ) : crowdError ? (
-            <View style={styles.errorBlock}>
-              <Text style={styles.error}>{crowdError}</Text>
-              <TouchableOpacity testID="restaurant-crowd-retry" onPress={() => { void loadCrowd(); }}>
-                <Text style={styles.retry}>Retry</Text>
-              </TouchableOpacity>
-            </View>
-          ) : crowd ? (
-            <View style={styles.scoreCard}>
-              <Text testID="restaurant-crowd-score" style={[styles.score, { color: scoreColor }]}>
-                {crowd.bestScore.toFixed(0)}
+          <View style={styles.scoreCard}>
+            {isLoadingBitter ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : bitterError ? (
+              <View style={styles.errorBlock}>
+                <Text style={styles.error}>{bitterError}</Text>
+                <TouchableOpacity
+                  testID="restaurant-bitter-retry"
+                  onPress={() => setBitterAttempt((attempt) => attempt + 1)}
+                >
+                  <Text style={styles.retry}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : bitterScore ? (
+              <>
+                <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" hero />
+                <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
+                <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
+              </>
+            ) : (
+              <Text testID="restaurant-bitter-empty" style={styles.empty}>
+                No Bitter Scale yet.
               </Text>
-              <Text style={styles.scoreLabel}>{getScoreLabel(crowd.bestScore)}</Text>
-              <Text testID="restaurant-scan-count" style={styles.meta}>
-                {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
-              </Text>
-            </View>
-          ) : (
-            <Text testID="restaurant-crowd-empty" style={styles.empty}>
-              No crowd score yet.
-            </Text>
-          )}
+            )}
 
-          <Text style={styles.sectionTitle}>Bitter Scale</Text>
-          {isLoadingBitter ? (
-            <ActivityIndicator color={COLORS.primary} />
-          ) : bitterError ? (
-            <View style={styles.errorBlock}>
-              <Text style={styles.error}>{bitterError}</Text>
-              <TouchableOpacity
-                testID="restaurant-bitter-retry"
-                onPress={() => setBitterAttempt((attempt) => attempt + 1)}
-              >
-                <Text style={styles.retry}>Retry</Text>
-              </TouchableOpacity>
-            </View>
-          ) : bitterScore ? (
-            <View style={styles.scoreCard}>
-              <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" />
-              <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
-              <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
-            </View>
-          ) : (
-            <Text testID="restaurant-bitter-empty" style={styles.empty}>
-              No Bitter Scale yet.
-            </Text>
-          )}
+            {isLoadingCrowd ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : crowdError ? (
+              <View style={styles.errorBlock}>
+                <Text style={styles.error}>{crowdError}</Text>
+                <TouchableOpacity testID="restaurant-crowd-retry" onPress={() => { void loadCrowd(); }}>
+                  <Text style={styles.retry}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : crowd ? (
+              <>
+                <Text testID="restaurant-crowd-score" style={styles.scoreSecondary}>
+                  {crowd.bestScore.toFixed(0)}
+                </Text>
+                <Text style={styles.scoreLabel}>calories per dollar</Text>
+                <Text testID="restaurant-scan-count" style={styles.meta}>
+                  {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
+                </Text>
+              </>
+            ) : (
+              <Text testID="restaurant-crowd-empty" style={styles.empty}>
+                No crowd score yet.
+              </Text>
+            )}
+          </View>
 
           <VerdictCard
             userId={user?.id}
@@ -442,7 +439,7 @@ export default function RestaurantScreen() {
           ) : ratingSummary.count === 0 ? (
             <EmptyState
               testID="restaurant-ratings-empty"
-              icon={<Star size={32} color={COLORS.primary} />}
+              icon={<Icon name="star" size={32} color={COLORS.primary} />}
               title="No ratings yet"
               body="Scan a meal here, then rate it and mark Go or Avoid so the next diner can decide."
               ctaLabel="Scan a receipt"
@@ -640,9 +637,16 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: '700',
   },
-  scoreLabel: {
+  scoreSecondary: {
     color: COLORS.white,
-    fontSize: THEME.fonts.base,
+    fontSize: THEME.fonts.xl,
+    fontWeight: '700',
+    marginTop: THEME.spacing.md,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreLabel: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
     marginTop: THEME.spacing.xs,
   },
   meta: {

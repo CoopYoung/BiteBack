@@ -121,11 +121,11 @@ describe('CompareScreen', () => {
 
     expect(screen.getByTestId('compare-winner').props.children).toBe('Better deal');
     const scores = screen.getAllByTestId('compare-score');
-    expect(scores[0].props.children).toEqual(['200', ' cals/$']);
+    expect(scores[0].props.children).toEqual(['200', ' cal/$']);
     expect(StyleSheet.flatten(scores[0].props.style).color).toBe(COLORS.excellent);
-    expect(scores[1].props.children).toEqual(['40', ' cals/$']);
+    expect(scores[1].props.children).toEqual(['40', ' cal/$']);
     expect(StyleSheet.flatten(scores[1].props.style).color).toBe(COLORS.poor);
-    expect(screen.getByTestId('compare-gap').props.children).toEqual(['160', ' more cals/$']);
+    expect(screen.getByTestId('compare-gap').props.children).toEqual(['160', ' more cal/$']);
     expect(screen.getAllByTestId('compare-bitter-scale').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Sweet deal').length).toBeGreaterThan(0);
   });

@@ -193,12 +193,15 @@ export function bitterBandLabel(score: number): string {
   return BAND_LABELS[bitterBand(score)];
 }
 
+export function isStandoutBitterBand(band: BitterBand): boolean {
+  return band === 'sweet' || band === 'bitter';
+}
+
 export function bitterBandColor(score: number): string {
   const band = bitterBand(score);
   if (band === 'sweet') return COLORS.bitterSweet;
-  if (band === 'solid') return COLORS.bitterSolid;
-  if (band === 'meh') return COLORS.bitterMeh;
-  return COLORS.bitterAvoid;
+  if (band === 'bitter') return COLORS.bitterAvoid;
+  return COLORS.white;
 }
 
 export function formatBitterScore(score: number): string {

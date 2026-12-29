@@ -86,10 +86,12 @@ const styles = StyleSheet.create({
   },
   cta: {
     marginTop: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
     backgroundColor: COLORS.primary,
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.lg,
     borderRadius: THEME.borderRadius.md,
+    justifyContent: 'center',
   },
   ctaText: {
     color: COLORS.dark,

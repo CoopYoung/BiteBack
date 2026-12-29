@@ -139,7 +139,13 @@ describe('RestaurantScreen', () => {
     const screen = render(<RestaurantScreen />);
 
     expect(await screen.findByTestId('restaurant-page-name')).toBeTruthy();
-    expect(await screen.findByText('200')).toBeTruthy();
+    expect(await screen.findByTestId('restaurant-bitter-scale-score')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-bitter-scale-score').props.children).toBe('82');
+    expect(screen.getByTestId('restaurant-bitter-scale-band').props.children).toBe('Sweet deal');
+    expect(await screen.findByTestId('restaurant-crowd-score')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-crowd-score').props.children).toBe('200');
+    expect(screen.getByText('calories per dollar')).toBeTruthy();
+    expect(screen.queryByText('Excellent Deal')).toBeNull();
     expect(screen.getByText('4 scored scans')).toBeTruthy();
     expect(screen.getByText('$8.00')).toBeTruthy();
     expect(screen.queryByText('$9.00')).toBeNull();
@@ -150,7 +156,7 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();
     expect(screen.getByTestId('restaurant-rating-chips')).toBeTruthy();
-    expect(await screen.findByText('2 Go · 1 Avoid · 67% Go')).toBeTruthy();
+    expect(await screen.findByText('2 Go, 1 Avoid, 67% Go')).toBeTruthy();
     expect(screen.getByText('Taste 4.5')).toBeTruthy();
     expect(screen.getByText('chicken taco')).toBeTruthy();
     expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', { query: 'Taco Stand', limit: 20 });

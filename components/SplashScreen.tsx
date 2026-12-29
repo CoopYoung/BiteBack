@@ -1,41 +1,13 @@
-import { useEffect } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Icon } from '@/components/Icon';
 import { COLORS, THEME } from '@/constants/colors';
 
 export function SplashScreen() {
-  const fadeAnim = new Animated.Value(0);
-  const scaleAnim = new Animated.Value(0.8);
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 600,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
-
   return (
     <View style={styles.container}>
-      <Animated.View
-        style={[
-          styles.content,
-          {
-            opacity: fadeAnim,
-            transform: [{ scale: scaleAnim }],
-          },
-        ]}
-      >
-        <Text style={styles.logo}>🧾</Text>
-        <Text style={styles.title}>BITEBACK</Text>
-        <Text style={styles.tagline}>More bread for your bread</Text>
-      </Animated.View>
+      <Icon name="receipt" size={48} color={COLORS.primary} />
+      <Text style={styles.title}>BiteBack</Text>
+      <Text style={styles.tagline}>More bread for your bread</Text>
     </View>
   );
 }
@@ -46,24 +18,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  content: {
-    alignItems: 'center',
-  },
-  logo: {
-    fontSize: 64,
-    marginBottom: THEME.spacing.lg,
+    gap: THEME.spacing.md,
   },
   title: {
     fontSize: THEME.fonts.xxxl,
-    fontWeight: 'bold',
-    color: COLORS.primary,
-    letterSpacing: 3,
-    marginBottom: THEME.spacing.md,
+    fontWeight: '700',
+    color: COLORS.white,
   },
   tagline: {
-    fontSize: THEME.fonts.lg,
     color: COLORS.gray400,
-    letterSpacing: 1,
+    fontSize: THEME.fonts.base,
   },
 });

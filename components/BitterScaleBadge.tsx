@@ -5,6 +5,7 @@ import {
   bitterBandColor,
   formatBitterConfidence,
   formatBitterScore,
+  isStandoutBitterBand,
   type BitterScore,
 } from '@/lib/bitterScale';
 
@@ -12,16 +13,19 @@ interface BitterScaleBadgeProps {
   score: BitterScore | null;
   testID?: string;
   compact?: boolean;
+  hero?: boolean;
 }
 
 export function BitterScaleBadge({
   score,
   testID = 'bitter-scale-badge',
   compact = false,
+  hero = false,
 }: BitterScaleBadgeProps) {
   if (!score) return null;
 
-  const color = bitterBandColor(score.score);
+  const standout = isStandoutBitterBand(score.band);
+  const color = standout ? bitterBandColor(score.score) : COLORS.white;
   const label = bitterAccessibilityLabel(score);
 
   return (
@@ -30,16 +34,33 @@ export function BitterScaleBadge({
       accessible
       accessibilityRole="text"
       accessibilityLabel={label}
-      style={[styles.badge, compact && styles.compact, { borderColor: color }]}
+      style={[
+        styles.badge,
+        compact && styles.compact,
+        hero && styles.hero,
+        standout ? { borderColor: color } : styles.neutral,
+      ]}
     >
-      <Text testID={`${testID}-score`} style={[styles.score, { color }]}>
+      <Text
+        testID={`${testID}-score`}
+        style={[styles.score, hero && styles.heroScore, { color }]}
+      >
         {formatBitterScore(score.score)}
       </Text>
-      <View style={styles.copy}>
-        <Text testID={`${testID}-band`} style={styles.band}>
-          {score.bandLabel}
+      <View style={[styles.copy, hero && styles.heroCopy]}>
+        <Text testID={`${testID}-name`} style={styles.name}>
+          Bitter Scale
         </Text>
-        {compact ? null : (
+        {standout || !compact || hero ? (
+          <Text testID={`${testID}-band`} style={[styles.band, hero && styles.heroBand]}>
+            {score.bandLabel}
+          </Text>
+        ) : (
+          <Text testID={`${testID}-band`} style={styles.bandMuted}>
+            {score.bandLabel}
+          </Text>
+        )}
+        {compact && !hero ? null : (
           <Text testID={`${testID}-confidence`} style={styles.confidence}>
             {formatBitterConfidence(score.confidence)}
           </Text>
@@ -86,6 +107,7 @@ export function BitterScaleBreakdown({
 
 const styles = StyleSheet.create({
   badge: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: THEME.spacing.sm,
@@ -99,22 +121,55 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.xs,
     paddingHorizontal: THEME.spacing.sm,
   },
+  hero: {
+    alignSelf: 'stretch',
+    flexDirection: 'column',
+    alignItems: 'center',
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    gap: THEME.spacing.sm,
+  },
+  heroScore: {
+    fontSize: THEME.fonts.xxxl,
+  },
+  heroCopy: {
+    alignItems: 'center',
+  },
+  heroBand: {
+    fontSize: THEME.fonts.xl,
+  },
+  neutral: {
+    borderColor: COLORS.gray700,
+  },
   score: {
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   copy: {
     flexShrink: 1,
     gap: THEME.spacing.xs,
+  },
+  name: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   band: {
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
     fontWeight: '700',
   },
+  bandMuted: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
   confidence: {
     color: COLORS.gray400,
-    fontSize: THEME.fonts.xs,
+    fontSize: THEME.fonts.sm,
   },
   breakdown: {
     gap: THEME.spacing.sm,
@@ -132,5 +187,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
   },
 });
