@@ -142,7 +142,7 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230071000_scan_usage_and_nutrition_misses.sql`,
   `20261230072000_ops_health_scan_cost.sql`. Redeploy `scan-receipt` and
   `nutrition-lookup`. Eval harness: `scripts/eval-receipt.mjs`.
-  Lint 0 errors, tsc clean, unit 836.
+  Lint 0 errors, tsc clean, unit 851 after merging dish detail main.
 
 - [x] **Q22 dish detail page** — 2026-12-29
   Notes: `/(tabs)/dish` loads `get_dish_detail(city, restaurant, item)`.
