@@ -16,16 +16,16 @@ function useSharedValue<T>(init: T) {
 }
 
 const AnimatedView = React.forwardRef((props: Record<string, unknown>, ref: unknown) =>
-  React.createElement(View, { ...props, ref }),
+  React.createElement(View, { ...props, ref } as never),
 );
 const AnimatedText = React.forwardRef((props: Record<string, unknown>, ref: unknown) =>
-  React.createElement(Text, { ...props, ref }),
+  React.createElement(Text, { ...props, ref } as never),
 );
 
 function createAnimatedComponent(Component: React.ComponentType<Record<string, unknown>>) {
   const Wrapped = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
     const { animatedProps, ...rest } = props;
-    return React.createElement(Component, { ...rest, ...(animatedProps as object), ref });
+    return React.createElement(Component, { ...rest, ...(animatedProps as object), ref } as never);
   });
   Wrapped.displayName = 'AnimatedComponent';
   return Wrapped;

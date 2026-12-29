@@ -17,7 +17,14 @@ test('shows glass chrome, count-up hero stats, and the Discover segmented switch
   await expect(page.getByTestId('discover-search-mode-restaurants')).toBeVisible();
   await expect(page.getByTestId('screen-header-glass')).toBeVisible();
   await page.getByTestId('discover-search-mode-dishes').click();
-  await expect(page.getByTestId('discover-search-mode-dishes')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('discover-search')).toHaveAttribute(
+    'aria-label',
+    'Search dishes in this city',
+  );
   await page.getByTestId('discover-search-mode-restaurants').click();
   await expect(page.getByTestId('discover-share-card')).toBeVisible();
+  await expect(page.getByTestId('discover-share-dial')).toHaveAttribute(
+    'aria-label',
+    /Bitter Scale \d+, /,
+  );
 });

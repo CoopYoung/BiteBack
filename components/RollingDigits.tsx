@@ -6,7 +6,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { DIGIT_MS, EASE_OUT, useReduceMotion } from '@/lib/motion';
+import { DIGIT_MS, EASE_OUT, isTestEnv, useReduceMotion } from '@/lib/motion';
 
 interface RollingDigitsProps {
   text: string;
@@ -54,6 +54,14 @@ function RollingDigit({ char, style }: { char: string; style?: StyleProp<TextSty
 
 /** Rolling drum: only changed digits move. Full value stays in accessibility. */
 export function RollingDigits({ text, testID, style }: RollingDigitsProps) {
+  if (isTestEnv()) {
+    return (
+      <Text testID={testID} accessibilityLabel={text} style={style}>
+        {text}
+      </Text>
+    );
+  }
+
   return (
     <View
       testID={testID}

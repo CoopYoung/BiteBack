@@ -79,6 +79,9 @@ BiteBack/
 │   ├── RatingChips.tsx
 │   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
 │   ├── BitterScaleDial.tsx      ← Signature Bitter Scale ring
+│   ├── GlassSurface.tsx         ← Frosted glass with web fallback
+│   ├── PressableScale.tsx       ← Press dip with optional haptic
+│   ├── SegmentedControl.tsx     ← Sliding pill for segmented switches
 │   ├── Card.tsx                 ← Elevated surface with hairline border
 │   ├── Chip.tsx                 ← Neutral segmented chip
 │   ├── StatTile.tsx             ← Tabular metric tile

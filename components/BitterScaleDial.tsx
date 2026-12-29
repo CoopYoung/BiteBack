@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import Animated, {
   ReduceMotion,
@@ -15,9 +15,7 @@ import { GlossSheen } from '@/components/GlossSheen';
 import { RollingDigits } from '@/components/RollingDigits';
 import { COLORS, THEME } from '@/constants/colors';
 import {
-  bitterAccessibilityLabel,
   bitterBandColor,
-  formatBitterConfidence,
   formatBitterScore,
   type BitterScore,
 } from '@/lib/bitterScale';
@@ -58,7 +56,7 @@ export function BitterScaleDial({
   const progress = useSharedValue(skip || !play ? target / 100 : 0);
   const bandOpacity = useSharedValue(skip || !play ? 1 : 0);
   const [shown, setShown] = useState(skip || !play ? target : 0);
-  const label = bitterAccessibilityLabel(score);
+  const label = `Bitter Scale ${formatBitterScore(score.score)}, ${score.bandLabel}`;
   const gradientId = `${testID}-gloss`;
 
   useEffect(() => {
@@ -141,20 +139,12 @@ export function BitterScaleDial({
           />
         </View>
       </View>
-      <Text testID={`${testID}-name`} style={styles.name}>
-        Bitter Scale
-      </Text>
       <Animated.Text
         testID={`${testID}-band`}
         style={[styles.band, { color, opacity: bandOpacity }]}
       >
         {score.bandLabel}
       </Animated.Text>
-      {compact ? null : (
-        <Text testID={`${testID}-confidence`} style={styles.confidence}>
-          {formatBitterConfidence(score.confidence)}
-        </Text>
-      )}
     </View>
   );
 }
@@ -183,18 +173,8 @@ const styles = StyleSheet.create({
   scoreCompact: {
     fontSize: THEME.fonts.xxl,
   },
-  name: {
-    color: COLORS.textSecondary,
-    fontSize: THEME.fonts.sm,
-    fontWeight: THEME.weight.medium,
-  },
   band: {
-    color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: THEME.weight.semibold,
-  },
-  confidence: {
-    color: COLORS.textMuted,
-    fontSize: THEME.fonts.sm,
   },
 });

@@ -125,6 +125,12 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
+  Notes: Glass tab bar, headers, sheets, and Discover share card.
+  Aurora on Home and onboarding. Dial fills once, counts up, and no
+  longer shows a visible Bitter Scale label. Reduced motion ships with
+  every animation. No migration.
+
 - [x] **Q20 modern visual redesign** — 2026-12-29
   Notes: Layered near-black surfaces, restrained accent, neutral links,
   Bitter Scale dial on receipt, restaurant, and Discover share card.
