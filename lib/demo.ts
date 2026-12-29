@@ -23,6 +23,8 @@ import {
   ItemTagVote,
   OpenReportGroup,
   OpenScoreFlag,
+  OpsHealth,
+  OpsHealthPeriod,
   Post,
   PostComment,
   DuplicateReceiptQuery,
@@ -1020,7 +1022,12 @@ function copyUser(user: User): User {
 
 function demoModeratorEmail(email: string): boolean {
   const local = email.split('@')[0]?.trim().toLowerCase() ?? '';
-  return local === 'moderator' || local.startsWith('moderator');
+  return (
+    local === 'moderator' ||
+    local.startsWith('moderator') ||
+    local === 'admin' ||
+    local.startsWith('admin')
+  );
 }
 
 export function demoSignIn(email: string): User {
@@ -2975,6 +2982,52 @@ export function demoListModerationActions(
         created_at: row.createdAt,
       };
     });
+}
+
+function utcDayOffset(daysAgo: number, now: Date = new Date()): string {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysAgo));
+  return day.toISOString().slice(0, 10);
+}
+
+export function demoGetOpsHealth(days: OpsHealthPeriod = 7): OpsHealth {
+  demoRequireModerator();
+  const span = days === 1 ? 1 : days;
+  const errors = Array.from({ length: span }, (_, index) => ({
+    day: utcDayOffset(span - 1 - index),
+    count: 2 + ((index * 3) % 5),
+  }));
+  const scans = Array.from({ length: span }, (_, index) => ({
+    day: utcDayOffset(span - 1 - index),
+    fresh_scans: 18 + ((index * 4) % 11),
+    cached_scans: 6 + (index % 4),
+    refunded_scans: index % 3,
+    users_at_limit: index % 2,
+  }));
+  const exports = Array.from({ length: span }, (_, index) => ({
+    day: utcDayOffset(span - 1 - index),
+    count: index % 4,
+  }));
+  const pendingFlags = state.scoreFlags.filter((flag) => flag.status === 'pending').length;
+  const openAppeals = state.appeals.filter((appeal) => appeal.status === 'open').length;
+  return {
+    days,
+    errors_by_day: errors,
+    top_errors: [
+      { fingerprint: 'demo-network', message: 'Network request failed', count: 14 },
+      { fingerprint: 'demo-scan', message: 'Scan timed out', count: 6 },
+      { fingerprint: 'demo-quota', message: 'Daily scan limit reached', count: 3 },
+    ],
+    scans_by_day: scans,
+    global_scans_today: 412,
+    global_scan_cap: 2000,
+    open_reports: demoListOpenReports(50, 0).length,
+    pending_appeals: openAppeals,
+    pending_score_flags: pendingFlags,
+    auto_hidden_items: 4,
+    exports_by_day: exports,
+    last_cleanup_app_errors: `${utcDayOffset(1)}T03:00:00.000Z`,
+    last_cleanup_read_notifications: `${utcDayOffset(1)}T03:15:00.000Z`,
+  };
 }
 
 export function demoListOpenScoreFlags(limit: number, offset: number): OpenScoreFlag[] {
