@@ -235,7 +235,7 @@ export default function RestaurantScreen() {
       const [restaurantScore, items, weeks] = await Promise.all([
         fetchRestaurantBitterScore(name, cityArg),
         fetchItemBitterScores(name, cityArg),
-        fetchRestaurantSparkline(name, cityArg),
+        fetchRestaurantSparkline(name, cityArg).catch(() => [] as (number | null)[]),
       ]);
       setBitterScore(restaurantScore);
       setItemBitterScores(items);

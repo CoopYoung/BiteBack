@@ -109,6 +109,11 @@ CREATE INDEX IF NOT EXISTS restaurant_bitter_score_weeks_city_week_idx
 CREATE INDEX IF NOT EXISTS restaurant_bitter_scores_city_name_idx
   ON public.restaurant_bitter_scores (city_key, restaurant_name);
 
+CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+CREATE INDEX IF NOT EXISTS restaurant_bitter_scores_name_trgm_idx
+  ON public.restaurant_bitter_scores
+  USING gin (restaurant_name extensions.gin_trgm_ops);
+
 ALTER TABLE public.restaurant_bitter_score_weeks ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Anyone can read weekly bitter snapshots"
@@ -162,9 +167,25 @@ BEGIN
   DO UPDATE SET
     score = EXCLUDED.score,
     band = EXCLUDED.band,
-    sample_count = EXCLUDED.sample_count;
+    sample_count = EXCLUDED.sample_count
+  WHERE (restaurant_bitter_score_weeks.score,
+         restaurant_bitter_score_weeks.band,
+         restaurant_bitter_score_weeks.sample_count)
+    IS DISTINCT FROM (EXCLUDED.score, EXCLUDED.band, EXCLUDED.sample_count);
 
   GET DIAGNOSTICS written = ROW_COUNT;
+
+  -- Remove public history when no visible source data remains, for example
+  -- after account deletion or when the only remaining author is hidden.
+  DELETE FROM public.restaurant_bitter_score_weeks w
+  WHERE (NOT scoped OR w.city_key = ANY (cities))
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.restaurant_bitter_scores s
+      WHERE s.restaurant_key = w.restaurant_key
+        AND s.city_key = w.city_key
+    );
+
   RETURN written;
 END;
 $$;
@@ -266,7 +287,7 @@ AS $$
 DECLARE
   v_city text := public.city_key(p_city);
   v_limit integer := LEAST(GREATEST(COALESCE(p_limit, public.discover_list_limit()), 1), 50);
-  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
+  v_offset integer := LEAST(GREATEST(COALESCE(p_offset, 0), 0), 10000);
   v_week date := public.bitter_utc_week_start(now());
   v_lookback date := (v_week - (public.discover_slipping_lookback_weeks() * 7));
 BEGIN
@@ -337,7 +358,7 @@ BEGIN
         AND b.sample_count >= public.discover_hidden_gem_min_samples()
         AND (
           b.sample_count <= public.discover_hidden_gem_max_samples()
-          OR b.review_count <= public.discover_hidden_gem_max_reviews()
+          AND b.review_count <= public.discover_hidden_gem_max_reviews()
         )
       WHEN 'slipping' THEN
         b.sample_count >= public.discover_slipping_min_samples()
@@ -387,9 +408,10 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_city text := public.city_key(p_city);
-  v_query text := left(regexp_replace(trim(COALESCE(p_query, '')), '[%_\\]', '', 'g'), 80);
+  v_query text := left(trim(COALESCE(p_query, '')), 80);
+  v_pattern text := '%' || replace(replace(replace(v_query, chr(92), chr(92) || chr(92)), '%', chr(92) || '%'), '_', chr(92) || '_') || '%';
   v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 20), 1), 50);
-  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
+  v_offset integer := LEAST(GREATEST(COALESCE(p_offset, 0), 0), 10000);
   v_week date := public.bitter_utc_week_start(now());
 BEGIN
   IF v_city = '' OR v_query = '' THEN
@@ -420,7 +442,7 @@ BEGIN
     ) AS sparkline
   FROM public.restaurant_bitter_scores s
   WHERE s.city_key = v_city
-    AND s.restaurant_name ILIKE ('%' || v_query || '%')
+    AND s.restaurant_name ILIKE v_pattern
   ORDER BY s.restaurant_name, s.restaurant_key
   LIMIT v_limit
   OFFSET v_offset;

@@ -50,7 +50,7 @@ describe('Discover queries', () => {
     await searchCityRestaurants('Austin', 'Taco%', { limit: 20, offset: 0 });
     expect(mockSupabase.rpc).toHaveBeenCalledWith(
       'search_city_restaurants',
-      expect.objectContaining({ p_city: 'Austin', p_query: 'Taco', p_limit: 20, p_offset: 0 }),
+      expect.objectContaining({ p_city: 'Austin', p_query: 'Taco%', p_limit: 20, p_offset: 0 }),
     );
   });
 

@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { fetchRestaurantBitterScore } from '@/lib/api/bitter';
 import { withOfflineCache } from '@/lib/api/cache';
 import {
   demoFetchDiscoverCities,
@@ -242,10 +243,16 @@ export async function fetchRestaurantSparkline(
   city?: string | null,
 ): Promise<Array<number | null>> {
   const weeks = await fetchRestaurantBitterWeeks(restaurantName, city);
+  // Match the score shown on the restaurant page when no city was supplied.
+  let resolvedCity = cityKey(city);
+  if (!resolvedCity && weeks.length > 0) {
+    const current = await fetchRestaurantBitterScore(restaurantName, city);
+    resolvedCity = current?.cityKey ?? weeks[0].cityKey;
+  }
   return sparklineFromSnapshots(
     weeks,
     restaurantKey(restaurantName),
-    cityKey(city),
+    resolvedCity,
     new Date(),
   );
 }

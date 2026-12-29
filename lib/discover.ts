@@ -132,7 +132,7 @@ export function isHiddenGem(input: DiscoverClassifyInput): boolean {
   if (input.sampleCount < DISCOVER_HIDDEN_GEM_MIN_SAMPLES) return false;
   const lowReceipts = input.sampleCount <= DISCOVER_HIDDEN_GEM_MAX_SAMPLES;
   const lowReviews = input.reviewCount <= DISCOVER_HIDDEN_GEM_MAX_REVIEWS;
-  return lowReceipts || lowReviews;
+  return lowReceipts && lowReviews;
 }
 
 export function slippingDrop(input: DiscoverClassifyInput): number | null {
@@ -285,5 +285,5 @@ export function discoverShareText(city: string, rows: DiscoverRestaurant[]): str
 }
 
 export function normalizeDiscoverSearch(query: string | undefined): string {
-  return (query ?? '').trim().replace(/[%_\\]/g, '').slice(0, 80);
+  return (query ?? '').trim().slice(0, 80);
 }

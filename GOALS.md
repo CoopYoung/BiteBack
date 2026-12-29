@@ -118,9 +118,9 @@ The agent moves finished items here with date, commit hash, and notes.
   SECURITY DEFINER aggregate reads. Sparklines use the existing
   `react-native-svg` dependency. The Top 5 card shares with
   react-native-view-shot and expo-sharing; web downloads or copies text.
-  City search is paged `ILIKE` without `pg_trgm`. Apply
+  City search is paged `ILIKE` with escaped literal characters and a `pg_trgm` index. Apply
   `20261229125000_bitter_weekly_discover.sql`.
-  Lint 0 errors, tsc clean, unit 600, integration 81, Playwright 21.
+  Lint 0 errors, tsc clean, unit 602, integration 83, Playwright 21.
 
 - [x] **Offline scan queue** — 2026-12-29, commit a39e9bc
   Notes: A receipt save that fails offline or on a network error is stored

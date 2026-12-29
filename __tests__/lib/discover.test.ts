@@ -81,7 +81,7 @@ describe('Discover classification', () => {
         score: 80,
         confidence: 'low',
         sampleCount: DISCOVER_HIDDEN_GEM_MIN_SAMPLES,
-        reviewCount: 8,
+        reviewCount: 0,
       }),
     ).toBe(true);
     expect(
@@ -91,7 +91,7 @@ describe('Discover classification', () => {
         sampleCount: DISCOVER_HIDDEN_GEM_MAX_SAMPLES + 3,
         reviewCount: DISCOVER_HIDDEN_GEM_MAX_REVIEWS,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isHiddenGem({
         score: 80,
@@ -234,8 +234,8 @@ describe('Discover weeks and lists', () => {
     expect(lists.avoid.map((row) => row.restaurantKey)).toEqual(['grease trap']);
   });
 
-  it('strips search wildcards and writes share text', () => {
-    expect(normalizeDiscoverSearch('  Taco%_\\  ')).toBe('Taco');
+  it('preserves literal search characters and writes share text', () => {
+    expect(normalizeDiscoverSearch('  Taco%_\\  ')).toBe('Taco%_\\');
     expect(
       discoverShareText('Austin', [
         {

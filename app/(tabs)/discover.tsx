@@ -75,10 +75,14 @@ export default function DiscoverScreen() {
   const [isSharing, setIsSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const searchOffset = useRef(0);
+  const loadRequest = useRef(0);
+  const searchRequest = useRef(0);
+  const searchPending = useRef(false);
 
   const cityLabel = selectedCity.trim() || 'every city';
 
   const load = useCallback(async (city: string) => {
+    const request = ++loadRequest.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -86,15 +90,16 @@ export default function DiscoverScreen() {
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
       ]);
+      if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
       if (!city.trim() && nextCities[0]) {
         setSelectedCity(nextCities[0].city);
       }
     } catch {
-      setError('Could not load Discover');
+      if (request === loadRequest.current) setError('Could not load Discover');
     } finally {
-      setIsLoading(false);
+      if (request === loadRequest.current) setIsLoading(false);
     }
   }, []);
 
@@ -109,25 +114,39 @@ export default function DiscoverScreen() {
   const runSearch = useCallback(
     async (nextQuery: string, offset: number, append: boolean) => {
       const trimmed = normalizeDiscoverSearch(nextQuery);
+      if (append && searchPending.current) return;
+      const request = ++searchRequest.current;
+      searchPending.current = false;
       if (!trimmed) {
         setSearchRows([]);
         setSearchHasMore(false);
         searchOffset.current = 0;
+        setIsSearching(false);
         return;
       }
+      searchPending.current = true;
       setIsSearching(true);
+      if (!append) {
+        setSearchRows([]);
+        setSearchHasMore(false);
+        searchOffset.current = 0;
+      }
       try {
         const page = await searchCityRestaurants(selectedCity, trimmed, {
           limit: DISCOVER_SEARCH_PAGE_SIZE,
           offset,
         });
+        if (request !== searchRequest.current) return;
         setSearchRows((current) => (append ? [...current, ...page] : page));
         setSearchHasMore(page.length === DISCOVER_SEARCH_PAGE_SIZE);
         searchOffset.current = offset + page.length;
       } catch {
-        setError('Could not search restaurants');
+        if (request === searchRequest.current) setError('Could not search restaurants');
       } finally {
-        setIsSearching(false);
+        if (request === searchRequest.current) {
+          searchPending.current = false;
+          setIsSearching(false);
+        }
       }
     },
     [selectedCity],
@@ -197,6 +216,11 @@ export default function DiscoverScreen() {
               testID={`discover-city-${city.cityKey}`}
               style={[styles.cityChip, active ? styles.cityChipActive : null]}
               onPress={() => {
+                searchRequest.current += 1;
+                searchPending.current = false;
+                searchOffset.current = 0;
+                setIsSearching(false);
+                setSearchHasMore(false);
                 setSelectedCity(city.city);
                 setQuery('');
                 setSearchRows([]);
@@ -275,7 +299,7 @@ export default function DiscoverScreen() {
               ) : (
                 item.rows.map((row) => (
                   <TouchableOpacity
-                    key={`${item.kind}-${row.restaurantKey}`}
+                    key={`${item.kind}-${row.cityKey}-${row.restaurantKey}`}
                     testID="discover-row"
                     style={styles.row}
                     onPress={() => openRestaurant(row)}

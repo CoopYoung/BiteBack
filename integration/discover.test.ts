@@ -241,4 +241,96 @@ describe('discover and weekly bitter snapshots', () => {
     const history = await fetchRestaurantBitterWeeks('Go Grill', 'Listville');
     expect(history.some((row) => row.weekStart === week)).toBe(true);
   });
+
+  it('removes public weekly history when the only author is hidden or deleted', async () => {
+    const city = 'History Cleanup City';
+    const ada = await createTestUser(city);
+    const moderator = await createTestUser(city);
+    created.push(ada, moderator);
+    await saveScoredReceipt(ada, 'Hidden History Grill', city, 1600);
+
+    const past = await service.from('restaurant_bitter_score_weeks').insert({
+      restaurant_key: 'hidden history grill',
+      city_key: 'history cleanup city',
+      week_start: shiftUtcWeek(utcWeekStart(), -4),
+      score: 70,
+      band: 'solid',
+      sample_count: 1,
+    });
+    expect(past.error).toBeNull();
+
+    const before = await anonClient()
+      .from('restaurant_bitter_score_weeks')
+      .select('restaurant_key')
+      .eq('city_key', 'history cleanup city');
+    expect(before.data).toHaveLength(2);
+
+    const role = await service
+      .from('user_roles')
+      .insert({ user_id: moderator.id, role: 'moderator' });
+    expect(role.error).toBeNull();
+    const hide = await moderator.client.rpc('hide_content_target', {
+      p_target_type: 'user',
+      p_target_id: ada.id,
+    });
+    expect(hide.error).toBeNull();
+
+    const afterHide = await anonClient()
+      .from('restaurant_bitter_score_weeks')
+      .select('restaurant_key')
+      .eq('city_key', 'history cleanup city');
+    expect(afterHide.error).toBeNull();
+    expect(afterHide.data).toEqual([]);
+
+    const removed = await createTestUser(city);
+    created.push(removed);
+    const removedReceipt = await saveScoredReceipt(removed, 'Deleted History Grill', city, 1200);
+    const deletion = await service.from('receipts').delete().eq('id', removedReceipt);
+    expect(deletion.error).toBeNull();
+    const afterDelete = await anonClient()
+      .from('restaurant_bitter_score_weeks')
+      .select('restaurant_key')
+      .eq('city_key', 'history cleanup city');
+    expect(afterDelete.data).toEqual([]);
+  });
+
+  it('keeps high-volume restaurants out of hidden gems and matches literal search characters', async () => {
+    const backslashName = "Back\\Slash";
+    const make = (key: string, name: string, samples: number) => ({
+      restaurant_key: key,
+      city_key: 'listville',
+      restaurant_name: name,
+      city: 'Listville',
+      score: 88,
+      raw_score: 88,
+      band: 'sweet',
+      confidence: samples >= 15 ? 'high' : 'low',
+      sample_count: samples,
+    });
+    const inserted = await service.from('restaurant_bitter_scores').insert([
+      make('huge popular', 'Huge Popular', 1000),
+      make('percent', '100% Noodles', 3),
+      make('percent similar', '1000 Noodles', 3),
+      make('underscore', 'Under_Score', 3),
+      make('backslash', backslashName, 3),
+    ]);
+    expect(inserted.error).toBeNull();
+
+    const gems = await anonClient().rpc('list_discover_restaurants', {
+      p_city: 'Listville',
+      p_list: 'hidden_gems',
+    });
+    expect(gems.error).toBeNull();
+    const keys = ((gems.data ?? []) as { restaurant_key: string }[]).map(
+      (row) => row.restaurant_key,
+    );
+    expect(keys).toContain('percent');
+    expect(keys).not.toContain('huge popular');
+
+    const names = async (query: string) =>
+      (await searchCityRestaurants('Listville', query)).map((row) => row.restaurantName);
+    expect(await names('%')).toEqual(['100% Noodles']);
+    expect(await names('_')).toEqual(['Under_Score']);
+    expect(await names(backslashName)).toEqual([backslashName]);
+  });
 });

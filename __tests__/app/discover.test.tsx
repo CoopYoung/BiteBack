@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 
@@ -108,5 +108,73 @@ describe('Discover screen', () => {
         expect.objectContaining({ offset: 0 }),
       );
     });
+  });
+
+  it('ignores stale restaurant search responses', async () => {
+    let resolveFirst: (rows: unknown[]) => void = () => undefined;
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    (searchCityRestaurants as jest.Mock)
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce([
+        { ...crowd, restaurantKey: 'quiet gem', restaurantName: 'Quiet Gem' },
+      ]);
+
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-section-go_now')).toBeTruthy();
+    });
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'C');
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'Quiet');
+    await waitFor(() => {
+      expect(screen.getByText('Quiet Gem')).toBeTruthy();
+    });
+    await act(async () => {
+      resolveFirst([crowd]);
+      await first;
+    });
+    expect(screen.getByText('Quiet Gem')).toBeTruthy();
+    expect(screen.queryByText('Crowd Kitchen (sample)')).toBeNull();
+  });
+
+  it('ignores a stale city load after switching cities', async () => {
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-city-chicago')).toBeTruthy();
+    });
+
+    const empty = { go_now: [], hidden_gems: [], slipping: [], avoid: [] };
+    let resolveAustin: (value: unknown) => void = () => undefined;
+    const austin = new Promise((resolve) => {
+      resolveAustin = resolve;
+    });
+    (fetchDiscoverLists as jest.Mock)
+      .mockImplementation(async (city: string) => {
+        if (city === 'Austin') return austin;
+        return {
+          ...empty,
+          go_now: [{ ...crowd, cityKey: 'chicago', restaurantKey: 'deep dish', restaurantName: 'Chicago Place' }],
+        };
+      });
+
+    fireEvent.press(screen.getByTestId('discover-city-chicago'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Chicago Place').length).toBeGreaterThan(0);
+    });
+    fireEvent.press(screen.getByTestId('discover-city-austin'));
+    await waitFor(() => {
+      expect(fetchDiscoverLists).toHaveBeenLastCalledWith('Austin');
+    });
+    fireEvent.press(screen.getByTestId('discover-city-chicago'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Chicago Place').length).toBeGreaterThan(0);
+    });
+    await act(async () => {
+      resolveAustin({ ...empty, go_now: [crowd] });
+      await austin;
+    });
+    expect(screen.getAllByText('Chicago Place').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Crowd Kitchen (sample)')).toBeNull();
   });
 });
