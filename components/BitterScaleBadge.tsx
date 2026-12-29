@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { BitterScaleDial } from '@/components/BitterScaleDial';
 import { COLORS, THEME } from '@/constants/colors';
 import {
   bitterAccessibilityLabel,
@@ -24,6 +25,10 @@ export function BitterScaleBadge({
 }: BitterScaleBadgeProps) {
   if (!score) return null;
 
+  if (hero) {
+    return <BitterScaleDial score={score} testID={testID} />;
+  }
+
   const standout = isStandoutBitterBand(score.band);
   const color = standout ? bitterBandColor(score.score) : COLORS.white;
   const label = bitterAccessibilityLabel(score);
@@ -37,22 +42,21 @@ export function BitterScaleBadge({
       style={[
         styles.badge,
         compact && styles.compact,
-        hero && styles.hero,
         standout ? { borderColor: color } : styles.neutral,
       ]}
     >
       <Text
         testID={`${testID}-score`}
-        style={[styles.score, hero && styles.heroScore, { color }]}
+        style={[styles.score, { color }]}
       >
         {formatBitterScore(score.score)}
       </Text>
-      <View style={[styles.copy, hero && styles.heroCopy]}>
+      <View style={styles.copy}>
         <Text testID={`${testID}-name`} style={styles.name}>
           Bitter Scale
         </Text>
-        {standout || !compact || hero ? (
-          <Text testID={`${testID}-band`} style={[styles.band, hero && styles.heroBand]}>
+        {standout || !compact ? (
+          <Text testID={`${testID}-band`} style={styles.band}>
             {score.bandLabel}
           </Text>
         ) : (
@@ -60,7 +64,7 @@ export function BitterScaleBadge({
             {score.bandLabel}
           </Text>
         )}
-        {compact && !hero ? null : (
+        {compact ? null : (
           <Text testID={`${testID}-confidence`} style={styles.confidence}>
             {formatBitterConfidence(score.confidence)}
           </Text>
@@ -115,37 +119,19 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md,
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
   },
   compact: {
     paddingVertical: THEME.spacing.xs,
     paddingHorizontal: THEME.spacing.sm,
   },
-  hero: {
-    alignSelf: 'stretch',
-    flexDirection: 'column',
-    alignItems: 'center',
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    paddingVertical: 0,
-    paddingHorizontal: 0,
-    gap: THEME.spacing.sm,
-  },
-  heroScore: {
-    fontSize: THEME.fonts.xxxl,
-  },
-  heroCopy: {
-    alignItems: 'center',
-  },
-  heroBand: {
-    fontSize: THEME.fonts.xl,
-  },
   neutral: {
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
   },
   score: {
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
     fontVariant: ['tabular-nums'],
   },
   copy: {
@@ -153,22 +139,22 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.xs,
   },
   name: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.medium,
   },
   band: {
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    fontWeight: THEME.weight.semibold,
   },
   bandMuted: {
     color: COLORS.gray300,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.medium,
   },
   confidence: {
-    color: COLORS.gray400,
+    color: COLORS.textMuted,
     fontSize: THEME.fonts.sm,
   },
   breakdown: {
@@ -180,13 +166,13 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.md,
   },
   breakdownLabel: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
   },
   breakdownValue: {
     color: COLORS.white,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
   },

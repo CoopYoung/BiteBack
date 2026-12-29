@@ -1,39 +1,51 @@
 export const COLORS = {
-  // Primary brand colors
-  primary: '#00D9A3', // Teal accent
-  dark: '#0F0F0F', // Matte black
-  white: '#FFFFFF',
+  // Primary brand accent — reserved for primary actions
+  primary: '#2EE6B0',
+  dark: '#09090B',
+  white: '#F4F4F5',
 
   // Value score colors (heat map)
-  excellent: '#10B981', // Green (150+ cals/$)
-  good: '#F59E0B', // Amber (50-150 cals/$)
-  poor: '#EF4444', // Red (<50 cals/$)
+  excellent: '#34D399',
+  good: '#E8B84A',
+  poor: '#F07167',
 
-  // Neutral palette
-  gray100: '#F3F4F6',
-  gray200: '#E5E7EB',
-  gray300: '#D1D5DB',
-  gray400: '#9CA3AF',
-  gray500: '#6B7280',
-  gray600: '#4B5563',
-  gray700: '#374151',
-  gray800: '#1F2937',
-  gray900: '#111827',
+  // Neutral palette, recast as layered near-black surfaces
+  gray100: '#F4F4F5',
+  gray200: '#E4E4E7',
+  gray300: '#D4D4D8',
+  gray400: '#A1A1AA',
+  gray500: '#8B8B93',
+  gray600: '#52525B',
+  gray700: '#2A2A2E',
+  gray800: '#161618',
+  gray900: '#111113',
 
   // Semantic colors
-  success: '#10B981',
-  warning: '#F59E0B',
-  danger: '#EF4444',
-  info: '#3B82F6',
+  success: '#34D399',
+  warning: '#E8B84A',
+  danger: '#F07167',
+  info: '#7DD3FC',
 
-  // Bitter Scale bands
-  bitterSweet: '#10B981',
-  bitterSolid: '#00D9A3',
-  bitterMeh: '#F59E0B',
-  bitterAvoid: '#EF4444',
+  // Bitter Scale bands, tuned for WCAG AA on near-black
+  bitterSweet: '#34D399',
+  bitterSolid: '#D4D4D8',
+  bitterMeh: '#E8B84A',
+  bitterAvoid: '#F07167',
+
+  // Surfaces and type
+  bg: '#09090B',
+  surface: '#141416',
+  surfaceRaised: '#1C1C1F',
+  surfaceOverlay: '#242428',
+  hairline: '#2A2A2E',
+  text: '#F4F4F5',
+  textSecondary: '#A1A1AA',
+  textMuted: '#8B8B93',
+  link: '#E4E4E7',
+  onAccent: '#09090B',
 };
 
-/** 4/8/16/24/32/48/80 spacing scale. */
+/** 4/8/16/24/32/48 spacing scale. xxxl stays for existing section gaps. */
 export const SPACING = {
   xs: 4,
   sm: 8,
@@ -52,8 +64,20 @@ export const TYPE = {
   caption: 12,
   body: 16,
   title: 20,
-  display: 24,
-  hero: 32,
+  display: 28,
+  hero: 40,
+} as const;
+
+export const WEIGHT = {
+  regular: '400',
+  medium: '500',
+  semibold: '600',
+  bold: '700',
+} as const;
+
+export const TRACKING = {
+  tight: -0.6,
+  display: -1.2,
 } as const;
 
 export const RADIUS = {
@@ -88,6 +112,8 @@ export const THEME = {
     xxl: TYPE.display,
     xxxl: TYPE.hero,
   },
+  weight: WEIGHT,
+  tracking: TRACKING,
   minTouch: MIN_TOUCH,
   pagePadding: PAGE_PADDING,
   labelToInput: LABEL_TO_INPUT,

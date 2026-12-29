@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test';
+
+test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('demo-banner')).toBeVisible();
+  await page.getByTestId('login-email').fill('ada@sample.test');
+  await page.getByTestId('login-password').fill('password123');
+  await page.getByTestId('login-submit').click();
+  await expect(page.getByTestId('home-username')).toBeVisible();
+  await expect(page.getByTestId('home-hero')).toBeVisible();
+  await expect(page.getByTestId('home-hero-spend')).toBeVisible();
+  await expect(page.getByTestId('home-hero-bitter')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Scan receipt' })).toBeVisible();
+
+  await page.getByTestId('home-receipt-card').first().click();
+  await expect(page.getByTestId('results-bitter-scale')).toBeVisible();
+  await expect(page.getByTestId('results-bitter-scale-score')).toBeVisible();
+  await expect(page.getByText('Bitter Scale').first()).toBeVisible();
+
+  await page.getByTestId('tab-profile').click();
+  await expect(page.getByTestId('profile-display-name')).toBeVisible();
+  await expect(page.getByTestId('profile-avatar')).toBeVisible();
+  await expect(page.getByTestId('profile-plan')).toBeVisible();
+  await expect(page.getByTestId('profile-plan-note')).toHaveText(
+    'Premium checkout is not available yet.',
+  );
+});

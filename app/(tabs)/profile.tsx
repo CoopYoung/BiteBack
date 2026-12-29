@@ -27,7 +27,7 @@ import {
   subscribeToOwnProfile,
 } from '@/lib/api';
 import type { RestaurantFavorite, WeekInReview } from '@/lib/api';
-import { Badge } from '@/types';
+import type { Badge as BadgeAward } from '@/types';
 import { dietFromText, formatDiet, parseDiet } from '@/lib/diet';
 import { planLabel } from '@/lib/premium';
 import { asNumber, formatCurrency } from '@/lib/utils';
@@ -39,11 +39,14 @@ import { countryName, searchCountries, type CountryOption } from '@/lib/countrie
 import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
 import { SettingSwitch } from '@/components/SettingSwitch';
+import { Avatar } from '@/components/Avatar';
+import { Card } from '@/components/Card';
+import { StatTile } from '@/components/StatTile';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut, refreshUser } = useAuth();
-  const [badges, setBadges] = useState<Badge[]>([]);
+  const [badges, setBadges] = useState<BadgeAward[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -292,7 +295,7 @@ export default function ProfileScreen() {
   };
 
   const renderBadgeItem = useCallback(
-    ({ item }: { item: Badge }) => (
+    ({ item }: { item: BadgeAward }) => (
       <View
         style={[
           styles.badgeItem,
@@ -305,7 +308,7 @@ export default function ProfileScreen() {
             !item.earned && styles.badgeIconLocked,
           ]}
         >
-          <Icon name="trophy" size={24} color={item.earned ? COLORS.dark : COLORS.gray500} />
+          <Icon name="trophy" size={24} color={item.earned ? COLORS.white : COLORS.gray500} />
         </View>
         <Text style={styles.badgeName}>{item.name}</Text>
         {!item.earned && (
@@ -316,16 +319,14 @@ export default function ProfileScreen() {
     []
   );
 
-  const badgeKeyExtractor = useCallback((item: Badge) => item.id, []);
+  const badgeKeyExtractor = useCallback((item: BadgeAward) => item.id, []);
 
   const renderHeader = () => (
     <>
-      <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {user?.display_name?.charAt(0).toUpperCase() || 'U'}
-          </Text>
-        </View>
+      <View style={[styles.header, isEditing ? styles.headerEditing : null]}>
+        {isEditing ? null : (
+          <Avatar name={user?.display_name} size={64} testID="profile-avatar" />
+        )}
         {isEditing ? (
           <View style={styles.editForm}>
             <TextInput
@@ -458,22 +459,26 @@ export default function ProfileScreen() {
             </View>
           </View>
         ) : (
-          <>
+          <View style={styles.identityCopy}>
             <Text testID="profile-display-name" style={styles.username}>
               {user?.display_name || 'User'}
             </Text>
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
-            {user?.city ? (
-              <Text style={styles.cityText}>{user.city}</Text>
-            ) : null}
-            {user?.country ? (
-              <Text testID="profile-country" style={styles.cityText}>
-                {countryName(user.country)}
+            <View style={styles.placeRow}>
+              {user?.city ? (
+                <Text style={styles.cityText}>{user.city}</Text>
+              ) : null}
+              {user?.country ? (
+                <Text testID="profile-country" style={styles.cityText}>
+                  {countryName(user.country)}
+                </Text>
+              ) : null}
+            </View>
+            <View style={styles.planPill}>
+              <Text testID="profile-plan" style={styles.planText}>
+                {planLabel(user?.is_premium === true)}
               </Text>
-            ) : null}
-            <Text testID="profile-plan" style={styles.cityText}>
-              {planLabel(user?.is_premium === true)}
-            </Text>
+            </View>
             <Text testID="profile-plan-note" style={styles.cityText}>
               Premium checkout is not available yet.
             </Text>
@@ -482,23 +487,14 @@ export default function ProfileScreen() {
                 {formatDiet(parseDiet(user?.dietary_preferences))}
               </Text>
             ) : null}
-          </>
+          </View>
         )}
       </View>
 
       <View style={styles.statsGrid}>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{user?.total_scans || 0}</Text>
-          <Text style={styles.statName}>Scans</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{asNumber(user?.best_value_score).toFixed(0)}</Text>
-          <Text style={styles.statName}>Best cal/$</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statNumber}>{badges.filter((b) => b.earned).length}</Text>
-          <Text style={styles.statName}>Badges</Text>
-        </View>
+        <StatTile value={String(user?.total_scans || 0)} label="Scans" />
+        <StatTile value={asNumber(user?.best_value_score).toFixed(0)} label="Best cal/$" />
+        <StatTile value={String(badges.filter((b) => b.earned).length)} label="Badges" />
       </View>
 
       <Text style={styles.sectionTitle}>Streak</Text>
@@ -510,7 +506,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
       ) : streak == null ? (
-        <ActivityIndicator color={COLORS.primary} style={styles.weekSpinner} />
+        <ActivityIndicator color={COLORS.white} style={styles.weekSpinner} />
       ) : (
         <Text testID="profile-streak" style={styles.weekBest}>
           {streak === 1 ? '1 scored day' : `${streak} scored days`}
@@ -545,12 +541,14 @@ export default function ProfileScreen() {
           testID="profile-insights"
           title="Monthly insights"
           subtitle="Budget, pace, and best-value meals"
+          leading={<Icon name="scale" size={20} color={COLORS.gray300} />}
           onPress={() => router.push('/(tabs)/insights')}
         />
         <ListRow
           testID="profile-notification-settings"
           title="Notification settings"
           accessibilityLabel="Notification settings"
+          leading={<Icon name="bell" size={20} color={COLORS.gray300} />}
           onPress={() => router.push({ pathname: '/(tabs)/notification-settings', params: { from: 'profile' } })}
         />
       </View>
@@ -586,13 +584,13 @@ export default function ProfileScreen() {
           </Text>
         </View>
       ) : (
-        <ActivityIndicator color={COLORS.primary} style={styles.weekSpinner} />
+        <ActivityIndicator color={COLORS.white} style={styles.weekSpinner} />
       )}
 
       <Text style={styles.sectionTitle}>Achievements</Text>
 
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} />
+        <ActivityIndicator size="large" color={COLORS.white} />
       ) : error ? (
         <View style={styles.errorState}>
           <Text style={styles.errorText}>{error}</Text>
@@ -616,75 +614,100 @@ export default function ProfileScreen() {
         onPress={handleShareCard}
         disabled={meals.length === 0 || isSharingCard}
         showChevron={false}
-        trailing={isSharingCard ? <ActivityIndicator color={COLORS.primary} /> : undefined}
+        trailing={isSharingCard ? <ActivityIndicator color={COLORS.white} /> : undefined}
       />
 
+      <Card padded={false} style={styles.settingsCard}>
       <View style={styles.settingsList}>
       {isModerator ? (
         <>
           <ListRow
+            inset
             testID="profile-moderation"
             title="Review queue"
             accessibilityLabel="Open review queue"
+            leading={<Icon name="shield" size={20} color={COLORS.gray300} />}
             onPress={() => router.push('/(tabs)/moderation')}
           />
           <ListRow
+            inset
             testID="profile-appeals"
             title="Appeals"
             accessibilityLabel="Open appeals queue"
+            leading={<Icon name="document" size={20} color={COLORS.gray300} />}
             onPress={() => router.push('/(tabs)/moderation-appeals')}
           />
           <ListRow
+            inset
             testID="profile-moderation-log"
             title="Action log"
             accessibilityLabel="Open moderation action log"
+            leading={<Icon name="receipt" size={20} color={COLORS.gray300} />}
             onPress={() => router.push('/(tabs)/moderation-log')}
           />
         </>
       ) : null}
 
       <ListRow
+        inset
         testID="profile-edit"
         title="Edit Profile"
-        leading={<Icon name="settings" size={20} color={COLORS.primary} />}
+        leading={<Icon name="settings" size={20} color={COLORS.gray300} />}
         onPress={handleEditToggle}
       />
 
-      <ListRow testID="profile-export" title="Export My Data" onPress={handleExport} />
+      <ListRow
+        inset
+        testID="profile-export"
+        title="Export My Data"
+        leading={<Icon name="download" size={20} color={COLORS.gray300} />}
+        onPress={handleExport}
+      />
 
       <ListRow
+        inset
         testID="profile-privacy"
         title="Privacy policy"
+        leading={<Icon name="document" size={20} color={COLORS.gray300} />}
         onPress={() => router.push('/(tabs)/privacy')}
       />
 
       <ListRow
+        inset
         testID="profile-terms"
         title="Terms of use"
+        leading={<Icon name="document" size={20} color={COLORS.gray300} />}
         onPress={() => router.push('/(tabs)/terms')}
       />
 
       <ListRow
+        inset
         testID="profile-about"
         title="About"
+        leading={<Icon name="info" size={20} color={COLORS.gray300} />}
         onPress={() => router.push('/(tabs)/about')}
       />
 
       <ListRow
+        inset
         testID="profile-licenses"
         title="Open-source licenses"
+        leading={<Icon name="document" size={20} color={COLORS.gray300} />}
         onPress={() => router.push('/(tabs)/licenses')}
       />
 
       <ListRow
+        inset
         testID="profile-delete"
         title="Delete Account"
         tone="danger"
         showChevron={false}
+        leading={<Icon name="trash" size={20} color={COLORS.danger} />}
         onPress={handleDeleteAccount}
       />
 
       <ListRow
+        inset
         testID="profile-signout"
         title="Sign Out"
         tone="danger"
@@ -693,6 +716,7 @@ export default function ProfileScreen() {
         onPress={handleSignOut}
       />
       </View>
+      </Card>
     </View>
   );
 
@@ -718,44 +742,58 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.lg,
   },
   header: {
-    alignItems: 'center',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: THEME.spacing.md,
     marginBottom: THEME.spacing.xl,
   },
-  avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: THEME.borderRadius.full,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: THEME.spacing.md,
+  headerEditing: {
+    flexDirection: 'column',
   },
-  avatarText: {
-    fontSize: THEME.fonts.xxxl,
-    fontWeight: 'bold',
-    color: COLORS.dark,
+  identityCopy: {
+    flex: 1,
+    gap: THEME.spacing.xs,
   },
   username: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
     color: COLORS.white,
   },
   email: {
     fontSize: THEME.fonts.base,
-    color: COLORS.gray400,
-    marginTop: THEME.spacing.xs,
+    color: COLORS.textSecondary,
+  },
+  placeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: THEME.spacing.sm,
   },
   cityText: {
     fontSize: THEME.fonts.sm,
-    color: COLORS.gray500,
+    color: COLORS.textMuted,
+  },
+  planPill: {
+    alignSelf: 'flex-start',
+    borderRadius: THEME.borderRadius.full,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surfaceRaised,
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.xs,
     marginTop: THEME.spacing.xs,
+  },
+  planText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.semibold,
   },
   editForm: {
     width: '100%',
@@ -770,20 +808,20 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   countryButtonText: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   countryPicker: {
     gap: THEME.spacing.sm,
   },
   countryClear: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   countryList: {
     maxHeight: 160,
@@ -810,7 +848,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gray800,
   },
   dietButtonOn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceOverlay,
   },
   dietText: {
     color: COLORS.gray300,
@@ -818,7 +856,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   dietTextOn: {
-    color: COLORS.dark,
+    color: COLORS.white,
   },
   editActions: {
     flexDirection: 'row',
@@ -857,24 +895,28 @@ const styles = StyleSheet.create({
   },
   statsGrid: {
     flexDirection: 'row',
-    gap: THEME.spacing.md,
+    gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.xl,
   },
   statBox: {
     flex: 1,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     paddingVertical: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   statNumber: {
     fontSize: THEME.fonts.xxl,
-    fontWeight: 'bold',
-    color: COLORS.primary,
+    fontWeight: THEME.weight.bold,
+    color: COLORS.white,
+    fontVariant: ['tabular-nums'],
   },
   statName: {
     fontSize: THEME.fonts.sm,
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     marginTop: THEME.spacing.xs,
   },
   weekBlock: {
@@ -923,7 +965,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: THEME.borderRadius.full,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceOverlay,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: THEME.spacing.sm,
@@ -958,10 +1002,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -973,8 +1017,11 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     marginBottom: THEME.spacing.md,
   },
-  settingsList: {
-    gap: THEME.spacing.sm,
+  settingsCard: {
     marginTop: THEME.spacing.sm,
+    overflow: 'hidden',
+  },
+  settingsList: {
+    marginTop: 0,
   },
 });

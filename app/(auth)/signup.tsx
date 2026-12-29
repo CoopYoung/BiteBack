@@ -154,7 +154,7 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     flexGrow: 1,
@@ -169,8 +169,8 @@ const styles = StyleSheet.create({
   title: {
     fontSize: THEME.fonts.xxxl,
     fontWeight: 'bold',
-    color: COLORS.primary,
-    letterSpacing: 2,
+    color: COLORS.white,
+    letterSpacing: THEME.tracking.tight,
     marginBottom: THEME.spacing.sm,
   },
   tagline: {
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
   },
   link: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: 'bold',
     fontSize: THEME.fonts.base,
   },

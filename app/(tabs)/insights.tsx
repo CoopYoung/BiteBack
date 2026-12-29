@@ -170,7 +170,7 @@ export default function InsightsScreen() {
         </TouchableOpacity>
 
         {isLoading ? (
-          <ActivityIndicator color={COLORS.primary} style={styles.spinner} />
+          <ActivityIndicator color={COLORS.white} style={styles.spinner} />
         ) : error ? (
           <View style={styles.errorState}>
             <Text style={styles.errorText}>{error}</Text>
@@ -190,7 +190,7 @@ export default function InsightsScreen() {
               </View>
               <View style={styles.statBox}>
                 <Text testID="insights-budget" style={styles.statNumber}>
-                  {insights.budget == null ? '—' : formatCurrency(insights.budget)}
+                  {insights.budget == null ? 'No budget' : formatCurrency(insights.budget)}
                 </Text>
                 <Text style={styles.statName}>Budget</Text>
               </View>
@@ -261,7 +261,7 @@ export default function InsightsScreen() {
           !isLoading && !error && insights ? (
             <EmptyState
               testID="insights-empty"
-              icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
+              icon={<Icon name="receipt" size={32} color={COLORS.gray300} />}
               title="No scored meals this month"
               body="Scan a receipt to see spend, pace, and best-value meals."
             />
@@ -292,7 +292,7 @@ export default function InsightsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   header: {
     flexDirection: 'row',
@@ -383,9 +383,11 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
   },
   statNumber: {
-    color: COLORS.primary,
-    fontSize: THEME.fonts.xl,
+    color: COLORS.white,
+    fontSize: THEME.fonts.xxl,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: THEME.tracking.tight,
   },
   statName: {
     color: COLORS.gray400,
@@ -446,7 +448,7 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.sm,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
   },
 });

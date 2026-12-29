@@ -16,6 +16,7 @@ export default defineConfig({
     '**/scan-demo.spec.ts',
     '**/legal-demo.spec.ts',
     '**/notifications-demo.spec.ts',
+    '**/redesign-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

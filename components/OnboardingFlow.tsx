@@ -65,7 +65,7 @@ export function OnboardingFlow({
 
       <View style={[styles.stage, last ? null : styles.stageCenter]}>
       <View style={styles.card} accessible accessibilityLabel={`${current.title}. ${current.body}`}>
-        <Icon name={stepIcon} size={40} color={COLORS.primary} />
+        <Icon name={stepIcon} size={40} color={COLORS.gray300} />
         <Text testID="onboarding-title" style={styles.title}>
           {current.title}
         </Text>
@@ -195,7 +195,7 @@ export function OnboardingFlow({
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
     zIndex: 20,
     paddingHorizontal: THEME.pagePadding,
     paddingBottom: THEME.spacing.md,
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   progress: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
   skip: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
     fontSize: THEME.fonts.base,
     paddingHorizontal: THEME.spacing.sm,

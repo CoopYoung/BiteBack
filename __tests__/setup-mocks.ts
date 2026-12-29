@@ -20,6 +20,22 @@ jest.mock('@expo/vector-icons', () => {
   return { Ionicons: Icon };
 });
 
+jest.mock('react-native-svg', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  const Stub = ({ children }: { children?: React.ReactNode }) =>
+    React.createElement(View, null, children);
+  return {
+    __esModule: true,
+    default: Stub,
+    Svg: Stub,
+    Circle: () => null,
+    Rect: () => null,
+    Path: () => null,
+    G: Stub,
+  };
+});
+
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');

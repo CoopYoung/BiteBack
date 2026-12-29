@@ -229,7 +229,7 @@ export default function DiscoverScreen() {
       {!user?.city?.trim() ? (
         <EmptyState
           testID="discover-empty-city"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="Set your city"
           body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
           ctaLabel="Open Profile"
@@ -238,7 +238,7 @@ export default function DiscoverScreen() {
       ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
         <EmptyState
           testID="discover-empty-data"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="No Discover data for this city"
           body="Scan a receipt here, or view global top picks while this city fills in."
           ctaLabel="Show global picks"
@@ -318,7 +318,7 @@ export default function DiscoverScreen() {
                   {followingCount === 0 && friendsPicks.length === 0 ? (
                     <EmptyState
                       testID="discover-empty-friends"
-                      icon={<Icon name="users" size={32} color={COLORS.primary} />}
+                      icon={<Icon name="users" size={32} color={COLORS.gray300} />}
                       title="No follows yet"
                       body="Follow diners to see their recent Go picks here."
                       ctaLabel="Find diners"
@@ -446,7 +446,7 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -477,11 +477,11 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
   },
   cityChipActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.gray800,
+    borderColor: COLORS.gray500,
+    backgroundColor: COLORS.surfaceOverlay,
   },
   cityChipText: { color: COLORS.gray300, fontSize: THEME.fonts.sm },
-  cityChipTextActive: { color: COLORS.primary, fontWeight: '600' },
+  cityChipTextActive: { color: COLORS.white, fontWeight: '600' },
   search: {
     marginHorizontal: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
   scoreLabel: { color: COLORS.gray300, fontSize: THEME.fonts.xs, textAlign: 'right' },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.primary, fontWeight: '600' },
+  retry: { color: COLORS.link, fontWeight: '600' },
   shareButton: {
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,

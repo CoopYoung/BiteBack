@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q20 modern visual redesign** — see Completed.
+
 - [x] **Q16 UI polish follow-ups** — see Completed.
 
 - [x] **Q13 accessibility, performance, and UI polish** — see Completed.
@@ -118,6 +120,12 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q20 modern visual redesign** — 2026-12-29
+  Notes: Layered near-black surfaces, restrained accent, neutral links,
+  Bitter Scale dial on receipt, restaurant, and Discover share card.
+  Home uses a summary card and list rows. Profile is left-aligned with
+  grouped settings. No migration.
 
 - [x] **Q16 UI polish follow-ups** — 2026-12-29
   Notes: Card gaps on Profile, receipt detail, History, and the diner

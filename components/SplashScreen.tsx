@@ -5,7 +5,7 @@ import { COLORS, THEME } from '@/constants/colors';
 export function SplashScreen() {
   return (
     <View style={styles.container}>
-      <Icon name="receipt" size={48} color={COLORS.primary} />
+      <Icon name="receipt" size={48} color={COLORS.gray300} />
       <Text style={styles.title}>BiteBack</Text>
       <Text style={styles.tagline}>More bread for your bread</Text>
     </View>
@@ -15,7 +15,7 @@ export function SplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
     gap: THEME.spacing.md,

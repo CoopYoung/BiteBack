@@ -222,7 +222,7 @@ export function MealRatingCard({
   if (isLoading) {
     return (
       <View style={styles.card} testID="meal-rating-card">
-        <ActivityIndicator color={COLORS.primary} />
+        <ActivityIndicator color={COLORS.white} />
       </View>
     );
   }
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   scoreOn: {
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   scoreOff: {
     color: COLORS.gray500,
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.xs,
   },
   retry: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
     marginTop: THEME.spacing.sm,

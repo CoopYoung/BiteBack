@@ -1205,7 +1205,7 @@ export default function ResultsScreen() {
   if (isViewMode && isLoadingReceipt) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.centerLoader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.centerLoader} />
       </SafeAreaView>
     );
   }
@@ -1792,7 +1792,7 @@ export default function ResultsScreen() {
                 disabled={isLoading || !hasInput || isSharing}
                 onPress={handleShare}
               >
-                <Icon name="share" size={20} color={COLORS.primary} />
+                <Icon name="share" size={20} color={COLORS.gray300} />
                 <Text style={[styles.buttonText, styles.shareButtonText]}>
                   {isSharing ? 'Sharing' : 'Share'}
                 </Text>
@@ -1808,7 +1808,7 @@ export default function ResultsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   scroll: {
     flex: 1,
@@ -1837,10 +1837,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -1878,7 +1878,7 @@ const styles = StyleSheet.create({
     marginBottom: THEME.spacing.md,
   },
   premiumLinkText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
   },
@@ -1904,7 +1904,7 @@ const styles = StyleSheet.create({
     color: COLORS.white,
   },
   restaurantLink: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
     marginTop: THEME.spacing.xs,
@@ -1949,10 +1949,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   addItemText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
     fontSize: THEME.fonts.sm,
   },
@@ -1975,7 +1975,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   useComputedText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -2015,7 +2015,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   editItemText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -2023,12 +2023,13 @@ const styles = StyleSheet.create({
     marginBottom: THEME.spacing.lg,
   },
   scoreCard: {
-    backgroundColor: COLORS.gray800,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceRaised,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.lg,
     padding: THEME.spacing.lg,
     alignItems: 'center',
+    gap: THEME.spacing.sm,
   },
   scoreLabel: {
     fontSize: THEME.fonts.lg,
@@ -2101,7 +2102,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   duplicateViewText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
     marginTop: THEME.spacing.xs,
@@ -2128,7 +2129,7 @@ const styles = StyleSheet.create({
   shareButton: {
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   discardButton: {
     backgroundColor: 'transparent',
@@ -2144,7 +2145,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.lg,
   },
   shareButtonText: {
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   buttonDisabled: {
     opacity: 0.6,

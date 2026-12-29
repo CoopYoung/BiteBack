@@ -78,6 +78,11 @@ BiteBack/
 │   ├── MealRatingCard.tsx
 │   ├── RatingChips.tsx
 │   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
+│   ├── BitterScaleDial.tsx      ← Signature Bitter Scale ring
+│   ├── Card.tsx                 ← Elevated surface with hairline border
+│   ├── Chip.tsx                 ← Neutral segmented chip
+│   ├── StatTile.tsx             ← Tabular metric tile
+│   ├── Avatar.tsx               ← Initials on a tinted circle
 │   ├── ScoreSparkline.tsx       ← Eight-week Bitter Scale bars
 │   ├── DiscoverShareCard.tsx    ← City Go-now top 5 share card
 │   ├── PendingSyncBanner.tsx    ← Count of receipts waiting to sync

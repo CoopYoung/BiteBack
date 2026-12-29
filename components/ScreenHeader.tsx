@@ -25,7 +25,7 @@ export function ScreenHeader({
           onPress={onBack}
           accessibilityRole="button"
           accessibilityLabel="Go back"
-          style={styles.back}
+          style={({ pressed }) => [styles.back, pressed ? styles.pressed : null]}
         >
           <Icon name="back" size={24} color={COLORS.white} />
         </Pressable>
@@ -52,11 +52,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: 0.7,
+  },
   title: {
     flex: 1,
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
   },
   spacer: {
     width: THEME.minTouch,

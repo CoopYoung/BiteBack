@@ -92,7 +92,7 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
   return (
     <View style={styles.card} testID="item-tags">
       <Text style={styles.title}>Item tags</Text>
-      {isLoading ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {isLoading ? <ActivityIndicator color={COLORS.white} /> : null}
       {error ? (
         <View style={styles.errorBlock}>
           <Text style={styles.errorText}>{error}</Text>
@@ -146,10 +146,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

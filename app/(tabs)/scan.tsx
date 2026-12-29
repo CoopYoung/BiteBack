@@ -183,7 +183,7 @@ export default function ScanScreen() {
         <View style={styles.permissionScreen}>
           <EmptyState
             testID="scan-permission-denied"
-            icon={<Icon name="camera" size={32} color={COLORS.primary} />}
+            icon={<Icon name="camera" size={32} color={COLORS.gray300} />}
             title="Camera access is off"
             body={
               Platform.OS === 'web'
@@ -234,7 +234,7 @@ export default function ScanScreen() {
               accessibilityLabel="Upload receipt from gallery"
             >
               {isProcessing ? (
-                <ActivityIndicator color={COLORS.primary} />
+                <ActivityIndicator color={COLORS.white} />
               ) : (
                 <Text style={styles.galleryFallbackText}>Upload from gallery</Text>
               )}
@@ -267,7 +267,7 @@ export default function ScanScreen() {
           </View>
 
           <View style={styles.controls}>
-            {isProcessing && <ActivityIndicator size="large" color={COLORS.primary} />}
+            {isProcessing && <ActivityIndicator size="large" color={COLORS.white} />}
 
             <View style={styles.buttonContainer}>
               <TouchableOpacity
@@ -276,7 +276,7 @@ export default function ScanScreen() {
                 onPress={handlePickImage}
                 disabled={isProcessing || atLimit}
               >
-                <Icon name="image" size={24} color={COLORS.primary} />
+                <Icon name="image" size={24} color={COLORS.gray300} />
                 <Text style={styles.buttonLabel}>Gallery</Text>
               </TouchableOpacity>
 
@@ -306,7 +306,7 @@ export default function ScanScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   camera: {
     flex: 1,
@@ -367,7 +367,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   premiumLinkText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
   },
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.gray500,
   },
   galleryFallbackText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: 'bold',
     fontSize: THEME.fonts.lg,
   },
@@ -411,9 +411,9 @@ const styles = StyleSheet.create({
     width: '80%',
     aspectRatio: 0.6,
     borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.lg,
-    backgroundColor: 'rgba(0, 217, 163, 0.05)',
+    backgroundColor: COLORS.surface,
   },
   controls: {
     alignItems: 'center',
@@ -440,17 +440,17 @@ const styles = StyleSheet.create({
     height: 60,
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   flipButton: {
     width: 60,
     height: 60,
     backgroundColor: 'transparent',
     borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   buttonLabel: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     marginTop: THEME.spacing.xs,
   },

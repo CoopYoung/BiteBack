@@ -28,7 +28,7 @@ export function ErrorFallback({ error, onRetry, onGoHome }: ErrorFallbackProps) 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: THEME.spacing.lg,

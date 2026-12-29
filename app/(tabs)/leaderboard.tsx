@@ -235,7 +235,7 @@ export default function LeaderboardScreen() {
     return (
       <EmptyState
         testID="leaderboard-empty"
-        icon={<Icon name="trophy" size={32} color={COLORS.primary} />}
+        icon={<Icon name="trophy" size={32} color={COLORS.gray300} />}
         title={needsCity || needsCountry ? 'Set your place' : 'No entries yet'}
         body={emptyCopy()}
         ctaLabel={needsCity || needsCountry ? 'Open Profile' : 'Scan a receipt'}
@@ -318,7 +318,7 @@ export default function LeaderboardScreen() {
           }}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
-            isLoadingMore ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null
+            isLoadingMore ? <ActivityIndicator color={COLORS.white} style={styles.loader} /> : null
           }
         />
       ) : (
@@ -334,7 +334,7 @@ export default function LeaderboardScreen() {
           }}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
-            isLoadingMore ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null
+            isLoadingMore ? <ActivityIndicator color={COLORS.white} style={styles.loader} /> : null
           }
         />
       )}
@@ -345,7 +345,7 @@ export default function LeaderboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   header: {
     paddingHorizontal: THEME.spacing.md,
@@ -373,8 +373,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.gray700,
   },
   filterActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceOverlay,
+    borderColor: COLORS.gray500,
   },
   filterText: {
     color: COLORS.gray400,
@@ -382,10 +382,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   filterTextActive: {
-    color: COLORS.dark,
+    color: COLORS.white,
   },
   ownRank: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   entryHighlight: {
     backgroundColor: COLORS.gray700,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   rankContainer: {
     width: 40,
@@ -417,7 +417,7 @@ const styles = StyleSheet.create({
   rankNumber: {
     fontSize: THEME.fonts.lg,
     fontWeight: 'bold',
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   userInfo: {
     flex: 1,
@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   score: {
     fontSize: THEME.fonts.lg,
     fontWeight: 'bold',
-    color: COLORS.primary,
+    color: COLORS.link,
   },
   scoreLabel: {
     fontSize: THEME.fonts.xs,
@@ -462,10 +462,10 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },

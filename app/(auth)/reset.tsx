@@ -100,7 +100,7 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   content: {
     flexGrow: 1,
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   link: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: 'bold',
     fontSize: THEME.fonts.base,
   },

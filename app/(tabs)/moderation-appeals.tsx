@@ -156,7 +156,7 @@ export default function ModerationAppealsScreen() {
         <ScreenHeader title="Appeals" onBack={() => router.back()} backTestID="appeals-back" />
       </View>
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error && rows.length === 0 ? (
         <View style={styles.empty}>
           <Text testID="appeals-denied" style={styles.emptyText}>
@@ -206,7 +206,7 @@ export default function ModerationAppealsScreen() {
           }
           ListFooterComponent={
             isLoadingMore ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={COLORS.white} />
             ) : hasMore ? (
               <Pressable
                 testID="appeals-load-more"
@@ -226,7 +226,7 @@ export default function ModerationAppealsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
@@ -269,14 +269,14 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  retryText: { color: COLORS.link, fontWeight: '600', fontSize: THEME.fonts.base },
   loadMore: {
     minHeight: THEME.minTouch,
     alignItems: 'center',

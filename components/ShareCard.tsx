@@ -17,14 +17,16 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
       {meals.length === 0 ? (
         <Text style={styles.empty}>Save a scored receipt to share a card.</Text>
       ) : (
-        meals.map((meal) => (
+        meals.map((meal, index) => (
           <View key={meal.id} style={styles.meal}>
             <View style={styles.mealCopy}>
               <Text testID="share-card-restaurant" style={styles.restaurant}>
                 {meal.restaurantName}
               </Text>
             </View>
-            <Text style={styles.score}>{meal.score.toFixed(0)}</Text>
+            <Text style={[styles.score, index === 0 ? styles.leadScore : null]}>
+              {meal.score.toFixed(0)}
+            </Text>
           </View>
         ))
       )}
@@ -34,10 +36,10 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.gray900,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.lg,
     marginBottom: THEME.spacing.lg,
     gap: THEME.spacing.sm,
@@ -45,16 +47,17 @@ const styles = StyleSheet.create({
   brand: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
+    letterSpacing: THEME.tracking.tight,
   },
   tagline: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
   },
   name: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
     marginTop: THEME.spacing.sm,
   },
   heading: {
@@ -63,7 +66,7 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.xs,
   },
   empty: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.base,
     marginTop: THEME.spacing.sm,
   },
@@ -80,13 +83,17 @@ const styles = StyleSheet.create({
   restaurant: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   score: {
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    fontWeight: THEME.weight.bold,
     fontVariant: ['tabular-nums'],
     textAlign: 'right',
+  },
+  leadScore: {
+    fontSize: THEME.fonts.xxl,
+    letterSpacing: THEME.tracking.tight,
   },
 });

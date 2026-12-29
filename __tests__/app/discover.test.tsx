@@ -50,6 +50,7 @@ jest.mock('react-native-svg', () => {
     Svg: ({ children }: { children?: React.ReactNode }) =>
       ReactLib.createElement(View, null, children),
     Rect: () => null,
+    Circle: () => null,
   };
 });
 

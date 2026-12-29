@@ -114,7 +114,7 @@ export default function MapScreen() {
       <Screen>
         <EmptyState
           testID="map-error"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="Restaurants did not load"
           body={error}
           ctaLabel="Retry"
@@ -137,7 +137,7 @@ export default function MapScreen() {
       {nearby.length === 0 ? (
         <EmptyState
           testID="map-empty"
-          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
           title="No restaurants yet"
           body={
             user?.city?.trim()

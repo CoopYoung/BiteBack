@@ -25,6 +25,11 @@ export const ICON_NAMES = {
   compass: 'compass-outline',
   scale: 'scale-outline',
   thumbsUp: 'thumbs-up-outline',
+  download: 'download-outline',
+  document: 'document-text-outline',
+  info: 'information-circle-outline',
+  trash: 'trash-outline',
+  shield: 'shield-outline',
 } as const;
 
 export type IconName = keyof typeof ICON_NAMES;

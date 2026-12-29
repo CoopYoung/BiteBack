@@ -155,7 +155,7 @@ export default function ModerationLogScreen() {
         ))}
       </View>
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error || !allowed ? (
         <View style={styles.empty}>
           <Text testID="moderation-log-denied" style={styles.emptyText}>
@@ -186,7 +186,7 @@ export default function ModerationLogScreen() {
           }
           ListFooterComponent={
             isLoadingMore ? (
-              <ActivityIndicator color={COLORS.primary} />
+              <ActivityIndicator color={COLORS.white} />
             ) : hasMore ? (
               <Pressable
                 testID="moderation-log-load-more"
@@ -227,7 +227,7 @@ export default function ModerationLogScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
+  container: { flex: 1, backgroundColor: COLORS.bg },
   top: {
     paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
@@ -248,9 +248,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
-  chipOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipOn: { backgroundColor: COLORS.surfaceOverlay, borderColor: COLORS.gray500 },
   chipText: { color: COLORS.gray400, fontSize: THEME.fonts.sm, fontWeight: '600' },
-  chipTextOn: { color: COLORS.dark },
+  chipTextOn: { color: COLORS.white },
   loader: { marginTop: THEME.spacing.xl },
   list: { paddingHorizontal: THEME.pagePadding, paddingBottom: THEME.spacing.lg, gap: THEME.spacing.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
@@ -264,14 +264,14 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  retryText: { color: COLORS.link, fontWeight: '600', fontSize: THEME.fonts.base },
   loadMore: {
     minHeight: THEME.minTouch,
     alignItems: 'center',

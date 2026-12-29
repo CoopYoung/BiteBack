@@ -96,7 +96,7 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
     <View style={styles.card} testID="verdict-card">
       <Text style={styles.title}>Go or Avoid</Text>
       {isLoading ? (
-        <ActivityIndicator color={COLORS.primary} />
+        <ActivityIndicator color={COLORS.white} />
       ) : error ? (
         <View style={styles.errorBlock}>
           <Text style={styles.error}>{error}</Text>
@@ -191,8 +191,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   choiceGo: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceOverlay,
+    borderColor: COLORS.gray500,
   },
   choiceAvoid: {
     backgroundColor: COLORS.danger,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   choiceTextOn: {
-    color: COLORS.dark,
+    color: COLORS.white,
   },
   note: {
     borderWidth: 1,
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
   },
   mine: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontSize: THEME.fonts.sm,
   },
   hint: {
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
   },
   retry: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
   },
 });

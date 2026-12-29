@@ -146,7 +146,7 @@ export default function ModerationScreen() {
         </View>
       ) : null}
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error || !allowed ? (
         <View style={styles.empty}>
           <Text testID="moderation-denied" style={styles.emptyText}>
@@ -183,7 +183,7 @@ export default function ModerationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.bg,
   },
   top: {
     paddingHorizontal: THEME.pagePadding,
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   retryText: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '600',
     fontSize: THEME.fonts.base,
   },

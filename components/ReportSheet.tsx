@@ -120,14 +120,14 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
   },
   reasonOn: {
-    borderColor: COLORS.primary,
+    borderColor: COLORS.hairline,
   },
   reasonText: {
     color: COLORS.gray200,
     fontSize: THEME.fonts.base,
   },
   reasonTextOn: {
-    color: COLORS.primary,
+    color: COLORS.link,
     fontWeight: '700',
   },
   note: {
