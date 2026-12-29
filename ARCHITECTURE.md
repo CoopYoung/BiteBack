@@ -402,6 +402,7 @@ user_id         uuid  FK → users.id
 restaurant_name text
 restaurant_key  text   (`restaurant_key()`, trim, lowercase, collapsed spaces)
 city            text
+city_key        text   (generated from city)
 rating          smallint  1–5
 body            text      max 500
 display_name    text      snapshot at post time
@@ -409,7 +410,9 @@ receipt_id      uuid      nullable
 ```
 One review per user per restaurant key. Readable by anyone.
 Insert, update, and delete are limited to the author. Deleting the
-user cascades these rows.
+user cascades these rows. The list pages newest first with a
+created_at + id cursor. The average, count, and 1–5 distribution come
+from `get_restaurant_review_summary`.
 
 **item_tags**
 ```
@@ -476,6 +479,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
+- `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---

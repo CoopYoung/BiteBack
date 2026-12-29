@@ -10,6 +10,7 @@ import {
   PostComment,
   Receipt,
   RestaurantFavorite,
+  RestaurantReview,
   User,
   UserDataExport,
 } from '@/types';
@@ -21,6 +22,13 @@ import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
+import {
+  isAfterHistory,
+  isAfterTimeId,
+  type HistoryCursor,
+  type TimeIdCursor,
+} from '@/lib/paging';
+import { emptyReviewSummary, summarizeReviews, type ReviewSummary } from '@/lib/reviews';
 
 /**
  * Local sample session for the MVP.
@@ -73,6 +81,8 @@ interface DemoFavorite extends RestaurantFavorite {
   userId: string;
 }
 
+interface DemoReview extends RestaurantReview {}
+
 interface DemoState {
   user: User;
   others: User[];
@@ -84,6 +94,7 @@ interface DemoState {
   follows: DemoFollow[];
   notifications: DemoNotification[];
   favorites: DemoFavorite[];
+  reviews: DemoReview[];
   badges: Badge[];
   medians: ItemMedian[];
   seq: number;
@@ -234,6 +245,34 @@ function seed(): DemoState {
     follows: [],
     notifications: [],
     favorites: [],
+    reviews: [
+      {
+        id: 'demo-rev-1',
+        user_id: 'demo-sam',
+        restaurant_name: 'Sample Burger (sample)',
+        restaurant_key: 'sample burger (sample)',
+        city: 'Austin',
+        rating: 5,
+        body: 'Huge portions for the price',
+        display_name: 'Sam (sample)',
+        receipt_id: null,
+        created_at: '2026-12-11T18:00:00.000Z',
+        updated_at: '2026-12-11T18:00:00.000Z',
+      },
+      {
+        id: 'demo-rev-2',
+        user_id: 'demo-user',
+        restaurant_name: 'Sample Burger (sample)',
+        restaurant_key: 'sample burger (sample)',
+        city: 'Austin',
+        rating: 4,
+        body: 'Solid weeknight deal',
+        display_name: 'Ada (sample)',
+        receipt_id: 'demo-r1',
+        created_at: '2026-12-10T18:00:00.000Z',
+        updated_at: '2026-12-10T18:00:00.000Z',
+      },
+    ],
     badges,
     medians,
     seq: 100,
@@ -374,17 +413,23 @@ export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
 
 export function demoReceiptHistory(
   userId: string,
-  options: { query?: string; limit?: number; offset?: number; sort?: string } = {},
+  options: {
+    query?: string;
+    limit?: number;
+    sort?: string;
+    cursor?: HistoryCursor | null;
+  } = {},
 ): Receipt[] {
   const needle = normalizeReceiptSearch(options.query).toLowerCase();
   const limit = options.limit ?? 20;
-  const offset = options.offset ?? 0;
+  const sort = historySort(options.sort);
+  const cursor = options.cursor ?? null;
   const rows = state.receipts
     .filter((receipt) => receipt.user_id === userId)
     .filter((receipt) => needle.length === 0 || receipt.restaurant_name.toLowerCase().includes(needle));
-  return sortHistoryReceipts(rows, historySort(options.sort))
-    .slice(offset, offset + limit)
-    .map((receipt) => ({ ...receipt }));
+  const ordered = sortHistoryReceipts(rows, sort);
+  const page = cursor ? ordered.filter((receipt) => isAfterHistory(receipt, sort, cursor)) : ordered;
+  return page.slice(0, limit).map((receipt) => ({ ...receipt }));
 }
 
 function publicLeaderboardUser(person: User): LeaderboardEntry['user'] {
@@ -582,15 +627,29 @@ function demoAuthorName(userId: string): string {
   return other?.display_name || other?.username || 'Diner';
 }
 
-export function demoRecentPosts(limit: number, authorIds?: string[]): Post[] {
+function newestFirst<T extends { id: string; created_at?: string; createdAt?: string }>(left: T, right: T): number {
+  const leftAt = left.created_at ?? left.createdAt ?? '';
+  const rightAt = right.created_at ?? right.createdAt ?? '';
+  if (leftAt !== rightAt) return leftAt < rightAt ? 1 : -1;
+  if (left.id === right.id) return 0;
+  return left.id < right.id ? 1 : -1;
+}
+
+export function demoRecentPosts(
+  limit: number,
+  authorIds?: string[],
+  cursor?: TimeIdCursor | null,
+): Post[] {
   const allowed = authorIds ? new Set(authorIds) : null;
-  return state.posts
+  const ordered = state.posts
     .filter((post) => (allowed ? allowed.has(post.user_id) : true))
-    .slice(0, limit)
-    .map((post) => ({
-      ...post,
-      author_name: demoAuthorName(post.user_id),
-    }));
+    .slice()
+    .sort(newestFirst);
+  const page = cursor ? ordered.filter((post) => isAfterTimeId(post, cursor)) : ordered;
+  return page.slice(0, limit).map((post) => ({
+    ...post,
+    author_name: demoAuthorName(post.user_id),
+  }));
 }
 
 function demoPerson(userId: string): User | undefined {
@@ -617,8 +676,8 @@ export function demoFollowCounts(userId: string): { followers: number; following
   };
 }
 
-export function demoDinerPosts(userId: string, limit: number): Post[] {
-  return demoRecentPosts(limit, [userId]);
+export function demoDinerPosts(userId: string, limit: number, cursor?: TimeIdCursor | null): Post[] {
+  return demoRecentPosts(limit, [userId], cursor);
 }
 
 function demoNotify(
@@ -648,10 +707,13 @@ function demoNotify(
   });
 }
 
-export function demoNotifications(userId: string, limit: number): AppNotification[] {
-  return state.notifications
+export function demoNotifications(
+  userId: string,
+  limit: number,
+  cursor?: TimeIdCursor | null,
+): AppNotification[] {
+  const ordered = state.notifications
     .filter((note) => note.userId === userId)
-    .slice(0, limit)
     .map((note) => ({
       id: note.id,
       user_id: note.userId,
@@ -661,7 +723,39 @@ export function demoNotifications(userId: string, limit: number): AppNotificatio
       created_at: note.createdAt,
       read_at: note.readAt,
       actor_name: demoAuthorName(note.actorId),
-    }));
+    }))
+    .sort(newestFirst);
+  const page = cursor ? ordered.filter((note) => isAfterTimeId(note, cursor)) : ordered;
+  return page.slice(0, limit);
+}
+
+export function demoRestaurantReviews(
+  restaurantName: string,
+  userId?: string,
+  options: { limit?: number; cursor?: TimeIdCursor | null; city?: string } = {},
+): { reviews: RestaurantReview[]; summary: ReviewSummary; mine: RestaurantReview | null } {
+  const key = restaurantKey(restaurantName);
+  const city = cityKey(options.city);
+  const limit = options.limit ?? 20;
+  const matching = state.reviews
+    .filter((review) => review.restaurant_key === key)
+    .filter((review) => city.length === 0 || cityKey(review.city) === city)
+    .slice()
+    .sort(newestFirst);
+  const summary =
+    matching.length === 0
+      ? emptyReviewSummary()
+      : summarizeReviews(
+          matching.map((review) => review.rating),
+          false,
+        );
+  const page = options.cursor ? matching.filter((review) => isAfterTimeId(review, options.cursor as TimeIdCursor)) : matching;
+  const mine = userId ? matching.find((review) => review.user_id === userId) ?? null : null;
+  return {
+    reviews: page.slice(0, limit).map((review) => ({ ...review })),
+    summary,
+    mine: mine ? { ...mine } : null,
+  };
 }
 
 export function demoUnreadNotificationCount(userId: string): number {

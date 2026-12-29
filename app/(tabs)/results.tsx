@@ -13,12 +13,11 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, type TimeIdCursor, type RestaurantReviewBundle } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import { storagePathFromReference } from '@/lib/receiptImage';
-import type { RestaurantReviewBundle } from '@/lib/api';
 import { coalesceAsync } from '@/lib/coalesce';
 import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
@@ -79,6 +78,9 @@ export default function ResultsScreen() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
+  const [isLoadingMoreReviews, setIsLoadingMoreReviews] = useState(false);
+  const [reviewsHasMore, setReviewsHasMore] = useState(false);
+  const reviewCursor = useRef<TimeIdCursor | null>(null);
   const [reviewAttempt, setReviewAttempt] = useState(0);
   const [tagGroups, setTagGroups] = useState<ItemTagGroup[]>([]);
   const [tagError, setTagError] = useState<string | null>(null);
@@ -135,7 +137,12 @@ export default function ResultsScreen() {
     setReviewError(null);
     fetchRestaurantReviews(reviewRestaurant, user?.id)
       .then((bundle) => {
-        if (!cancelled) setReviewBundle(bundle);
+        if (!cancelled) {
+          setReviewBundle(bundle);
+          setReviewsHasMore(bundle.reviews.length === 20);
+          const last = bundle.reviews[bundle.reviews.length - 1];
+          reviewCursor.current = last ? { id: last.id, createdAt: last.created_at } : null;
+        }
       })
       .catch(() => {
         if (!cancelled) setReviewError('Could not load reviews');
@@ -148,6 +155,32 @@ export default function ResultsScreen() {
       cancelled = true;
     };
   }, [isViewMode, reviewRestaurant, user?.id, reviewAttempt]);
+
+  const loadMoreReviews = () => {
+    if (!reviewsHasMore || isLoadingReviews || isLoadingMoreReviews || reviewRestaurant.length < 2) return;
+    setIsLoadingMoreReviews(true);
+    void fetchRestaurantReviews(reviewRestaurant, user?.id, { cursor: reviewCursor.current })
+      .then((bundle) => {
+        setReviewBundle((current) => {
+          const seen = new Set((current?.reviews ?? []).map((review) => review.id));
+          const reviews = [...(current?.reviews ?? []), ...bundle.reviews.filter((review) => !seen.has(review.id))];
+          const last = reviews[reviews.length - 1];
+          reviewCursor.current = last ? { id: last.id, createdAt: last.created_at } : reviewCursor.current;
+          return {
+            reviews,
+            summary: bundle.summary,
+            mine: bundle.mine ?? current?.mine ?? null,
+          };
+        });
+        setReviewsHasMore(bundle.reviews.length === 20);
+      })
+      .catch(() => {
+        setReviewError('Could not load reviews');
+      })
+      .finally(() => {
+        setIsLoadingMoreReviews(false);
+      });
+  };
 
   const handleSaveReview = async (rating: number, body: string) => {
     if (!user?.id || reviewRestaurant.length < 2) return;
@@ -717,7 +750,17 @@ export default function ResultsScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        onScroll={({ nativeEvent }) => {
+          const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
+          if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 80) {
+            loadMoreReviews();
+          }
+        }}
+        scrollEventThrottle={16}
+      >
         <View style={styles.header}>
           <TouchableOpacity
             testID="results-back"
@@ -962,7 +1005,10 @@ export default function ResultsScreen() {
             isLoading={isLoadingReviews}
             isSaving={isSavingReview}
             error={reviewError}
+            hasMore={reviewsHasMore}
+            isLoadingMore={isLoadingMoreReviews}
             onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
+            onLoadMore={loadMoreReviews}
             onSubmit={handleSaveReview}
             onDelete={handleDeleteReview}
           />

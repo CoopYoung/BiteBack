@@ -20,7 +20,10 @@ interface RestaurantReviewsProps {
   isLoading: boolean;
   isSaving: boolean;
   error: string | null;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
   onRetry: () => void;
+  onLoadMore?: () => void;
   onSubmit: (rating: number, body: string) => void;
   onDelete: () => void;
 }
@@ -34,7 +37,10 @@ export function RestaurantReviews({
   isLoading,
   isSaving,
   error,
+  hasMore = false,
+  isLoadingMore = false,
   onRetry,
+  onLoadMore,
   onSubmit,
   onDelete,
 }: RestaurantReviewsProps) {
@@ -71,6 +77,13 @@ export function RestaurantReviews({
       {!isLoading && !error ? (
         <Text style={styles.summary} testID="reviews-summary">
           {formatReviewSummary(summary)}
+        </Text>
+      ) : null}
+      {!isLoading && !error && summary.count > 0 ? (
+        <Text style={styles.summary} testID="reviews-distribution">
+          {([5, 4, 3, 2, 1] as const)
+            .map((star) => `${star}★ ${summary.distribution?.[star] ?? 0}`)
+            .join(' · ')}
         </Text>
       ) : null}
 
@@ -125,6 +138,17 @@ export function RestaurantReviews({
           renderItem={renderReview}
           scrollEnabled={false}
         />
+      ) : null}
+      {isLoadingMore ? <ActivityIndicator color={COLORS.primary} /> : null}
+      {hasMore && onLoadMore ? (
+        <TouchableOpacity testID="reviews-load-more" onPress={onLoadMore} disabled={isLoadingMore}>
+          <Text style={styles.retryText}>More reviews</Text>
+        </TouchableOpacity>
+      ) : null}
+      {!hasMore && reviews.length > 0 ? (
+        <Text testID="reviews-end" style={styles.reviewDate}>
+          No more reviews
+        </Text>
       ) : null}
     </View>
   );

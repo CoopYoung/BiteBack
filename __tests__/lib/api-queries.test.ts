@@ -1,5 +1,5 @@
 import '../__mocks__/supabase-module-mock';
-import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
+import { createQueryBuilder, mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   fetchRecentReceipts,
@@ -524,30 +524,24 @@ describe('createPost', () => {
 describe('fetchRecentPosts', () => {
   it('returns recent posts and caches them', async () => {
     const posts = [{ id: 'p1', caption: 'Shared' }];
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: jest.fn().mockResolvedValue({ data: posts, error: null }),
-        }),
-      }),
-    } as any);
+    const builder = createQueryBuilder();
+    builder._setResponse({ data: posts, error: null });
+    mockSupabase.from.mockReturnValue(builder);
 
     const result = await fetchRecentPosts(5);
 
     expect(result).toEqual(posts);
-    expect(AsyncStorage.setItem).toHaveBeenCalledWith('cache:posts:5', JSON.stringify(posts));
+    expect(builder.order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(builder.order).toHaveBeenCalledWith('id', { ascending: false });
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('cache:posts:5:start', JSON.stringify(posts));
   });
 
   it('falls back to cache on error', async () => {
     const cached = [{ id: 'p1', caption: 'Cached' }];
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify(cached));
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({
-          limit: jest.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }),
-        }),
-      }),
-    } as any);
+    const builder = createQueryBuilder();
+    builder._setResponse({ data: null, error: { message: 'offline' } });
+    mockSupabase.from.mockReturnValue(builder);
 
     expect(await fetchRecentPosts(5)).toEqual(cached);
   });
@@ -700,18 +694,14 @@ describe('follows', () => {
   });
 
   it('loads a following feed with its own cache key', async () => {
-    const limit = jest.fn().mockResolvedValue({ data: [{ id: 'p1', caption: 'Shared' }], error: null });
-    const filter = jest.fn().mockReturnValue({ limit });
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({ in: filter }),
-      }),
-    } as any);
+    const builder = createQueryBuilder();
+    builder._setResponse({ data: [{ id: 'p1', caption: 'Shared' }], error: null });
+    mockSupabase.from.mockReturnValue(builder);
 
     await fetchRecentPosts(5, { authorIds: ['u2', 'u3'] });
-    expect(filter).toHaveBeenCalledWith('user_id', ['u2', 'u3']);
+    expect(builder.in).toHaveBeenCalledWith('user_id', ['u2', 'u3']);
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      'cache:posts:5:following:u2,u3',
+      'cache:posts:5:following:u2,u3:start',
       expect.any(String)
     );
   });
@@ -771,7 +761,8 @@ describe('post comments', () => {
 
 describe('notifications', () => {
   it('loads the actor name and counts unread rows', async () => {
-    const limit = jest.fn().mockResolvedValue({
+    const builder = createQueryBuilder();
+    builder._setResponse({
       data: [
         {
           id: 'n1',
@@ -786,11 +777,7 @@ describe('notifications', () => {
       ],
       error: null,
     });
-    const order = jest.fn().mockReturnValue({ limit });
-    const eq = jest.fn().mockReturnValue({ order });
-    mockSupabase.from.mockReturnValueOnce({
-      select: jest.fn().mockReturnValue({ eq }),
-    } as any);
+    mockSupabase.from.mockReturnValueOnce(builder);
 
     await expect(fetchNotifications('u1')).resolves.toEqual([
       expect.objectContaining({ id: 'n1', actor_name: 'Sam', kind: 'like' }),

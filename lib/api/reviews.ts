@@ -1,15 +1,18 @@
 import { supabase } from '@/lib/supabase';
-import { isDemoMode } from '@/lib/demo';
+import { demoRestaurantReviews, isDemoMode } from '@/lib/demo';
 import { RestaurantReview } from '@/types';
 import { dropCached, withOfflineCache } from '@/lib/api/cache';
+import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
 import {
   parseRating,
   restaurantKey,
   REVIEW_BODY_MAX,
   REVIEW_LIST_LIMIT,
-  REVIEW_SUMMARY_LIMIT,
-  summarizeReviews,
+  REVIEW_LIST_MAX,
+  emptyReviewSummary,
+  reviewSummaryFromRow,
   type ReviewSummary,
+  type ReviewSummaryRow,
 } from '@/lib/reviews';
 
 export interface RestaurantReviewBundle {
@@ -19,41 +22,44 @@ export interface RestaurantReviewBundle {
 }
 
 /**
- * Latest reviews for a restaurant, plus a rating summary.
- * The summary uses up to 500 recent ratings. The list shows 20.
+ * Latest reviews for a restaurant, plus a rating summary from
+ * get_restaurant_review_summary. Pass the last review as `cursor`
+ * for the next page. The summary is the full restaurant, not the page.
  */
 export async function fetchRestaurantReviews(
   restaurantName: string,
-  userId?: string
+  userId?: string,
+  options: { limit?: number; cursor?: TimeIdCursor | null; city?: string } = {},
 ): Promise<RestaurantReviewBundle> {
   const key = restaurantKey(restaurantName);
   if (!key) {
     throw new Error('Failed to fetch reviews: restaurant name is required');
   }
+  const limit = pageLimit(options.limit, REVIEW_LIST_LIMIT, REVIEW_LIST_MAX);
+  const cursor = options.cursor ?? null;
   if (isDemoMode()) {
-    return { reviews: [], summary: summarizeReviews([], false), mine: null };
+    return demoRestaurantReviews(restaurantName, userId, { limit, cursor, city: options.city });
   }
 
-  const cacheKey = `cache:reviews:${userId ?? 'anon'}:${key}`;
+  const cursorKey = cursor ? `${cursor.createdAt}:${cursor.id}` : 'start';
+  const cacheKey = `cache:reviews:${userId ?? 'anon'}:${key}:${limit}:${cursorKey}`;
   return withOfflineCache(
     cacheKey,
     async () => {
-      const { data: ratingRows, error: ratingError } = await supabase
-        .from('restaurant_reviews')
-        .select('rating')
-        .eq('restaurant_key', key)
-        .order('created_at', { ascending: false })
-        .limit(REVIEW_SUMMARY_LIMIT);
+      const { data: summaryRows, error: summaryError } = await supabase.rpc(
+        'get_restaurant_review_summary',
+        {
+          p_restaurant: restaurantName,
+          p_city: options.city ?? '',
+        },
+      );
+      if (summaryError) throw summaryError;
+      const summaryRow = Array.isArray(summaryRows)
+        ? ((summaryRows[0] ?? null) as ReviewSummaryRow | null)
+        : ((summaryRows ?? null) as ReviewSummaryRow | null);
 
-      if (ratingError) throw ratingError;
-
-      const { data: reviewRows, error: reviewError } = await supabase
-        .from('restaurant_reviews')
-        .select('*')
-        .eq('restaurant_key', key)
-        .order('created_at', { ascending: false })
-        .limit(REVIEW_LIST_LIMIT);
-
+      let reviewQuery = supabase.from('restaurant_reviews').select('*').eq('restaurant_key', key);
+      const { data: reviewRows, error: reviewError } = await applyNewestPage(reviewQuery, limit, cursor);
       if (reviewError) throw reviewError;
 
       let mine: RestaurantReview | null = null;
@@ -68,14 +74,9 @@ export async function fetchRestaurantReviews(
         mine = (data as RestaurantReview | null) ?? null;
       }
 
-      const ratings = ((ratingRows ?? []) as Array<{ rating: unknown }>).flatMap((row) => {
-        const rating = typeof row.rating === 'number' ? row.rating : Number(row.rating);
-        return Number.isFinite(rating) ? [rating] : [];
-      });
-
       const payload: RestaurantReviewBundle = {
         reviews: (reviewRows ?? []) as RestaurantReview[],
-        summary: summarizeReviews(ratings, ratings.length >= REVIEW_SUMMARY_LIMIT),
+        summary: reviewSummaryFromRow(summaryRow) ?? emptyReviewSummary(),
         mine,
       };
       return payload;
@@ -130,6 +131,7 @@ export async function saveRestaurantReview(input: {
 
     if (error) throw error;
     await dropCached(`cache:reviews:${input.userId}:${key}`);
+    await dropCached(`cache:reviews:${input.userId}:${key}:${REVIEW_LIST_LIMIT}:start`);
     return data as RestaurantReview;
   } catch (error) {
     throw new Error(
@@ -154,7 +156,10 @@ export async function deleteRestaurantReview(
       .eq('user_id', userId);
     if (error) throw error;
     const key = restaurantKey(restaurantName);
-    if (key) await dropCached(`cache:reviews:${userId}:${key}`);
+    if (key) {
+      await dropCached(`cache:reviews:${userId}:${key}`);
+      await dropCached(`cache:reviews:${userId}:${key}:${REVIEW_LIST_LIMIT}:start`);
+    }
   } catch (error) {
     throw new Error(
       `Failed to delete review: ${error instanceof Error ? error.message : String(error)}`

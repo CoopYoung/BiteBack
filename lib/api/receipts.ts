@@ -24,6 +24,13 @@ import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import {
+  applyNewestPage,
+  historyAfterFilter,
+  historyCursorFrom,
+  pageLimit,
+  type HistoryCursor,
+} from '@/lib/paging';
 
 /** Distinct restaurant names from this diner's scored receipts. Drafts are skipped. */
 export async function fetchScannedRestaurantNames(userId: string): Promise<string[]> {
@@ -71,50 +78,56 @@ export async function fetchRecentReceipts(
 const HISTORY_LIMIT_DEFAULT = 20;
 const HISTORY_LIMIT_MAX = 50;
 
-function historyWindow(limit: number | undefined, offset: number | undefined): { limit: number; offset: number } {
-  const rawLimit = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : HISTORY_LIMIT_DEFAULT;
-  const rawOffset = typeof offset === 'number' && Number.isFinite(offset) ? Math.floor(offset) : 0;
-  return {
-    limit: Math.min(HISTORY_LIMIT_MAX, Math.max(1, rawLimit)),
-    offset: Math.max(0, rawOffset),
-  };
-}
-
 /**
  * The signed-in user's scans. A query matches the restaurant name.
  * Newest is the default. Best deal orders by calories per dollar, and
- * highest spend orders by total. A tie keeps the newer scan.
+ * highest spend orders by total. A tie keeps the newer scan, then the
+ * smaller id. Pass the last row as `cursor` for the next page.
  * Home still uses fetchRecentReceipts for the latest five. This cache key is separate.
  */
 export async function fetchReceiptHistory(
   userId: string,
-  options: { query?: string; limit?: number; offset?: number; sort?: string } = {},
+  options: { query?: string; limit?: number; sort?: string; cursor?: HistoryCursor | null } = {},
 ): Promise<Receipt[]> {
   const needle = normalizeReceiptSearch(options.query);
   const sort = historySort(options.sort);
-  const page = historyWindow(options.limit, options.offset);
+  const limit = pageLimit(options.limit, HISTORY_LIMIT_DEFAULT, HISTORY_LIMIT_MAX);
+  const cursor = options.cursor ?? null;
   if (isDemoMode()) {
-    return demoReceiptHistory(userId, { query: needle, sort, limit: page.limit, offset: page.offset });
+    return demoReceiptHistory(userId, { query: needle, sort, limit, cursor });
   }
-  const cacheKey = `cache:receipt-history:${userId}:${needle}:${sort}:${page.limit}:${page.offset}`;
+  const cursorKey = cursor ? `${cursor.sortValue}:${cursor.createdAt}:${cursor.id}` : 'start';
+  const cacheKey = `cache:receipt-history:${userId}:${needle}:${sort}:${limit}:${cursorKey}`;
   return withOfflineCache(
     cacheKey,
     async () => {
       let query = supabase.from('receipts').select('*').eq('user_id', userId);
+      if (needle) query = query.ilike('restaurant_name', `%${needle}%`);
       if (sort === 'score') {
         query = query.order('calories_per_dollar', { ascending: false, nullsFirst: false });
-      } else if (sort === 'spend') {
-        query = query.order('total', { ascending: false, nullsFirst: false });
+        query = query.order('created_at', { ascending: false }).order('id', { ascending: false });
+        if (cursor) query = query.or(historyAfterFilter(sort, cursor));
+        const { data, error } = await query.limit(limit);
+        if (error) throw error;
+        return (data ?? []) as Receipt[];
       }
-      query = query.order('created_at', { ascending: false });
-      if (needle) query = query.ilike('restaurant_name', `%${needle}%`);
-      const { data, error } = await query.range(page.offset, page.offset + page.limit - 1);
+      if (sort === 'spend') {
+        query = query.order('total', { ascending: false, nullsFirst: false });
+        query = query.order('created_at', { ascending: false }).order('id', { ascending: false });
+        if (cursor) query = query.or(historyAfterFilter(sort, cursor));
+        const { data, error } = await query.limit(limit);
+        if (error) throw error;
+        return (data ?? []) as Receipt[];
+      }
+      const { data, error } = await applyNewestPage(query, limit, cursor);
       if (error) throw error;
       return (data ?? []) as Receipt[];
     },
     'Failed to fetch receipt history',
   );
 }
+
+export { historyCursorFrom };
 
 /**
  * Consecutive UTC days with a scored receipt, ending today or yesterday.

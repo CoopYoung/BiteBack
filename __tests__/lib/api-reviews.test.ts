@@ -38,26 +38,66 @@ beforeEach(() => {
 });
 
 describe('restaurant review queries', () => {
-  it('loads the summary, the recent list, and the caller review', async () => {
-    const ratings = createQueryBuilder();
-    ratings._setResponse({ data: [{ rating: 5 }, { rating: 3 }], error: null });
+  it('loads the server summary, the recent list, and the caller review', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          restaurant_key: 'taco bell',
+          city_key: '',
+          review_count: 2,
+          average_rating: 4,
+          rating_1: 0,
+          rating_2: 0,
+          rating_3: 1,
+          rating_4: 0,
+          rating_5: 1,
+        },
+      ],
+      error: null,
+    });
     const recent = createQueryBuilder();
     recent._setResponse({ data: [review], error: null });
     const mine = createQueryBuilder();
     mine._setResponse({ data: review, error: null });
-    const builders = [ratings, recent, mine];
+    const builders = [recent, mine];
     mockSupabase.from.mockImplementation(() => builders.shift() ?? createQueryBuilder());
 
     const result = await fetchRestaurantReviews(' Taco   Bell ', 'user-1');
 
-    expect(ratings.eq).toHaveBeenCalledWith('restaurant_key', 'taco bell');
-    expect(result.summary).toEqual({ count: 2, averageRating: 4, capped: false });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('get_restaurant_review_summary', {
+      p_restaurant: ' Taco   Bell ',
+      p_city: '',
+    });
+    expect(recent.eq).toHaveBeenCalledWith('restaurant_key', 'taco bell');
+    expect(result.summary).toEqual({
+      count: 2,
+      averageRating: 4,
+      capped: false,
+      distribution: { 1: 0, 2: 0, 3: 1, 4: 0, 5: 1 },
+    });
     expect(result.reviews).toEqual([review]);
     expect(result.mine?.id).toBe('rev-1');
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
-      'cache:reviews:user-1:taco bell',
+      'cache:reviews:user-1:taco bell:20:start',
       expect.any(String)
     );
+  });
+
+  it('asks for the next review page with a keyset cursor', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [{ review_count: 3, average_rating: 4, rating_1: 0, rating_2: 0, rating_3: 0, rating_4: 3, rating_5: 0 }],
+      error: null,
+    });
+    const recent = createQueryBuilder();
+    recent._setResponse({ data: [review], error: null });
+    mockSupabase.from.mockReturnValue(recent);
+
+    await fetchRestaurantReviews('Taco Bell', undefined, {
+      cursor: { id: 'rev-9', createdAt: '2026-12-02T00:00:00.000Z' },
+    });
+
+    expect(recent.or).toHaveBeenCalled();
+    expect(recent.limit).toHaveBeenCalledWith(20);
   });
 
   it('returns a cached bundle when the query fails', async () => {
@@ -67,9 +107,7 @@ describe('restaurant review queries', () => {
       mine: review,
     };
     (AsyncStorage.getItem as jest.Mock).mockResolvedValue(JSON.stringify(cached));
-    const failing = createQueryBuilder();
-    failing._setResponse({ data: null, error: { message: 'missing table' } });
-    mockSupabase.from.mockReturnValue(failing);
+    mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'missing function' } });
 
     await expect(fetchRestaurantReviews('Taco Bell')).resolves.toEqual(cached);
   });
