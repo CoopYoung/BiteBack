@@ -103,7 +103,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Content moderation for posts, comments, reviews, and profiles** — 2026-12-29
+- [x] **Content moderation for posts, comments, reviews, and profiles** — 2026-12-29, commit aeabc19
   Notes: Diners can report a post, comment, review, or profile. Three
   distinct open reports hide the target. The author still sees it.
   Moderators use `user_roles` and SECURITY DEFINER RPCs. Blocking hides
