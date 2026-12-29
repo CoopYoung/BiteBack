@@ -5,9 +5,19 @@ import {
   demoFetchDiscoverCities,
   demoFetchDiscoverLists,
   demoFetchRestaurantBitterWeeks,
+  demoSearchCityDishes,
   demoSearchCityRestaurants,
   isDemoMode,
 } from '@/lib/demo';
+import {
+  dishCursorFrom,
+  dishSearchPageSize,
+  normalizeDishSearch,
+  type DishSearchCursor,
+  type DishSearchFilters,
+  type DishSearchHit,
+  type DishSearchSort,
+} from '@/lib/dishSearch';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import {
   DISCOVER_LIST_LIMIT,
@@ -21,7 +31,7 @@ import {
   type DiscoverListKind,
   type DiscoverRestaurant,
 } from '@/lib/discover';
-import { bitterBand, type BitterBand, type BitterConfidence } from '@/lib/bitterScale';
+import { bitterBand, bitterBandLabel, type BitterBand, type BitterConfidence } from '@/lib/bitterScale';
 
 interface DiscoverRow {
   restaurant_key?: unknown;
@@ -213,6 +223,101 @@ export async function searchCityRestaurants(
     { skipUnreadableCache: true },
   );
 }
+
+interface DishSearchRow {
+  item_key?: unknown;
+  item_name?: unknown;
+  restaurant_key?: unknown;
+  restaurant_name?: unknown;
+  city_key?: unknown;
+  city?: unknown;
+  typical_price?: unknown;
+  typical_calories?: unknown;
+  calories_per_dollar?: unknown;
+  score?: unknown;
+  band?: unknown;
+  confidence?: unknown;
+  sample_count?: unknown;
+  last_seen_at?: unknown;
+  rank_bucket?: unknown;
+  sort_value?: unknown;
+}
+
+function asDishHit(row: DishSearchRow): DishSearchHit | null {
+  const score = asFinite(row.score);
+  const item = typeof row.item_key === 'string' ? row.item_key : '';
+  const restaurant = typeof row.restaurant_key === 'string' ? row.restaurant_key : '';
+  if (score == null || !item || !restaurant) return null;
+  const band = asBand(row.band, score);
+  return {
+    itemKey: item,
+    itemName: typeof row.item_name === 'string' && row.item_name ? row.item_name : item,
+    restaurantKey: restaurant,
+    restaurantName:
+      typeof row.restaurant_name === 'string' && row.restaurant_name
+        ? row.restaurant_name
+        : restaurant,
+    cityKey: typeof row.city_key === 'string' ? row.city_key : '',
+    city: typeof row.city === 'string' ? row.city : '',
+    typicalPrice: asFinite(row.typical_price),
+    typicalCalories:
+      asFinite(row.typical_calories) == null
+        ? null
+        : Math.round(asFinite(row.typical_calories) ?? 0),
+    caloriesPerDollar: asFinite(row.calories_per_dollar),
+    score,
+    band,
+    bandLabel: bitterBandLabel(score),
+    confidence: asConfidence(row.confidence),
+    sampleCount: Math.max(0, Math.floor(asFinite(row.sample_count) ?? 0)),
+    lastSeenAt: typeof row.last_seen_at === 'string' ? row.last_seen_at : null,
+    rankBucket: Math.max(0, Math.floor(asFinite(row.rank_bucket) ?? 0)),
+    sortValue: asFinite(row.sort_value) ?? score,
+  };
+}
+
+export async function searchCityDishes(
+  city: string | null | undefined,
+  query: string,
+  options: DishSearchFilters & { limit?: number; cursor?: DishSearchCursor | null } = {},
+): Promise<DishSearchHit[]> {
+  const trimmed = normalizeDishSearch(query);
+  if (!cityKey(city) || !trimmed) return [];
+  const limit = dishSearchPageSize(options.limit);
+  if (isDemoMode()) {
+    return demoSearchCityDishes(city, trimmed, { ...options, limit });
+  }
+  const cursor = options.cursor ?? null;
+  const sort = options.sort ?? 'bitter';
+  return withOfflineCache(
+    `cache:dish-search:${cityKey(city)}:${trimmed}:${sort}:${options.maxPrice ?? ''}:${options.minCalories ?? ''}:${options.matchDiet ? '1' : '0'}:${options.seenDays ?? ''}:${limit}:${cursor ? `${cursor.rankBucket}:${cursor.sortValue}:${cursor.restaurantKey}:${cursor.itemKey}` : 'start'}`,
+    async () => {
+      const { data, error } = await supabase.rpc('search_city_dishes', {
+        p_city: city ?? '',
+        p_query: trimmed,
+        p_limit: limit,
+        p_max_price: options.maxPrice ?? null,
+        p_min_calories: options.minCalories ?? null,
+        p_match_diet: options.matchDiet === true,
+        p_seen_days: options.seenDays ?? null,
+        p_sort: sort,
+        p_cursor_rank: cursor?.rankBucket ?? null,
+        p_cursor_sort: cursor?.sortValue ?? null,
+        p_cursor_restaurant: cursor?.restaurantKey ?? null,
+        p_cursor_item: cursor?.itemKey ?? null,
+      });
+      if (error) throw error;
+      return ((data ?? []) as DishSearchRow[])
+        .map(asDishHit)
+        .filter((row): row is DishSearchHit => row != null);
+    },
+    'Failed to search dishes',
+    { skipUnreadableCache: true },
+  );
+}
+
+export { dishCursorFrom };
+export type { DishSearchCursor, DishSearchFilters, DishSearchHit, DishSearchSort };
 
 export async function fetchRestaurantBitterWeeks(
   restaurantName: string,

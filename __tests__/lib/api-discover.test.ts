@@ -4,6 +4,7 @@ import {
   fetchDiscoverCities,
   fetchDiscoverList,
   fetchRestaurantBitterWeeks,
+  searchCityDishes,
   searchCityRestaurants,
 } from '@/lib/api';
 
@@ -81,5 +82,53 @@ describe('Discover queries', () => {
       p_restaurant: 'Crowd Kitchen',
       p_city: 'Austin',
     });
+  });
+
+  it('searches dishes through the city dish RPC and skips a blank query', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          item_key: 'chicken burrito',
+          item_name: 'Chicken burrito',
+          restaurant_key: 'crowd kitchen',
+          restaurant_name: 'Crowd Kitchen',
+          city_key: 'austin',
+          city: 'Austin',
+          typical_price: 8.5,
+          typical_calories: 920,
+          calories_per_dollar: 108.2,
+          score: 81,
+          band: 'sweet',
+          confidence: 'med',
+          sample_count: 6,
+          last_seen_at: '2026-12-20T00:00:00.000Z',
+          rank_bucket: 1,
+          sort_value: 81,
+        },
+      ],
+      error: null,
+    });
+    await expect(searchCityDishes('Austin', '   ')).resolves.toEqual([]);
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
+
+    const rows = await searchCityDishes('Austin', 'Chicken burrito', {
+      sort: 'bitter',
+      maxPrice: 12,
+      seenDays: 30,
+    });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith(
+      'search_city_dishes',
+      expect.objectContaining({
+        p_city: 'Austin',
+        p_query: 'Chicken burrito',
+        p_sort: 'bitter',
+        p_max_price: 12,
+        p_seen_days: 30,
+      }),
+    );
+    expect(rows[0]?.itemName).toBe('Chicken burrito');
+    expect(rows[0]?.restaurantName).toBe('Crowd Kitchen');
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('users');
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('receipts');
   });
 });

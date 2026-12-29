@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q17 citywide dish search** — see Completed.
+
 - [x] **Q13 accessibility, performance, and UI polish** — see Completed.
 
 - [x] **Onboarding and empty states** — see Completed.
@@ -115,6 +117,14 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q17 citywide dish search** — 2026-12-30
+  Notes: Discover search switches between restaurants and dishes.
+  `search_city_dishes` matches normalized item names in one city, pages
+  with a keyset cursor, and returns aggregates only. Hidden and blocked
+  authors are excluded. Filters cover max price, min calories, last 30
+  or 90 days, and vegetarian tags when the profile supports that.
+  Apply `20261230000000_city_dish_search.sql`.
 
 - [x] **Moderation follow-ups: notices, action log, and appeals** — 2026-12-29
   Notes: Hiding or unhiding a post, comment, review, or verdict writes one

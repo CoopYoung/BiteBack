@@ -45,6 +45,7 @@ import {
   demoFetchRestaurantBitterScore,
   demoFetchCityBitterScores,
   demoFetchDiscoverLists,
+  demoSearchCityDishes,
   demoSearchCityRestaurants,
   demoFetchFriendsGoPicks,
   demoFetchRestaurantVerdictTally,
@@ -481,6 +482,10 @@ describe('demo sample session', () => {
     expect(demoSearchCityRestaurants('Austin', 'Quiet').some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(
       true,
     );
+    const dishes = demoSearchCityDishes('Austin', 'burrito');
+    expect(dishes.some((row) => row.itemName.includes('Chicken burrito'))).toBe(true);
+    expect(dishes.every((row) => row.city === 'Austin')).toBe(true);
+    expect(dishes[0]?.sampleCount).toBeGreaterThanOrEqual(5);
   });
 
   it('alerts the demo follower once per verdict across Avoid and Go toggles', () => {

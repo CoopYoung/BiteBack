@@ -24,7 +24,11 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await page.getByTestId('discover-search').fill('Quiet');
   await expect(page.getByText('Quiet Gem (sample)')).toBeVisible();
 
-  await page.getByTestId('discover-search').fill('');
-  await page.getByTestId('discover-row').first().click();
+  await page.getByTestId('discover-search-mode-dishes').click();
+  await page.getByTestId('discover-search').fill('burrito');
+  await expect(page.getByTestId('discover-dish-row').first()).toBeVisible();
+  await expect(page.getByText('Chicken burrito (sample)').first()).toBeVisible();
+  await expect(page.getByTestId('discover-dish-score').first()).toBeVisible();
+  await page.getByTestId('discover-dish-row').first().click();
   await expect(page.getByTestId('restaurant-bitter-sparkline')).toBeVisible();
 });

@@ -102,7 +102,7 @@ BiteBack/
 │   │   ├── ratings.ts           ← Meal ratings and aggregate summaries
 │   │   ├── bitter.ts            ← Stored Bitter Scale aggregates
 │   │   ├── insights.ts          ← Monthly budget and owner-only insights
-│   │   ├── discover.ts          ← Weekly snapshots, Discover lists, city search
+│   │   ├── discover.ts          ← Weekly snapshots, Discover lists, city and dish search
 │   │   ├── social.ts            ← Posts
 │   │   ├── verdicts.ts          ← Go/Avoid verdicts, tally, friends picks
 │   │   ├── account.ts           ← Profile, export, account deletion
@@ -133,6 +133,7 @@ BiteBack/
 │   ├── bitterScale.ts           ← Bitter Scale math, bands, confidence, colors
 │   ├── bitterCompute.ts         ← Demo and local Bitter Scale aggregation
 │   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
+│   ├── dishSearch.ts            ← City dish search filters, ranking, and keyset pages
 │   ├── insights.ts              ← Monthly pace, median savings, and local month bounds
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
@@ -699,6 +700,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`. After the rebuild it upserts the current UTC week into `restaurant_bitter_score_weeks` for the affected cities.
 - `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.
 - `list_discover_cities()`, `list_discover_restaurants(city, list, limit, offset)`, `search_city_restaurants(city, query, limit, offset)`, and `list_restaurant_bitter_weeks(restaurant, city)` are SECURITY DEFINER reads that return aggregates only. Discover lists: Go now is score 60+ with medium or high confidence and at least 5 samples; Hidden gems are score 60+ with 2–7 samples and at most 4 public reviews; Slipping is the largest drop versus the snapshot from 4 weeks ago, minimum 5 samples and a drop of at least 1; Avoid is the Bitter band with medium or high confidence and at least 5 samples. Search is city-scoped `ILIKE` on `restaurant_name` with literal characters escaped, paged, and can use `restaurant_bitter_scores_city_name_idx` or the trigram index `restaurant_bitter_scores_name_trgm_idx`. Hidden authors stay out of the stored scores. Review counts skip hidden reviews and hidden authors. Blocks remain per-viewer on live rating summaries.
+- `city_dish_scores` stores one public dish aggregate per city, restaurant, and `item_key`: display names, typical price, typical calories, calories per dollar, Bitter Scale score, band, confidence, sample count, last seen time, and vegetarian tag tallies. Hidden authors are excluded. Clients cannot write the table. `refresh_city_dish_scores(city_keys)` rebuilds only the requested cities after `refresh_bitter_scores`. `search_city_dishes` is a SECURITY DEFINER read granted to `authenticated`, not `anon`. It matches `item_key` case-insensitively, bounds query length at 80 and page size at 50, filters max price, min calories, last 30 or 90 days, and vegetarian tags when the signed-in profile is vegetarian or vegan, and pages with a keyset cursor. Dishes with fewer than 2 samples stay off the list. Rows with at least 5 samples rank above sparser dishes. Blocked authors are removed for the viewer. Results never include receipt ids or user ids. Discover has a Restaurants / Dishes switch on the existing search. Migration: `20261230000000_city_dish_search.sql`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
