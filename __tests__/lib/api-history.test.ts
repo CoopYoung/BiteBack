@@ -34,7 +34,9 @@ describe('fetchReceiptHistory', () => {
     expect(mockSupabase.from).toHaveBeenCalledWith('receipts');
     expect(builder.eq).toHaveBeenCalledWith('user_id', 'user-1');
     expect(builder.ilike).not.toHaveBeenCalled();
-    expect(builder.range).toHaveBeenCalledWith(0, 19);
+    expect(builder.limit).toHaveBeenCalledWith(20);
+    expect(builder.order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(builder.order).toHaveBeenCalledWith('id', { ascending: false });
   });
 
   it('matches the restaurant name and strips wildcards', async () => {
@@ -45,10 +47,15 @@ describe('fetchReceiptHistory', () => {
     });
     mockSupabase.from.mockReturnValue(builder);
 
-    await fetchReceiptHistory('user-1', { query: ' taco% ', limit: 10, offset: 20 });
+    await fetchReceiptHistory('user-1', {
+      query: ' taco% ',
+      limit: 10,
+      cursor: { id: 'r20', createdAt: '2026-12-01T00:00:00.000Z', sortValue: 0 },
+    });
 
     expect(builder.ilike).toHaveBeenCalledWith('restaurant_name', '%taco%');
-    expect(builder.range).toHaveBeenCalledWith(20, 29);
+    expect(builder.or).toHaveBeenCalled();
+    expect(builder.limit).toHaveBeenCalledWith(10);
   });
 
   it('orders a best-deal page by calories per dollar, then newest', async () => {
@@ -63,6 +70,7 @@ describe('fetchReceiptHistory', () => {
       nullsFirst: false,
     });
     expect(builder.order).toHaveBeenNthCalledWith(2, 'created_at', { ascending: false });
+    expect(builder.order).toHaveBeenNthCalledWith(3, 'id', { ascending: false });
   });
 
   it('returns the cached page when the read fails', async () => {
@@ -77,7 +85,7 @@ describe('fetchReceiptHistory', () => {
 
     expect(results[0]?.restaurant_name).toBe('Cached Grill');
     expect(AsyncStorage.getItem).toHaveBeenCalledWith(
-      'cache:receipt-history:user-1:Cached:newest:20:0',
+      'cache:receipt-history:user-1:Cached:newest:20:start',
     );
   });
 

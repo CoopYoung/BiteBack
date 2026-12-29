@@ -110,6 +110,12 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('restaurant-page').getByTestId('reviews-summary')).toHaveText(
       'No reviews yet. Be the first.',
     );
+    const restaurantPage = page.getByTestId('restaurant-page');
+    await restaurantPage.getByTestId('review-star-5').click();
+    await restaurantPage.getByTestId('review-body').fill('Worth the scan');
+    await restaurantPage.getByTestId('review-submit').click();
+    await expect(restaurantPage.getByTestId('reviews-summary')).toHaveText('5.0 · 1 review.');
+    await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5★ 1');
     await page.getByTestId('restaurant-back').click();
     const storedPhoto = page.getByTestId('results-receipt-image');
     await expect(storedPhoto).toBeVisible();
@@ -181,6 +187,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
     await page.getByTestId('history-sort-score').click();
     await expect(page.getByTestId('history-receipt-name')).toHaveText('Gallery Grill');
+    await expect(page.getByTestId('history-end')).toHaveText('No more scans');
   });
 
   test('shows this week spend and best meal on the profile', async ({ page }) => {

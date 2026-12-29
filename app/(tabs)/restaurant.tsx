@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,6 +23,7 @@ import {
   saveRestaurantReview,
   setRestaurantFavorite,
   type RestaurantReviewBundle,
+  type TimeIdCursor,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
@@ -33,6 +34,10 @@ import type { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 const VISIT_LIMIT = 20;
+
+function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
+  return { id: row.id, createdAt: row.created_at };
+}
 
 function routeParam(value: string | string[] | undefined): string {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -55,8 +60,12 @@ export default function RestaurantScreen() {
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isLoadingReviews, setIsLoadingReviews] = useState(true);
+  const [isLoadingMoreReviews, setIsLoadingMoreReviews] = useState(false);
+  const [reviewsHasMore, setReviewsHasMore] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
+  const reviewCursor = useRef<TimeIdCursor | null>(null);
+  const REVIEW_PAGE = 20;
   const [restaurantTrend, setRestaurantTrend] = useState<PriceTrend | null>(null);
   const [outlookError, setOutlookError] = useState<string | null>(null);
   const [isLoadingOutlook, setIsLoadingOutlook] = useState(true);
@@ -133,13 +142,43 @@ export default function RestaurantScreen() {
     setIsLoadingReviews(true);
     setReviewError(null);
     try {
-      setReviewBundle(await fetchRestaurantReviews(name, user?.id));
+      const bundle = await fetchRestaurantReviews(name, user?.id);
+      setReviewBundle(bundle);
+      setReviewsHasMore(bundle.reviews.length === REVIEW_PAGE);
+      const last = bundle.reviews[bundle.reviews.length - 1];
+      reviewCursor.current = last ? cursorFrom(last) : null;
     } catch {
       setReviewError('Could not load reviews');
     } finally {
       setIsLoadingReviews(false);
     }
   }, [name, user?.id]);
+
+  const loadMoreReviews = useCallback(() => {
+    if (!reviewsHasMore || isLoadingReviews || isLoadingMoreReviews || name.length < 2) return;
+    setIsLoadingMoreReviews(true);
+    void (async () => {
+      try {
+        const bundle = await fetchRestaurantReviews(name, user?.id, { cursor: reviewCursor.current });
+        setReviewBundle((current) => {
+          const seen = new Set((current?.reviews ?? []).map((review) => review.id));
+          const reviews = [...(current?.reviews ?? []), ...bundle.reviews.filter((review) => !seen.has(review.id))];
+          const last = reviews[reviews.length - 1];
+          reviewCursor.current = last ? cursorFrom(last) : reviewCursor.current;
+          return {
+            reviews,
+            summary: bundle.summary,
+            mine: bundle.mine ?? current?.mine ?? null,
+          };
+        });
+        setReviewsHasMore(bundle.reviews.length === REVIEW_PAGE);
+      } catch {
+        setReviewError('Could not load reviews');
+      } finally {
+        setIsLoadingMoreReviews(false);
+      }
+    })();
+  }, [isLoadingMoreReviews, isLoadingReviews, name, reviewsHasMore, user?.id]);
 
   const loadOutlook = useCallback(async () => {
     if (name.length < 2) return;
@@ -314,12 +353,22 @@ export default function RestaurantScreen() {
         />
         <RestaurantReviews
           reviews={reviewBundle?.reviews ?? []}
-          summary={reviewBundle?.summary ?? { count: 0, averageRating: null, capped: false }}
+          summary={
+            reviewBundle?.summary ?? {
+              count: 0,
+              averageRating: null,
+              capped: false,
+              distribution: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+            }
+          }
           mine={reviewBundle?.mine ?? null}
           isLoading={isLoadingReviews}
           isSaving={isSavingReview}
           error={reviewError}
+          hasMore={reviewsHasMore}
+          isLoadingMore={isLoadingMoreReviews}
           onRetry={() => setReviewAttempt((attempt) => attempt + 1)}
+          onLoadMore={loadMoreReviews}
           onSubmit={handleSaveReview}
           onDelete={handleDeleteReview}
         />
@@ -334,6 +383,8 @@ export default function RestaurantScreen() {
         renderItem={renderVisit}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
+        onEndReached={loadMoreReviews}
+        onEndReachedThreshold={0.4}
         contentContainerStyle={styles.content}
       />
     </SafeAreaView>

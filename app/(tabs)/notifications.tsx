@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,26 +11,27 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchNotifications, markNotificationsRead } from '@/lib/api';
+import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
 import { notificationText } from '@/lib/notifications';
 import { formatDate } from '@/lib/utils';
 import type { AppNotification } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
+
+const PAGE_SIZE = 30;
 
 export default function NotificationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [notes, setNotes] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const cursorRef = useRef<TimeIdCursor | null>(null);
 
-  const load = useCallback(async () => {
-    if (!user?.id) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const rows = await fetchNotifications(user.id);
-      setNotes(rows);
+  const markShown = useCallback(
+    async (rows: AppNotification[]) => {
+      if (!user?.id || rows.length === 0) return;
       try {
         await markNotificationsRead(
           user.id,
@@ -39,12 +40,49 @@ export default function NotificationsScreen() {
       } catch {
         // The list is already on screen. The unread count can clear on the next visit.
       }
+    },
+    [user?.id]
+  );
+
+  const load = useCallback(async () => {
+    if (!user?.id) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const rows = await fetchNotifications(user.id, PAGE_SIZE);
+      setNotes(rows);
+      setHasMore(rows.length === PAGE_SIZE);
+      const last = rows[rows.length - 1];
+      cursorRef.current = last ? timeIdCursorFrom(last) : null;
+      await markShown(rows);
     } catch {
       setError('Could not load notifications');
     } finally {
       setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [markShown, user?.id]);
+
+  const loadMore = useCallback(() => {
+    if (!user?.id || !hasMore || isLoading || isLoadingMore) return;
+    setIsLoadingMore(true);
+    void (async () => {
+      try {
+        const rows = await fetchNotifications(user.id, PAGE_SIZE, cursorRef.current);
+        setNotes((current) => {
+          const next = [...current, ...rows.filter((row) => !current.some((seen) => seen.id === row.id))];
+          const last = next[next.length - 1];
+          cursorRef.current = last ? timeIdCursorFrom(last) : cursorRef.current;
+          return next;
+        });
+        setHasMore(rows.length === PAGE_SIZE);
+        await markShown(rows);
+      } catch {
+        setError('Could not load notifications');
+      } finally {
+        setIsLoadingMore(false);
+      }
+    })();
+  }, [hasMore, isLoading, isLoadingMore, markShown, user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -62,7 +100,7 @@ export default function NotificationsScreen() {
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
-      ) : error ? (
+      ) : error && notes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
           <TouchableOpacity testID="notifications-retry" onPress={() => void load()}>
@@ -74,10 +112,25 @@ export default function NotificationsScreen() {
           data={notes}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
           ListEmptyComponent={
             <Text testID="notifications-empty" style={styles.emptyText}>
               No notifications yet
             </Text>
+          }
+          ListFooterComponent={
+            isLoadingMore ? (
+              <ActivityIndicator testID="notifications-loading-more" color={COLORS.primary} />
+            ) : hasMore ? (
+              <TouchableOpacity testID="notifications-load-more" onPress={loadMore}>
+                <Text style={styles.retry}>Load more</Text>
+              </TouchableOpacity>
+            ) : notes.length > 0 ? (
+              <Text testID="notifications-end" style={styles.emptyText}>
+                No more notifications
+              </Text>
+            ) : null
           }
           renderItem={({ item }) => (
             <TouchableOpacity

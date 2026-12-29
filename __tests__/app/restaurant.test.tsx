@@ -23,6 +23,7 @@ jest.mock('@/lib/api', () => ({
   setRestaurantFavorite: jest.fn().mockResolvedValue(undefined),
 }));
 
+
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
 }));

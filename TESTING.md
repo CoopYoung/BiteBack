@@ -108,6 +108,11 @@ What this suite checks:
   `dietary_preferences`, or `is_premium`. The owner can load those
   fields through `get_own_profile`. The diner page, feed, leaderboard,
   and notification actor names still load.
+- Keyset paging: receipt history, the community feed, restaurant
+  reviews, and notifications return the next page after a cursor
+  without repeating the boundary row. History score sort still pages.
+- `get_restaurant_review_summary`: count, average, and 1–5 distribution
+  for a restaurant key. A city argument keeps that city only.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

@@ -12,7 +12,7 @@ import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { ArrowLeft } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchReceiptHistory } from '@/lib/api';
+import { fetchReceiptHistory, historyCursorFrom, type HistoryCursor } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { compareMeals, type MealComparison } from '@/lib/compare';
 import { isUnfinishedDraft } from '@/lib/drafts';
@@ -32,9 +32,10 @@ export default function CompareScreen() {
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const generation = useRef(0);
+  const cursorRef = useRef<HistoryCursor | null>(null);
 
   const loadPage = useCallback(
-    async (offset: number, options?: { append?: boolean }) => {
+    async (cursor: HistoryCursor | null, options?: { append?: boolean }) => {
       if (!user?.id) return;
       const append = options?.append === true;
       const requestId = ++generation.current;
@@ -43,10 +44,15 @@ export default function CompareScreen() {
         setError(null);
       }
       try {
-        const page = await fetchReceiptHistory(user.id, { limit: PAGE_SIZE, offset });
+        const page = await fetchReceiptHistory(user.id, { limit: PAGE_SIZE, cursor });
         if (requestId !== generation.current) return;
         setHasMore(page.length === PAGE_SIZE);
-        setReceipts((current) => (append ? [...current, ...page] : page));
+        setReceipts((current) => {
+          const next = append ? [...current, ...page.filter((row) => !current.some((seen) => seen.id === row.id))] : page;
+          const last = next[next.length - 1];
+          cursorRef.current = last ? historyCursorFrom(last, 'newest') : null;
+          return next;
+        });
       } catch {
         if (requestId !== generation.current) return;
         if (append) showAlert('Error', 'Could not load more scans');
@@ -61,7 +67,7 @@ export default function CompareScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void loadPage(0);
+      void loadPage(null);
     }, [loadPage]),
   );
 
@@ -137,26 +143,34 @@ export default function CompareScreen() {
             isLoading={isLoading}
             error={error}
             onRetry={() => {
-              void loadPage(0);
+              void loadPage(null);
             }}
           />
         }
+        onEndReached={() => {
+          if (!hasMore || isLoading || isLoadingMore) return;
+          setIsLoadingMore(true);
+          void loadPage(cursorRef.current, { append: true });
+        }}
+        onEndReachedThreshold={0.4}
         ListFooterComponent={
-          hasMore ? (
+          isLoadingMore ? (
+            <ActivityIndicator color={COLORS.primary} style={styles.loadMore} />
+          ) : hasMore ? (
             <TouchableOpacity
               testID="compare-load-more"
               onPress={() => {
                 setIsLoadingMore(true);
-                void loadPage(receipts.length, { append: true });
+                void loadPage(cursorRef.current, { append: true });
               }}
               style={styles.loadMore}
             >
-              {isLoadingMore ? (
-                <ActivityIndicator color={COLORS.primary} />
-              ) : (
-                <Text style={styles.loadMoreText}>Load more</Text>
-              )}
+              <Text style={styles.loadMoreText}>Load more</Text>
             </TouchableOpacity>
+          ) : scored.length > 0 ? (
+            <Text testID="compare-end" style={styles.loadMoreText}>
+              No more scans
+            </Text>
           ) : null
         }
         contentContainerStyle={styles.content}

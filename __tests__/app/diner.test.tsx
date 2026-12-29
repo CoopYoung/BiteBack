@@ -22,6 +22,7 @@ jest.mock('@/lib/api', () => ({
   fetchDinerPosts: jest.fn(),
   fetchFollowing: jest.fn(),
   setFollow: jest.fn().mockResolvedValue(undefined),
+  timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
 jest.mock('lucide-react-native', () => ({

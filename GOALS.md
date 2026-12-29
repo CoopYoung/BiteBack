@@ -50,6 +50,7 @@ When writing goals, be specific about:
 
 - [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — see Completed.
 - [x] **Restaurant and city keys, city-paged map spots, and query indexes** — see Completed.
+- [x] **Paging and server-side review summaries** — see Completed.
 - [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — see Completed.
 
 ---
@@ -105,6 +106,16 @@ The agent moves finished items here with date, commit hash, and notes.
   push. `.github/workflows/ci.yml` already runs lint, typecheck, and the same
   unit suite on Node 22. The share-image tests now stub `navigator` when it is
   missing and restore it afterward. `.nvmrc` pins Node 22.
+
+- [x] **Paging and server-side review summaries** — 2026-12-29, commit 40771aa
+  Notes: Receipt history, the community feed, restaurant reviews, and
+  notifications load a first page and fetch more on scroll. Pages use a
+  created_at + id cursor. History sorts keep the newer scan, then id.
+  Review count, average, and 1–5 distribution come from
+  `get_restaurant_review_summary`. Apply
+  `20261229102000_review_summaries.sql`. EXPLAIN used the existing
+  receipt, post, review, and notification indexes, so no new index
+  was added.
 
 - [x] **Restaurant and city keys, city-paged map spots, and query indexes** — 2026-12-29, commit 8dcbf31
   Notes: `restaurant_key` and `city_key` live in SQL and in `lib/restaurantKeys.ts`.

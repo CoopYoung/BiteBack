@@ -27,6 +27,7 @@ jest.mock('@/lib/api', () => ({
   ...jest.requireMock('@/lib/services/realtime'),
   fetchReceiptHistory: jest.fn(),
   deleteOwnReceipt: jest.fn().mockResolvedValue(undefined),
+  historyCursorFrom: jest.requireActual('@/lib/paging').historyCursorFrom,
 }));
 
 jest.mock('@/lib/services/realtime', () => ({
@@ -94,7 +95,7 @@ describe('HistoryScreen', () => {
       expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', {
         query: 'Gallery',
         limit: 20,
-        offset: 0,
+        cursor: null,
         sort: 'newest',
       });
     });
@@ -125,8 +126,8 @@ describe('HistoryScreen', () => {
       restaurant_name: `Grill ${index}`,
     }));
     (fetchReceiptHistory as jest.Mock).mockImplementation(
-      async (_userId: string, options?: { offset?: number }) =>
-        options?.offset === 20 ? [{ ...saved, id: 'older', restaurant_name: 'Older Grill' }] : page,
+      async (_userId: string, options?: { cursor?: { id: string } | null }) =>
+        options?.cursor ? [{ ...saved, id: 'older', restaurant_name: 'Older Grill' }] : page,
     );
     const screen = render(<HistoryScreen />);
     fireEvent.press(await screen.findByTestId('history-load-more'));
@@ -135,7 +136,11 @@ describe('HistoryScreen', () => {
       expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', {
         query: '',
         limit: 20,
-        offset: 20,
+        cursor: {
+          id: 'r19',
+          createdAt: '2026-12-17T18:00:00.000Z',
+          sortValue: 0,
+        },
         sort: 'newest',
       });
     });
@@ -155,7 +160,7 @@ describe('HistoryScreen', () => {
       expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', {
         query: '',
         limit: 20,
-        offset: 0,
+        cursor: null,
         sort: 'score',
       });
     });

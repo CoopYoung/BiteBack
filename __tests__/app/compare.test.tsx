@@ -26,6 +26,7 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   fetchReceiptHistory: jest.fn(),
+  historyCursorFrom: jest.requireActual('@/lib/paging').historyCursorFrom,
 }));
 
 jest.mock('lucide-react-native', () => ({

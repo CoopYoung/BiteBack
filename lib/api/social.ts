@@ -22,6 +22,7 @@ import { commentBody } from '@/lib/comments';
 import { asNumber } from '@/lib/utils';
 import { AppNotification, DinerProfile, FollowCounts, NotificationKind, Post, PostComment } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
+import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
 
 type PostRow = Post & {
   author?: { display_name?: string | null } | { display_name?: string | null }[] | null;
@@ -70,29 +71,34 @@ export async function createPost(
  */
 export async function fetchRecentPosts(
   limit: number = 20,
-  options?: { authorIds?: string[] }
+  options?: { authorIds?: string[]; cursor?: TimeIdCursor | null }
 ): Promise<Post[]> {
   const authors = options?.authorIds;
-  if (isDemoMode()) return demoRecentPosts(limit, authors);
+  const cursor = options?.cursor ?? null;
+  const size = pageLimit(limit, 20, 50);
+  if (isDemoMode()) return demoRecentPosts(size, authors, cursor);
   if (authors && authors.length === 0) return [];
+  const cursorKey = cursor ? `${cursor.createdAt}:${cursor.id}` : 'start';
   const cacheKey = authors
-    ? `cache:posts:${limit}:following:${[...authors].sort().join(',')}`
-    : `cache:posts:${limit}`;
-  return withOfflineCache(
-    cacheKey,
-    async () => {
-      const ordered = supabase
-        .from('posts')
-        .select(POST_SELECT)
-        .order('created_at', { ascending: false });
-      const filtered = authors ? ordered.in('user_id', authors) : ordered;
-      const { data, error } = await filtered.limit(limit);
-
-      if (error) throw error;
-      return ((data ?? []) as PostRow[]).map(attachAuthor);
-    },
-    'Failed to fetch posts',
-  );
+    ? `cache:posts:${size}:following:${[...authors].sort().join(',')}:${cursorKey}`
+    : `cache:posts:${size}:${cursorKey}`;
+  const load = async () => {
+    const selected = supabase.from('posts').select(POST_SELECT);
+    const filtered = authors ? selected.in('user_id', authors) : selected;
+    const { data, error } = await applyNewestPage(filtered, size, cursor);
+    if (error) throw error;
+    return ((data ?? []) as PostRow[]).map(attachAuthor);
+  };
+  if (cursor) {
+    try {
+      return await load();
+    } catch (error) {
+      throw new Error(
+        `Failed to fetch posts: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return withOfflineCache(cacheKey, load, 'Failed to fetch posts');
 }
 
 /** User ids the diner follows. */
@@ -340,15 +346,16 @@ export async function fetchFollowCounts(userId: string): Promise<FollowCounts> {
 }
 
 /** Shared scores from one diner. Receipts stay private. */
-export async function fetchDinerPosts(userId: string, limit: number = 20): Promise<Post[]> {
-  if (isDemoMode()) return demoDinerPosts(userId, limit);
+export async function fetchDinerPosts(
+  userId: string,
+  limit: number = 20,
+  cursor?: TimeIdCursor | null,
+): Promise<Post[]> {
+  const size = pageLimit(limit, 20, 50);
+  if (isDemoMode()) return demoDinerPosts(userId, size, cursor);
   try {
-    const { data, error } = await supabase
-      .from('posts')
-      .select(POST_SELECT)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+    const selected = supabase.from('posts').select(POST_SELECT).eq('user_id', userId);
+    const { data, error } = await applyNewestPage(selected, size, cursor);
     if (error) throw error;
     return ((data ?? []) as PostRow[]).map(attachAuthor);
   } catch (error) {
@@ -385,17 +392,21 @@ function attachActor(row: NotificationRow): AppNotification {
 }
 
 /** Notifications for the signed-in diner, newest first. */
-export async function fetchNotifications(userId: string, limit: number = 30): Promise<AppNotification[]> {
-  if (isDemoMode()) return demoNotifications(userId, limit);
+export async function fetchNotifications(
+  userId: string,
+  limit: number = 30,
+  cursor?: TimeIdCursor | null,
+): Promise<AppNotification[]> {
+  const size = pageLimit(limit, 30, 50);
+  if (isDemoMode()) return demoNotifications(userId, size, cursor);
   try {
-    const { data, error } = await supabase
+    const selected = supabase
       .from('notifications')
       .select(
         'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
       )
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(limit);
+      .eq('user_id', userId);
+    const { data, error } = await applyNewestPage(selected, size, cursor);
     if (error) throw error;
     return ((data ?? []) as NotificationRow[]).map(attachActor);
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,6 +17,8 @@ import {
   fetchFollowCounts,
   fetchFollowing,
   setFollow,
+  timeIdCursorFrom,
+  type TimeIdCursor,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
@@ -48,7 +50,11 @@ export default function DinerScreen() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [following, setFollowing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const cursorRef = useRef<TimeIdCursor | null>(null);
+  const POST_PAGE = 20;
 
   const load = useCallback(async () => {
     if (!userId) {
@@ -62,12 +68,15 @@ export default function DinerScreen() {
       const [nextProfile, nextCounts, nextPosts, mine] = await Promise.all([
         fetchDinerProfile(userId),
         fetchFollowCounts(userId),
-        fetchDinerPosts(userId),
+        fetchDinerPosts(userId, POST_PAGE),
         user?.id ? fetchFollowing(user.id) : Promise.resolve([]),
       ]);
       setProfile(nextProfile);
       setCounts(nextCounts);
       setPosts(nextPosts);
+      setHasMore(nextPosts.length === POST_PAGE);
+      const last = nextPosts[nextPosts.length - 1];
+      cursorRef.current = last ? timeIdCursorFrom(last) : null;
       setFollowing(mine.includes(userId));
     } catch {
       setError('Could not load this diner');
@@ -175,6 +184,38 @@ export default function DinerScreen() {
             </View>
           }
           ListEmptyComponent={<Text style={styles.emptyText}>No shared scores yet</Text>}
+          onEndReached={() => {
+            if (!userId || !hasMore || isLoading || isLoadingMore) return;
+            setIsLoadingMore(true);
+            void fetchDinerPosts(userId, POST_PAGE, cursorRef.current)
+              .then((page) => {
+                setPosts((current) => {
+                  const next = [...current, ...page.filter((row) => !current.some((seen) => seen.id === row.id))];
+                  const last = next[next.length - 1];
+                  cursorRef.current = last ? timeIdCursorFrom(last) : cursorRef.current;
+                  return next;
+                });
+                setHasMore(page.length === POST_PAGE);
+              })
+              .catch(() => {
+                setError('Could not load this diner');
+              })
+              .finally(() => {
+                setIsLoadingMore(false);
+              });
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isLoadingMore ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : hasMore ? (
+              <Text style={styles.emptyText}>Load more scores</Text>
+            ) : posts.length > 0 ? (
+              <Text testID="diner-posts-end" style={styles.emptyText}>
+                No more scores
+              </Text>
+            ) : null
+          }
         />
       )}
     </SafeAreaView>

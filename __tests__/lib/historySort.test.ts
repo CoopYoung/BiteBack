@@ -41,4 +41,18 @@ describe('history sort', () => {
       'newer',
     ]);
   });
+
+  it('puts a null score after every numeric score', () => {
+    const unscored = {
+      id: 'null-score',
+      total: 0,
+      calories_per_dollar: null,
+      created_at: '2026-12-18T00:00:00.000Z',
+    };
+    expect(sortHistoryReceipts([unscored, older, newer], 'score').map((row) => row.id)).toEqual([
+      'newer',
+      'older',
+      'null-score',
+    ]);
+  });
 });

@@ -2,6 +2,7 @@ export {
   fetchRecentReceipts,
   fetchScannedRestaurantNames,
   fetchReceiptHistory,
+  historyCursorFrom,
   fetchScanStreak,
   fetchWeekInReview,
   fetchBestMeals,
@@ -21,6 +22,8 @@ export {
   fetchItemMedian,
 } from '@/lib/api/receipts';
 export type { ReceiptLineItemInput } from '@/lib/api/receipts';
+export type { HistoryCursor, TimeIdCursor } from '@/lib/paging';
+export { timeIdCursorFrom } from '@/lib/paging';
 export type { WeekInReview } from '@/lib/week';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';

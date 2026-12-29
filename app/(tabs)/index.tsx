@@ -28,6 +28,7 @@ import {
   setPostLike,
   subscribeToPosts,
   subscribeToUserReceipts,
+  type TimeIdCursor,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { commentBody } from '@/lib/comments';
@@ -38,6 +39,10 @@ import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils
 import { Post, PostComment, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
+
+function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
+  return { id: row.id, createdAt: row.created_at };
+}
 
 function sharedScore(value: Post['calories_per_dollar']): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -68,6 +73,10 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
+  const [postsHasMore, setPostsHasMore] = useState(false);
+  const [postsLoadingMore, setPostsLoadingMore] = useState(false);
+  const postsCursor = useRef<TimeIdCursor | null>(null);
+  const POST_PAGE = 5;
 
   const loadReceipts = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -111,14 +120,46 @@ export default function HomeScreen() {
       if (feed === 'following') {
         const ids = user?.id ? await fetchFollowing(user.id) : [];
         setFollowingIds(ids);
-        setPosts(await fetchRecentPosts(5, { authorIds: ids }));
+        const page = await fetchRecentPosts(POST_PAGE, { authorIds: ids });
+        setPosts(page);
+        setPostsHasMore(page.length === POST_PAGE);
+        const last = page[page.length - 1];
+        postsCursor.current = last ? cursorFrom(last) : null;
         return;
       }
-      setPosts(await fetchRecentPosts(5));
+      const page = await fetchRecentPosts(POST_PAGE);
+      setPosts(page);
+      setPostsHasMore(page.length === POST_PAGE);
+      const last = page[page.length - 1];
+      postsCursor.current = last ? cursorFrom(last) : null;
     } catch (err) {
       setPostError('Could not load community scores');
     }
   }, [feed, user?.id]);
+
+  const loadMorePosts = useCallback(() => {
+    if (!postsHasMore || postsLoadingMore || postError) return;
+    setPostsLoadingMore(true);
+    void (async () => {
+      try {
+        const page =
+          feed === 'following'
+            ? await fetchRecentPosts(POST_PAGE, { authorIds: followingIds, cursor: postsCursor.current })
+            : await fetchRecentPosts(POST_PAGE, { cursor: postsCursor.current });
+        setPosts((current) => {
+          const next = [...current, ...page.filter((row) => !current.some((seen) => seen.id === row.id))];
+          const last = next[next.length - 1];
+          postsCursor.current = last ? cursorFrom(last) : postsCursor.current;
+          return next;
+        });
+        setPostsHasMore(page.length === POST_PAGE);
+      } catch {
+        showAlert('Error', 'Could not load more scores');
+      } finally {
+        setPostsLoadingMore(false);
+      }
+    })();
+  }, [feed, followingIds, postError, postsHasMore, postsLoadingMore]);
 
   const loadLikes = useCallback(async () => {
     if (!user?.id) return;
@@ -613,6 +654,8 @@ export default function HomeScreen() {
         keyExtractor={keyExtractor}
         ListHeaderComponent={renderListHeader}
         ListEmptyComponent={renderEmpty}
+        onEndReached={loadMorePosts}
+        onEndReachedThreshold={0.4}
         ListFooterComponent={
           <View style={styles.community}>
             <Text style={styles.sectionTitle}>Community</Text>
@@ -651,6 +694,17 @@ export default function HomeScreen() {
                 )
               }
             />
+            {postsLoadingMore ? (
+              <ActivityIndicator testID="home-feed-loading-more" color={COLORS.primary} />
+            ) : postsHasMore ? (
+              <TouchableOpacity testID="home-feed-load-more" onPress={loadMorePosts}>
+                <Text style={styles.seeAll}>Load more scores</Text>
+              </TouchableOpacity>
+            ) : posts.length > 0 ? (
+              <Text testID="home-feed-end" style={styles.emptyText}>
+                No more scores
+              </Text>
+            ) : null}
           </View>
         }
         contentContainerStyle={styles.content}

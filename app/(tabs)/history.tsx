@@ -12,7 +12,13 @@ import {
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
-import { deleteOwnReceipt, fetchReceiptHistory, subscribeToUserReceipts } from '@/lib/api';
+import {
+  deleteOwnReceipt,
+  fetchReceiptHistory,
+  historyCursorFrom,
+  subscribeToUserReceipts,
+  type HistoryCursor,
+} from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
@@ -43,10 +49,11 @@ export default function HistoryScreen() {
   const [sort, setSort] = useState<HistorySort>('newest');
   const activeQueryRef = useRef('');
   const sortRef = useRef<HistorySort>('newest');
+  const cursorRef = useRef<HistoryCursor | null>(null);
   const generation = useRef(0);
 
   const loadPage = useCallback(
-    async (query: string, offset: number, options?: { append?: boolean; silent?: boolean }) => {
+    async (query: string, cursor: HistoryCursor | null, options?: { append?: boolean; silent?: boolean }) => {
       if (!user?.id) return;
       const append = options?.append === true;
       const silent = options?.silent === true;
@@ -59,12 +66,17 @@ export default function HistoryScreen() {
         const page = await fetchReceiptHistory(user.id, {
           query,
           limit: PAGE_SIZE,
-          offset,
+          cursor,
           sort: sortRef.current,
         });
         if (requestId !== generation.current) return;
         setHasMore(page.length === PAGE_SIZE);
-        setReceipts((current) => (append ? [...current, ...page] : page));
+        setReceipts((current) => {
+          const next = append ? [...current, ...page.filter((row) => !current.some((seen) => seen.id === row.id))] : page;
+          const last = next[next.length - 1];
+          cursorRef.current = last ? historyCursorFrom(last, sortRef.current) : null;
+          return next;
+        });
         if (silent) setError(null);
       } catch {
         if (requestId !== generation.current) return;
@@ -79,7 +91,7 @@ export default function HistoryScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void loadPage(activeQueryRef.current, 0);
+      void loadPage(activeQueryRef.current, null);
     }, [loadPage]),
   );
 
@@ -88,7 +100,7 @@ export default function HistoryScreen() {
     let active = true;
     const reload = coalesceAsync(() => {
       if (!active) return Promise.resolve();
-      return loadPage(activeQueryRef.current, 0, { silent: true });
+      return loadPage(activeQueryRef.current, null, { silent: true });
     });
     const unsubscribe = subscribeToUserReceipts(user.id, () => {
       reload();
@@ -105,7 +117,7 @@ export default function HistoryScreen() {
       if (sortRef.current === value) return;
       sortRef.current = value;
       setSort(value);
-      void loadPage(activeQueryRef.current, 0);
+      void loadPage(activeQueryRef.current, null);
     },
     [loadPage],
   );
@@ -115,16 +127,16 @@ export default function HistoryScreen() {
     activeQueryRef.current = next;
     setDraftQuery(next);
     setActiveQuery(next);
-    void loadPage(next, 0);
+    void loadPage(next, null);
   }, [draftQuery, loadPage]);
 
   const loadMore = useCallback(() => {
     if (!hasMore || isLoading || isLoadingMore) return;
     setIsLoadingMore(true);
-    void loadPage(activeQueryRef.current, receipts.length, { append: true }).finally(() => {
+    void loadPage(activeQueryRef.current, cursorRef.current, { append: true }).finally(() => {
       setIsLoadingMore(false);
     });
-  }, [hasMore, isLoading, isLoadingMore, loadPage, receipts.length]);
+  }, [hasMore, isLoading, isLoadingMore, loadPage]);
 
   const handleReceiptPress = useCallback(
     (receiptId: string) => {
@@ -144,7 +156,7 @@ export default function HistoryScreen() {
             void (async () => {
               try {
                 await deleteOwnReceipt(receiptId);
-                await loadPage(activeQueryRef.current, 0);
+                await loadPage(activeQueryRef.current, null);
               } catch {
                 showAlert('Error', 'Could not discard this scan');
               }
@@ -214,7 +226,7 @@ export default function HistoryScreen() {
           <Text style={styles.emptyText}>{error}</Text>
           <TouchableOpacity
             testID="history-retry"
-            onPress={() => loadPage(activeQueryRef.current, 0)}
+            onPress={() => loadPage(activeQueryRef.current, null)}
             style={styles.retryButton}
           >
             <Text style={styles.retryText}>Retry</Text>
@@ -278,15 +290,19 @@ export default function HistoryScreen() {
         renderItem={renderReceiptItem}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={renderEmpty}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.4}
         ListFooterComponent={
-          hasMore ? (
+          isLoadingMore ? (
+            <ActivityIndicator testID="history-loading-more" color={COLORS.primary} style={styles.loadMore} />
+          ) : hasMore ? (
             <TouchableOpacity testID="history-load-more" onPress={loadMore} style={styles.loadMore}>
-              {isLoadingMore ? (
-                <ActivityIndicator color={COLORS.primary} />
-              ) : (
-                <Text style={styles.loadMoreText}>Load more</Text>
-              )}
+              <Text style={styles.loadMoreText}>Load more</Text>
             </TouchableOpacity>
+          ) : receipts.length > 0 ? (
+            <Text testID="history-end" style={styles.endText}>
+              No more scans
+            </Text>
           ) : null
         }
         contentContainerStyle={styles.content}
@@ -461,5 +477,11 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     fontWeight: '600',
     fontSize: THEME.fonts.base,
+  },
+  endText: {
+    color: COLORS.gray500,
+    fontSize: THEME.fonts.sm,
+    textAlign: 'center',
+    paddingVertical: THEME.spacing.md,
   },
 });

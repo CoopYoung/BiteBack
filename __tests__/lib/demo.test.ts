@@ -111,6 +111,18 @@ describe('demo sample session', () => {
       'demo-r1',
     ]);
     expect(demoReceiptHistory(DEMO_USER_ID, { sort: 'score' })[0]?.id).toBe('demo-r1');
+    const firstHistory = demoReceiptHistory(DEMO_USER_ID, { limit: 1, sort: 'newest' });
+    expect(firstHistory).toHaveLength(1);
+    const nextHistory = demoReceiptHistory(DEMO_USER_ID, {
+      limit: 1,
+      sort: 'newest',
+      cursor: {
+        id: firstHistory[0]!.id,
+        createdAt: firstHistory[0]!.created_at,
+        sortValue: 0,
+      },
+    });
+    expect(nextHistory[0]?.id).not.toBe(firstHistory[0]?.id);
     expect(demoScanStreak(DEMO_USER_ID, new Date())).toBe(2);
     demoSetRestaurantFavorite(DEMO_USER_ID, 'Taco  Bell', true);
     demoSetRestaurantFavorite(DEMO_USER_ID, 'taco bell', true);

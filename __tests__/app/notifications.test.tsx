@@ -20,6 +20,7 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchNotifications: jest.fn(),
   markNotificationsRead: jest.fn().mockResolvedValue(undefined),
+  timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
 jest.mock('lucide-react-native', () => ({
