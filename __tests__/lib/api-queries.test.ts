@@ -937,180 +937,100 @@ describe('notifications', () => {
 });
 
 describe('exportUserData', () => {
-  it('bundles the user, receipts, items, badges, and posts', async () => {
-    mockSupabase.rpc.mockResolvedValue({
-      data: { id: 'u1', display_name: 'Ada' },
+  beforeEach(() => {
+    mockSupabase.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'u1' } } },
       error: null,
     });
-    mockSupabase.from.mockImplementation((table: string) => {
-      if (table === 'users') {
-        throw new Error('export should load the owner profile through get_own_profile');
-      }
-      if (table === 'receipts') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ id: 'r1', user_id: 'u1' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'line_items') {
-        return {
-          select: jest.fn().mockReturnValue({
-            in: jest.fn().mockResolvedValue({
-              data: [{ id: 'li1', receipt_id: 'r1' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'user_badges') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ badge_id: 'b1', earned_at: '2026-01-01' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'restaurant_favorites') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ restaurant_key: 'taco bell', restaurant_name: 'Taco Bell', created_at: '2026-12-17' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'notifications') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ data: [], error: null }),
-          }),
-        } as any;
-      }
-      if (table === 'notification_preferences') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'user_follows') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ following_id: 'u2', created_at: '2026-12-17' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'post_comments') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ id: 'c1', post_id: 'p1', body: 'Worth it', display_name: 'Ada' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'post_likes') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({
-              data: [{ post_id: 'p1' }],
-              error: null,
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'user_budgets') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              maybeSingle: jest.fn().mockResolvedValue({
-                data: { monthly_amount: 250 },
-                error: null,
-              }),
-            }),
-          }),
-        } as any;
-      }
-      return {
-        select: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({
-            data: [{ id: 'p1', caption: 'score' }],
-            error: null,
-          }),
-        }),
-      } as any;
+  });
+
+  it('loads the caller export through export_my_data', async () => {
+    mockSupabase.from.mockImplementation(() => {
+      throw new Error('export should use export_my_data');
+    });
+    mockSupabase.rpc.mockResolvedValue({
+      data: {
+        exported_at: '2026-12-30T01:00:00.000Z',
+        user: { id: 'u1', display_name: 'Ada', bio: 'Private bio', is_premium: false },
+        receipts: [{ id: 'r1', user_id: 'u1' }],
+        line_items: [{ id: 'li1', receipt_id: 'r1' }],
+        earned_badges: [{ badge_id: 'b1', earned_at: '2026-01-01' }],
+        posts: [{ id: 'p1', caption: 'score' }],
+        post_likes: [{ post_id: 'p1' }],
+        post_comments: [{ id: 'c1', post_id: 'p1', body: 'Worth it', display_name: 'Ada' }],
+        user_follows: [{ following_id: 'u2', created_at: '2026-12-17', following_display_name: 'Nia' }],
+        notifications: [{ id: 'n1', actor_id: 'u2', actor_name: 'Nia' }],
+        notification_preferences: {
+          user_id: 'u1',
+          likes: false,
+          comments: true,
+          follows: true,
+          go_verdicts: true,
+          bitter_trends: true,
+          budget_reminders: true,
+          updated_at: '2026-12-17',
+        },
+        restaurant_favorites: [{ restaurant_key: 'taco bell', restaurant_name: 'Taco Bell', created_at: '2026-12-17' }],
+        monthly_budget: 250,
+        reviews: [{ id: 'rv1', user_id: 'u1' }],
+        tag_votes: [{ id: 'tv1', user_id: 'u1' }],
+        content_appeals: [],
+        moderation_notices: [],
+        meal_ratings: [],
+        content_reports: [],
+        user_blocks: [],
+      },
+      error: null,
     });
 
     const result = await exportUserData('u1');
 
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('export_my_data');
     expect(result.user.display_name).toBe('Ada');
+    expect(result.user.bio).toBe('Private bio');
     expect(result.receipts).toHaveLength(1);
     expect(result.line_items).toHaveLength(1);
     expect(result.earned_badges[0].badge_id).toBe('b1');
     expect(result.posts[0].caption).toBe('score');
     expect(result.post_likes).toEqual([{ post_id: 'p1' }]);
     expect(result.post_comments[0]?.body).toBe('Worth it');
-    expect(result.user_follows).toEqual([{ following_id: 'u2', created_at: '2026-12-17' }]);
+    expect(result.user_follows[0]?.following_display_name).toBe('Nia');
     expect(result.restaurant_favorites[0]?.restaurant_key).toBe('taco bell');
     expect(result.monthly_budget).toBe(250);
+    expect(result.notification_preferences.likes).toBe(false);
+    expect(result.reviews).toHaveLength(1);
   });
 
-  it('skips line items when the user has no receipts', async () => {
-    mockSupabase.rpc.mockResolvedValue({ data: { id: 'u1' }, error: null });
-    mockSupabase.from.mockImplementation((table: string) => {
-      if (table === 'users') {
-        throw new Error('export should load the owner profile through get_own_profile');
-      }
-      if (table === 'line_items') {
-        throw new Error('should not load line items');
-      }
-      if (table === 'user_budgets') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            }),
-          }),
-        } as any;
-      }
-      if (table === 'notification_preferences') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
-            }),
-          }),
-        } as any;
-      }
-      return {
-        select: jest.fn().mockReturnValue({
-          eq: jest.fn().mockResolvedValue({ data: [], error: null }),
-        }),
-      } as any;
+  it('returns empty lists when the diner has no receipts', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: {
+        user: { id: 'u1' },
+        receipts: [],
+        line_items: [],
+      },
+      error: null,
     });
 
     const result = await exportUserData('u1');
     expect(result.line_items).toEqual([]);
     expect(result.receipts).toEqual([]);
+    expect(result.notification_preferences.likes).toBe(true);
   });
 
   it('throws on error', async () => {
     mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'denied' } });
 
     await expect(exportUserData('u1')).rejects.toThrow('Failed to export user data');
+  });
+
+  it('rejects an export for a different signed-in diner', async () => {
+    mockSupabase.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'other' } } },
+      error: null,
+    });
+
+    await expect(exportUserData('u1')).rejects.toThrow('Failed to export user data');
+    expect(mockSupabase.rpc).not.toHaveBeenCalled();
   });
 });
 

@@ -8,7 +8,8 @@ import {
   SafeAreaView,
   ActivityIndicator,
   TextInput,
-  Share,
+  AccessibilityInfo,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +18,8 @@ import {
   fetchUserBadges,
   updateUserProfile,
   exportUserData,
+  deliverUserDataExport,
+  isExportRateLimitError,
   deleteOwnAccount,
   fetchBestMeals,
   fetchRestaurantFavorites,
@@ -70,6 +73,9 @@ export default function ProfileScreen() {
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<'idle' | 'progress' | 'success' | 'error'>('idle');
+  const [exportError, setExportError] = useState<string | null>(null);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
   isEditingRef.current = isEditing;
@@ -199,13 +205,32 @@ export default function ProfileScreen() {
     }
   };
 
+  const announceExportStatus = (message: string) => {
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+  };
+
   const handleExport = async () => {
-    if (!user?.id) return;
+    if (!user?.id || isExporting) return;
+    setIsExporting(true);
+    setExportStatus('progress');
+    setExportError(null);
+    announceExportStatus('Preparing your export…');
     try {
       const data = await exportUserData(user.id);
-      await Share.share({ message: JSON.stringify(data, null, 2) });
+      await deliverUserDataExport(data);
+      setExportStatus('success');
+      announceExportStatus('Export ready');
     } catch (err) {
-      showAlert('Error', 'Could not export your data');
+      const message = isExportRateLimitError(err)
+        ? 'You can export your data 3 times a day. Try again later.'
+        : 'Could not export your data';
+      setExportStatus('error');
+      setExportError(message);
+      announceExportStatus(message);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -667,10 +692,42 @@ export default function ProfileScreen() {
       <ListRow
         inset
         testID="profile-export"
-        title="Export My Data"
-        leading={<Icon name="download" size={20} color={COLORS.gray300} />}
+        title="Export my data"
+        subtitle="JSON copy and a receipts CSV"
+        accessibilityLabel="Export my data"
+        leading={<Icon name="download" size={20} color={COLORS.gray400} />}
         onPress={handleExport}
+        disabled={isExporting}
+        showChevron={false}
+        trailing={isExporting ? <ActivityIndicator color={COLORS.white} /> : undefined}
       />
+      {exportStatus === 'progress' ? (
+        <Text
+          testID="profile-export-progress"
+          style={styles.exportStatus}
+          accessibilityLiveRegion="polite"
+        >
+          Preparing your export…
+        </Text>
+      ) : null}
+      {exportStatus === 'success' ? (
+        <Text
+          testID="profile-export-success"
+          style={styles.exportStatus}
+          accessibilityLiveRegion="polite"
+        >
+          Export ready
+        </Text>
+      ) : null}
+      {exportStatus === 'error' && exportError ? (
+        <Text
+          testID="profile-export-error"
+          style={styles.exportError}
+          accessibilityLiveRegion="polite"
+        >
+          {exportError}
+        </Text>
+      ) : null}
 
       <ListRow
         inset
@@ -1046,6 +1103,20 @@ const styles = StyleSheet.create({
   settingsCard: {
     marginTop: THEME.spacing.sm,
     overflow: 'hidden',
+  },
+  exportStatus: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
+    paddingHorizontal: THEME.spacing.md,
+    paddingBottom: THEME.spacing.sm,
+  },
+  exportError: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.regular,
+    paddingHorizontal: THEME.spacing.md,
+    paddingBottom: THEME.spacing.sm,
   },
   settingsList: {
     marginTop: 0,

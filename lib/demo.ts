@@ -258,6 +258,7 @@ interface DemoState {
   badges: Badge[];
   medians: ItemMedian[];
   monthlyBudget: number | null;
+  exportEvents: number[];
   seq: number;
 }
 
@@ -796,6 +797,7 @@ function seed(): DemoState {
       'demo-sam:post:demo-p-hidden-sam': 'content_hidden',
     },
     monthlyBudget: null,
+    exportEvents: [],
     itemTags: [
       {
         id: 'demo-tag-1',
@@ -2022,10 +2024,32 @@ export function demoSetPostLike(userId: string, postId: string, liked: boolean):
   }
 }
 
+const DEMO_EXPORT_DAILY_CAP = 3;
+const DEMO_EXPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function demoPublicDisplayName(userId: string): string | null {
+  const person = demoPerson(userId);
+  if (!person) return null;
+  if (userId !== state.user.id && isHidden(person.hidden_at)) return null;
+  const name = (person.display_name || person.username || '').trim();
+  return name || null;
+}
+
 export function demoExport(userId: string): UserDataExport {
-  const user = userId === state.user.id ? copyUser(state.user) : demoUpdateProfile(userId, {});
+  if (userId !== state.user.id) {
+    throw new Error('Failed to export user data: profile not found');
+  }
+  const now = Date.now();
+  state.exportEvents = state.exportEvents.filter((stamp) => now - stamp < DEMO_EXPORT_WINDOW_MS);
+  if (state.exportEvents.length >= DEMO_EXPORT_DAILY_CAP) {
+    throw new Error('Failed to export user data: Too many exports. Try again later.');
+  }
+  state.exportEvents.push(now);
+
+  const user = copyUser(state.user);
   const receipts = state.receipts.filter((receipt) => receipt.user_id === userId);
   const ids = new Set(receipts.map((receipt) => receipt.id));
+  const notifications = demoNotifications(userId, 100);
   return {
     exported_at: new Date().toISOString(),
     user,
@@ -2038,11 +2062,15 @@ export function demoExport(userId: string): UserDataExport {
     post_likes: state.likes
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
-    notifications: demoNotifications(userId, 100),
+    notifications,
     notification_preferences: demoGetNotificationPreferences(userId),
     user_follows: state.follows
       .filter((follow) => follow.followerId === userId)
-      .map((follow) => ({ following_id: follow.followingId, created_at: follow.createdAt })),
+      .map((follow) => ({
+        following_id: follow.followingId,
+        created_at: follow.createdAt,
+        following_display_name: demoPublicDisplayName(follow.followingId),
+      })),
     post_comments: state.comments
       .filter((comment) => comment.userId === userId)
       .map((comment) => ({
@@ -2077,7 +2105,11 @@ export function demoExport(userId: string): UserDataExport {
       })),
     user_blocks: state.blocks
       .filter((block) => block.blockerId === userId)
-      .map((block) => ({ blocked_id: block.blockedId, created_at: block.createdAt })),
+      .map((block) => ({
+        blocked_id: block.blockedId,
+        created_at: block.createdAt,
+        blocked_display_name: demoPublicDisplayName(block.blockedId),
+      })),
     meal_ratings: state.ratings
       .filter((rating) => rating.user_id === userId)
       .map((rating) => ({
@@ -2089,10 +2121,38 @@ export function demoExport(userId: string): UserDataExport {
         portion: rating.portion,
         would_order_again: rating.would_order_again,
         note: rating.note,
+        score_excluded: false,
         created_at: rating.created_at,
         updated_at: rating.updated_at,
       })),
     monthly_budget: userId === state.user.id ? state.monthlyBudget : null,
+    reviews: state.reviews
+      .filter((review) => review.user_id === userId)
+      .map((review) => ({ ...review })),
+    tag_votes: state.itemTagVotes
+      .filter((vote) => vote.user_id === userId)
+      .map((vote) => ({ ...vote })),
+    content_appeals: state.appeals
+      .filter((appeal) => appeal.authorId === userId)
+      .map(demoAppealRow),
+    moderation_notices: notifications
+      .filter((note) =>
+        note.kind === 'content_hidden' ||
+        note.kind === 'content_unhidden' ||
+        note.kind === 'appeal_upheld' ||
+        note.kind === 'appeal_restored' ||
+        note.kind === 'moderation',
+      )
+      .map((note) => ({
+        id: note.id,
+        kind: note.kind,
+        body: note.body ?? null,
+        target_type: note.target_type ?? null,
+        target_id: note.target_id ?? null,
+        reason: note.reason ?? null,
+        created_at: note.created_at,
+        read_at: note.read_at,
+      })),
   };
 }
 
@@ -2134,6 +2194,7 @@ export function demoDeleteAccount(): void {
   }));
   state.user.total_scans = 0;
   state.user.best_value_score = 0;
+  state.exportEvents = [];
 }
 
 export function demoDeleteReceipt(receiptId: string): void {

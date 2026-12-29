@@ -234,6 +234,14 @@ What this suite checks:
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
   deletion removes the folder.
+- Personal data export: `export_my_data` returns the caller's private
+  profile columns, receipts, reviews, and tag votes, and omits another
+  diner's private bio and receipts. A hidden followed diner keeps the
+  id and drops the display name. Notifications hidden by a block stay
+  out of the export, matching the inbox. A fourth export in a day is
+  rejected. Clients cannot read `data_export_events`. Anon cannot call
+  the RPC. The payload includes the caller's `score_backed` and
+  `score_excluded` values and omits `score_flag_id`.
 - Offline scan queue: saving the same `client_request_id` twice returns the
   first receipt, including `receipt_date`. Another diner cannot read that row
   or insert a receipt as the owner. The same client UUID on a second diner
@@ -276,10 +284,11 @@ Saving the same gallery photo and totals a second time shows
 "Looks like you already saved this receipt". Cancel leaves the form.
 View existing opens the earlier receipt. Save anyway stores the second copy.
 
-Profile export uses the browser share sheet. The e2e test stubs
-`navigator.share` and checks that the JSON includes the username. Account
+Profile export downloads `biteback-export.json` and `biteback-receipts.csv`.
+The e2e test checks both file names and the success state. Account
 deletion confirms with `window.confirm`, then a later sign-in fails. The same
-deletion is also covered by the integration suite.
+deletion is also covered by the integration suite. Demo mode covers the
+same export path with sample data.
 
 A second diner reports a shared post. A moderator account is granted
 `user_roles` through the service role, opens the review queue from

@@ -71,7 +71,9 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   ]),
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),
-  exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' } }),
+  exportUserData: jest.fn().mockResolvedValue({ user: { id: 'u1' }, receipts: [], line_items: [] }),
+  deliverUserDataExport: jest.fn().mockResolvedValue('downloaded'),
+  isExportRateLimitError: jest.fn(() => false),
   deleteOwnAccount: jest.fn().mockResolvedValue(undefined),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
   fetchScanStreak: jest.fn().mockResolvedValue(0),
@@ -115,7 +117,7 @@ jest.mock('lucide-react-native', () => ({
 import ResultsScreen from '@/app/(tabs)/results';
 import HomeScreen from '@/app/(tabs)/index';
 import ProfileScreen from '@/app/(tabs)/profile';
-import { createPost, deleteOwnAccount, exportUserData, fetchRecentPosts } from '@/lib/api';
+import { createPost, deleteOwnAccount, deliverUserDataExport, exportUserData, fetchRecentPosts } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
 
 describe('share posts and privacy', () => {
@@ -180,7 +182,8 @@ describe('share posts and privacy', () => {
     await waitFor(() => {
       expect(exportUserData).toHaveBeenCalledWith('u1');
     });
-    expect(Share.share).toHaveBeenCalled();
+    expect(deliverUserDataExport).toHaveBeenCalled();
+    expect(await screen.findByTestId('profile-export-success')).toBeTruthy();
   });
 
   it('deletes the account after confirmation', async () => {

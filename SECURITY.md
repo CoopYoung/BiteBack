@@ -15,8 +15,9 @@ another diner's ids.
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly
-  budgets, monthly insights, and private profile columns (`bio`,
-  `dietary_preferences`, `is_premium`, `time_zone`, `onboarded_at`)
+  budgets, monthly insights, personal data exports, and private profile
+  columns (`bio`, `dietary_preferences`, `is_premium`, `time_zone`,
+  `onboarded_at`)
 - Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows, write-rate records, and score-write records
@@ -51,6 +52,11 @@ rating summaries, not to the stored aggregates.
 - Default EXECUTE for new `public` functions is revoked from `PUBLIC`,
   `anon`, and `authenticated`. Every client RPC is granted explicitly
   in the hardening migration. A new client RPC needs its own GRANT.
+- `export_my_data()` returns only the signed-in diner's rows, including
+  that diner's private profile columns. Other diners appear only as a
+  public id and display name. Hidden authors keep the id and drop the
+  display name. The RPC is limited to 3 calls per diner per day through
+  `data_export_events`, which clients cannot read.
 - RLS helpers that policies call, currently `is_user_hidden`, stay
   executable by `anon` and `authenticated`.
 - Receipt images live in the private `receipt-images` bucket. Object
