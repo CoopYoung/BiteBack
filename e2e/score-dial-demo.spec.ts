@@ -26,7 +26,9 @@ async function expectDialCentered(page: Page, dialTestID: string) {
     .toBeLessThanOrEqual(2);
 }
 
-test('centers the score dial on Discover and the restaurant page', async ({ page }) => {
+test('centers the score dial on Discover, the restaurant page, and the dish page', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
 
@@ -41,6 +43,12 @@ test('centers the score dial on Discover and the restaurant page', async ({ page
   await page.getByTestId('restaurant-score-info').click();
   await expect(page.getByTestId('score-info-sheet')).toBeVisible();
   await expect(page.getByTestId('score-info-title')).toHaveText('How the score works');
+  await page.getByTestId('score-info-close').click();
+
+  await page.getByTestId('restaurant-item-chicken burrito (sample)').click();
+  await expect(page.getByTestId('dish-bitter-scale')).toBeVisible();
+  await expect(page.getByText('Bitter Scale')).toHaveCount(0);
+  await expectDialCentered(page, 'dish-bitter-scale');
 });
 
 test('keeps the dial centered when reduced motion is on', async ({ page }) => {
@@ -50,4 +58,10 @@ test('keeps the dial centered when reduced motion is on', async ({ page }) => {
   await page.getByTestId('home-discover').click();
   await expect(page.getByTestId('discover-share-dial')).toBeVisible();
   await expectDialCentered(page, 'discover-share-dial');
+
+  await page.getByTestId('discover-search-mode-dishes').click();
+  await page.getByTestId('discover-search').fill('burrito');
+  await page.getByTestId('discover-dish-row').first().click();
+  await expect(page.getByTestId('dish-bitter-scale')).toBeVisible();
+  await expectDialCentered(page, 'dish-bitter-scale');
 });

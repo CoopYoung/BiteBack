@@ -204,6 +204,13 @@ What this suite checks:
   reset, a receipt or rating change still refreshes `city_dish_scores`.
   An excluded rating does not count, and one diner's extra receipts stop
   at the per-user cap.
+- Dish detail: `get_dish_detail` returns one dish aggregate, weekly
+  medians, rating averages, tags, and similar city dishes. Hidden and
+  blocked authors are excluded, and a block recomputes viewer-visible
+  sample counts. An excluded rating stays out of the averages. Anon
+  cannot call the RPC. Clients cannot read or write `item_bitter_score_weeks`
+  or call `snapshot_item_bitter_score_weeks`. Hiding or deleting the last author removes dish history,
+  and a dish with only blocked contributors returns no row.
 - Verdicts: keys come from an owned scored receipt. Another diner's
   receipt is rejected. One verdict per diner per restaurant, editable.
   The twenty-first verdict insert in an hour is rejected. The tally
@@ -317,14 +324,16 @@ After the live-stack suite, `npm run test:e2e` exports a second web
 bundle with `EXPO_PUBLIC_DEMO=1` and checks that the score badge
 renders on the sample receipt, restaurant page, and map. Demo mode also
 checks that the dial number stays within 2px of the ring center on
-Discover and the restaurant page. The demo suite
+Discover, the restaurant page, and the dish page. The demo suite
 also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
 eight-week sparkline, searches restaurants in the selected city, and
 searches sample dishes such as chicken burrito.
 Demo e2e sets `EXPO_PUBLIC_SKIP_ONBOARDING=1` so existing sample flows
-still land on Home. A live-stack e2e signs up a fresh diner, skips
+still land on Home. The demo dish suite opens a sample chicken burrito
+from Discover dish search, checks the score dial and price trend, then
+opens the restaurant and the same dish from a restaurant item row. A live-stack e2e signs up a fresh diner, skips
 onboarding, and checks the empty history state.
 The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.

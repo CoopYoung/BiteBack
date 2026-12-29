@@ -9,6 +9,7 @@ export default defineConfig({
     '**/bitter-scale-demo.spec.ts',
     '**/offline-queue-demo.spec.ts',
     '**/discover-demo.spec.ts',
+    '**/dish-demo.spec.ts',
     '**/leaderboard-demo.spec.ts',
     '**/verdicts-demo.spec.ts',
     '**/insights-demo.spec.ts',
