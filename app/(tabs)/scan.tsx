@@ -60,6 +60,42 @@ export default function ScanScreen() {
     return true;
   };
 
+  const openManualEntry = () => {
+    const receiptId = createClientRequestId();
+    router.push({
+      pathname: '/(tabs)/results',
+      params: { receiptId, manual: receiptId },
+    });
+  };
+
+  const limitNotice = atLimit ? (
+    <View style={styles.limitBlock}>
+      <Text testID="scan-limit" style={styles.limitText}>
+        {scanFallbackMessage('limit', scanTier, dailyCap)}
+      </Text>
+      <TouchableOpacity
+        testID="scan-manual-entry"
+        onPress={openManualEntry}
+        accessibilityRole="button"
+        accessibilityLabel="Enter receipt by hand"
+        style={styles.premiumLink}
+      >
+        <Text style={styles.premiumLinkText}>Enter receipt by hand</Text>
+      </TouchableOpacity>
+      {scanTier !== 'premium' ? (
+        <TouchableOpacity
+          testID="scan-premium-link"
+          onPress={() => router.push('/(tabs)/profile')}
+          accessibilityRole="button"
+          accessibilityLabel="Go premium for more scans"
+          style={styles.premiumLink}
+        >
+          <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  ) : null;
+
   const handleTakePhoto = async () => {
     if (blockIfLimited()) return;
     if (!cameraRef.current || !user?.id) return;
@@ -176,24 +212,7 @@ export default function ScanScreen() {
                 {scansLeft} scans left today
               </Text>
             ) : null}
-            {atLimit ? (
-              <View style={styles.limitBlock}>
-                <Text testID="scan-limit" style={styles.limitText}>
-                  {scanFallbackMessage('limit', scanTier, dailyCap)}
-                </Text>
-                {scanTier !== 'premium' ? (
-                  <TouchableOpacity
-                    testID="scan-premium-link"
-                    onPress={() => router.push('/(tabs)/profile')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go premium for more scans"
-                    style={styles.premiumLink}
-                  >
-                    <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ) : null}
+            {limitNotice}
             <Text testID="scan-privacy" style={styles.permissionHint}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
             </Text>
@@ -208,7 +227,7 @@ export default function ScanScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               testID="scan-gallery-fallback"
-              style={styles.galleryFallbackButton}
+              style={[styles.galleryFallbackButton, atLimit ? { opacity: 0.4 } : null]}
               onPress={handlePickImage}
               disabled={isProcessing || atLimit}
               accessibilityRole="button"
@@ -237,24 +256,7 @@ export default function ScanScreen() {
                 {scansLeft} scans left today
               </Text>
             ) : null}
-            {atLimit ? (
-              <View style={styles.limitBlock}>
-                <Text testID="scan-limit" style={styles.limitText}>
-                  {scanFallbackMessage('limit', scanTier, dailyCap)}
-                </Text>
-                {scanTier !== 'premium' ? (
-                  <TouchableOpacity
-                    testID="scan-premium-link"
-                    onPress={() => router.push('/(tabs)/profile')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go premium for more scans"
-                    style={styles.premiumLink}
-                  >
-                    <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ) : null}
+            {limitNotice}
             <Text testID="scan-privacy" style={styles.subtitle}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
             </Text>

@@ -53,6 +53,9 @@ describe('moderation follow-up migrations', () => {
     const automatic = sql('20261229231000_moderation_action_automatic.sql');
     expect(automatic).toMatch(/automatic BOOLEAN NOT NULL DEFAULT false/);
     expect(automatic).toMatch(/is_automatic BOOLEAN := p_actor IS NULL/);
+    expect(automatic).toMatch(
+      /DISABLE TRIGGER prevent_moderation_action_update;[\s\S]*UPDATE public\.moderation_actions[\s\S]*ENABLE TRIGGER prevent_moderation_action_update;/
+    );
     expect(automatic).toMatch(/GRANT EXECUTE ON FUNCTION public.list_moderation_actions.*authenticated/);
   });
 });

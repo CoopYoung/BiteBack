@@ -15,11 +15,17 @@
 ALTER TABLE public.moderation_actions
   ADD COLUMN IF NOT EXISTS automatic BOOLEAN NOT NULL DEFAULT false;
 
+-- The log is append-only. Allow only this one-time backfill, then restore
+-- the trigger in the same migration transaction.
+ALTER TABLE public.moderation_actions DISABLE TRIGGER prevent_moderation_action_update;
+
 UPDATE public.moderation_actions
 SET automatic = true
 WHERE actor_id IS NULL
   AND action IN ('hide', 'unhide')
   AND automatic = false;
+
+ALTER TABLE public.moderation_actions ENABLE TRIGGER prevent_moderation_action_update;
 
 CREATE OR REPLACE FUNCTION public.record_moderation_action(
   p_actor UUID,

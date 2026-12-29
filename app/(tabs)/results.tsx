@@ -60,7 +60,7 @@ interface DraftLineItem {
 export default function ResultsScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const { receiptId, imageUri, imagePath } = useLocalSearchParams();
+  const { receiptId, imageUri, imagePath, manual } = useLocalSearchParams();
   const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
   const [editingDraft, setEditingDraft] = useState(false);
   const [editingSaved, setEditingSaved] = useState(false);
@@ -70,7 +70,10 @@ export default function ResultsScreen() {
   // History opens with a receipt id and no local photo. A saved receipt stays
   // read-only until the owner chooses Edit. An unfinished draft (total not
   // greater than 0) switches to the edit form so it can be finished or discarded.
-  const openedFromHistory = !!receiptId && !imageUri;
+  const [completedManualReceipt, setCompletedManualReceipt] = useState<string | null>(null);
+  const isManualEntry =
+    typeof receiptId === 'string' && manual === receiptId && completedManualReceipt !== receiptId;
+  const openedFromHistory = !!receiptId && !imageUri && !isManualEntry;
   const isViewMode = openedFromHistory && !editingDraft && !editingSaved;
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -133,6 +136,41 @@ export default function ResultsScreen() {
     clientRequestReceiptRef.current = receiptId;
     clientRequestIdRef.current = createClientRequestId();
   }
+
+  const userCity = user?.city ?? '';
+  useEffect(() => {
+    if (typeof receiptId !== 'string' || manual !== receiptId) return;
+    setCompletedManualReceipt(null);
+    setReceipt(null);
+    setStoredPath('');
+    setEditingDraft(false);
+    editingDraftRef.current = false;
+    setEditingSaved(false);
+    setEditingItemKey(null);
+    setRestaurantName('');
+    setCity(userCity);
+    setReceiptDate('');
+    setSubtotal('');
+    setTax('');
+    setTip('');
+    setTotal('');
+    setCalories('');
+    setDuplicateMatches([]);
+    setPendingImageHash(null);
+    setDraftItems([]);
+    setSavedItems([]);
+    setItemName('');
+    setItemPrice('');
+    setItemQuantity('1');
+    setItemCalories('');
+    setItemHint(null);
+    setCaloriesEdited(false);
+    setScanMessage(null);
+    setScanNeedsPremium(false);
+    scanAppliedRef.current = false;
+    // Reset only when a new manual receipt is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receiptId, manual]);
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -998,8 +1036,10 @@ export default function ResultsScreen() {
         }
       }
 
-      const openSaved = () =>
+      const openSaved = () => {
+        if (isManualEntry) setCompletedManualReceipt(receiptId as string);
         router.replace({ pathname: '/(tabs)/results', params: { receiptId: receiptId as string } });
+      };
       const finish = (title: string, message: string) => {
         showAlert(title, message, [{ text: 'OK', onPress: openSaved }]);
       };
@@ -1260,7 +1300,7 @@ export default function ResultsScreen() {
             isViewMode ? receipt?.image_url ?? undefined : storedPath || undefined
           }
         />
-        {!isViewMode && !storedPath && !isDemoMode() ? (
+        {!isViewMode && !storedPath && !isDemoMode() && !isManualEntry ? (
           <Text testID="results-photo-missing" style={styles.photoMissing}>
             The photo could not be stored yet. Saving will try again.
           </Text>

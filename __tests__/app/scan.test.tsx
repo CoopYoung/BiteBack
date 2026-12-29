@@ -144,6 +144,31 @@ describe('ScanScreen camera permission', () => {
     });
   });
 
+  it('opens an empty manual receipt when no scans remain', async () => {
+    (fetchScanQuota as jest.Mock).mockResolvedValue({
+      scansUsed: 10,
+      scansRemaining: 0,
+      dailyCap: 10,
+      tier: 'free',
+    });
+    (storeReceiptPhoto as jest.Mock).mockClear();
+    mockPush.mockClear();
+    const screen = render(<ScanScreen />);
+    fireEvent.press(await screen.findByTestId('scan-manual-entry'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/results',
+      params: { receiptId: 'local-draft-1', manual: 'local-draft-1' },
+    });
+    expect(storeReceiptPhoto).not.toHaveBeenCalled();
+    expect(screen.getByTestId('scan-premium-link')).toBeTruthy();
+    (fetchScanQuota as jest.Mock).mockResolvedValue({
+      scansUsed: 2,
+      scansRemaining: 8,
+      dailyCap: 10,
+      tier: 'free',
+    });
+  });
+
   it('does not offer device settings on web', () => {
     jest.clearAllMocks();
     const platform = jest.replaceProperty(Platform, 'OS', 'web');
