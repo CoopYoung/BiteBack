@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -14,7 +13,13 @@ import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ListRow } from '@/components/ListRow';
-import { BitterScaleBadge } from '@/components/BitterScaleBadge';
+import { BitterScaleDial } from '@/components/BitterScaleDial';
+import { GlassSurface } from '@/components/GlassSurface';
+import { GrowBar } from '@/components/GrowBar';
+import { ContentReveal } from '@/components/ContentReveal';
+import { StaggeredEntrance } from '@/components/StaggeredEntrance';
+import { PressableScale } from '@/components/PressableScale';
+import { StatTile } from '@/components/StatTile';
 import { RatingChips } from '@/components/RatingChips';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -145,15 +150,16 @@ export default function DishScreen() {
         backTestID="dish-back"
         trailing={
           detail?.restaurantName ? (
-            <TouchableOpacity
+            <PressableScale
               testID="dish-favorite"
               onPress={handleFavorite}
               accessibilityRole="button"
               accessibilityLabel={isFavorite ? 'Saved restaurant' : 'Save restaurant'}
+              haptic="selection"
               style={styles.favorite}
             >
               <Text style={styles.favoriteText}>{isFavorite ? 'Saved' : 'Save'}</Text>
-            </TouchableOpacity>
+            </PressableScale>
           ) : (
             <View style={styles.headerSpacer} />
           )
@@ -171,7 +177,7 @@ export default function DishScreen() {
           <Text testID="dish-error" style={styles.error}>
             {error}
           </Text>
-          <TouchableOpacity
+          <PressableScale
             testID="dish-retry"
             accessibilityRole="button"
             accessibilityLabel="Retry loading this dish"
@@ -179,7 +185,7 @@ export default function DishScreen() {
             onPress={() => setAttempt((value) => value + 1)}
           >
             <Text style={styles.retry}>Retry</Text>
-          </TouchableOpacity>
+          </PressableScale>
         </View>
       ) : !detail ? (
         <EmptyState
@@ -196,8 +202,10 @@ export default function DishScreen() {
           body={`Need at least ${DISH_DETAIL_MIN_SAMPLES} crowd samples before this dish can show a typical price.`}
         />
       ) : (
+        <ContentReveal visible style={styles.reveal}>
         <ScrollView contentContainerStyle={styles.content}>
-          <TouchableOpacity
+          <StaggeredEntrance index={0} appearanceKey="dish-detail">
+          <PressableScale
             testID="dish-restaurant-link"
             onPress={openRestaurant}
             accessibilityRole="button"
@@ -206,12 +214,14 @@ export default function DishScreen() {
           >
             <Text style={styles.restaurantName}>{detail.restaurantName}</Text>
             <Text style={styles.city}>{detail.city}</Text>
-          </TouchableOpacity>
+          </PressableScale>
+          </StaggeredEntrance>
 
           {detail.score != null ? (
-            <BitterScaleBadge
+            <StaggeredEntrance index={1} appearanceKey="dish-detail">
+            <GlassSurface testID="dish-score-glass" style={styles.glassCard}>
+            <BitterScaleDial
               testID="dish-bitter-scale"
-              hero
               score={{
                 restaurantKey: detail.restaurantKey,
                 cityKey: detail.cityKey,
@@ -227,63 +237,98 @@ export default function DishScreen() {
                 components: emptyBitterComponents(),
               }}
             />
+            </GlassSurface>
+            </StaggeredEntrance>
           ) : null}
 
           {detail.bitterHistory.length > 0 ? (
+            <StaggeredEntrance index={2} appearanceKey="dish-detail">
+            <GlassSurface testID="dish-bitter-history-glass" style={styles.glassCard}>
             <View
               testID="dish-bitter-history"
               accessible
               accessibilityRole="summary"
               accessibilityLabel="Weekly Bitter Scale history"
-              style={styles.historyRow}
+              style={styles.historyBlock}
             >
               <FlatList
                 data={detail.bitterHistory}
-                horizontal
                 scrollEnabled={false}
+                style={styles.historyList}
                 keyExtractor={(week) => week.weekStart}
                 renderItem={({ item: week }) => (
-                  <View style={styles.historyPoint}>
-                    <Text style={styles.historyScore}>{Math.round(week.score)}</Text>
+                  <View style={styles.historyWeekRow}>
                     <Text style={styles.historyWeek}>{week.weekStart.slice(5)}</Text>
+                    <GrowBar
+                      progress={Math.max(0, Math.min(1, week.score / 100))}
+                      appearanceKey={`dish-bitter-${week.weekStart}`}
+                      style={styles.historyBar}
+                    />
+                    <Text style={styles.historyScore}>{Math.round(week.score)}</Text>
                   </View>
                 )}
               />
             </View>
+            </GlassSurface>
+            </StaggeredEntrance>
           ) : null}
 
+          <StaggeredEntrance index={3} appearanceKey="dish-detail">
           <Text style={styles.sectionTitle}>Typical price</Text>
-          <Text testID="dish-typical-price" style={styles.metric}>
-            {detail.typicalPrice == null ? 'Price unknown' : formatCurrency(detail.typicalPrice)}
-          </Text>
+          <GlassSurface testID="dish-metrics-glass" style={styles.glassCard}>
+          <View style={styles.metricRow}>
+            <StatTile
+              grouped
+              value={detail.typicalPrice == null ? '—' : formatCurrency(detail.typicalPrice)}
+              label="Typical price"
+              valueTestID="dish-typical-price"
+            />
+            <StatTile
+              grouped
+              value={detail.typicalCalories == null ? '—' : `${detail.typicalCalories} cal`}
+              label="Typical calories"
+              valueTestID="dish-typical-calories"
+            />
+          </View>
+          <View style={styles.metricRow}>
+            <StatTile
+              grouped
+              value={
+                detail.caloriesPerDollar == null
+                  ? '—'
+                  : formatCaloriesPerDollar(detail.caloriesPerDollar)
+              }
+              label="Calories per dollar"
+              valueTestID="dish-value"
+            />
+            <StatTile
+              grouped
+              value={String(detail.sampleCount)}
+              label="Samples"
+              valueTestID="dish-sample-count"
+            />
+          </View>
           {rangeLabel(detail.priceMin, detail.priceMax, formatCurrency) ? (
             <Text testID="dish-price-range" style={styles.range}>
               Range {rangeLabel(detail.priceMin, detail.priceMax, formatCurrency)}
             </Text>
           ) : null}
-          <Text testID="dish-typical-calories" style={styles.metric}>
-            {detail.typicalCalories == null ? 'Calories unknown' : `${detail.typicalCalories} cal`}
-          </Text>
           {rangeLabel(detail.caloriesMin, detail.caloriesMax, (value) => `${value} cal`) ? (
             <Text testID="dish-calorie-range" style={styles.range}>
               Range {rangeLabel(detail.caloriesMin, detail.caloriesMax, (value) => `${value} cal`)}
             </Text>
           ) : null}
-          <Text testID="dish-value" style={styles.metric}>
-            {detail.caloriesPerDollar == null
-              ? 'Calories per dollar unknown'
-              : formatCaloriesPerDollar(detail.caloriesPerDollar)}
-          </Text>
-          <Text testID="dish-sample-count" style={styles.range}>
-            {detail.sampleCount} samples
-          </Text>
+          </GlassSurface>
+          </StaggeredEntrance>
 
+          <StaggeredEntrance index={4} appearanceKey="dish-detail">
           <Text style={styles.sectionTitle}>Price trend</Text>
           {bars.length === 0 ? (
             <Text testID="dish-price-empty" style={styles.range}>
               No weekly prices yet.
             </Text>
           ) : (
+            <GlassSurface testID="dish-price-glass" style={styles.glassCard}>
             <View
               testID="dish-price-trend"
               accessible
@@ -304,9 +349,13 @@ export default function DishScreen() {
                 )}
               />
             </View>
+            </GlassSurface>
           )}
+          </StaggeredEntrance>
 
+          <StaggeredEntrance index={5} appearanceKey="dish-detail">
           <Text style={styles.sectionTitle}>Ratings</Text>
+          <GlassSurface testID="dish-ratings-glass" style={styles.glassCard}>
           <RatingChips
             testID="dish-rating-chips"
             summary={{
@@ -318,7 +367,10 @@ export default function DishScreen() {
               lastRatedAt: null,
             }}
           />
+          </GlassSurface>
+          </StaggeredEntrance>
 
+          <StaggeredEntrance index={6} appearanceKey="dish-detail">
           <Text style={styles.sectionTitle}>Top tags</Text>
           {detail.tags.length === 0 ? (
             <Text testID="dish-tags-empty" style={styles.range}>
@@ -339,7 +391,9 @@ export default function DishScreen() {
               )}
             />
           )}
+          </StaggeredEntrance>
 
+          <StaggeredEntrance index={7} appearanceKey="dish-detail">
           <Text style={styles.sectionTitle}>Better value nearby</Text>
           {detail.similarDishes.length === 0 ? (
             <Text testID="dish-similar-empty" style={styles.range}>
@@ -375,7 +429,9 @@ export default function DishScreen() {
               )}
             />
           )}
+          </StaggeredEntrance>
         </ScrollView>
+        </ContentReveal>
       )}
     </SafeAreaView>
   );
@@ -407,8 +463,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: THEME.fonts.sm,
   },
+  reveal: {
+    flex: 1,
+  },
   content: {
     paddingBottom: THEME.spacing.xl,
+    gap: THEME.spacing.sm,
+  },
+  glassCard: {
+    padding: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+  },
+  metricRow: {
+    flexDirection: 'row',
     gap: THEME.spacing.sm,
   },
   restaurantLink: {
@@ -440,15 +507,20 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
   },
-  historyRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  historyBlock: {
     gap: THEME.spacing.sm,
   },
-  historyPoint: {
-    minWidth: THEME.minTouch,
+  historyList: {
+    flexGrow: 0,
+  },
+  historyWeekRow: {
+    minHeight: THEME.minTouch,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: THEME.spacing.xs,
+    gap: THEME.spacing.sm,
+  },
+  historyBar: {
+    flex: 1,
   },
   historyScore: {
     color: COLORS.white,

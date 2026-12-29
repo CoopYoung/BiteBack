@@ -89,6 +89,14 @@ describe('Dish screen', () => {
       expect(screen.getByTestId('dish-page-name')).toBeTruthy();
     });
     expect(screen.getByTestId('dish-bitter-scale')).toBeTruthy();
+    expect(screen.getByTestId('dish-bitter-scale').props.accessibilityLabel).toBe(
+      'Bitter Scale 81, Sweet deal',
+    );
+    expect(screen.getByTestId('dish-bitter-scale-band').props.children).toBe('Sweet deal');
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
+    expect(screen.getByTestId('screen-header-glass')).toBeTruthy();
+    expect(screen.getByTestId('dish-score-glass')).toBeTruthy();
+    expect(screen.getByTestId('dish-metrics-glass')).toBeTruthy();
     expect(screen.getByTestId('dish-typical-price')).toBeTruthy();
     expect(screen.getByTestId('dish-price-trend')).toBeTruthy();
     expect(screen.getByTestId('dish-tag-filling')).toBeTruthy();

@@ -18,6 +18,12 @@ test('opens a sample chicken burrito dish from Discover and the restaurant page'
 
   await expect(page.getByTestId('dish-page-name')).toHaveText('Chicken burrito (sample)');
   await expect(page.getByTestId('dish-bitter-scale')).toBeVisible();
+  await expect(page.getByTestId('dish-bitter-scale-band')).toBeVisible();
+  await expect(page.getByTestId('dish-bitter-scale')).toHaveAttribute(
+    'aria-label',
+    /Bitter Scale \d+, /,
+  );
+  await expect(page.getByTestId('dish-score-glass')).toBeVisible();
   await expect(page.getByTestId('dish-typical-price')).toBeVisible();
   await expect(page.getByTestId('dish-price-trend')).toBeVisible();
   await expect(page.getByTestId('dish-sample-count')).toBeVisible();
