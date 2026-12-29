@@ -35,6 +35,7 @@ import type { ShareMeal } from '@/lib/shareCard';
 import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareImage';
 import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
+import { countryName, searchCountries, type CountryOption } from '@/lib/countries';
 import { LogOut, Settings, Check, X } from 'lucide-react-native';
 
 export default function ProfileScreen() {
@@ -46,6 +47,9 @@ export default function ProfileScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(user?.display_name ?? '');
   const [editCity, setEditCity] = useState(user?.city ?? '');
+  const [editCountry, setEditCountry] = useState(user?.country ?? '');
+  const [countryQuery, setCountryQuery] = useState('');
+  const [isPickingCountry, setIsPickingCountry] = useState(false);
   const [editVegan, setEditVegan] = useState(false);
   const [editVegetarian, setEditVegetarian] = useState(false);
   const [editKeto, setEditKeto] = useState(false);
@@ -113,12 +117,13 @@ export default function ProfileScreen() {
   useEffect(() => {
     setEditName(user?.display_name ?? '');
     setEditCity(user?.city ?? '');
+    setEditCountry(user?.country ?? '');
     const diet = parseDiet(user?.dietary_preferences);
     setEditVegan(diet.vegan);
     setEditVegetarian(diet.vegetarian);
     setEditKeto(diet.keto);
     setEditAllergies(diet.allergies.join(', '));
-  }, [user?.display_name, user?.city, user?.dietary_preferences]);
+  }, [user?.display_name, user?.city, user?.country, user?.dietary_preferences]);
 
   const loadMeals = useCallback(async () => {
     if (!user?.id) return;
@@ -244,6 +249,9 @@ export default function ProfileScreen() {
       // Cancel — reset fields
       setEditName(user?.display_name ?? '');
       setEditCity(user?.city ?? '');
+      setEditCountry(user?.country ?? '');
+      setCountryQuery('');
+      setIsPickingCountry(false);
       const diet = parseDiet(user?.dietary_preferences);
       setEditVegan(diet.vegan);
       setEditVegetarian(diet.vegetarian);
@@ -266,6 +274,7 @@ export default function ProfileScreen() {
       await updateUserProfile(user.id, {
         display_name: trimmedName,
         city: editCity.trim() || undefined,
+        country: editCountry || null,
         dietary_preferences: dietFromText(
           { vegan: editVegan, vegetarian: editVegetarian, keto: editKeto },
           editAllergies,
@@ -339,6 +348,60 @@ export default function ProfileScreen() {
               placeholderTextColor={COLORS.gray400}
               editable={!isSaving}
             />
+            <TouchableOpacity
+              testID="profile-country-button"
+              style={styles.editInput}
+              onPress={() => setIsPickingCountry((open) => !open)}
+              disabled={isSaving}
+            >
+              <Text style={styles.countryButtonText}>
+                {editCountry ? `${countryName(editCountry)} (${editCountry})` : 'Country (optional)'}
+              </Text>
+            </TouchableOpacity>
+            {isPickingCountry ? (
+              <View style={styles.countryPicker}>
+                <TextInput
+                  testID="profile-country-search"
+                  style={styles.editInput}
+                  value={countryQuery}
+                  onChangeText={setCountryQuery}
+                  placeholder="Search countries"
+                  placeholderTextColor={COLORS.gray400}
+                />
+                <TouchableOpacity
+                  testID="profile-country-clear"
+                  onPress={() => {
+                    setEditCountry('');
+                    setIsPickingCountry(false);
+                    setCountryQuery('');
+                  }}
+                >
+                  <Text style={styles.countryClear}>Clear country</Text>
+                </TouchableOpacity>
+                <FlatList
+                  testID="profile-country-list"
+                  data={searchCountries(countryQuery)}
+                  keyExtractor={(item: CountryOption) => item.code}
+                  style={styles.countryList}
+                  nestedScrollEnabled
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      testID={`profile-country-${item.code}`}
+                      style={styles.countryRow}
+                      onPress={() => {
+                        setEditCountry(item.code);
+                        setIsPickingCountry(false);
+                        setCountryQuery('');
+                      }}
+                    >
+                      <Text style={styles.countryRowText}>
+                        {item.name} ({item.code})
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                />
+              </View>
+            ) : null}
             <View style={styles.dietRow}>
               {(
                 [
@@ -400,6 +463,11 @@ export default function ProfileScreen() {
             <Text style={styles.email}>@{user?.username || 'username'}</Text>
             {user?.city ? (
               <Text style={styles.cityText}>{user.city}</Text>
+            ) : null}
+            {user?.country ? (
+              <Text testID="profile-country" style={styles.cityText}>
+                {countryName(user.country)}
+              </Text>
             ) : null}
             <Text testID="profile-plan" style={styles.cityText}>
               {planLabel(user?.is_premium === true)}
@@ -658,6 +726,33 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
     textAlign: 'center',
+  },
+  countryButtonText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    textAlign: 'center',
+  },
+  countryPicker: {
+    gap: THEME.spacing.sm,
+  },
+  countryClear: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    textAlign: 'center',
+  },
+  countryList: {
+    maxHeight: 160,
+  },
+  countryRow: {
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.md,
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    marginBottom: THEME.spacing.xs,
+  },
+  countryRowText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
   },
   dietRow: {
     flexDirection: 'row',

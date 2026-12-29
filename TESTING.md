@@ -58,6 +58,14 @@ What this suite checks:
   The row has display name, city, score, scan count, and rank, and does not
   include bio, dietary preferences, or premium status. Limit and offset page
   that board. Anonymous clients can call it.
+- Scoped leaderboards: `users.country` and `receipts.country` accept only
+  ISO 3166-1 alpha-2. A saved receipt derives country from the owner and
+  ignores a client-supplied receipt country. City, country, and global diner boards page, skip
+  hidden diners, and drop diners the viewer blocked. The viewer rank is
+  returned even when that diner is off the page. Restaurant boards keep
+  Bitter Scale rows with at least 5 samples and med or high confidence.
+  Anonymous clients can call the read RPCs and cannot call the country
+  write helpers.
 - `check_and_award_badges`: a 200 cal/$ receipt awards First Bite and Deal
   Hunter, and does not award Value Wolf (10 scans). Lowering the score
   removes Deal Hunter. Deleting the last scored receipt removes First Bite.
@@ -224,6 +232,8 @@ also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
 eight-week sparkline, and searches restaurants in the selected city.
+The demo leaderboard defaults to the sample city, then switches Global,
+Country, and the restaurant board.
 
 ## CI
 
