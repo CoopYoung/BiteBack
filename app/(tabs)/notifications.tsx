@@ -11,8 +11,11 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
+import { ListSkeleton } from '@/components/ListSkeleton';
+import { RowMotion } from '@/components/RowMotion';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchNotifications,
@@ -31,6 +34,7 @@ import {
   type NotificationGroup,
 } from '@/lib/notifications';
 import { formatDate } from '@/lib/utils';
+import { showToast } from '@/lib/toast';
 import type { AppNotification } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -90,8 +94,12 @@ export default function NotificationsScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missingMessage, setMissingMessage] = useState<string | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [exitingId, setExitingId] = useState<string | null>(null);
   const cursorRef = useRef<TimeIdCursor | null>(null);
-  const groups = groupNotifications(notes);
+  const groups = groupNotifications(notes).filter(
+    (group) => !group.ids.every((id) => dismissedIds.includes(id)),
+  );
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -143,8 +151,10 @@ export default function NotificationsScreen() {
         const readAt = new Date().toISOString();
         setNotes((current) => current.map((note) => (note.read_at ? note : { ...note, read_at: readAt })));
         setUnreadCount(0);
+        showToast('success', 'Marked all as read');
       } catch {
         setError('Could not mark notifications read');
+        showToast('error', 'Could not mark notifications read');
       }
     })();
   }, [user?.id]);
@@ -226,9 +236,12 @@ export default function NotificationsScreen() {
           {missingMessage}
         </Text>
       ) : null}
-      {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
-      ) : error && notes.length === 0 ? (
+      <SkeletonCrossfade
+        loading={isLoading && notes.length === 0}
+        skeleton={<ListSkeleton testID="notifications-skeleton" accessibilityLabel="Loading notifications" />}
+        style={styles.flex}
+      >
+      {error && notes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
           <TouchableOpacity
@@ -286,6 +299,14 @@ export default function NotificationsScreen() {
             );
             const subtitle = `${formatDate(item.created_at)} · ${item.read_at == null ? 'Unread' : 'Read'}`;
             return (
+              <RowMotion
+                exiting={exitingId === item.id}
+                onExited={() => {
+                  setDismissedIds((current) => [...current, ...item.ids]);
+                  setExitingId(null);
+                }}
+              >
+              <View style={styles.rowWrap}>
               <ListRow
                 testID="notification-row"
                 title={title}
@@ -294,10 +315,33 @@ export default function NotificationsScreen() {
                 onPress={() => handleOpen(item)}
                 accessibilityLabel={`${title}. ${subtitle}`}
               />
+              <TouchableOpacity
+                testID="notification-dismiss"
+                onPress={() => {
+                  if (!user?.id) return;
+                  void markNotificationsRead(user.id, item.ids).catch(() => undefined);
+                  setNotes((current) =>
+                    current.map((note) =>
+                      item.ids.includes(note.id) && note.read_at == null
+                        ? { ...note, read_at: new Date().toISOString() }
+                        : note,
+                    ),
+                  );
+                  setExitingId(item.id);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss notification"
+                style={styles.dismiss}
+              >
+                <Text style={styles.link}>Dismiss</Text>
+              </TouchableOpacity>
+              </View>
+              </RowMotion>
             );
           }}
         />
       )}
+      </SkeletonCrossfade>
     </Screen>
   );
 }
@@ -337,7 +381,15 @@ const styles = StyleSheet.create({
     paddingBottom: THEME.spacing.sm,
   },
   loader: { marginTop: THEME.spacing.xl },
+  flex: { flex: 1 },
   list: { paddingVertical: THEME.spacing.md, gap: THEME.spacing.sm },
+  rowWrap: { gap: THEME.spacing.xs },
+  dismiss: {
+    minHeight: THEME.minTouch,
+    alignSelf: 'flex-end',
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.sm,
+  },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
   retry: { color: COLORS.link, fontWeight: '600' },

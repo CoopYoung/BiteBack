@@ -15,6 +15,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { ListRow } from '@/components/ListRow';
 import { ListSkeleton } from '@/components/ListSkeleton';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { DiscoverShareCard } from '@/components/DiscoverShareCard';
@@ -519,9 +520,12 @@ export default function DiscoverScreen() {
           </View>
         </View>
       ) : null}
-      {isLoading ? (
-        <ListSkeleton testID="discover-skeleton" accessibilityLabel="Loading Discover lists" />
-      ) : error ? (
+      <SkeletonCrossfade
+        loading={isLoading && !hasDiscoverRows}
+        skeleton={<ListSkeleton testID="discover-skeleton" accessibilityLabel="Loading Discover lists" />}
+        style={styles.flex}
+      >
+      {error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
           <TouchableOpacity
@@ -755,12 +759,14 @@ export default function DiscoverScreen() {
           }
         />
       )}
+      </SkeletonCrossfade>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
+  flex: { flex: 1 },
   top: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -133,6 +133,30 @@ describe('notifications screen', () => {
     });
   });
 
+  it('dismisses a notification row', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: 'n1',
+        user_id: 'user-1',
+        actor_id: 'user-2',
+        kind: 'follow',
+        post_id: null,
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: null,
+        actor_name: 'Sam',
+      },
+    ]);
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Sam followed you')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('notification-dismiss'));
+    await waitFor(() => {
+      expect(screen.queryByText('Sam followed you')).toBeNull();
+    });
+    expect(markNotificationsRead).toHaveBeenCalledWith('user-1', ['n1']);
+  });
+
   it('opens notification settings', async () => {
     (fetchNotifications as jest.Mock).mockResolvedValue([]);
     (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(0);

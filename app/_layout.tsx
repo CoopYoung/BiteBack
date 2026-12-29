@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { SplashScreen } from '@/components/SplashScreen';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { ToastHost } from '@/components/ToastHost';
 import { startConnectivityTracking } from '@/lib/connectivity';
 import { installUnhandledRejectionHandler } from '@/lib/api';
 import { COLORS } from '@/constants/colors';
@@ -51,6 +52,7 @@ function RootLayoutContent() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" />
       </Stack>
+      <ToastHost />
       <StatusBar style="auto" />
     </View>
   );

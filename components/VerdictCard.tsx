@@ -12,8 +12,8 @@ import {
   fetchRestaurantVerdictTally,
   saveRestaurantVerdict,
 } from '@/lib/api';
-import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
+import { showToast } from '@/lib/toast';
 import {
   emptyVerdictTally,
   VERDICT_NOTE_MAX,
@@ -92,13 +92,14 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
           setNote(saved.caption ?? '');
           setAttempt((value) => value + 1);
           hapticLight();
+          showToast('success', verdict === 'go' ? 'Marked Go' : 'Marked Avoid');
           if (!reduceMotion) {
             const target = verdict === 'go' ? goScale : avoidScale;
             target.set(1.06);
             target.set(withSpring(1, { ...SPRING_TOGGLE, reduceMotion: ReduceMotion.System }));
           }
         } catch (err) {
-          showAlert('Error', writeFailureMessage(err, 'Could not save your verdict'));
+          showToast('error', writeFailureMessage(err, 'Could not save your verdict'));
         } finally {
           setIsSaving(false);
         }
@@ -134,10 +135,12 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
           {userId ? (
             <>
               <View style={styles.actions}>
-                <Animated.View style={goStyle}>
+                <Animated.View style={[styles.choiceWrap, goStyle]}>
                 <PressableScale
                   testID="verdict-go"
                   haptic="light"
+                  accessibilityRole="button"
+                  accessibilityLabel="Mark Go"
                   style={[styles.choice, mine?.verdict === 'go' ? styles.choiceGo : null]}
                   onPress={() => handleSave('go')}
                   disabled={isSaving}
@@ -147,10 +150,12 @@ export function VerdictCard({ userId, restaurantName, city, receiptId }: Verdict
                   </Text>
                 </PressableScale>
                 </Animated.View>
-                <Animated.View style={avoidStyle}>
+                <Animated.View style={[styles.choiceWrap, avoidStyle]}>
                 <PressableScale
                   testID="verdict-avoid"
                   haptic="light"
+                  accessibilityRole="button"
+                  accessibilityLabel="Mark Avoid"
                   style={[styles.choice, mine?.verdict === 'avoid' ? styles.choiceAvoid : null]}
                   onPress={() => handleSave('avoid')}
                   disabled={isSaving}
@@ -208,13 +213,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: THEME.spacing.sm,
   },
-  choice: {
+  choiceWrap: {
     flex: 1,
+  },
+  choice: {
+    minHeight: THEME.minTouch,
     borderWidth: 1,
     borderColor: COLORS.gray600,
     borderRadius: THEME.borderRadius.md,
     paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   choiceGo: {
     backgroundColor: COLORS.surfaceOverlay,

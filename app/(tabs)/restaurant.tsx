@@ -44,6 +44,9 @@ import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
+import { showToast } from '@/lib/toast';
+import { ListSkeleton } from '@/components/ListSkeleton';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
@@ -127,8 +130,9 @@ export default function RestaurantScreen() {
       try {
         await setRestaurantFavorite(user.id, name, next);
         setIsFavorite(next);
+        showToast('success', next ? 'Saved restaurant' : 'Removed saved restaurant');
       } catch {
-        showAlert('Error', 'Could not update this favorite');
+        showToast('error', 'Could not update this favorite');
       } finally {
         setIsSavingFavorite(false);
       }
@@ -372,9 +376,12 @@ export default function RestaurantScreen() {
       ) : (
         <>
           <View style={styles.scoreCard}>
-            {isLoadingBitter ? (
-              <ActivityIndicator color={COLORS.white} />
-            ) : bitterError ? (
+            <SkeletonCrossfade
+              loading={isLoadingBitter}
+              skeleton={<ListSkeleton rows={2} testID="restaurant-score-skeleton" accessibilityLabel="Loading score" />}
+              style={styles.scoreReveal}
+            >
+            {bitterError ? (
               <View style={styles.errorBlock}>
                 <Text style={styles.error}>{bitterError}</Text>
                 <TouchableOpacity
@@ -399,7 +406,9 @@ export default function RestaurantScreen() {
                     <Icon name="info" size={20} color={COLORS.gray400} />
                   </TouchableOpacity>
                 </View>
-                <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
+                <View style={styles.sparklineWrap}>
+                  <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
+                </View>
                 <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
                 <ScoreInfoSheet
                   visible={isScoreInfoOpen}
@@ -411,6 +420,7 @@ export default function RestaurantScreen() {
                 No score yet.
               </Text>
             )}
+            </SkeletonCrossfade>
 
             {isLoadingCrowd ? (
               <ActivityIndicator color={COLORS.white} />
@@ -422,7 +432,7 @@ export default function RestaurantScreen() {
                 </TouchableOpacity>
               </View>
             ) : crowd ? (
-              <>
+              <View style={styles.valueBlock}>
                 <Text testID="restaurant-crowd-score" style={styles.scoreSecondary}>
                   {crowd.bestScore.toFixed(0)}
                 </Text>
@@ -430,7 +440,7 @@ export default function RestaurantScreen() {
                 <Text testID="restaurant-scan-count" style={styles.meta}>
                   {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
                 </Text>
-              </>
+              </View>
             ) : (
               <Text testID="restaurant-crowd-empty" style={styles.empty}>
                 No crowd score yet.
@@ -676,9 +686,21 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
     borderColor: COLORS.hairline,
-    padding: THEME.spacing.lg,
+    padding: THEME.spacing.md,
     alignItems: 'center',
     gap: THEME.spacing.sm,
+  },
+  scoreReveal: {
+    alignSelf: 'stretch',
+  },
+  sparklineWrap: {
+    alignItems: 'center',
+    marginLeft: -THEME.spacing.sm,
+  },
+  valueBlock: {
+    alignItems: 'center',
+    gap: THEME.spacing.xs,
+    paddingTop: THEME.spacing.sm,
   },
   scoreHero: {
     flexDirection: 'row',
@@ -703,18 +725,15 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: THEME.weight.semibold,
-    marginTop: THEME.spacing.md,
     fontVariant: ['tabular-nums'],
   },
   scoreLabel: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
-    marginTop: THEME.spacing.xs,
   },
   meta: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
-    marginTop: THEME.spacing.xs,
   },
   visit: {
     flexDirection: 'row',

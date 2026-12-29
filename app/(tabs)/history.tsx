@@ -36,6 +36,10 @@ import { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
+import { ListSkeleton } from '@/components/ListSkeleton';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
+import { RowMotion } from '@/components/RowMotion';
+import { showToast } from '@/lib/toast';
 
 const PAGE_SIZE = 20;
 
@@ -61,6 +65,8 @@ export default function HistoryScreen() {
   const sortRef = useRef<HistorySort>('newest');
   const cursorRef = useRef<HistoryCursor | null>(null);
   const generation = useRef(0);
+  const [exitingReceiptId, setExitingReceiptId] = useState<string | null>(null);
+  const [exitingPendingId, setExitingPendingId] = useState<string | null>(null);
 
   const loadPending = useCallback(async () => {
     if (!user?.id) {
@@ -200,19 +206,12 @@ export default function HistoryScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            void (async () => {
-              try {
-                await deleteQueuedScan(user.id, clientRequestId);
-                await loadPending();
-              } catch {
-                showAlert('Error', 'Could not delete this pending receipt');
-              }
-            })();
+            setExitingPendingId(clientRequestId);
           },
         },
       ]);
     },
-    [loadPending, user?.id],
+    [user?.id],
   );
 
   const handleDiscard = useCallback(
@@ -223,19 +222,12 @@ export default function HistoryScreen() {
           text: 'Discard',
           style: 'destructive',
           onPress: () => {
-            void (async () => {
-              try {
-                await deleteOwnReceipt(receiptId);
-                await loadPage(activeQueryRef.current, null);
-              } catch {
-                showAlert('Error', 'Could not discard this scan');
-              }
-            })();
+            setExitingReceiptId(receiptId);
           },
         },
       ]);
     },
-    [loadPage],
+    [],
   );
 
   const visiblePending = pending.filter((entry) => {
@@ -247,8 +239,25 @@ export default function HistoryScreen() {
     (entry: QueuedScanSave) => {
       const matches = entry.duplicateMatches ?? [];
       return (
-        <View
+        <RowMotion
           key={entry.clientRequestId}
+          exiting={exitingPendingId === entry.clientRequestId}
+          onExited={() => {
+            if (!user?.id) return;
+            void (async () => {
+              try {
+                await deleteQueuedScan(user.id, entry.clientRequestId);
+                await loadPending();
+                showToast('success', 'Deleted pending receipt');
+              } catch {
+                showToast('error', 'Could not delete this pending receipt');
+              } finally {
+                setExitingPendingId(null);
+              }
+            })();
+          }}
+        >
+        <View
           testID="history-pending-card"
           style={[styles.receiptCard, styles.pendingCard]}
         >
@@ -327,15 +336,32 @@ export default function HistoryScreen() {
             </View>
           )}
         </View>
+        </RowMotion>
       );
     },
-    [handleDeletePending, handleRetryPending, loadPending, router, user?.id],
+    [exitingPendingId, handleDeletePending, handleRetryPending, loadPending, router, user?.id],
   );
 
   const renderReceiptItem = useCallback(
     ({ item }: { item: Receipt }) => {
       const unfinished = isUnfinishedDraft(item);
       return (
+        <RowMotion
+          exiting={exitingReceiptId === item.id}
+          onExited={() => {
+            void (async () => {
+              try {
+                await deleteOwnReceipt(item.id);
+                await loadPage(activeQueryRef.current, null);
+                showToast('success', 'Discarded unfinished scan');
+              } catch {
+                showToast('error', 'Could not discard this scan');
+              } finally {
+                setExitingReceiptId(null);
+              }
+            })();
+          }}
+        >
         <View style={[styles.receiptCard, unfinished && styles.draftCard]}>
           <TouchableOpacity
             testID="history-receipt-card"
@@ -375,14 +401,15 @@ export default function HistoryScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
+        </RowMotion>
       );
     },
-    [handleDiscard, handleReceiptPress],
+    [exitingReceiptId, handleDiscard, handleReceiptPress, loadPage],
   );
 
   const renderEmpty = () => {
     if (isLoading) {
-      return <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />;
+      return null;
     }
     if (error) {
       return (
@@ -466,6 +493,11 @@ export default function HistoryScreen() {
           })}
         </View>
       </View>
+      <SkeletonCrossfade
+        loading={isLoading && receipts.length === 0 && visiblePending.length === 0}
+        skeleton={<ListSkeleton testID="history-skeleton" accessibilityLabel="Loading scans" />}
+        style={styles.flex}
+      >
       <FlatList
         data={receipts}
         renderItem={renderReceiptItem}
@@ -493,6 +525,7 @@ export default function HistoryScreen() {
         }
         contentContainerStyle={styles.content}
       />
+      </SkeletonCrossfade>
     </SafeAreaView>
   );
 }
@@ -501,6 +534,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.bg,
+  },
+  flex: {
+    flex: 1,
   },
   toolbar: {
     paddingHorizontal: THEME.spacing.md,

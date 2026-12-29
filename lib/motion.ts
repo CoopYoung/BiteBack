@@ -24,6 +24,11 @@ export const SHEET_HEIGHT_FALLBACK = 420;
 export const SHAKE_MS = MOTION.shakeMs;
 export const DIGIT_MS = MOTION.digitMs;
 export const REVEAL_MS = MOTION.revealMs;
+export const TOAST_MS = MOTION.toastMs;
+export const TOAST_EXIT_MS = MOTION.toastExitMs;
+export const TOAST_HOLD_MS = MOTION.toastHoldMs;
+export const ROW_MS = MOTION.rowMs;
+export const TAB_MS = MOTION.tabMs;
 
 export const SPRING_SETTLE = MOTION.springSettle;
 export const SPRING_SNAP = MOTION.springSnap;

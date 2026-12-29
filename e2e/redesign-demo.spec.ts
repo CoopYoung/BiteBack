@@ -17,7 +17,7 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await expect(page.getByTestId('home-hero')).toBeVisible();
   await expect(page.getByTestId('home-hero-spend')).toBeVisible();
   await expect(page.getByTestId('home-hero-bitter')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Scan receipt' })).toBeVisible();
+  await expect(page.getByTestId('home-hero').getByRole('button', { name: 'Scan receipt' })).toBeVisible();
 
   await page.getByTestId('home-receipt-card').first().click();
   await expect(page.getByTestId('results-bitter-scale')).toBeVisible();

@@ -12,6 +12,11 @@ interface ScreenHeaderProps {
   trailing?: React.ReactNode;
 }
 
+/** Keep a trailing parenthetical with the last word so titles do not wrap as "(sample)". */
+export function wrapHeaderTitle(title: string): string {
+  return title.replace(/ (\([^)]+\))$/, '\u00A0$1');
+}
+
 export function ScreenHeader({
   title,
   subtitle,
@@ -36,7 +41,7 @@ export function ScreenHeader({
       ) : null}
       <View style={styles.copy}>
         <Text testID={titleTestID} style={styles.title} accessibilityRole="header" numberOfLines={2}>
-          {title}
+          {wrapHeaderTitle(title)}
         </Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
@@ -57,7 +62,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: THEME.spacing.sm,
     paddingVertical: THEME.spacing.sm,
-    paddingHorizontal: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.xs,
   },
   back: {
     width: THEME.minTouch,

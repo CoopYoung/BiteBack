@@ -22,6 +22,7 @@ export default defineConfig({
     '**/redesign-demo.spec.ts',
     '**/motion-demo.spec.ts',
     '**/score-dial-demo.spec.ts',
+    '**/q27-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

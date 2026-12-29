@@ -129,6 +129,14 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q27 motion and layout polish** — 2026-12-29
+  Notes: Stacked frosted toasts, skeleton cross-fades, row exit motion,
+  and a sliding tab-bar indicator. Dish titles keep a trailing
+  parenthetical together, weekly score bars use the band color, and the
+  restaurant calories block and Go/Avoid buttons are tighter. No
+  migration. Scan and results screens were left alone.
+  Lint 0 errors, tsc clean, unit 856, integration 158, Playwright 21 live + 23 demo.
+
 - [x] **Q25 center score dial and trim Bitter Scale wording** — 2026-12-29
   Notes: RollingDigits sizes from the visible drum, not a mismatched
   measure string, so 1-, 2-, and 3-digit scores sit in the ring center.

@@ -361,6 +361,10 @@ opens notification settings, toggles likes, and marks all as read.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 and blocks a scan when the demo quota is used up.
+The demo Q27 suite slides the tab indicator, checks the dish title and
+band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
+width, saves a restaurant to raise a glass toast above the tab bar, and
+dismisses a notification row.
 
 ## CI
 
