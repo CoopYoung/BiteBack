@@ -7,7 +7,7 @@
 
 ## Project Overview
 
-**App name:** Bite Back
+**App name:** BiteBack
 **Tagline:** "More bread for your bread"
 **Purpose:** Crowdsourced calories-per-dollar scoring for restaurant
 meals. Users scan receipts, get a value score, compete on leaderboards,
@@ -61,7 +61,11 @@ BiteBack/
 │       ├── moderation-appeals.tsx ← Moderator appeals queue, hidden from the tab bar
 │       ├── moderation-log.tsx   ← Moderator action log, hidden from the tab bar
 │       ├── appeal.tsx           ← Author appeal for a hidden item, hidden from the tab bar
-│       └── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
+│       ├── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
+│       ├── about.tsx            ← Version, build, and git commit
+│       ├── privacy.tsx          ← Draft privacy policy
+│       ├── terms.tsx            ← Draft terms of use
+│       └── licenses.tsx         ← Open-source licenses
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -190,7 +194,11 @@ app/_layout.tsx  ←  Root layout
     ├── moderation-appeals → /moderation-appeals — Moderator appeals queue
     ├── moderation-log   → /moderation-log — Moderator action log
     ├── appeal           → /appeal — Author appeal for a hidden item
-    └── insights         → /insights — Monthly budget, pace, and value insights
+    ├── insights         → /insights — Monthly budget, pace, and value insights
+    ├── about            → /about — Version, build, and git commit
+    ├── privacy          → /privacy — Draft privacy policy
+    ├── terms            → /terms — Draft terms of use
+    └── licenses         → /licenses — Open-source licenses
 ```
 
 **Crash isolation:** `app/_layout.tsx` wraps the tree in `ErrorBoundary`.
@@ -883,6 +891,10 @@ violates these.
 | Action log | `app/(tabs)/moderation-log.tsx` | `/moderation-log` | Moderator action log, hidden from the tab bar |
 | Appeal | `app/(tabs)/appeal.tsx` | `/appeal` | Author appeal for a hidden item |
 | Insights | `app/(tabs)/insights.tsx` | `/insights` | Monthly budget, pace, savings, and best-value meals |
+| About | `app/(tabs)/about.tsx` | `/about` | App version, build number, and git commit |
+| Privacy | `app/(tabs)/privacy.tsx` | `/privacy` | Draft privacy policy |
+| Terms | `app/(tabs)/terms.tsx` | `/terms` | Draft terms of use |
+| Licenses | `app/(tabs)/licenses.tsx` | `/licenses` | Open-source licenses |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

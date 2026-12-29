@@ -5,7 +5,7 @@ describe('SplashScreen', () => {
   it('renders the wordmark and tagline', () => {
     render(<SplashScreen />);
 
-    expect(screen.getByText('BITE BACK')).toBeTruthy();
+    expect(screen.getByText('BITEBACK')).toBeTruthy();
     expect(screen.getByText('More bread for your bread')).toBeTruthy();
   });
 });

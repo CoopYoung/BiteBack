@@ -267,6 +267,11 @@ Country, and the restaurant board.
 The demo moderation suite opens the seeded hidden-review notice, sends an
 appeal, then signs in as the sample moderator, restores the appeal, and
 filters the action log.
+Legal screens: Profile opens Privacy, Terms, About, and Open-source
+licenses. About shows version, build, and git commit. Delete Account
+stays on Profile. Demo mode covers the same About and Privacy path.
+`npm run check:store` fails if a camera or photo permission string is
+missing.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, and confirms the home nudge when projected spend exceeds
 that budget.

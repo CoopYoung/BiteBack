@@ -12,6 +12,7 @@ export default defineConfig({
     '**/verdicts-demo.spec.ts',
     '**/insights-demo.spec.ts',
     '**/moderation-demo.spec.ts',
+    '**/legal-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

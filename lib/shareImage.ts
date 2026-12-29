@@ -60,7 +60,7 @@ export async function sharePng(
   await Sharing.shareAsync(uri, {
     mimeType: 'image/png',
     UTI: 'public.png',
-    dialogTitle: options.dialogTitle ?? 'Share your Bite Back card',
+    dialogTitle: options.dialogTitle ?? 'Share your BiteBack card',
   });
   return 'shared';
 }
@@ -81,7 +81,7 @@ export async function sharePngOnWeb(
   const file = new File([blob], filename, { type: 'image/png' });
   const payload = {
     files: [file],
-    title: 'Bite Back',
+    title: 'BiteBack',
     text: options.text ?? 'My best calories per dollar',
   };
 
