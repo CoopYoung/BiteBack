@@ -132,3 +132,33 @@ describe('Discover queries', () => {
     expect(mockSupabase.from).not.toHaveBeenCalledWith('receipts');
   });
 });
+
+describe('Dish search sort cursor', () => {
+  it('keeps a null sort value for dishes with an unknown price', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          item_key: 'freebie taco',
+          item_name: 'Freebie taco',
+          restaurant_key: 'crowd kitchen',
+          restaurant_name: 'Crowd Kitchen',
+          city_key: 'austin',
+          city: 'Austin',
+          typical_price: null,
+          typical_calories: 300,
+          calories_per_dollar: null,
+          score: 50,
+          band: 'meh',
+          confidence: 'low',
+          sample_count: 2,
+          last_seen_at: null,
+          rank_bucket: 0,
+          sort_value: null,
+        },
+      ],
+      error: null,
+    });
+    const rows = await searchCityDishes('Austin', 'taco', { sort: 'price' });
+    expect(rows[0]?.sortValue).toBeNull();
+  });
+});

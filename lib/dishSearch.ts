@@ -26,7 +26,8 @@ export type DishSearchSeenDays = (typeof DISH_SEARCH_SEEN_DAYS)[number];
 
 export interface DishSearchCursor {
   rankBucket: number;
-  sortValue: number;
+  /** Null when the cursor dish has no typical price (price sort) or value. */
+  sortValue: number | null;
   restaurantKey: string;
   itemKey: string;
 }
@@ -56,7 +57,8 @@ export interface DishSearchHit {
   sampleCount: number;
   lastSeenAt: string | null;
   rankBucket: number;
-  sortValue: number;
+  /** Null when the dish has no typical price (price sort) or calories per dollar. */
+  sortValue: number | null;
 }
 
 export interface DishSearchSample {
@@ -100,22 +102,33 @@ export function dishRankBucket(sampleCount: number): number {
   return sampleCount >= DISH_SEARCH_RANK_MIN_SAMPLES ? 1 : 0;
 }
 
+/** Unknown price or value is null and sorts last, matching search_city_dishes. */
 export function dishSortValue(
   sort: DishSearchSort,
   row: { score: number; typicalPrice: number | null; caloriesPerDollar: number | null },
-): number {
-  if (sort === 'price') return row.typicalPrice ?? Number.POSITIVE_INFINITY;
-  if (sort === 'value') return row.caloriesPerDollar ?? Number.NEGATIVE_INFINITY;
+): number | null {
+  if (sort === 'price') return row.typicalPrice;
+  if (sort === 'value') return row.caloriesPerDollar;
   return row.score;
+}
+
+/**
+ * Orders two sort values the way the SQL ORDER BY does: price ascending,
+ * otherwise descending, with nulls last. Negative when left comes first.
+ */
+function compareSortValues(sort: DishSearchSort, left: number | null, right: number | null): number {
+  if (left == null && right == null) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  if (left === right) return 0;
+  if (sort === 'price') return left < right ? -1 : 1;
+  return left > right ? -1 : 1;
 }
 
 function compareHits(sort: DishSearchSort, left: DishSearchHit, right: DishSearchHit): number {
   if (right.rankBucket !== left.rankBucket) return right.rankBucket - left.rankBucket;
-  if (sort === 'price') {
-    if (left.sortValue !== right.sortValue) return left.sortValue - right.sortValue;
-  } else if (left.sortValue !== right.sortValue) {
-    return right.sortValue - left.sortValue;
-  }
+  const bySort = compareSortValues(sort, left.sortValue, right.sortValue);
+  if (bySort !== 0) return bySort;
   const restaurant = left.restaurantKey.localeCompare(right.restaurantKey);
   if (restaurant !== 0) return restaurant;
   return left.itemKey.localeCompare(right.itemKey);
@@ -128,11 +141,10 @@ export function isAfterDishCursor(
 ): boolean {
   if (!cursor) return true;
   if (row.rankBucket !== cursor.rankBucket) return row.rankBucket < cursor.rankBucket;
-  if (sort === 'price') {
-    if (row.sortValue !== cursor.sortValue) return row.sortValue > cursor.sortValue;
-  } else if (row.sortValue !== cursor.sortValue) {
-    return row.sortValue < cursor.sortValue;
-  }
+  // compareSortValues puts nulls last, so a null cursor sort only lets later
+  // null rows through via the key tie-break below.
+  const bySort = compareSortValues(sort, row.sortValue, cursor.sortValue ?? null);
+  if (bySort !== 0) return bySort > 0;
   const restaurant = row.restaurantKey.localeCompare(cursor.restaurantKey);
   if (restaurant !== 0) return restaurant > 0;
   return row.itemKey.localeCompare(cursor.itemKey) > 0;

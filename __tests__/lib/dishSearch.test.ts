@@ -5,6 +5,7 @@ import {
   dietUsesVegetarianTags,
   dishSearchPageSize,
   normalizeDishSearch,
+  dishCursorFrom,
   pageDishSearchHits,
   type DishSearchSample,
 } from '@/lib/dishSearch';
@@ -119,5 +120,58 @@ describe('dish search helpers', () => {
     });
     expect(second.map((row) => row.restaurantKey)).toEqual(['c kitchen']);
     expect(second[0]?.restaurantKey).not.toBe(first[1]?.restaurantKey);
+  });
+});
+
+describe('dish search paging with unknown price or value', () => {
+  const rows = [
+    sample({ itemName: 'Cheap taco', restaurantName: 'A Kitchen', price: 2 }),
+    sample({ itemName: 'Cheap taco', restaurantName: 'A Kitchen', price: 2, userId: 'u2' }),
+    sample({ itemName: 'Paid taco', restaurantName: 'B Kitchen', price: 5 }),
+    sample({ itemName: 'Paid taco', restaurantName: 'B Kitchen', price: 5, userId: 'u2' }),
+    sample({ itemName: 'Freebie taco', restaurantName: 'C Kitchen', price: 0 }),
+    sample({ itemName: 'Freebie taco', restaurantName: 'C Kitchen', price: 0, userId: 'u2' }),
+    sample({ itemName: 'Freebie taco', restaurantName: 'D Kitchen', price: 0 }),
+    sample({ itemName: 'Freebie taco', restaurantName: 'D Kitchen', price: 0, userId: 'u2' }),
+  ];
+
+  it('sorts dishes without a typical price last and pages through them once', () => {
+    const hits = aggregateDishSearchHits(rows, {
+      city: 'Austin',
+      query: 'taco',
+      filters: { sort: 'price' },
+    });
+    expect(hits.map((row) => row.restaurantKey)).toEqual([
+      'a kitchen',
+      'b kitchen',
+      'c kitchen',
+      'd kitchen',
+    ]);
+    expect(hits[2]?.sortValue).toBeNull();
+
+    const seen: string[] = [];
+    let cursor = null as ReturnType<typeof dishCursorFrom> | null;
+    for (let page = 0; page < 5; page += 1) {
+      const batch = pageDishSearchHits(hits, { limit: 1, sort: 'price', cursor });
+      if (batch.length === 0) break;
+      seen.push(batch[0].restaurantKey);
+      cursor = dishCursorFrom(batch[0]);
+    }
+    expect(seen).toEqual(['a kitchen', 'b kitchen', 'c kitchen', 'd kitchen']);
+  });
+
+  it('sorts dishes without calories per dollar last for value', () => {
+    const hits = aggregateDishSearchHits(
+      rows.map((row) => ({ ...row, calories: row.price > 0 ? 600 : null })),
+      { city: 'Austin', query: 'taco', filters: { sort: 'value' } },
+    );
+    expect(hits.slice(0, 2).every((row) => row.sortValue != null)).toBe(true);
+    expect(hits.slice(2).every((row) => row.sortValue == null)).toBe(true);
+    const after = pageDishSearchHits(hits, {
+      limit: 5,
+      sort: 'value',
+      cursor: dishCursorFrom(hits[2]),
+    });
+    expect(after.map((row) => row.restaurantKey)).toEqual(['d kitchen']);
   });
 });

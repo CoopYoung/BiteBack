@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
-import { saveReceipt, searchCityDishes, setUserBlock } from '@/lib/api';
+import { saveReceipt, searchCityDishes, setUserBlock, type DishSearchCursor } from '@/lib/api';
 import { createDraftReceipt } from '@/lib/services/receipt';
 import {
   createTestUser,
@@ -52,13 +52,14 @@ async function saveDish(
   item: string,
   price: number,
   calories: number,
+  receiptTotal = price,
 ): Promise<void> {
   await useApiAs(user);
   const receiptId = await createDraftReceipt(user.id, 'file:///private.jpg');
   await saveReceipt(receiptId, user.id, {
     restaurantName: restaurant,
-    subtotal: price,
-    total: price,
+    subtotal: receiptTotal,
+    total: receiptTotal,
     totalCalories: calories,
     locationCity: city,
   });
@@ -81,6 +82,7 @@ describe('city dish search', () => {
     await service.from('city_dish_scores').delete().like('city_key', 'dishville%');
     await service.from('city_dish_scores').delete().like('city_key', 'blockdish%');
     await service.from('city_dish_scores').delete().like('city_key', 'indexdish%');
+    await service.from('city_dish_scores').delete().like('city_key', 'pagedish%');
   });
 
   it('searches visible city dishes, pages with a keyset, and hides private rows', async () => {
@@ -196,5 +198,37 @@ describe('city dish search', () => {
         AND item_key ILIKE '%chicken%'
     `);
     expect(plan.toLowerCase()).toMatch(/city_dish_scores_city_item_idx|city_dish_scores_item_trgm_idx|index/);
+  });
+
+  it('pages by price through dishes with no typical price without repeats', async () => {
+    const city = `Pagedish ${Date.now().toString(36)}`;
+    const diners = await Promise.all([createTestUser(city), createTestUser(city)]);
+    created.push(...diners);
+    for (const diner of diners) {
+      await saveDish(diner, 'Cheap Kitchen', city, 'Cheap taco', 2, 300);
+      await saveDish(diner, 'Paid Kitchen', city, 'Paid taco', 5, 300);
+      await saveDish(diner, 'Free Kitchen', city, 'Freebie taco', 0, 300, 6);
+      await saveDish(diner, 'Gift Kitchen', city, 'Freebie taco', 0, 300, 6);
+    }
+
+    await useApiAs(diners[0]);
+    const seen: string[] = [];
+    let cursor: DishSearchCursor | null = null;
+    for (let page = 0; page < 6; page += 1) {
+      const rows = await searchCityDishes(city, 'taco', { limit: 1, sort: 'price', cursor });
+      if (rows.length === 0) break;
+      seen.push(rows[0].restaurantKey);
+      const last = rows[rows.length - 1];
+      cursor = {
+        rankBucket: last.rankBucket,
+        sortValue: last.sortValue,
+        restaurantKey: last.restaurantKey,
+        itemKey: last.itemKey,
+      };
+    }
+    expect(seen).toEqual(['cheap kitchen', 'paid kitchen', 'free kitchen', 'gift kitchen']);
+
+    const direct = await diners[0].client.from('city_dish_scores').select('item_key').eq('city_key', city.toLowerCase());
+    expect(direct.error).not.toBeNull();
   });
 });

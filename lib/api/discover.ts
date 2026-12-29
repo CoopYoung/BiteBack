@@ -272,7 +272,9 @@ function asDishHit(row: DishSearchRow): DishSearchHit | null {
     sampleCount: Math.max(0, Math.floor(asFinite(row.sample_count) ?? 0)),
     lastSeenAt: typeof row.last_seen_at === 'string' ? row.last_seen_at : null,
     rankBucket: Math.max(0, Math.floor(asFinite(row.rank_bucket) ?? 0)),
-    sortValue: asFinite(row.sort_value) ?? score,
+    // Null means the dish sorted last (unknown price or value). Keep it null so
+    // the next page's cursor lands in that trailing group.
+    sortValue: asFinite(row.sort_value),
   };
 }
 

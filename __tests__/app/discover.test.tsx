@@ -167,6 +167,24 @@ describe('Discover screen', () => {
     });
   });
 
+  it('retries a failed dish search instead of reloading the lists', async () => {
+    (searchCityDishes as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-search-mode-dishes')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-search-mode-dishes'));
+    fireEvent.changeText(screen.getByTestId('discover-search'), 'burrito');
+    await waitFor(() => {
+      expect(screen.getByText('Could not search dishes')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-retry'));
+    await waitFor(() => {
+      expect(screen.getByText('Chicken burrito (sample)')).toBeTruthy();
+    });
+    expect(screen.queryByText('Could not search dishes')).toBeNull();
+  });
+
   it('searches restaurants in the selected city', async () => {
     const screen = render(<DiscoverScreen />);
     await waitFor(() => {

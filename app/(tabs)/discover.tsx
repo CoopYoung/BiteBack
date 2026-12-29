@@ -169,6 +169,7 @@ export default function DiscoverScreen() {
       if (append && searchPending.current) return;
       const request = ++searchRequest.current;
       searchPending.current = false;
+      setError(null);
       if (!trimmed) {
         setSearchRows([]);
         setSearchHasMore(false);
@@ -230,6 +231,7 @@ export default function DiscoverScreen() {
       if (append && searchPending.current) return;
       const request = ++searchRequest.current;
       searchPending.current = false;
+      setError(null);
       if (!trimmed) {
         setDishRows([]);
         setDishCursor(null);
@@ -371,6 +373,9 @@ export default function DiscoverScreen() {
       <View style={styles.modeRow}>
         <TouchableOpacity
           testID="discover-search-mode-restaurants"
+          accessibilityRole="button"
+          accessibilityLabel="Search restaurants"
+          accessibilityState={{ selected: searchMode === 'restaurants' }}
           style={[styles.modeChip, searchMode === 'restaurants' ? styles.cityChipActive : null]}
           onPress={() => {
             setSearchMode('restaurants');
@@ -385,6 +390,9 @@ export default function DiscoverScreen() {
         </TouchableOpacity>
         <TouchableOpacity
           testID="discover-search-mode-dishes"
+          accessibilityRole="button"
+          accessibilityLabel="Search dishes"
+          accessibilityState={{ selected: searchMode === 'dishes' }}
           style={[styles.modeChip, searchMode === 'dishes' ? styles.cityChipActive : null]}
           onPress={() => {
             setSearchMode('dishes');
@@ -407,6 +415,9 @@ export default function DiscoverScreen() {
         placeholder={
           searchMode === 'dishes' ? 'Search dishes in this city' : 'Search restaurants in this city'
         }
+        accessibilityLabel={
+          searchMode === 'dishes' ? 'Search dishes in this city' : 'Search restaurants in this city'
+        }
         placeholderTextColor={COLORS.gray500}
         style={styles.search}
       />
@@ -417,6 +428,9 @@ export default function DiscoverScreen() {
               <TouchableOpacity
                 key={sort}
                 testID={`discover-dish-sort-${sort}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Sort by ${sort === 'bitter' ? 'Bitter Scale' : sort === 'price' ? 'price' : 'calories per dollar'}`}
+                accessibilityState={{ selected: dishSort === sort }}
                 style={[styles.modeChip, dishSort === sort ? styles.cityChipActive : null]}
                 onPress={() => setDishSort(sort)}
               >
@@ -429,6 +443,7 @@ export default function DiscoverScreen() {
           <View style={styles.modeRow}>
             <TextInput
               testID="discover-dish-max-price"
+              accessibilityLabel="Maximum price"
               value={maxPrice}
               onChangeText={setMaxPrice}
               placeholder="Max price"
@@ -438,6 +453,7 @@ export default function DiscoverScreen() {
             />
             <TextInput
               testID="discover-dish-min-cals"
+              accessibilityLabel="Minimum calories"
               value={minCalories}
               onChangeText={setMinCalories}
               placeholder="Min calories"
@@ -449,6 +465,9 @@ export default function DiscoverScreen() {
           <View style={styles.modeRow}>
             <TouchableOpacity
               testID="discover-dish-seen-any"
+              accessibilityRole="button"
+              accessibilityLabel="Any time"
+              accessibilityState={{ selected: seenDays == null }}
               style={[styles.modeChip, seenDays == null ? styles.cityChipActive : null]}
               onPress={() => setSeenDays(null)}
             >
@@ -458,6 +477,9 @@ export default function DiscoverScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               testID="discover-dish-seen-30"
+              accessibilityRole="button"
+              accessibilityLabel="Last 30 days"
+              accessibilityState={{ selected: seenDays === 30 }}
               style={[styles.modeChip, seenDays === 30 ? styles.cityChipActive : null]}
               onPress={() => setSeenDays(30)}
             >
@@ -467,6 +489,9 @@ export default function DiscoverScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               testID="discover-dish-seen-90"
+              accessibilityRole="button"
+              accessibilityLabel="Last 90 days"
+              accessibilityState={{ selected: seenDays === 90 }}
               style={[styles.modeChip, seenDays === 90 ? styles.cityChipActive : null]}
               onPress={() => setSeenDays(90)}
             >
@@ -477,6 +502,9 @@ export default function DiscoverScreen() {
             {canMatchDiet ? (
               <TouchableOpacity
                 testID="discover-dish-diet"
+                accessibilityRole="button"
+                accessibilityLabel="Match my diet"
+                accessibilityState={{ selected: matchDiet }}
                 style={[styles.modeChip, matchDiet ? styles.cityChipActive : null]}
                 onPress={() => setMatchDiet((current) => !current)}
               >
@@ -493,7 +521,23 @@ export default function DiscoverScreen() {
       ) : error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity testID="discover-retry" onPress={() => void load(selectedCity)}>
+          <TouchableOpacity
+            testID="discover-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            style={styles.retryButton}
+            onPress={() => {
+              if (searchMode === 'dishes' && normalizeDishSearch(query)) {
+                void runDishSearch(query, null, false);
+                return;
+              }
+              if (searchMode !== 'dishes' && normalizeDiscoverSearch(query)) {
+                void runSearch(query, 0, false);
+                return;
+              }
+              void load(selectedCity);
+            }}
+          >
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -557,6 +601,8 @@ export default function DiscoverScreen() {
             searchHasMore ? (
               <TouchableOpacity
                 testID="discover-dish-more"
+                accessibilityRole="button"
+                accessibilityLabel="More dish results"
                 style={styles.moreButton}
                 onPress={() => void runDishSearch(query, dishCursor, true)}
               >
@@ -812,6 +858,13 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
   retry: { color: COLORS.primary, fontWeight: '600' },
+  retryButton: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.md,
+  },
   shareButton: {
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
