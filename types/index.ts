@@ -188,6 +188,14 @@ export interface NotificationPreferences {
 export interface UserFollow {
   following_id: string;
   created_at: string;
+  /** Public display name of the followed diner. Null when that profile is hidden. */
+  following_display_name?: string | null;
+}
+
+/** Public id and display name for another diner in a personal data export. */
+export interface ExportPublicDiner {
+  id: string;
+  display_name: string | null;
 }
 
 export interface PostComment {
@@ -322,7 +330,11 @@ export interface UserDataExport {
   notification_preferences: NotificationPreferences;
   restaurant_favorites: RestaurantFavorite[];
   content_reports: ContentReport[];
-  user_blocks: Array<{ blocked_id: string; created_at: string }>;
+  user_blocks: Array<{
+    blocked_id: string;
+    created_at: string;
+    blocked_display_name?: string | null;
+  }>;
   meal_ratings: Array<{
     id: string;
     receipt_id: string;
@@ -336,6 +348,19 @@ export interface UserDataExport {
     updated_at: string;
   }>;
   monthly_budget: number | null;
+  reviews: RestaurantReview[];
+  tag_votes: ItemTagVote[];
+  content_appeals: ContentAppeal[];
+  moderation_notices: Array<{
+    id: string;
+    kind: string;
+    body: string | null;
+    target_type: string | null;
+    target_id: string | null;
+    reason: string | null;
+    created_at: string;
+    read_at: string | null;
+  }>;
 }
 
 export const CONTENT_REPORT_REASONS = [

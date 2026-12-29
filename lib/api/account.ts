@@ -5,18 +5,21 @@ import { deviceTimeZone } from '@/lib/localDay';
 import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
 import { normalizeCountryCode } from '@/lib/countries';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
+import { defaultNotificationPreferences } from '@/lib/notifications';
 import {
   AppNotification,
+  ContentAppeal,
+  ItemTagVote,
   LineItem,
   NotificationPreferences,
   Post,
   PostComment,
   Receipt,
+  RestaurantReview,
   User,
   UserDataExport,
   UserFollow,
 } from '@/types';
-import { defaultNotificationPreferences } from '@/lib/notifications';
 
 /** Full profile for the signed-in diner, including private columns. */
 export async function fetchOwnProfile(): Promise<User | null> {
@@ -130,159 +133,85 @@ export async function updateUserProfile(
   }
 }
 
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function parseExportPayload(data: unknown, userId: string): UserDataExport {
+  const row = asRecord(data);
+  const user = asRecord(row?.user);
+  if (!row || !user || user.id !== userId) {
+    throw new Error('profile not found');
+  }
+
+  const prefs = asRecord(row.notification_preferences);
+  const budget = row.monthly_budget;
+
+  return {
+    exported_at: typeof row.exported_at === 'string' ? row.exported_at : new Date().toISOString(),
+    user: user as unknown as User,
+    receipts: asArray<Receipt>(row.receipts),
+    line_items: asArray<LineItem>(row.line_items),
+    earned_badges: asArray<UserDataExport['earned_badges'][number]>(row.earned_badges),
+    posts: asArray<Post>(row.posts),
+    post_likes: asArray<UserDataExport['post_likes'][number]>(row.post_likes),
+    post_comments: asArray<PostComment>(row.post_comments),
+    user_follows: asArray<UserFollow>(row.user_follows),
+    notifications: asArray<AppNotification>(row.notifications).map((note) => ({
+      ...note,
+      actor_name:
+        typeof note.actor_name === 'string' && note.actor_name.trim()
+          ? note.actor_name
+          : note.actor_id
+            ? 'A diner'
+            : 'BiteBack',
+    })),
+    notification_preferences: prefs
+      ? (prefs as unknown as NotificationPreferences)
+      : defaultNotificationPreferences(userId),
+    restaurant_favorites: asArray<UserDataExport['restaurant_favorites'][number]>(
+      row.restaurant_favorites,
+    ),
+    content_reports: asArray<UserDataExport['content_reports'][number]>(row.content_reports),
+    user_blocks: asArray<UserDataExport['user_blocks'][number]>(row.user_blocks),
+    meal_ratings: asArray<UserDataExport['meal_ratings'][number]>(row.meal_ratings),
+    monthly_budget: budget == null || budget === '' ? null : Number(budget),
+    reviews: asArray<RestaurantReview>(row.reviews),
+    tag_votes: asArray<ItemTagVote>(row.tag_votes),
+    content_appeals: asArray<ContentAppeal>(row.content_appeals),
+    moderation_notices: asArray<UserDataExport['moderation_notices'][number]>(row.moderation_notices),
+  };
+}
+
 /**
  * JSON export of the signed-in user's rows for a GDPR/CCPA request.
+ * The database RPC returns only the caller's data and rate-limits the call.
  */
 export async function exportUserData(userId: string): Promise<UserDataExport> {
   if (isDemoMode()) return demoExport(userId);
   try {
-    return await runRead(() => exportUserDataOnce(userId));
-  } catch (error) {
-    throw new Error(
-      `Failed to export user data: ${error instanceof Error ? error.message : String(error)}`
-    );
-  }
-}
-
-async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
-    const user = await fetchOwnProfile();
-    if (!user || user.id !== userId) throw new Error('profile not found');
-
-    const { data: receipts, error: receiptError } = await supabase
-      .from('receipts')
-      .select('*')
-      .eq('user_id', userId);
-    if (receiptError) throw receiptError;
-
-    const receiptRows = (receipts ?? []) as Receipt[];
-    let lineItems: LineItem[] = [];
-    if (receiptRows.length > 0) {
-      const { data, error } = await supabase
-        .from('line_items')
-        .select('*')
-        .in(
-          'receipt_id',
-          receiptRows.map((receipt) => receipt.id)
-        );
-      if (error) throw error;
-      lineItems = (data ?? []) as LineItem[];
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (sessionData.session?.user.id !== userId) {
+      throw new Error('profile not found');
     }
-
-    const { data: earnedBadges, error: badgeError } = await supabase
-      .from('user_badges')
-      .select('badge_id, earned_at')
-      .eq('user_id', userId);
-    if (badgeError) throw badgeError;
-
-    const { data: posts, error: postError } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('user_id', userId);
-    if (postError) throw postError;
-
-    const { data: postLikes, error: likeError } = await supabase
-      .from('post_likes')
-      .select('post_id')
-      .eq('user_id', userId);
-    if (likeError) throw likeError;
-
-    const { data: postComments, error: commentError } = await supabase
-      .from('post_comments')
-      .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
-      .eq('user_id', userId);
-    if (commentError) throw commentError;
-
-    const { data: follows, error: followError } = await supabase
-      .from('user_follows')
-      .select('following_id, created_at')
-      .eq('follower_id', userId);
-    if (followError) throw followError;
-
-    const { data: notifications, error: notificationError } = await supabase
-      .from('notifications')
-      .select(
-        'id, user_id, actor_id, kind, post_id, created_at, read_at, restaurant_name, city, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name)'
-      )
-      .eq('user_id', userId);
-    if (notificationError) throw notificationError;
-
-    const { data: preferenceRow, error: preferenceError } = await supabase
-      .from('notification_preferences')
-      .select('user_id, likes, comments, follows, go_verdicts, bitter_trends, budget_reminders, updated_at')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (preferenceError) throw preferenceError;
-
-    const { data: favorites, error: favoriteError } = await supabase
-      .from('restaurant_favorites')
-      .select('restaurant_key, restaurant_name, created_at')
-      .eq('user_id', userId);
-    if (favoriteError) throw favoriteError;
-
-    const { data: reports, error: reportError } = await supabase
-      .from('content_reports')
-      .select(
-        'id, reporter_id, target_type, target_id, reason, note, status, reviewed_by, reviewed_at, created_at',
-      )
-      .eq('reporter_id', userId);
-    if (reportError) throw reportError;
-
-    const { data: blocks, error: blockError } = await supabase
-      .from('user_blocks')
-      .select('blocked_id, created_at')
-      .eq('blocker_id', userId);
-    if (blockError) throw blockError;
-
-    const { data: mealRatings, error: ratingError } = await supabase
-      .from('meal_ratings')
-      .select(
-        'id, receipt_id, line_item_id, taste, quality, portion, would_order_again, note, created_at, updated_at',
-      )
-      .eq('user_id', userId);
-    if (ratingError) throw ratingError;
-
-    const { data: budgetRow, error: budgetError } = await supabase
-      .from('user_budgets')
-      .select('monthly_amount')
-      .eq('user_id', userId)
-      .maybeSingle();
-    if (budgetError) throw budgetError;
-
-    return {
-      exported_at: new Date().toISOString(),
-      user: user as User,
-      receipts: receiptRows,
-      line_items: lineItems,
-      earned_badges: (earnedBadges ?? []) as UserDataExport['earned_badges'],
-      posts: (posts ?? []) as Post[],
-      post_likes: (postLikes ?? []) as UserDataExport['post_likes'],
-      post_comments: (postComments ?? []) as PostComment[],
-      user_follows: (follows ?? []) as UserFollow[],
-      notifications: (
-        (notifications ?? []) as Array<
-          Omit<AppNotification, 'actor_name'> & {
-            actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
-          }
-        >
-      ).map((note) => {
-        const joined = Array.isArray(note.actor) ? note.actor[0] : note.actor;
-        const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
-        const { actor: _actor, ...row } = note;
-        return { ...row, actor_name: name || (row.actor_id ? 'A diner' : 'BiteBack') };
-      }),
-      notification_preferences:
-        preferenceRow && typeof preferenceRow === 'object'
-          ? (preferenceRow as NotificationPreferences)
-          : defaultNotificationPreferences(userId),
-      restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
-      content_reports: (reports ?? []) as UserDataExport['content_reports'],
-      user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],
-      meal_ratings: (mealRatings ?? []) as UserDataExport['meal_ratings'],
-      monthly_budget:
-        budgetRow && typeof budgetRow === 'object' && 'monthly_amount' in budgetRow
-          ? Number((budgetRow as { monthly_amount: number | string }).monthly_amount)
-          : null,
-    };
+    const { data, error } = await supabase.rpc('export_my_data');
+    if (error) throw error;
+    return parseExportPayload(data, userId);
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : String(error);
+    throw new Error(`Failed to export user data: ${message}`);
+  }
 }
 
 /**

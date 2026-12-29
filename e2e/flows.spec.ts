@@ -510,19 +510,16 @@ test.describe('signed-in diner', () => {
 
   test('exports account data and deletes the account', async ({ page }) => {
     await signIn(page, email, password);
-    await page.evaluate(() => {
-      Object.defineProperty(window.navigator, 'share', {
-        configurable: true,
-        value: async (data: { text?: string }) => {
-          (window as Window & { __shared?: string }).__shared = data.text;
-        },
-      });
+    const downloads: string[] = [];
+    page.on('download', (download) => {
+      downloads.push(download.suggestedFilename());
     });
     await openTab(page, 'tab-profile');
     await page.getByTestId('profile-export').click();
-    await expect
-      .poll(async () => page.evaluate(() => (window as Window & { __shared?: string }).__shared ?? ''))
-      .toContain(username);
+    await expect(page.getByTestId('profile-export-success')).toBeVisible();
+    await expect.poll(() => downloads).toEqual(
+      expect.arrayContaining(['biteback-export.json', 'biteback-receipts.csv']),
+    );
 
     page.once('dialog', (dialog) => {
       void dialog.accept();

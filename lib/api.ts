@@ -140,6 +140,14 @@ export {
   setPostLike,
 } from '@/lib/api/social';
 export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
+export {
+  deliverUserDataExport,
+  receiptsToCsv,
+  EXPORT_JSON_FILENAME,
+  EXPORT_CSV_FILENAME,
+  EXPORT_RATE_LIMIT_MESSAGE,
+  isExportRateLimitError,
+} from '@/lib/exportFiles';
 export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api/nutrition';
 export { fetchScanQuota, scanReceiptPhoto } from '@/lib/api/scan';
 export type { ScanQuota } from '@/lib/api/scan';

@@ -8,7 +8,6 @@ import {
   SafeAreaView,
   ActivityIndicator,
   TextInput,
-  Share,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +16,8 @@ import {
   fetchUserBadges,
   updateUserProfile,
   exportUserData,
+  deliverUserDataExport,
+  isExportRateLimitError,
   deleteOwnAccount,
   fetchBestMeals,
   fetchRestaurantFavorites,
@@ -67,6 +68,9 @@ export default function ProfileScreen() {
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<'idle' | 'progress' | 'success' | 'error'>('idle');
+  const [exportError, setExportError] = useState<string | null>(null);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
   isEditingRef.current = isEditing;
@@ -197,12 +201,23 @@ export default function ProfileScreen() {
   };
 
   const handleExport = async () => {
-    if (!user?.id) return;
+    if (!user?.id || isExporting) return;
+    setIsExporting(true);
+    setExportStatus('progress');
+    setExportError(null);
     try {
       const data = await exportUserData(user.id);
-      await Share.share({ message: JSON.stringify(data, null, 2) });
+      await deliverUserDataExport(data);
+      setExportStatus('success');
     } catch (err) {
-      showAlert('Error', 'Could not export your data');
+      setExportStatus('error');
+      setExportError(
+        isExportRateLimitError(err)
+          ? 'You can export your data 3 times a day. Try again later.'
+          : 'Could not export your data',
+      );
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -650,7 +665,31 @@ export default function ProfileScreen() {
         onPress={handleEditToggle}
       />
 
-      <ListRow testID="profile-export" title="Export My Data" onPress={handleExport} />
+      <ListRow
+        testID="profile-export"
+        title="Export my data"
+        subtitle="JSON copy and a receipts CSV"
+        accessibilityLabel="Export my data"
+        onPress={handleExport}
+        disabled={isExporting}
+        showChevron={false}
+        trailing={isExporting ? <ActivityIndicator color={COLORS.primary} /> : undefined}
+      />
+      {exportStatus === 'progress' ? (
+        <Text testID="profile-export-progress" style={styles.exportStatus}>
+          Preparing your export…
+        </Text>
+      ) : null}
+      {exportStatus === 'success' ? (
+        <Text testID="profile-export-success" style={styles.exportStatus}>
+          Export ready
+        </Text>
+      ) : null}
+      {exportStatus === 'error' && exportError ? (
+        <Text testID="profile-export-error" style={styles.exportError}>
+          {exportError}
+        </Text>
+      ) : null}
 
       <ListRow
         testID="profile-privacy"
@@ -972,6 +1011,16 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
     marginBottom: THEME.spacing.md,
+  },
+  exportStatus: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.sm,
+  },
+  exportError: {
+    color: COLORS.danger,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.sm,
   },
   settingsList: {
     gap: THEME.spacing.sm,
