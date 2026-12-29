@@ -46,6 +46,9 @@ rating summaries, not to the stored aggregates.
   executable by `service_role` only, unless a client RPC is required.
   Moderator RPCs stay executable by `authenticated` and check
   `is_moderator()` in SQL.
+- Default EXECUTE for new `public` functions is revoked from `PUBLIC`,
+  `anon`, and `authenticated`. Every client RPC is granted explicitly
+  in the hardening migration. A new client RPC needs its own GRANT.
 - RLS helpers that policies call, currently `is_user_hidden`, stay
   executable by `anon` and `authenticated`.
 - Receipt images live in the private `receipt-images` bucket. Object

@@ -20,6 +20,14 @@
   - display_name empty after trim becomes the username.
   - bio cap 280, city cap 80, avatar_url cap 500.
   - restaurant and item names cap 80, captions and bios 280.
+  - The username unique constraint is dropped while usernames are
+    trimmed and capped, then restored, so collisions are resolved by
+    the suffix step instead of aborting the migration.
+  - When capping makes two rows share a unique key (one diner's
+    favorites or reviews for the same restaurant key, one diner's tag
+    votes for the same dish/restaurant/tag, or crowd aggregate rows),
+    the newest row is kept and the older duplicates are removed. Tally
+    counts are recomputed from the remaining votes.
   - Existing comment, review, note, tag, and report-note caps stay.
   - Report reasons stay the existing enum check.
 */
@@ -27,6 +35,10 @@
 -- ---------------------------------------------------------------------------
 -- Clean user-entered text before CHECK constraints.
 -- ---------------------------------------------------------------------------
+
+-- Trimming or capping can make two usernames equal. Drop the unique
+-- constraint first so the suffix step below can resolve those collisions.
+ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_username_key;
 
 UPDATE public.users
 SET username = COALESCE(NULLIF(btrim(username), ''), 'diner_' || substr(replace(id::text, '-', ''), 1, 8));
@@ -38,20 +50,42 @@ WHERE char_length(username) > 64;
 DO $$
 DECLARE
   rec record;
+  candidate text;
+  n integer;
 BEGIN
-  FOR rec IN
+  LOOP
     SELECT u.id, u.username
+    INTO rec
     FROM public.users u
     WHERE EXISTS (
       SELECT 1 FROM public.users o
       WHERE o.username = u.username AND o.id <> u.id
     )
-  LOOP
+    ORDER BY u.created_at DESC, u.id DESC
+    LIMIT 1;
+
+    EXIT WHEN NOT FOUND;
+
+    n := 0;
+    LOOP
+      n := n + 1;
+      candidate := left(rec.username, 55) || '_' || substr(replace(rec.id::text, '-', ''), 1, 8);
+      IF n > 1 THEN
+        candidate := left(candidate, 64 - char_length(n::text) - 1) || '_' || n::text;
+      END IF;
+      EXIT WHEN NOT EXISTS (
+        SELECT 1 FROM public.users o
+        WHERE o.username = candidate AND o.id <> rec.id
+      );
+    END LOOP;
+
     UPDATE public.users
-    SET username = left(rec.username, 55) || '_' || substr(replace(rec.id::text, '-', ''), 1, 8)
+    SET username = candidate
     WHERE id = rec.id;
   END LOOP;
 END $$;
+
+ALTER TABLE public.users ADD CONSTRAINT users_username_key UNIQUE (username);
 
 UPDATE public.users
 SET display_name = left(COALESCE(NULLIF(btrim(display_name), ''), username), 64)
@@ -84,6 +118,17 @@ UPDATE public.post_comments
 SET display_name = left(COALESCE(NULLIF(btrim(display_name), ''), 'Diner'), 64)
 WHERE display_name IS DISTINCT FROM left(COALESCE(NULLIF(btrim(display_name), ''), 'Diner'), 64);
 
+-- Capping can map two reviews by one diner onto the same restaurant key.
+DELETE FROM public.restaurant_reviews r
+WHERE EXISTS (
+  SELECT 1
+  FROM public.restaurant_reviews o
+  WHERE o.user_id = r.user_id
+    AND public.restaurant_key(left(COALESCE(NULLIF(btrim(o.restaurant_name), ''), 'Restaurant'), 80))
+      = public.restaurant_key(left(COALESCE(NULLIF(btrim(r.restaurant_name), ''), 'Restaurant'), 80))
+    AND (o.updated_at, o.id) > (r.updated_at, r.id)
+);
+
 UPDATE public.restaurant_reviews
 SET restaurant_name = left(COALESCE(NULLIF(btrim(restaurant_name), ''), 'Restaurant'), 80)
 WHERE restaurant_name IS DISTINCT FROM left(COALESCE(NULLIF(btrim(restaurant_name), ''), 'Restaurant'), 80);
@@ -98,6 +143,17 @@ WHERE display_name IS DISTINCT FROM left(COALESCE(NULLIF(btrim(display_name), ''
 
 UPDATE public.restaurant_reviews SET body = left(body, 500) WHERE char_length(body) > 500;
 
+-- Capping can map two favorites of one diner onto the same restaurant key.
+DELETE FROM public.restaurant_favorites f
+WHERE EXISTS (
+  SELECT 1
+  FROM public.restaurant_favorites o
+  WHERE o.user_id = f.user_id
+    AND public.restaurant_key(left(COALESCE(NULLIF(btrim(o.restaurant_name), ''), 'Restaurant'), 80))
+      = public.restaurant_key(left(COALESCE(NULLIF(btrim(f.restaurant_name), ''), 'Restaurant'), 80))
+    AND (o.created_at, o.restaurant_key) > (f.created_at, f.restaurant_key)
+);
+
 UPDATE public.restaurant_favorites
 SET restaurant_name = left(COALESCE(NULLIF(btrim(restaurant_name), ''), 'Restaurant'), 80)
 WHERE restaurant_name IS DISTINCT FROM left(COALESCE(NULLIF(btrim(restaurant_name), ''), 'Restaurant'), 80);
@@ -105,6 +161,18 @@ WHERE restaurant_name IS DISTINCT FROM left(COALESCE(NULLIF(btrim(restaurant_nam
 UPDATE public.item_tags
 SET tag = left(tag, 24)
 WHERE char_length(tag) > 24;
+
+-- Capping can map two votes by one diner onto the same dish, restaurant, and tag.
+DELETE FROM public.item_tag_votes v
+WHERE EXISTS (
+  SELECT 1
+  FROM public.item_tag_votes o
+  WHERE o.user_id = v.user_id
+    AND left(o.item_name, 80) = left(v.item_name, 80)
+    AND left(o.restaurant_name, 80) = left(v.restaurant_name, 80)
+    AND left(o.tag, 24) = left(v.tag, 24)
+    AND (o.updated_at, o.id) > (v.updated_at, v.id)
+);
 
 UPDATE public.item_tag_votes
 SET item_name = left(item_name, 80),
@@ -116,6 +184,18 @@ UPDATE public.meal_ratings SET note = left(note, 280) WHERE note IS NOT NULL AND
 UPDATE public.content_reports SET note = left(note, 280) WHERE note IS NOT NULL AND char_length(note) > 280;
 
 -- Crowd tables store names copied from receipts.
+-- Capping can map two crowd rows onto the same unique key. Keep the row
+-- with the most samples (then the most recent) and drop the others.
+DELETE FROM public.item_medians m
+WHERE EXISTS (
+  SELECT 1
+  FROM public.item_medians o
+  WHERE left(o.item_name, 80) = left(m.item_name, 80)
+    AND o.restaurant_key = m.restaurant_key
+    AND o.city_key = m.city_key
+    AND (COALESCE(o.sample_count, 0), COALESCE(o.last_updated, '-infinity'::timestamptz), o.id) > (COALESCE(m.sample_count, 0), COALESCE(m.last_updated, '-infinity'::timestamptz), m.id)
+);
+
 UPDATE public.item_medians
 SET item_name = left(item_name, 80),
     restaurant_name = left(restaurant_name, 80),
@@ -123,6 +203,17 @@ SET item_name = left(item_name, 80),
 WHERE char_length(item_name) > 80
    OR (restaurant_name IS NOT NULL AND char_length(restaurant_name) > 80)
    OR (city IS NOT NULL AND char_length(city) > 80);
+
+DELETE FROM public.item_price_history h
+WHERE EXISTS (
+  SELECT 1
+  FROM public.item_price_history o
+  WHERE left(o.item_name, 80) = left(h.item_name, 80)
+    AND o.restaurant_key = h.restaurant_key
+    AND o.city_key = h.city_key
+    AND o.week_start = h.week_start
+    AND (o.sample_count, o.updated_at, o.id) > (h.sample_count, h.updated_at, h.id)
+);
 
 UPDATE public.item_price_history
 SET item_name = left(item_name, 80),
@@ -132,11 +223,41 @@ WHERE char_length(item_name) > 80
    OR char_length(restaurant_name) > 80
    OR char_length(city) > 80;
 
+DELETE FROM public.item_tag_tallies t
+WHERE EXISTS (
+  SELECT 1
+  FROM public.item_tag_tallies o
+  WHERE left(o.item_name, 80) = left(t.item_name, 80)
+    AND left(o.restaurant_name, 80) = left(t.restaurant_name, 80)
+    AND left(o.tag, 24) = left(t.tag, 24)
+    AND (o.updated_at, o.id) > (t.updated_at, t.id)
+);
+
 UPDATE public.item_tag_tallies
 SET item_name = left(item_name, 80),
     restaurant_name = left(restaurant_name, 80),
     tag = left(tag, 24)
 WHERE char_length(item_name) > 80 OR char_length(restaurant_name) > 80 OR char_length(tag) > 24;
+
+-- Recount tallies from the votes that remain after capping.
+UPDATE public.item_tag_tallies t
+SET
+  up_votes = (
+    SELECT COUNT(DISTINCT v.user_id)
+    FROM public.item_tag_votes v
+    WHERE v.item_name = t.item_name
+      AND v.restaurant_name = t.restaurant_name
+      AND v.tag = t.tag
+      AND v.vote = 1
+  ),
+  down_votes = (
+    SELECT COUNT(DISTINCT v.user_id)
+    FROM public.item_tag_votes v
+    WHERE v.item_name = t.item_name
+      AND v.restaurant_name = t.restaurant_name
+      AND v.tag = t.tag
+      AND v.vote = -1
+  );
 
 -- ---------------------------------------------------------------------------
 -- CHECK constraints matching client limits.
@@ -330,6 +451,11 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM PUBLIC, anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- Future functions created by postgres should not become client-callable
+-- unless a later migration grants EXECUTE explicitly. Every RPC the app
+-- calls today is granted below.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Function EXECUTE: clients keep only the RPCs the app calls, plus helpers

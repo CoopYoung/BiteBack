@@ -115,7 +115,10 @@ The agent moves finished items here with date, commit hash, and notes.
   constraints, client EXECUTE tightened, bitter refresh rewritten as
   CTEs so `supabase db lint --fail-on error` passes. Apply
   `20261229130000_security_hardening.sql`. See SECURITY.md.
-  Lint 0 errors, tsc clean, unit 609, integration 88, Playwright 22.
+  Text cleanup drops unique keys that capping would collide, then
+  restores them. Default EXECUTE for new functions stays off for
+  client roles. Lint 0 errors, tsc clean, unit 609, integration 88,
+  Playwright 22.
 
 - [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — 2026-12-29, commit b309945
   Notes: `restaurant_bitter_score_weeks` stores one aggregate snapshot per

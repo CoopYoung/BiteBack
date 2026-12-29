@@ -8,6 +8,8 @@ const migration = readFileSync(
 
 describe('security hardening migration', () => {
   it('truncates oversized text before adding CHECK constraints', () => {
+    expect(migration).toMatch(/DROP CONSTRAINT IF EXISTS users_username_key/);
+    expect(migration).toMatch(/ADD CONSTRAINT users_username_key UNIQUE \(username\)/);
     expect(migration).toMatch(/left\(username, 64\)/);
     expect(migration).toMatch(/users_display_name_len/);
     expect(migration).toMatch(/users_bio_len/);

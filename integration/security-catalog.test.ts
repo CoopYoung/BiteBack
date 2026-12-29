@@ -28,7 +28,7 @@ function query(sql: string): string {
   return execFileSync('psql', [...args, '-c', sql], { encoding: 'utf8', env }).trim();
 }
 
-const DENYLIST = '^(refresh_|snapshot_|cleanup_|apply_.*grant|sync_|recalculate_|record_|reset_|notify_|lock_|enforce_|normalize_|prepare_|purge_|auto_hide_|set_content_hidden|content_target_owner|require_moderator|bitter_refresh_)';
+const DENYLIST = '^(refresh_|snapshot_|cleanup_|apply_.*grant|sync_|recalculate_|record_|reset_|notify_|lock_|enforce_|normalize_|prepare_|purge_|auto_hide_|set_content_hidden|content_target_owner|require_moderator|bitter_refresh_|delete_receipt_children|check_and_award_badges|meal_rating_visible)';
 
 describe('security catalog', () => {
   it('enables RLS on every public table', () => {
@@ -69,19 +69,20 @@ describe('security catalog', () => {
     expect(missing).toBe('');
   });
 
-  it('denies anon EXECUTE on refresh, snapshot, cleanup, and admin helpers', () => {
+  it('denies anon and authenticated EXECUTE on refresh, snapshot, cleanup, and admin helpers', () => {
     const leaked = query(`
-      SELECT p.proname
+      SELECT role_name || ':' || p.proname
       FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
       LEFT JOIN pg_depend dep
         ON dep.objid = p.oid
        AND dep.deptype = 'e'
        AND dep.classid = 'pg_proc'::regclass
+      CROSS JOIN (VALUES ('anon'), ('authenticated')) AS roles(role_name)
       WHERE n.nspname = 'public'
         AND dep.objid IS NULL
         AND p.proname ~ '${DENYLIST}'
-        AND has_function_privilege('anon', p.oid, 'EXECUTE')
+        AND has_function_privilege(role_name, p.oid, 'EXECUTE')
       ORDER BY 1
     `);
     expect(leaked).toBe('');

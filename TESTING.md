@@ -155,8 +155,8 @@ What this suite checks:
   diner and succeeds for the service role.
 - Security catalog: every public table has RLS, every SECURITY DEFINER
   function pins `search_path` with `pg_temp`, anon cannot execute
-  refresh/snapshot/cleanup/admin helpers, and anon or authenticated
-  have no TRUNCATE, REFERENCES, or TRIGGER grants. An oversized display
+  refresh/snapshot/cleanup/admin helpers for both anon and authenticated,
+  and those roles have no TRUNCATE, REFERENCES, or TRIGGER grants. An oversized display
   name is rejected. A diner cannot rewrite `best_value_score`. Anon
   cannot call `set_content_hidden`.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
