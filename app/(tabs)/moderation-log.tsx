@@ -2,14 +2,15 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ListRow } from '@/components/ListRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { fetchIsModerator, fetchModerationActions } from '@/lib/api';
 import { MODERATION_ACTION_LABELS } from '@/lib/moderation';
 import { formatDate } from '@/lib/utils';
@@ -99,53 +100,58 @@ export default function ModerationLogScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="moderation-log-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Action log</Text>
+        <ScreenHeader
+          title="Action log"
+          onBack={() => router.back()}
+          backTestID="moderation-log-back"
+        />
       </View>
       <View style={styles.filters}>
-        <TouchableOpacity
+        <Pressable
           testID="log-filter-action-all"
+          accessibilityRole="button"
+          accessibilityLabel="All actions"
           onPress={() => setAction(null)}
           style={[styles.chip, action == null && styles.chipOn]}
         >
-          <Text style={styles.chipText}>All actions</Text>
-        </TouchableOpacity>
+          <Text style={[styles.chipText, action == null && styles.chipTextOn]}>All actions</Text>
+        </Pressable>
         {MODERATION_ACTIONS.map((value) => (
-          <TouchableOpacity
+          <Pressable
             key={value}
             testID={`log-filter-action-${value}`}
+            accessibilityRole="button"
+            accessibilityLabel={MODERATION_ACTION_LABELS[value]}
             onPress={() => setAction(value)}
             style={[styles.chip, action === value && styles.chipOn]}
           >
-            <Text style={styles.chipText}>{MODERATION_ACTION_LABELS[value]}</Text>
-          </TouchableOpacity>
+            <Text style={[styles.chipText, action === value && styles.chipTextOn]}>
+              {MODERATION_ACTION_LABELS[value]}
+            </Text>
+          </Pressable>
         ))}
       </View>
       <View style={styles.filters}>
-        <TouchableOpacity
+        <Pressable
           testID="log-filter-target-all"
+          accessibilityRole="button"
+          accessibilityLabel="All targets"
           onPress={() => setTarget(null)}
           style={[styles.chip, target == null && styles.chipOn]}
         >
-          <Text style={styles.chipText}>All targets</Text>
-        </TouchableOpacity>
+          <Text style={[styles.chipText, target == null && styles.chipTextOn]}>All targets</Text>
+        </Pressable>
         {MODERATION_ACTION_TARGETS.map((value) => (
-          <TouchableOpacity
+          <Pressable
             key={value}
             testID={`log-filter-target-${value}`}
+            accessibilityRole="button"
+            accessibilityLabel={value}
             onPress={() => setTarget(value)}
             style={[styles.chip, target === value && styles.chipOn]}
           >
-            <Text style={styles.chipText}>{value}</Text>
-          </TouchableOpacity>
+            <Text style={[styles.chipText, target === value && styles.chipTextOn]}>{value}</Text>
+          </Pressable>
         ))}
       </View>
       {isLoading ? (
@@ -155,15 +161,22 @@ export default function ModerationLogScreen() {
           <Text testID="moderation-log-denied" style={styles.emptyText}>
             {error ?? 'Moderator access required'}
           </Text>
-          <TouchableOpacity testID="moderation-log-retry" onPress={() => void load()} style={styles.retry}>
+          <Pressable
+            testID="moderation-log-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            onPress={() => void load()}
+            style={styles.retry}
+          >
             <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
         <FlatList
           testID="moderation-log-list"
           data={rows}
           keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
           ListEmptyComponent={
@@ -175,9 +188,15 @@ export default function ModerationLogScreen() {
             isLoadingMore ? (
               <ActivityIndicator color={COLORS.primary} />
             ) : hasMore ? (
-              <TouchableOpacity testID="moderation-log-load-more" onPress={loadMore}>
+              <Pressable
+                testID="moderation-log-load-more"
+                accessibilityRole="button"
+                accessibilityLabel="Load more"
+                onPress={loadMore}
+                style={styles.loadMore}
+              >
                 <Text style={styles.retryText}>Load more</Text>
-              </TouchableOpacity>
+              </Pressable>
             ) : null
           }
           renderItem={({ item }) => {
@@ -189,33 +208,16 @@ export default function ModerationLogScreen() {
                 item.target_type === 'appeal' ||
                 Boolean(item.restaurant_name) ||
                 Boolean(item.target_author_id));
+            const actionLabel = `${MODERATION_ACTION_LABELS[item.action]} · ${item.target_type}`;
+            const targetLabel = `${item.target_type}: ${excerpt}`;
             return (
-              <View style={styles.card} testID={`moderation-log-row-${item.id}`}>
-                <Text style={styles.kind}>
-                  {MODERATION_ACTION_LABELS[item.action]} · {item.target_type}
-                </Text>
-                <Text testID={`moderation-log-actor-${item.id}`} style={styles.preview}>
-                  {actor}
-                </Text>
-                {canOpen ? (
-                  <TouchableOpacity
-                    testID={`moderation-log-target-${item.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${item.target_type}`}
-                    onPress={() => openTarget(item)}
-                  >
-                    <Text style={styles.link}>
-                      {item.target_type}: {excerpt}
-                    </Text>
-                  </TouchableOpacity>
-                ) : (
-                  <Text testID={`moderation-log-target-${item.id}`} style={styles.preview}>
-                    {item.target_type}: {excerpt}
-                  </Text>
-                )}
-                <Text style={styles.meta}>{item.reason || 'No reason recorded'}</Text>
-                <Text style={styles.meta}>{formatDate(item.created_at)}</Text>
-              </View>
+              <ListRow
+                testID={`moderation-log-row-${item.id}`}
+                title={actionLabel}
+                subtitle={`${actor} · ${targetLabel} · ${item.reason || 'No reason recorded'} · ${formatDate(item.created_at)}`}
+                accessibilityLabel={`${actionLabel}. ${actor}. ${targetLabel}`}
+                onPress={canOpen ? () => openTarget(item) : undefined}
+              />
             );
           }}
         />
@@ -227,43 +229,30 @@ export default function ModerationLogScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.dark },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
-    gap: THEME.spacing.sm,
   },
-  back: { padding: THEME.spacing.sm },
-  title: { color: COLORS.white, fontSize: THEME.fonts.lg, fontWeight: '600' },
   filters: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: THEME.spacing.sm,
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingBottom: THEME.spacing.sm,
   },
   chip: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: COLORS.gray700,
-    borderRadius: THEME.borderRadius.md,
-    paddingHorizontal: THEME.spacing.sm,
-    paddingVertical: THEME.spacing.xs,
+    borderRadius: THEME.borderRadius.full,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
   },
-  chipOn: { borderColor: COLORS.primary },
-  chipText: { color: COLORS.white, fontSize: THEME.fonts.sm },
+  chipOn: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  chipText: { color: COLORS.gray400, fontSize: THEME.fonts.sm, fontWeight: '600' },
+  chipTextOn: { color: COLORS.dark },
   loader: { marginTop: THEME.spacing.xl },
-  card: {
-    marginHorizontal: THEME.spacing.md,
-    marginBottom: THEME.spacing.sm,
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
-    padding: THEME.spacing.md,
-    gap: THEME.spacing.xs,
-  },
-  kind: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
-  preview: { color: COLORS.white, fontSize: THEME.fonts.base },
-  link: { color: COLORS.primary, fontSize: THEME.fonts.base },
-  meta: { color: COLORS.gray500, fontSize: THEME.fonts.sm },
+  list: { paddingHorizontal: THEME.pagePadding, paddingBottom: THEME.spacing.lg, gap: THEME.spacing.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: {
     color: COLORS.gray400,
@@ -272,11 +261,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
   },
   retry: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
     borderWidth: 1,
     borderColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  retryText: { color: COLORS.primary, fontWeight: '600' },
+  retryText: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  loadMore: {
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: THEME.spacing.sm,
+  },
 });

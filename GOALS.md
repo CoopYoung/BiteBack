@@ -126,6 +126,8 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261229192000_content_appeals.sql`,
   `20261229193000_moderation_log_account_delete.sql`,
   `20261229194000_moderation_notice_and_log_details.sql`.
+  Appeals, the review queue, the action log, and notices use ScreenHeader,
+  ListRow, the shared spacing scale, and 44pt targets.
 
 - [x] **Q13 accessibility, performance, and UI polish** — 2026-12-29
   Notes: Shared spacing, type, and radius tokens; Ionicons; Bitter Scale

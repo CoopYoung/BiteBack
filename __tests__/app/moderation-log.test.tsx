@@ -16,10 +16,6 @@ jest.mock('@/lib/api', () => ({
   fetchModerationActions: jest.fn(),
 }));
 
-jest.mock('lucide-react-native', () => ({
-  ArrowLeft: () => null,
-}));
-
 import ModerationLogScreen from '@/app/(tabs)/moderation-log';
 import { fetchIsModerator, fetchModerationActions } from '@/lib/api';
 
@@ -65,15 +61,14 @@ describe('moderation log screen', () => {
 
     const screen = render(<ModerationLogScreen />);
     await waitFor(() => {
-      expect(screen.getByTestId('moderation-log-actor-act1').props.children).toBe('Riley');
+      expect(screen.getByText('Hide · review')).toBeTruthy();
     });
-    expect(screen.getByText('review: Fast lunch')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('moderation-log-target-act1'));
+    expect(screen.getByText(/Riley · review: Fast lunch/)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('moderation-log-row-act1'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/restaurant',
       params: { name: 'Crowd Kitchen', city: 'Austin' },
     });
-    expect(screen.getByTestId('moderation-log-actor-act2').props.children).toBe('Deleted account');
-    expect(screen.getByText('user: No excerpt')).toBeTruthy();
+    expect(screen.getByText(/Deleted account · user: No excerpt/)).toBeTruthy();
   });
 });

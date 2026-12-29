@@ -2,15 +2,16 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { Button } from '@/components/Button';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { decideContentAppeal, fetchIsModerator, fetchOpenAppealQueue } from '@/lib/api';
 import { toUserMessage } from '@/lib/errorMessages';
 import { APPEAL_NOTE_MAX, REPORT_REASON_LABELS } from '@/lib/moderation';
@@ -132,23 +133,19 @@ export default function ModerationAppealsScreen() {
         maxLength={APPEAL_NOTE_MAX}
       />
       <View style={styles.actions}>
-        <TouchableOpacity
+        <Button
           testID="appeal-restore"
-          accessibilityRole="button"
+          title="Restore"
           accessibilityLabel="Restore hidden item"
-          style={styles.primary}
           onPress={() => decide(item, 'restored')}
-        >
-          <Text style={styles.primaryText}>Restore</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        />
+        <Button
           testID="appeal-uphold"
-          accessibilityRole="button"
+          title="Keep hidden"
           accessibilityLabel="Keep item hidden"
+          variant="secondary"
           onPress={() => decide(item, 'upheld')}
-        >
-          <Text style={styles.secondary}>Keep hidden</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -156,16 +153,7 @@ export default function ModerationAppealsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="appeals-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Appeals</Text>
+        <ScreenHeader title="Appeals" onBack={() => router.back()} backTestID="appeals-back" />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
@@ -174,15 +162,22 @@ export default function ModerationAppealsScreen() {
           <Text testID="appeals-denied" style={styles.emptyText}>
             {allowed ? error : error ?? 'Moderator access required'}
           </Text>
-          <TouchableOpacity testID="appeals-retry" onPress={() => void load()} style={styles.retry}>
+          <Pressable
+            testID="appeals-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            onPress={() => void load()}
+            style={styles.retry}
+          >
             <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
         <FlatList
           testID="appeals-queue"
           data={rows}
           keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
           renderItem={renderItem}
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
@@ -197,9 +192,15 @@ export default function ModerationAppealsScreen() {
                 <Text testID="appeals-action-error" style={styles.emptyText}>
                   {actionError}
                 </Text>
-                <TouchableOpacity testID="appeals-action-retry" onPress={retryAction} style={styles.retry}>
+                <Pressable
+                  testID="appeals-action-retry"
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry"
+                  onPress={retryAction}
+                  style={styles.retry}
+                >
                   <Text style={styles.retryText}>Retry</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
             ) : null
           }
@@ -207,9 +208,15 @@ export default function ModerationAppealsScreen() {
             isLoadingMore ? (
               <ActivityIndicator color={COLORS.primary} />
             ) : hasMore ? (
-              <TouchableOpacity testID="appeals-load-more" onPress={loadMore}>
+              <Pressable
+                testID="appeals-load-more"
+                accessibilityRole="button"
+                accessibilityLabel="Load more"
+                onPress={loadMore}
+                style={styles.loadMore}
+              >
                 <Text style={styles.retryText}>Load more</Text>
-              </TouchableOpacity>
+              </Pressable>
             ) : null
           }
         />
@@ -221,25 +228,22 @@ export default function ModerationAppealsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.dark },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
-    gap: THEME.spacing.sm,
   },
-  back: { padding: THEME.spacing.sm },
-  title: { color: COLORS.white, fontSize: THEME.fonts.lg, fontWeight: '600' },
   loader: { marginTop: THEME.spacing.xl },
+  list: { paddingBottom: THEME.spacing.lg, gap: THEME.spacing.sm },
   card: {
-    marginHorizontal: THEME.spacing.md,
-    marginBottom: THEME.spacing.sm,
+    marginHorizontal: THEME.pagePadding,
     backgroundColor: COLORS.gray800,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
   kind: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
-  preview: { color: COLORS.white, fontSize: THEME.fonts.base },
+  preview: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   reason: { color: COLORS.gray300, fontSize: THEME.fonts.sm },
   history: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
   input: {
@@ -251,16 +255,9 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+    minHeight: THEME.minTouch,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: THEME.spacing.md },
-  primary: {
-    backgroundColor: COLORS.primary,
-    borderRadius: THEME.borderRadius.md,
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: THEME.spacing.sm,
-  },
-  primaryText: { color: COLORS.dark, fontWeight: '700', fontSize: THEME.fonts.sm },
-  secondary: { color: COLORS.primary, fontSize: THEME.fonts.sm, fontWeight: '700' },
+  actions: { gap: THEME.spacing.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: {
     color: COLORS.gray400,
@@ -269,15 +266,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
   },
   retry: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
     borderWidth: 1,
     borderColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  retryText: { color: COLORS.primary, fontWeight: '600' },
+  retryText: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  loadMore: {
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: THEME.spacing.sm,
+  },
   inlineError: {
-    marginHorizontal: THEME.spacing.md,
+    marginHorizontal: THEME.pagePadding,
     marginBottom: THEME.spacing.sm,
     gap: THEME.spacing.sm,
   },

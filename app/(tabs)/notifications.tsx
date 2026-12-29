@@ -107,7 +107,13 @@ export default function NotificationsScreen() {
       ) : error && notes.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity testID="notifications-retry" onPress={() => void load()}>
+          <TouchableOpacity
+            testID="notifications-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            onPress={() => void load()}
+            style={styles.retryHit}
+          >
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -132,7 +138,13 @@ export default function NotificationsScreen() {
             isLoadingMore ? (
               <ActivityIndicator testID="notifications-loading-more" color={COLORS.primary} />
             ) : hasMore ? (
-              <TouchableOpacity testID="notifications-load-more" onPress={loadMore}>
+              <TouchableOpacity
+                testID="notifications-load-more"
+                accessibilityRole="button"
+                accessibilityLabel="Load more"
+                onPress={loadMore}
+                style={styles.retryHit}
+              >
                 <Text style={styles.retry}>Load more</Text>
               </TouchableOpacity>
             ) : notes.length > 0 ? (
@@ -147,22 +159,21 @@ export default function NotificationsScreen() {
               title={notificationText(item.kind, item.actor_name, item.restaurant_name, item.body)}
               subtitle={formatDate(item.created_at)}
               selected={item.read_at == null}
-              onPress={() => {
-                if (
-                  item.kind === 'content_hidden' &&
-                  item.target_type &&
-                  item.target_id &&
-                  item.target_type !== 'user'
-                ) {
-                  router.push({
-                    pathname: '/(tabs)/appeal',
-                    params: { targetType: item.target_type, targetId: item.target_id },
-                  });
-                  return;
-                }
-                if (isModerationNotice(item.kind) || !item.actor_id) return;
-                router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } });
-              }}
+              onPress={
+                item.kind === 'content_hidden' &&
+                item.target_type &&
+                item.target_id &&
+                item.target_type !== 'user'
+                  ? () =>
+                      router.push({
+                        pathname: '/(tabs)/appeal',
+                        params: { targetType: item.target_type, targetId: item.target_id },
+                      })
+                  : !isModerationNotice(item.kind) && item.actor_id
+                    ? () =>
+                        router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } })
+                    : undefined
+              }
             />
           )}
         />
@@ -174,26 +185,19 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.dark },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
-    gap: THEME.spacing.sm,
   },
-  back: { padding: THEME.spacing.sm },
-  title: { color: COLORS.white, fontSize: THEME.fonts.lg, fontWeight: '600' },
   loader: { marginTop: THEME.spacing.xl },
-  list: { padding: THEME.spacing.md, gap: THEME.spacing.sm },
-  row: {
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
-    padding: THEME.spacing.md,
-    gap: THEME.spacing.xs,
-  },
-  rowUnread: { borderWidth: 1, borderColor: COLORS.primary },
-  body: { color: COLORS.white, fontSize: THEME.fonts.base },
-  date: { color: COLORS.gray500, fontSize: THEME.fonts.sm },
+  list: { padding: THEME.pagePadding, gap: THEME.spacing.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.primary, fontWeight: '600' },
+  retryHit: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.md,
+  },
+  retry: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
 });

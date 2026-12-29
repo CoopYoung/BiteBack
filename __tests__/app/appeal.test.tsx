@@ -15,10 +15,6 @@ jest.mock('@/lib/api', () => ({
   submitContentAppeal: jest.fn(),
 }));
 
-jest.mock('lucide-react-native', () => ({
-  ArrowLeft: () => null,
-}));
-
 import AppealScreen from '@/app/(tabs)/appeal';
 import { fetchOwnAppeals, submitContentAppeal } from '@/lib/api';
 

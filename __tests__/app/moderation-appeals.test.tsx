@@ -15,10 +15,6 @@ jest.mock('@/lib/api', () => ({
   decideContentAppeal: jest.fn(),
 }));
 
-jest.mock('lucide-react-native', () => ({
-  ArrowLeft: () => null,
-}));
-
 import ModerationAppealsScreen from '@/app/(tabs)/moderation-appeals';
 import { decideContentAppeal, fetchIsModerator, fetchOpenAppealQueue } from '@/lib/api';
 

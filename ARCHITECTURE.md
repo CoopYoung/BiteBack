@@ -54,7 +54,7 @@ BiteBack/
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
-│       ├── notifications.tsx    ← Likes, comments, and follows
+│       ├── notifications.tsx    ← Likes, comments, follows, and hidden-content notices
 │       ├── picks.tsx            ← Crowd picks from city scores
 │       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
 │       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
@@ -187,7 +187,7 @@ app/_layout.tsx  ←  Root layout
     ├── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
     ├── compare          → /compare — Two of your meals, side by side
     ├── diner            → /diner — Public diner card
-    ├── notifications    → /notifications — Likes, comments, and follows
+    ├── notifications    → /notifications — Likes, comments, follows, and hidden-content notices
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
@@ -906,7 +906,7 @@ violates these.
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
-| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
+| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, and hidden-content notices |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |

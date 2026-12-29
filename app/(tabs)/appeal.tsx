@@ -5,11 +5,11 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { Button } from '@/components/Button';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { fetchOwnAppeals, submitContentAppeal } from '@/lib/api';
 import { APPEAL_REASON_MAX, isAppealTarget } from '@/lib/moderation';
 import type { AppealTarget, ContentAppeal } from '@/types';
@@ -73,16 +73,7 @@ export default function AppealScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="appeal-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.back()}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Appeal</Text>
+        <ScreenHeader title="Appeal" onBack={() => router.back()} backTestID="appeal-back" />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
@@ -111,16 +102,14 @@ export default function AppealScreen() {
                 maxLength={APPEAL_REASON_MAX}
                 multiline
               />
-              <TouchableOpacity
+              <Button
                 testID="appeal-submit"
-                accessibilityRole="button"
+                title="Send appeal"
                 accessibilityLabel="Send appeal"
-                style={[styles.primary, (isSaving || reason.trim().length === 0) && styles.disabled]}
                 disabled={isSaving || reason.trim().length === 0}
+                loading={isSaving}
                 onPress={handleSubmit}
-              >
-                <Text style={styles.primaryText}>Send appeal</Text>
-              </TouchableOpacity>
+              />
             </>
           )}
           {error ? (
@@ -137,16 +126,11 @@ export default function AppealScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.dark },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
-    gap: THEME.spacing.sm,
   },
-  back: { padding: THEME.spacing.sm },
-  title: { color: COLORS.white, fontSize: THEME.fonts.lg, fontWeight: '600' },
   loader: { marginTop: THEME.spacing.xl },
-  body: { padding: THEME.spacing.md, gap: THEME.spacing.md },
+  body: { padding: THEME.pagePadding, gap: THEME.fieldGap },
   copy: { color: COLORS.gray300, fontSize: THEME.fonts.base },
   status: { color: COLORS.white, fontSize: THEME.fonts.base },
   input: {
@@ -158,15 +142,7 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    minHeight: THEME.spacing.xxl,
+    minHeight: THEME.minTouch,
   },
-  primary: {
-    backgroundColor: COLORS.primary,
-    borderRadius: THEME.borderRadius.md,
-    paddingVertical: THEME.spacing.sm,
-    alignItems: 'center',
-  },
-  primaryText: { color: COLORS.dark, fontWeight: '700', fontSize: THEME.fonts.base },
-  disabled: { opacity: 0.6 },
   error: { color: COLORS.danger, fontSize: THEME.fonts.sm },
 });

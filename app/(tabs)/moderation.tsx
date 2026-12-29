@@ -2,13 +2,15 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { Button } from '@/components/Button';
+import { ListRow } from '@/components/ListRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import {
   actionContentReports,
@@ -81,44 +83,39 @@ export default function ModerationScreen() {
       </Text>
       {item.hidden ? <Text style={styles.hidden}>Hidden</Text> : null}
       <View style={styles.actions}>
-        <TouchableOpacity
+        <Button
           testID="moderation-hide"
-          accessibilityRole="button"
+          title={item.hidden ? 'Keep hidden' : 'Hide'}
           accessibilityLabel="Hide reported content"
+          variant="secondary"
           onPress={() => run('hide this content', () => hideContentTarget(item.target_type, item.target_id))}
-        >
-          <Text style={styles.action}>{item.hidden ? 'Keep hidden' : 'Hide'}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        />
+        <Button
           testID="moderation-unhide"
-          accessibilityRole="button"
+          title="Unhide"
           accessibilityLabel="Unhide reported content"
+          variant="secondary"
           onPress={() =>
             run('unhide this content', () => unhideContentTarget(item.target_type, item.target_id))
           }
-        >
-          <Text style={styles.action}>Unhide</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        />
+        <Button
           testID="moderation-dismiss"
-          accessibilityRole="button"
+          title="Dismiss"
           accessibilityLabel="Dismiss reports"
+          variant="secondary"
           onPress={() =>
             run('dismiss these reports', () => dismissContentReports(item.target_type, item.target_id))
           }
-        >
-          <Text style={styles.action}>Dismiss</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
+        />
+        <Button
           testID="moderation-action"
-          accessibilityRole="button"
+          title="Hide and close"
           accessibilityLabel="Action reports and hide content"
           onPress={() =>
             run('action these reports', () => actionContentReports(item.target_type, item.target_id))
           }
-        >
-          <Text style={styles.action}>Action</Text>
-        </TouchableOpacity>
+        />
       </View>
     </View>
   );
@@ -134,18 +131,18 @@ export default function ModerationScreen() {
       </View>
       {allowed ? (
         <View style={styles.links}>
-          <TouchableOpacity
+          <ListRow
             testID="moderation-appeals-link"
+            title="Appeals"
+            accessibilityLabel="Open appeals queue"
             onPress={() => router.push('/(tabs)/moderation-appeals')}
-          >
-            <Text style={styles.action}>Appeals</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          />
+          <ListRow
             testID="moderation-log-link"
+            title="Action log"
+            accessibilityLabel="Open moderation action log"
             onPress={() => router.push('/(tabs)/moderation-log')}
-          >
-            <Text style={styles.action}>Action log</Text>
-          </TouchableOpacity>
+          />
         </View>
       ) : null}
       {isLoading ? (
@@ -155,15 +152,22 @@ export default function ModerationScreen() {
           <Text testID="moderation-denied" style={styles.emptyText}>
             {error ?? 'Moderator access required'}
           </Text>
-          <TouchableOpacity testID="moderation-retry" onPress={() => void load()} style={styles.retry}>
+          <Pressable
+            testID="moderation-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            onPress={() => void load()}
+            style={styles.retry}
+          >
             <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
       ) : (
         <FlatList
           testID="moderation-queue"
           data={rows}
           keyExtractor={(item) => `${item.target_type}:${item.target_id}`}
+          contentContainerStyle={styles.list}
           renderItem={renderItem}
           ListEmptyComponent={
             <Text testID="moderation-empty" style={styles.emptyText}>
@@ -182,34 +186,27 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark,
   },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.sm,
-    gap: THEME.spacing.sm,
-  },
-  back: {
-    padding: THEME.spacing.sm,
-  },
-  title: {
-    color: COLORS.white,
-    fontSize: THEME.fonts.lg,
-    fontWeight: '600',
   },
   links: {
-    flexDirection: 'row',
-    gap: THEME.spacing.md,
-    paddingHorizontal: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+    paddingHorizontal: THEME.pagePadding,
     paddingBottom: THEME.spacing.sm,
   },
   loader: {
     marginTop: THEME.spacing.xl,
   },
+  list: {
+    paddingBottom: THEME.spacing.lg,
+    gap: THEME.spacing.sm,
+  },
   card: {
-    marginHorizontal: THEME.spacing.md,
-    marginBottom: THEME.spacing.sm,
+    marginHorizontal: THEME.pagePadding,
     backgroundColor: COLORS.gray800,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
@@ -220,6 +217,7 @@ const styles = StyleSheet.create({
   preview: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   reasons: {
     color: COLORS.gray300,
@@ -231,14 +229,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: THEME.spacing.md,
-  },
-  action: {
-    color: COLORS.primary,
-    fontSize: THEME.fonts.sm,
-    fontWeight: '700',
+    gap: THEME.spacing.sm,
   },
   empty: {
     alignItems: 'center',
@@ -252,14 +243,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
   },
   retry: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
     borderWidth: 1,
     borderColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   retryText: {
     color: COLORS.primary,
     fontWeight: '600',
+    fontSize: THEME.fonts.base,
   },
 });
