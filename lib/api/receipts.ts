@@ -38,6 +38,7 @@ import { withOfflineCache } from '@/lib/api/cache';
 import { runRead } from '@/lib/api/read';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { CITY_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import {
   applyNewestPage,
   historyAfterFilter,
@@ -282,7 +283,7 @@ export async function saveReceipt(
     const storedHash = imageHash?.trim().toLowerCase() ?? '';
     const storedClientRequestId = clientRequestId?.trim() || '';
     const patch = {
-      restaurant_name: restaurantName.trim(),
+      restaurant_name: restaurantName.trim().slice(0, RESTAURANT_NAME_MAX),
       subtotal,
       tax: storedTax,
       total,
@@ -292,7 +293,7 @@ export async function saveReceipt(
       ...(receiptDate !== undefined
         ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
         : {}),
-      ...(locationCity ? { location_city: locationCity } : {}),
+      ...(locationCity ? { location_city: locationCity.trim().slice(0, CITY_MAX) } : {}),
       ...(storedHash ? { image_hash: storedHash } : {}),
       ...(storedClientRequestId ? { client_request_id: storedClientRequestId } : {}),
     };
@@ -396,8 +397,10 @@ export async function updateDraftReceipt(
   try {
     if (!userId) throw new Error('missing user');
     const patch: Record<string, string | number | null> = {};
-    if (params.restaurantName?.trim()) patch.restaurant_name = params.restaurantName.trim();
-    if (params.locationCity != null) patch.location_city = params.locationCity.trim();
+    if (params.restaurantName?.trim()) {
+      patch.restaurant_name = params.restaurantName.trim().slice(0, RESTAURANT_NAME_MAX);
+    }
+    if (params.locationCity != null) patch.location_city = params.locationCity.trim().slice(0, CITY_MAX);
     if (params.subtotal != null && Number.isFinite(params.subtotal) && params.subtotal >= 0) {
       patch.subtotal = params.subtotal;
     }
@@ -587,7 +590,7 @@ export async function replaceReceiptLineItems(
     const match = nutrition.get(item.item_name);
     return {
       ...(item.id ? { id: item.id } : {}),
-      item_name: item.item_name,
+      item_name: item.item_name.trim().slice(0, ITEM_NAME_MAX),
       price: item.price,
       quantity: item.quantity,
       calories: item.calories ?? (match ? match.calories * item.quantity : null),

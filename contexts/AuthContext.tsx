@@ -8,6 +8,7 @@ import {
   passwordResetRedirect,
   recoveryTokensFromUrl,
 } from '@/lib/passwordReset';
+import { clipText, USERNAME_MAX } from '@/lib/textLimits';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const existing = await loadProfile(authUser.id);
     if (existing) return existing;
 
-    const username = authUser.email?.split('@')[0] ?? 'user';
+    const username = clipText(authUser.email?.split('@')[0] ?? 'user', USERNAME_MAX) || 'user';
     const { error: insertError } = await supabase.from('users').insert({
       id: authUser.id,
       username,
@@ -143,8 +144,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, username: string) => {
+    const boundedUsername = clipText(username, USERNAME_MAX);
+    if (!boundedUsername) throw new Error('Username is required');
     if (isDemoMode()) {
-      setUser(demoSignUp(email, username));
+      setUser(demoSignUp(email, boundedUsername));
       return;
     }
     const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -162,15 +165,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // The auth listener may insert the profile first. A duplicate key is fine.
     const { error: userError } = await supabase.from('users').insert({
       id: authData.user.id,
-      username,
-      display_name: username,
+      username: boundedUsername,
+      display_name: boundedUsername,
     });
 
     if (userError && !isDuplicateProfile(userError)) throw userError;
     if (isDuplicateProfile(userError)) {
       const { error: updateError } = await supabase
         .from('users')
-        .update({ username, display_name: username })
+        .update({ username: boundedUsername, display_name: boundedUsername })
         .eq('id', authData.user.id);
       if (updateError) throw updateError;
     }

@@ -14,7 +14,7 @@ describe('premium flag', () => {
     created.push(diner);
 
     const { error } = await diner.client.from('users').update({ is_premium: true }).eq('id', diner.id);
-    expect(error).toBeNull();
+    expect(error).not.toBeNull();
 
     const { data: afterSelf } = await service
       .from('users')
@@ -71,7 +71,14 @@ describe('premium flag', () => {
       display_name: username,
       is_premium: true,
     });
-    expect(insertError).toBeNull();
+    expect(insertError).not.toBeNull();
+    const { error: retryError } = await client.from('users').insert({
+      id,
+      username,
+      display_name: username,
+    });
+    const duplicate = (retryError as { code?: string } | null)?.code === '23505';
+    expect(retryError == null || duplicate).toBe(true);
 
     const { data: stored } = await service.from('users').select('is_premium').eq('id', id).single();
     expect(stored?.is_premium).toBe(false);

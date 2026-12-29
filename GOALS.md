@@ -26,6 +26,7 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Security audit and CI hardening** — see Completed.
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
 - [x] **Unfinished draft lifecycle** — see Completed.
@@ -108,6 +109,13 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Security audit and CI hardening** — 2026-12-29
+  Notes: Least-privilege grants, locked profile stats, text CHECK
+  constraints, client EXECUTE tightened, bitter refresh rewritten as
+  CTEs so `supabase db lint --fail-on error` passes. Apply
+  `20261229130000_security_hardening.sql`. See SECURITY.md.
+  Lint 0 errors, tsc clean, unit 609, integration 88, Playwright 22.
 
 - [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — 2026-12-29, commit b309945
   Notes: `restaurant_bitter_score_weeks` stores one aggregate snapshot per

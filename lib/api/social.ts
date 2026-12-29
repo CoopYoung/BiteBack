@@ -19,6 +19,7 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import { commentBody } from '@/lib/comments';
+import { CAPTION_MAX } from '@/lib/textLimits';
 import { asNumber } from '@/lib/utils';
 import { AppNotification, DinerProfile, FollowCounts, NotificationKind, Post, PostComment } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
@@ -44,14 +45,15 @@ export async function createPost(
   userId: string,
   params: { receiptId?: string; caption: string; imageUrl?: string }
 ): Promise<Post> {
-  if (isDemoMode()) return demoCreatePost(userId, params);
+  const caption = params.caption.trim().slice(0, CAPTION_MAX);
+  if (isDemoMode()) return demoCreatePost(userId, { ...params, caption });
   try {
     const { data, error } = await supabase
       .from('posts')
       .insert({
         user_id: userId,
         receipt_id: params.receiptId ?? null,
-        caption: params.caption,
+        caption,
         image_url: params.imageUrl ?? null,
       })
       .select()

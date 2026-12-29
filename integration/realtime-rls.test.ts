@@ -46,12 +46,12 @@ describe('receipt realtime policies', () => {
     const { data: anonReceipts, error: anonReceiptError } = await anon
       .from('receipts')
       .select('id, raw_ocr_text, location_lat');
-    expect(anonReceiptError).toBeNull();
-    expect(anonReceipts).toEqual([]);
+    expect(anonReceiptError).not.toBeNull();
+    expect(anonReceipts ?? []).toEqual([]);
 
     const { data: anonItems, error: anonItemError } = await anon.from('line_items').select('id');
-    expect(anonItemError).toBeNull();
-    expect(anonItems).toEqual([]);
+    expect(anonItemError).not.toBeNull();
+    expect(anonItems ?? []).toEqual([]);
 
     const { data: stolen } = await nia.client
       .from('receipts')

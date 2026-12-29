@@ -75,6 +75,7 @@ export default function SignupScreen() {
               placeholderTextColor={COLORS.gray400}
               value={username}
               onChangeText={setUsername}
+              maxLength={64}
               editable={!isLoading}
               autoCapitalize="none"
             />

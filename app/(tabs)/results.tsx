@@ -1195,6 +1195,7 @@ export default function ResultsScreen() {
                 placeholderTextColor={COLORS.gray400}
                 value={restaurantName}
                 onChangeText={setRestaurantName}
+                maxLength={80}
                 editable={!isLoading}
               />
             </View>
@@ -1210,6 +1211,7 @@ export default function ResultsScreen() {
                   placeholderTextColor={COLORS.gray400}
                   value={city}
                   onChangeText={setCity}
+                  maxLength={80}
                   editable={!isLoading}
                 />
               </View>
@@ -1321,6 +1323,7 @@ export default function ResultsScreen() {
                 placeholderTextColor={COLORS.gray400}
                 value={itemName}
                 onChangeText={setItemName}
+                maxLength={80}
                 editable={!isLoading}
               />
               <View style={styles.formRow}>

@@ -33,6 +33,8 @@ jobs:
         with:
           version: 3.6.0
       - run: supabase start
+      - run: supabase db reset
+      - run: supabase db lint --fail-on error
       - run: npm ci
       - run: npm run test:integration
 

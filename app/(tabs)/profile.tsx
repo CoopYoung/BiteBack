@@ -324,6 +324,7 @@ export default function ProfileScreen() {
               style={styles.editInput}
               value={editName}
               onChangeText={setEditName}
+              maxLength={64}
               placeholder="Display name"
               placeholderTextColor={COLORS.gray400}
               editable={!isSaving}
@@ -333,6 +334,7 @@ export default function ProfileScreen() {
               style={styles.editInput}
               value={editCity}
               onChangeText={setEditCity}
+              maxLength={80}
               placeholder="City (optional)"
               placeholderTextColor={COLORS.gray400}
               editable={!isSaving}

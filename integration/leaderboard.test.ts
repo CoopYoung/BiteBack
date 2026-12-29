@@ -82,7 +82,6 @@ describe('leaderboard ranks', () => {
     await saveScored(keeper, 1000, 10, `Keeper ${stamp}`);
     const { error: profileError } = await actor.client.from('users').update({
       bio: 'secret bio',
-      is_premium: true,
       dietary_preferences: { vegan: true, vegetarian: false, keto: false, allergies: [] },
     }).eq('id', actor.id);
     expect(profileError).toBeNull();
@@ -153,7 +152,7 @@ describe('leaderboard ranks', () => {
     expect(Number(stillClear?.total_scans)).toBe(0);
 
     const { error: refreshError } = await actor.client.rpc('refresh_leaderboard_ranks');
-    expect(refreshError).toBeNull();
+    expect(refreshError).not.toBeNull();
     expectOthersUnchanged(beforeDelete, await rankSnapshot(), actor.id);
   });
 
@@ -246,7 +245,6 @@ describe('leaderboard ranks', () => {
 
     const { error: secretError } = await high.client.from('users').update({
       bio: `secret ${stamp}`,
-      is_premium: true,
     }).eq('id', high.id);
     expect(secretError).toBeNull();
 

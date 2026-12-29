@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { CITY_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import { demoRestaurantReviews, isDemoMode } from '@/lib/demo';
 import { RestaurantReview } from '@/types';
 import { dropCached, withOfflineCache } from '@/lib/api/cache';
@@ -116,9 +117,9 @@ export async function saveRestaurantReview(input: {
       .upsert(
         {
           user_id: input.userId,
-          restaurant_name: input.restaurantName.trim(),
+          restaurant_name: input.restaurantName.trim().slice(0, RESTAURANT_NAME_MAX),
           restaurant_key: key,
-          city: input.city?.trim() ?? '',
+          city: (input.city?.trim() ?? '').slice(0, CITY_MAX),
           rating,
           body,
           display_name: '',
