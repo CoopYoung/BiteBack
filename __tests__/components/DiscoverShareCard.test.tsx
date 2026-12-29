@@ -26,5 +26,6 @@ describe('DiscoverShareCard', () => {
     );
     expect(screen.getByText('Go now in Austin')).toBeTruthy();
     expect(screen.getByTestId('discover-share-restaurant').props.children).toBe('Crowd Kitchen');
+    expect(screen.getByTestId('discover-share-score-label').props.children).toBe('Bitter Scale');
   });
 });

@@ -128,9 +128,10 @@ Competitive gaps that stay inside the approved packages, in order:
   retry copy. Calorie estimates sit on the item with USDA, matched, or
   manual labels. Review counts use gray200. Onboarding steps 1-3 center
   the card. Automatic hides are labeled separately from a deleted
-  moderator. Apply `20261229230000_insights_best_value_threshold.sql`
+  moderator. A scan limit still allows entering a receipt by hand.
+  Apply `20261229230000_insights_best_value_threshold.sql`
   and `20261229231000_moderation_action_automatic.sql`.
-  Tests: 756 unit, 122 integration, 32 Playwright.
+  Tests: 757 unit, 122 integration, 33 Playwright.
 
 - [x] **Moderation follow-ups: notices, action log, and appeals** — 2026-12-29
   Notes: Hiding or unhiding a post, comment, review, or verdict writes one

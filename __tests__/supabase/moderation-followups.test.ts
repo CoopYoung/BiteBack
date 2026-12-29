@@ -52,7 +52,10 @@ describe('moderation follow-up migrations', () => {
   it('records automatic hides apart from a deleted moderator', () => {
     const automatic = sql('20261229231000_moderation_action_automatic.sql');
     expect(automatic).toMatch(/automatic BOOLEAN NOT NULL DEFAULT false/);
+    expect(automatic).toMatch(/actor_deleted BOOLEAN NOT NULL DEFAULT false/);
     expect(automatic).toMatch(/is_automatic BOOLEAN := p_actor IS NULL/);
+    expect(automatic).toMatch(/COUNT\(DISTINCT r\.reporter_id\)/);
+    expect(automatic).toMatch(/Historical backfill limitation/);
     expect(automatic).toMatch(
       /DISABLE TRIGGER prevent_moderation_action_update;[\s\S]*UPDATE public\.moderation_actions[\s\S]*ENABLE TRIGGER prevent_moderation_action_update;/
     );

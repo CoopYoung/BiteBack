@@ -15,6 +15,7 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await expect(page.getByTestId('discover-share-restaurant').first()).toHaveText('Crowd Kitchen (sample)');
   await expect(page.getByTestId('discover-sparkline-crowd kitchen (sample)').first()).toBeVisible();
   await expect(page.getByTestId('discover-share-card')).toBeVisible();
+  await expect(page.getByTestId('discover-share-score-label').first()).toHaveText('Bitter Scale');
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('discover-share-card-button').click();

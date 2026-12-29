@@ -1,31 +1,84 @@
 /*
   Automatic hides from the report threshold store a null actor. A later
   account deletion also leaves actor_id null. The log needs those cases
-  apart: automatic hides are labeled "Automatic (report threshold)", and
-  "Deleted account" stays for a moderator whose account was removed.
+  apart:
+  - automatic = true: "Automatic (report threshold)"
+  - actor_id null and actor_deleted = true: "Deleted account"
+  - actor_id null and neither flag: "System"
 
-  automatic is true only when the original actor was null at insert time.
-  A missing actor that is nulled because the user row is already gone
-  stays automatic = false.
+  automatic is true only when the original actor was null at insert time,
+  which is the auto-hide path. A missing actor that is nulled because the
+  user row is already gone stays automatic = false and sets actor_deleted.
 
-  list_moderation_actions returns the flag. EXECUTE stays with
+  Historical backfill limitation: older rows do not record whether a null
+  actor was written at hide time or cleared later by account deletion.
+  This migration marks a row automatic only when it matches the auto-hide
+  pattern: a hide, no actor currently stored, and at least 3 distinct
+  reports on that target at or before the log time. Other null-actor rows
+  are treated as deleted accounts because the original actor id is gone.
+
+  list_moderation_actions returns both flags. EXECUTE stays with
   authenticated. record_moderation_action stays service_role only.
 */
 
 ALTER TABLE public.moderation_actions
   ADD COLUMN IF NOT EXISTS automatic BOOLEAN NOT NULL DEFAULT false;
 
+ALTER TABLE public.moderation_actions
+  ADD COLUMN IF NOT EXISTS actor_deleted BOOLEAN NOT NULL DEFAULT false;
+
 -- The log is append-only. Allow only this one-time backfill, then restore
 -- the trigger in the same migration transaction.
 ALTER TABLE public.moderation_actions DISABLE TRIGGER prevent_moderation_action_update;
 
-UPDATE public.moderation_actions
+UPDATE public.moderation_actions a
 SET automatic = true
+WHERE a.actor_id IS NULL
+  AND a.action = 'hide'
+  AND a.automatic = false
+  AND (
+    SELECT COUNT(DISTINCT r.reporter_id)
+    FROM public.content_reports r
+    WHERE r.target_type = a.target_type
+      AND r.target_id = a.target_id
+      AND r.created_at <= a.created_at
+  ) >= 3;
+
+UPDATE public.moderation_actions
+SET actor_deleted = true
 WHERE actor_id IS NULL
-  AND action IN ('hide', 'unhide')
-  AND automatic = false;
+  AND automatic = false
+  AND actor_deleted = false;
 
 ALTER TABLE public.moderation_actions ENABLE TRIGGER prevent_moderation_action_update;
+
+CREATE OR REPLACE FUNCTION public.prevent_moderation_action_mutate()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  -- Account deletion sets actor_id to null. That is the only allowed change.
+  IF TG_OP = 'UPDATE'
+     AND NEW.id = OLD.id
+     AND NEW.action = OLD.action
+     AND NEW.target_type = OLD.target_type
+     AND NEW.target_id = OLD.target_id
+     AND NEW.reason IS NOT DISTINCT FROM OLD.reason
+     AND NEW.created_at = OLD.created_at
+     AND NEW.automatic IS NOT DISTINCT FROM OLD.automatic
+     AND NEW.actor_id IS NULL
+     AND OLD.actor_id IS NOT NULL THEN
+    NEW.actor_deleted := true;
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'moderation_actions is append-only';
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.prevent_moderation_action_mutate() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prevent_moderation_action_mutate() TO service_role;
 
 CREATE OR REPLACE FUNCTION public.record_moderation_action(
   p_actor UUID,
@@ -42,22 +95,25 @@ AS $$
 DECLARE
   actor UUID := p_actor;
   is_automatic BOOLEAN := p_actor IS NULL;
+  deleted BOOLEAN := false;
 BEGIN
   IF actor IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.users u WHERE u.id = actor
   ) THEN
     actor := NULL;
+    deleted := true;
   END IF;
 
   INSERT INTO public.moderation_actions (
-    actor_id, action, target_type, target_id, reason, automatic
+    actor_id, action, target_type, target_id, reason, automatic, actor_deleted
   ) VALUES (
     actor,
     p_action,
     p_target_type,
     p_target_id,
     NULLIF(btrim(COALESCE(p_reason, '')), ''),
-    is_automatic
+    is_automatic,
+    deleted
   );
 END;
 $$;
@@ -87,7 +143,8 @@ RETURNS TABLE (
   target_available BOOLEAN,
   reason TEXT,
   created_at TIMESTAMPTZ,
-  automatic BOOLEAN
+  automatic BOOLEAN,
+  actor_deleted BOOLEAN
 )
 LANGUAGE plpgsql
 STABLE
@@ -181,7 +238,8 @@ BEGIN
     END,
     a.reason,
     a.created_at,
-    a.automatic
+    a.automatic,
+    a.actor_deleted
   FROM public.moderation_actions a
   WHERE (v_action IS NULL OR a.action = v_action)
     AND (v_target IS NULL OR a.target_type = v_target)

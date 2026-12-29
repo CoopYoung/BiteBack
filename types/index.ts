@@ -422,4 +422,5 @@ export interface ModerationAction {
   reason: string | null;
   created_at: string;
   automatic: boolean;
+  actor_deleted: boolean;
 }

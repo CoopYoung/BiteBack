@@ -210,12 +210,13 @@ describe('moderation follow-ups', () => {
 
     const log = await service
       .from('moderation_actions')
-      .select('actor_id, automatic, action')
+      .select('actor_id, automatic, actor_deleted, action')
       .eq('target_id', post?.id as string)
       .eq('action', 'hide');
     expect(log.data).toHaveLength(1);
     expect(log.data?.[0]?.actor_id).toBeNull();
     expect(log.data?.[0]?.automatic).toBe(true);
+    expect(log.data?.[0]?.actor_deleted).toBe(false);
   });
 });
 
@@ -244,13 +245,14 @@ describe('moderation log and account deletion', () => {
 
     const log = await service
       .from('moderation_actions')
-      .select('actor_id, automatic, action, target_type, target_id')
+      .select('actor_id, automatic, actor_deleted, action, target_type, target_id')
       .eq('target_id', moderator.id)
       .eq('action', 'role_revoke');
     expect(log.error).toBeNull();
     expect(log.data).toHaveLength(1);
     expect(log.data?.[0]?.actor_id).toBeNull();
     expect(log.data?.[0]?.automatic).toBe(false);
+    expect(log.data?.[0]?.actor_deleted).toBe(true);
     expect(log.data?.[0]?.target_type).toBe('user');
   });
 

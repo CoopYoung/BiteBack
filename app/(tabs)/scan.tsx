@@ -272,7 +272,7 @@ export default function ScanScreen() {
             <View style={styles.buttonContainer}>
               <TouchableOpacity
                 testID="scan-gallery"
-                style={[styles.button, styles.galleryButton]}
+                style={[styles.button, styles.galleryButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handlePickImage}
                 disabled={isProcessing || atLimit}
               >
@@ -281,7 +281,7 @@ export default function ScanScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.button, styles.captureButton]}
+                style={[styles.button, styles.captureButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handleTakePhoto}
                 disabled={isProcessing || atLimit}
               >

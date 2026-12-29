@@ -73,8 +73,21 @@ describe('moderation notice copy', () => {
       moderationActorLabel({ actor_id: null, actor_name: null, automatic: true }),
     ).toBe('Automatic (report threshold)');
     expect(
-      moderationActorLabel({ actor_id: null, actor_name: null, automatic: false }),
+      moderationActorLabel({
+        actor_id: null,
+        actor_name: null,
+        automatic: false,
+        actor_deleted: true,
+      }),
     ).toBe('Deleted account');
+    expect(
+      moderationActorLabel({
+        actor_id: null,
+        actor_name: null,
+        automatic: false,
+        actor_deleted: false,
+      }),
+    ).toBe('System');
     expect(
       moderationActorLabel({ actor_id: 'mod-1', actor_name: 'Riley', automatic: false }),
     ).toBe('Riley');

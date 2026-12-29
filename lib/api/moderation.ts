@@ -366,6 +366,7 @@ export async function fetchModerationActions(
       restaurant_city: row.restaurant_city ?? null,
       target_available: row.target_available === true,
       automatic: row.automatic === true,
+      actor_deleted: row.actor_deleted === true,
     }));
   } catch (error) {
     throw new Error(

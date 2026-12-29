@@ -138,13 +138,17 @@ export const MODERATION_ACTION_LABELS: Record<ModerationActionKind, string> = {
 
 export const AUTOMATIC_HIDE_ACTOR = 'Automatic (report threshold)';
 export const DELETED_ACCOUNT_ACTOR = 'Deleted account';
+export const SYSTEM_ACTOR = 'System';
 
 export function moderationActorLabel(input: {
   actor_id: string | null;
   actor_name: string | null;
   automatic?: boolean;
+  actor_deleted?: boolean;
 }): string {
   if (input.automatic) return AUTOMATIC_HIDE_ACTOR;
-  if (input.actor_id == null) return DELETED_ACCOUNT_ACTOR;
+  if (input.actor_id == null) {
+    return input.actor_deleted ? DELETED_ACCOUNT_ACTOR : SYSTEM_ACTOR;
+  }
   return input.actor_name || 'Moderator';
 }
