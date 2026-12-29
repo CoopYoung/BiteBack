@@ -14,7 +14,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
-import { isOnline } from '@/lib/connectivity';
+import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
@@ -96,6 +96,9 @@ export default function ResultsScreen() {
   const [itemCalories, setItemCalories] = useState('');
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
+  const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [scanNeedsPremium, setScanNeedsPremium] = useState(false);
+  const scanAppliedRef = useRef(false);
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
@@ -152,8 +155,19 @@ export default function ResultsScreen() {
       }
       try {
         if (typeof parseReceiptImage !== 'function') return;
-        const parsed = await parseReceiptImage(imageUri as string);
+        const imageHash = await hashReceiptImage(imageUri as string);
+        const parsed = await parseReceiptImage(imageUri as string, {
+          imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
+          imageHash,
+        });
         if (cancelled || !parsed) return;
+        if (parsed.scanMessage) {
+          setScanMessage(parsed.scanMessage);
+          setScanNeedsPremium(parsed.scanError === 'limit' && parsed.scanTier !== 'premium');
+        } else {
+          setScanMessage(null);
+          setScanNeedsPremium(false);
+        }
         if (parsed.restaurantName.trim()) {
           setRestaurantName((current) => current || parsed.restaurantName.trim());
         }
@@ -164,6 +178,7 @@ export default function ResultsScreen() {
         if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
         if (parsed.total != null) setTotal((current) => current || String(parsed.total));
         if (parsed.items.length > 0) {
+          scanAppliedRef.current = true;
           setDraftItems((current) =>
             current.length > 0
               ? current
@@ -175,18 +190,91 @@ export default function ResultsScreen() {
                   calories: item.calories,
                 })),
           );
+          const missingCalories = parsed.items.some((item) => item.calories == null);
+          if (missingCalories) {
+            const filled = await Promise.all(
+              parsed.items.map(async (item) => {
+                if (item.calories != null) return item;
+                try {
+                  const nutrition = await getNutritionData(item.name);
+                  return {
+                    ...item,
+                    calories: nutrition ? nutrition.calories * item.quantity : null,
+                  };
+                } catch {
+                  return item;
+                }
+              }),
+            );
+            if (!cancelled) {
+              setDraftItems((current) =>
+                current.length === filled.length
+                  ? current.map((row, index) => ({
+                      ...row,
+                      calories: row.calories ?? filled[index]?.calories ?? null,
+                    }))
+                  : current,
+              );
+            }
+          }
         }
         if (user?.id && parsed.rawText) {
           void updateDraftReceipt(receiptId, user.id, { rawOcrText: parsed.rawText }).catch(() => undefined);
         }
       } catch {
-        // Manual entry stays available when parsing fails.
+        if (!cancelled) {
+          setScanMessage('This receipt could not be read. Enter the details below.');
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isViewMode, receiptId, imageUri, user?.city, user?.id]);
+  }, [isViewMode, receiptId, imageUri, imagePath, storedPath, user?.city, user?.id]);
+
+  useEffect(() => {
+    if (isViewMode || typeof imageUri !== 'string' || !imageUri) return;
+    return subscribeConnectivity((online) => {
+      if (!online || scanAppliedRef.current) return;
+      if (restaurantName.trim() || draftItems.length > 0) return;
+      void (async () => {
+        try {
+          const parsed = await parseReceiptImage(imageUri, {
+            imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
+          });
+          if (!parsed.restaurantName.trim() && parsed.items.length === 0) {
+            if (parsed.scanMessage) setScanMessage(parsed.scanMessage);
+            return;
+          }
+          scanAppliedRef.current = true;
+          setScanMessage(null);
+          setScanNeedsPremium(false);
+          if (parsed.restaurantName.trim()) setRestaurantName((current) => current || parsed.restaurantName.trim());
+          if (parsed.city.trim()) setCity((current) => current || parsed.city.trim());
+          if (parsed.date) setReceiptDate((current) => current || parsed.date || '');
+          if (parsed.subtotal != null) setSubtotal((current) => current || String(parsed.subtotal));
+          if (parsed.tax != null) setTax((current) => current || String(parsed.tax));
+          if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
+          if (parsed.total != null) setTotal((current) => current || String(parsed.total));
+          if (parsed.items.length > 0) {
+            setDraftItems((current) =>
+              current.length > 0
+                ? current
+                : parsed.items.map((item, index) => ({
+                    key: `parsed-${index}`,
+                    item_name: item.name,
+                    price: item.price,
+                    quantity: item.quantity,
+                    calories: item.calories,
+                  })),
+            );
+          }
+        } catch {
+          // Manual entry stays available if the retry fails.
+        }
+      })();
+    });
+  }, [isViewMode, imageUri, imagePath, storedPath, restaurantName, draftItems.length]);
 
   useEffect(() => {
     if (!isViewMode || typeof receiptId !== 'string') return;
@@ -584,8 +672,10 @@ export default function ResultsScreen() {
       setEditingItemKey(null);
       setItemHint(
         nutrition
-          ? `Matched ${nutrition.calories} cal each`
-          : 'No calorie match yet — you can type the meal total below'
+          ? nutrition.estimated
+            ? `Estimated ${nutrition.calories} cal each`
+            : `Matched ${nutrition.calories} cal each`
+          : 'No calorie match. Enter calories.'
       );
       setItemName('');
       setItemPrice('');
@@ -606,8 +696,10 @@ export default function ResultsScreen() {
     ]);
 
     let hint = nutrition
-      ? `Matched ${nutrition.calories} cal each`
-      : 'No calorie match yet — you can type the meal total below';
+      ? nutrition.estimated
+        ? `Estimated ${nutrition.calories} cal each`
+        : `Matched ${nutrition.calories} cal each`
+      : 'No calorie match. Enter calories.';
     try {
       const median = await fetchItemMedian(name, restaurantName, user?.city);
       if (median?.average_price != null && median.sample_count > 0) {
@@ -1109,6 +1201,19 @@ export default function ResultsScreen() {
           <Text testID="results-review-banner" style={styles.photoMissing}>
             Check the receipt before saving. Scores and crowd prices wait until you confirm.
           </Text>
+        ) : null}
+        {!isViewMode && scanMessage ? (
+          <Text testID="results-scan-fallback" style={styles.photoMissing}>
+            {scanMessage}
+          </Text>
+        ) : null}
+        {!isViewMode && scanNeedsPremium ? (
+          <TouchableOpacity
+            testID="results-premium-link"
+            onPress={() => router.push('/(tabs)/profile')}
+          >
+            <Text style={styles.photoMissing}>Go premium for more scans</Text>
+          </TouchableOpacity>
         ) : null}
         {editingDraft ? (
           <Text testID="results-draft-banner" style={styles.photoMissing}>

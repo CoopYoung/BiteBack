@@ -101,12 +101,25 @@ EXPO_PUBLIC_SUPABASE_URL=your_supabase_url
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_key
 ```
 
-3. Start development server:
+3. Optional hosted setup for automatic receipt reading:
+```bash
+supabase secrets set VISION_API_KEY=... VISION_API_BASE_URL=https://api.x.ai/v1 VISION_MODEL=grok-2-vision-latest USDA_API_KEY=...
+supabase secrets set VISION_FREE_DAILY_CAP=10 VISION_PREMIUM_DAILY_CAP=100 VISION_DAILY_GLOBAL_CAP=2000
+# Optional fallback provider, used after a 429 or 5xx from the primary:
+# supabase secrets set VISION_FALLBACK_API_KEY=... VISION_FALLBACK_BASE_URL=https://api.openai.com/v1 VISION_FALLBACK_MODEL=gpt-4o
+# Gemini OpenAI-compatible example:
+# VISION_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai VISION_MODEL=gemini-2.0-flash
+# USDA_API_KEY=DEMO_KEY works for local testing.
+supabase functions deploy scan-receipt nutrition-lookup
+```
+A vision scan is typically a fraction of a cent to a few cents, depending on the model. USDA FoodData Central is free with a key. Receipt photos are sent to the configured AI provider. Diners never need their own AI key. If a scan cannot run, the review screen still opens for manual entry.
+
+4. Start development server:
 ```bash
 npm run dev
 ```
 
-4. Open in Expo Go app or web browser
+5. Open in Expo Go app or web browser
 
 ### Build for Production
 
@@ -172,8 +185,8 @@ All tables have Row Level Security enabled for user privacy.
 
 ## Future Enhancements
 
-- OCR integration (Tesseract.js / Google Vision)
-- Nutritionix API integration
+- Vision receipt scan through the `scan-receipt` Edge Function
+- USDA FoodData Central calorie lookup through `nutrition-lookup`
 - Advanced food item matching
 - Social sharing to Instagram/TikTok
 - Real-time multi-user synchronization

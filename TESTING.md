@@ -29,10 +29,15 @@ npm run test:integration
 `npm run test:integration` reads `supabase status` and points the app client at
 the local API. It does not use production keys.
 
-The local stack in `supabase/config.jsonc` runs API, Auth, Postgres, and
-Storage. Studio, analytics, edge functions, realtime, vector, and the email
-inbox are off so CI stays smaller. Realtime subscriptions are covered with
-mocks in the unit suite.
+The local stack in `supabase/config.jsonc` runs API, Auth, Postgres,
+Storage, and the edge runtime. Studio, analytics, realtime, vector, and
+the email inbox stay off. Realtime subscriptions are covered with mocks
+in the unit suite. Scan and nutrition provider calls are covered with
+mocked `fetch` in unit tests, so CI does not need real API keys.
+`integration/scan-quota.test.ts` checks free and premium daily caps
+against local Postgres. If `supabase functions serve` is unavailable,
+the shared modules in `lib/scanLogic` still cover schema, retry, and
+USDA mapping.
 
 `supabase/seed.sql` loads two public profiles (Ada Austin, Nia New York) and
 their receipts after every `supabase db reset`. They are not login accounts.
@@ -179,6 +184,13 @@ What this suite checks:
   Chicago receipt just before local midnight stays in the previous
   month. Crowd-median savings use the clamped median gap. Helpers
   `clamp_median_savings` and `monthly_budget_max` are not client RPCs.
+- Scan quota: a free diner gets 10 scans and the 11th is rejected. A
+  premium diner gets 100 and the 101st is rejected. A client cannot
+  raise the cap by sending a premium flag or updating `is_premium`.
+  `get_my_scan_quota` is owner-only. The global cap returns busy.
+  Local `scan-receipt` requires a JWT, ignores a fake premium flag,
+  and returns unavailable when `VISION_API_KEY` is unset.
+  `nutrition-lookup` returns no match when `USDA_API_KEY` is unset.
 - Security catalog: every public table has RLS, every SECURITY DEFINER
   function pins `search_path` with `pg_temp`, anon cannot execute
   refresh/snapshot/cleanup/admin helpers for both anon and authenticated,
@@ -260,6 +272,9 @@ Country, and the restaurant board.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, and confirms the home nudge when projected spend exceeds
 that budget.
+The demo scan suite reads a canned receipt, saves estimated calories,
+and also covers the manual fallback when the sample scan cannot read
+the photo.
 
 ## CI
 

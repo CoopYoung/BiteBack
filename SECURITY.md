@@ -60,8 +60,14 @@ rating summaries, not to the stored aggregates.
 - Supabase URL and anon key are Expo public env vars. They are not
   service-role secrets, but they still belong in `.env`, not in git.
 - The service role key is for local tests and hosted admin work only.
-- A future Nutritionix key stays outside this repo. Do not commit it,
-  log it, or put it in `EXPO_PUBLIC_*`.
+- Vision and USDA keys stay in Supabase secrets: `VISION_API_KEY`,
+  `VISION_API_BASE_URL`, `VISION_MODEL`, optional
+  `VISION_FALLBACK_BASE_URL`, `VISION_FALLBACK_MODEL`,
+  `VISION_FALLBACK_API_KEY`, `VISION_FREE_DAILY_CAP`,
+  `VISION_PREMIUM_DAILY_CAP`, `VISION_DAILY_GLOBAL_CAP`, and
+  `USDA_API_KEY`. Do not commit them, log them, or put them in
+  `EXPO_PUBLIC_*`. Receipt images are sent to the configured AI
+  provider. Scan tier comes from `users.is_premium` on the server.
 - Do not read `.env` from app code. `lib/supabase.ts` is the only
   client bootstrap.
 

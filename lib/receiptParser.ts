@@ -1,12 +1,14 @@
 /**
  * Receipt parsing slot.
  *
- * Today's default is manual entry: the diner types the restaurant, items,
- * and totals on the review screen. A future OCR provider implements
- * ReceiptParser and is registered with setReceiptParser. That provider's
- * API key must stay outside this repo (environment or a server). Do not
- * commit keys, and do not call an OCR or Nutritionix API from this module.
+ * The default parser asks the scan-receipt Edge Function to read the photo.
+ * A failed scan returns an empty receipt plus a friendly message so the
+ * diner can type the review form. API keys stay in Supabase secrets.
  */
+
+import { scanReceiptPhoto } from '@/lib/api/scan';
+import type { ScanErrorCode, ScanTier } from '@/lib/scanLogic/scanErrors';
+import type { ScanQuota } from '@/lib/api/scan';
 
 export interface ParsedLineItem {
   name: string;
@@ -26,10 +28,19 @@ export interface ParsedReceipt {
   tip: number | null;
   total: number | null;
   rawText: string;
+  scanError?: ScanErrorCode | null;
+  scanMessage?: string | null;
+  scanTier?: ScanTier | null;
+  scanQuota?: ScanQuota | null;
 }
 
 export interface ReceiptParser {
-  parse(imageUri: string): Promise<ParsedReceipt>;
+  parse(imageUri: string, options?: ParseReceiptOptions): Promise<ParsedReceipt>;
+}
+
+export interface ParseReceiptOptions {
+  imagePath?: string | null;
+  imageHash?: string | null;
 }
 
 export function emptyParsedReceipt(): ParsedReceipt {
@@ -43,13 +54,15 @@ export function emptyParsedReceipt(): ParsedReceipt {
     tip: null,
     total: null,
     rawText: '',
+    scanError: null,
+    scanMessage: null,
+    scanTier: null,
+    scanQuota: null,
   };
 }
 
 /**
- * Current scan behavior: the photo is stored, and the diner fills the
- * review form by hand. The image URI is accepted so a later provider can
- * use the same call.
+ * Manual fallback: the photo is stored, and the diner fills the review form.
  */
 export class ManualReceiptParser implements ReceiptParser {
   async parse(imageUri: string): Promise<ParsedReceipt> {
@@ -58,19 +71,17 @@ export class ManualReceiptParser implements ReceiptParser {
   }
 }
 
-/**
- * Placeholder for a future OCR provider. It does not read the photo and
- * does not use a network. Swap it by calling setReceiptParser with a real
- * ReceiptParser once a package and key are approved.
- */
-export class UnconfiguredOcrReceiptParser implements ReceiptParser {
-  async parse(imageUri: string): Promise<ParsedReceipt> {
-    void imageUri;
-    return emptyParsedReceipt();
+export class VisionReceiptParser implements ReceiptParser {
+  async parse(imageUri: string, options?: ParseReceiptOptions): Promise<ParsedReceipt> {
+    return scanReceiptPhoto({
+      imageUri,
+      imagePath: options?.imagePath,
+      imageHash: options?.imageHash,
+    });
   }
 }
 
-let activeParser: ReceiptParser = new ManualReceiptParser();
+let activeParser: ReceiptParser = new VisionReceiptParser();
 
 export function getReceiptParser(): ReceiptParser {
   return activeParser;
@@ -81,16 +92,22 @@ export function setReceiptParser(parser: ReceiptParser): void {
 }
 
 export function resetReceiptParser(): void {
-  activeParser = new ManualReceiptParser();
+  activeParser = new VisionReceiptParser();
 }
 
-export async function parseReceiptImage(imageUri: string): Promise<ParsedReceipt> {
+export async function parseReceiptImage(
+  imageUri: string,
+  options?: ParseReceiptOptions,
+): Promise<ParsedReceipt> {
   const uri = imageUri.trim();
   if (!uri) return emptyParsedReceipt();
   try {
-    return await getReceiptParser().parse(uri);
+    return await getReceiptParser().parse(uri, options);
   } catch {
-    // A failed parse must not block the scan. The diner can type the receipt.
-    return emptyParsedReceipt();
+    return {
+      ...emptyParsedReceipt(),
+      scanError: 'unavailable',
+      scanMessage: 'This receipt could not be read. Enter the details below.',
+    };
   }
 }

@@ -1,6 +1,6 @@
 import {
   ManualReceiptParser,
-  UnconfiguredOcrReceiptParser,
+  VisionReceiptParser,
   emptyParsedReceipt,
   getReceiptParser,
   parseReceiptImage,
@@ -9,14 +9,27 @@ import {
   type ReceiptParser,
 } from '@/lib/receiptParser';
 
+jest.mock('@/lib/api/scan', () => ({
+  scanReceiptPhoto: jest.fn(),
+}));
+
+import { scanReceiptPhoto } from '@/lib/api/scan';
+
 describe('receipt parser', () => {
   afterEach(() => {
     resetReceiptParser();
+    (scanReceiptPhoto as jest.Mock).mockReset();
   });
 
-  it('defaults to manual entry and returns an empty receipt', async () => {
-    expect(getReceiptParser()).toBeInstanceOf(ManualReceiptParser);
-    await expect(parseReceiptImage('file://receipt.jpg')).resolves.toEqual(emptyParsedReceipt());
+  it('defaults to the vision parser', async () => {
+    expect(getReceiptParser()).toBeInstanceOf(VisionReceiptParser);
+    (scanReceiptPhoto as jest.Mock).mockResolvedValue({
+      ...emptyParsedReceipt(),
+      restaurantName: 'Vision Grill',
+    });
+    await expect(parseReceiptImage('file://receipt.jpg')).resolves.toEqual(
+      expect.objectContaining({ restaurantName: 'Vision Grill' }),
+    );
   });
 
   it('returns an empty receipt when the image URI is blank', async () => {
@@ -40,14 +53,19 @@ describe('receipt parser', () => {
   it('falls back to manual entry when the active parser throws', async () => {
     setReceiptParser({
       parse: async () => {
-        throw new Error('ocr down');
+        throw new Error('scan down');
       },
     });
-    await expect(parseReceiptImage('file://receipt.jpg')).resolves.toEqual(emptyParsedReceipt());
+    await expect(parseReceiptImage('file://receipt.jpg')).resolves.toEqual(
+      expect.objectContaining({
+        restaurantName: '',
+        scanError: 'unavailable',
+      }),
+    );
   });
 
-  it('keeps the OCR placeholder offline and empty', async () => {
-    const placeholder = new UnconfiguredOcrReceiptParser();
+  it('keeps the manual parser offline and empty', async () => {
+    const placeholder = new ManualReceiptParser();
     await expect(placeholder.parse('file://receipt.jpg')).resolves.toEqual(emptyParsedReceipt());
   });
 });

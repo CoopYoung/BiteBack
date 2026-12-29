@@ -93,6 +93,9 @@ export const mockSupabase = {
   channel: jest.fn().mockReturnValue(mockChannel),
   removeChannel: jest.fn(),
   rpc: jest.fn().mockResolvedValue({ data: null, error: null }),
+  functions: {
+    invoke: jest.fn().mockResolvedValue({ data: null, error: { message: 'unavailable' } }),
+  },
 };
 
 // Reset all mocks between tests
@@ -104,6 +107,8 @@ export function resetSupabaseMocks() {
   mockSupabase.from.mockImplementation(() => createQueryBuilder());
   mockSupabase.rpc.mockReset();
   mockSupabase.rpc.mockResolvedValue({ data: null, error: null });
+  mockSupabase.functions.invoke.mockReset();
+  mockSupabase.functions.invoke.mockResolvedValue({ data: null, error: { message: 'unavailable' } });
 }
 
 export { createQueryBuilder };

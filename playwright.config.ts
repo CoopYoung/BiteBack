@@ -12,6 +12,7 @@ export default defineConfig({
     '**/leaderboard-demo.spec.ts',
     '**/verdicts-demo.spec.ts',
     '**/insights-demo.spec.ts',
+    '**/scan-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },
