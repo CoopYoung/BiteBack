@@ -26,6 +26,10 @@ import {
 import { asNumber, formatCurrency, getScoreColor } from '@/lib/utils';
 import { formatBitterScore } from '@/lib/bitterScale';
 import { COLORS, THEME } from '@/constants/colors';
+import { CountUp } from '@/components/CountUp';
+import { GrowBar } from '@/components/GrowBar';
+import { ErrorShake } from '@/components/ErrorShake';
+import { PressableScale } from '@/components/PressableScale';
 
 function monthLabel(month: string): string {
   const start = `${month.slice(0, 7)}-01T00:00:00.000Z`;
@@ -51,6 +55,7 @@ export default function InsightsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [budgetDraft, setBudgetDraft] = useState('');
   const [budgetError, setBudgetError] = useState<string | null>(null);
+  const [budgetShake, setBudgetShake] = useState(0);
   const [isSavingBudget, setIsSavingBudget] = useState(false);
 
   const loadInsights = useCallback(async () => {
@@ -77,7 +82,6 @@ export default function InsightsScreen() {
   const canGoPrev = month > oldestMonth;
   const canGoNext = month < currentMonth;
   const progress = budgetProgress(insights?.spent ?? 0, insights?.budget ?? null);
-  const progressWidth = `${Math.min(100, Math.round(progress * 100))}%` as `${number}%`;
   const overBudget = (insights?.budget ?? 0) > 0 && (insights?.spent ?? 0) > (insights?.budget ?? 0);
 
   const handlePrevMonth = useCallback(() => {
@@ -95,10 +99,12 @@ export default function InsightsScreen() {
     const parsed = parseMonthlyBudget(budgetDraft);
     if (budgetDraft.trim() !== '' && parsed == null) {
       setBudgetError('Enter a dollar amount, or leave it blank to clear.');
+      setBudgetShake((value) => value + 1);
       return;
     }
     if (!isValidMonthlyBudget(parsed)) {
       setBudgetError('Enter an amount greater than 0 and at most 100000.');
+      setBudgetShake((value) => value + 1);
       return;
     }
     setIsSavingBudget(true);
@@ -147,6 +153,7 @@ export default function InsightsScreen() {
         </View>
 
         <Text style={styles.sectionTitle}>Monthly budget</Text>
+        <ErrorShake trigger={budgetShake}>
         <TextInput
           testID="insights-budget-input"
           value={budgetDraft}
@@ -156,18 +163,20 @@ export default function InsightsScreen() {
           placeholderTextColor={COLORS.gray500}
           style={styles.input}
         />
+        </ErrorShake>
         {budgetError ? (
           <Text testID="insights-budget-error" style={styles.errorText}>
             {budgetError}
           </Text>
         ) : null}
-        <TouchableOpacity
+        <PressableScale
           testID="insights-budget-save"
+          haptic="light"
           onPress={handleSaveBudget}
           style={styles.saveButton}
         >
           <Text style={styles.saveText}>{isSavingBudget ? 'Saving…' : 'Save budget'}</Text>
-        </TouchableOpacity>
+        </PressableScale>
 
         {isLoading ? (
           <ActivityIndicator color={COLORS.white} style={styles.spinner} />
@@ -183,9 +192,13 @@ export default function InsightsScreen() {
             <Text style={styles.sectionTitle}>This month</Text>
             <View style={styles.statsRow}>
               <View style={styles.statBox}>
-                <Text testID="insights-spent" style={styles.statNumber}>
-                  {formatCurrency(insights.spent)}
-                </Text>
+                <CountUp
+                  testID="insights-spent"
+                  value={insights.spent}
+                  format={formatCurrency}
+                  appearanceKey={`insights-spent-${month}`}
+                  style={styles.statNumber}
+                />
                 <Text style={styles.statName}>Spent</Text>
               </View>
               <View style={styles.statBox}>
@@ -196,15 +209,12 @@ export default function InsightsScreen() {
               </View>
             </View>
             {insights.budget != null ? (
-              <View testID="insights-progress" style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: progressWidth },
-                    overBudget ? styles.progressOver : null,
-                  ]}
-                />
-              </View>
+              <GrowBar
+                testID="insights-progress"
+                progress={Math.min(1, progress)}
+                appearanceKey={`insights-progress-${month}`}
+                over={overBudget}
+              />
             ) : (
               <Text style={styles.hint}>Set a monthly budget to track pace.</Text>
             )}
@@ -243,9 +253,10 @@ export default function InsightsScreen() {
       isLoading,
       isSavingBudget,
       loadInsights,
+      budgetShake,
       month,
       overBudget,
-      progressWidth,
+      progress,
       router,
     ],
   );

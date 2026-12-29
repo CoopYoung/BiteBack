@@ -31,7 +31,7 @@ describe('BitterScaleDial', () => {
     expect(screen.getByTestId('bitter-scale-dial').props.accessibilityLabel).toBe(
       'Bitter Scale 82, Sweet deal, Medium confidence',
     );
-    expect(screen.getByTestId('bitter-scale-dial-score').props.children).toBe('82');
+    expect(screen.getByTestId('bitter-scale-dial-score').props.accessibilityLabel).toBe('82');
     expect(screen.getByText('Bitter Scale')).toBeTruthy();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByText('Medium confidence')).toBeTruthy();

@@ -58,6 +58,10 @@ import { Avatar } from '@/components/Avatar';
 import { Card } from '@/components/Card';
 import { Chip } from '@/components/Chip';
 import { ListRow } from '@/components/ListRow';
+import { AuroraBackdrop } from '@/components/AuroraBackdrop';
+import { CountUp } from '@/components/CountUp';
+import { PressableScale } from '@/components/PressableScale';
+import { StaggeredEntrance } from '@/components/StaggeredEntrance';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
   return { id: row.id, createdAt: row.created_at };
@@ -735,34 +739,52 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <StaggeredEntrance index={0} appearanceKey="home-hero">
       <Card testID="home-hero" raised style={styles.hero}>
         <Text style={styles.heroLabel}>{insights ? 'This month' : 'Recent meals'}</Text>
-        <Text testID="home-hero-spend" style={styles.heroSpend}>
-          {formatCurrency(monthSpend)}
-        </Text>
+        <CountUp
+          testID="home-hero-spend"
+          value={monthSpend}
+          format={formatCurrency}
+          appearanceKey="home-hero-spend"
+          style={styles.heroSpend}
+        />
         <Text style={styles.heroSpendLabel}>Spent</Text>
         <View style={styles.heroSecondary}>
           <View testID="home-hero-bitter" style={styles.heroSecondaryItem}>
-            <Text style={styles.heroSecondaryValue}>{avgBitter}</Text>
+            {insights?.avgBitterScale == null ? (
+              <Text style={styles.heroSecondaryValue}>{avgBitter}</Text>
+            ) : (
+              <CountUp
+                value={Math.round(insights.avgBitterScale)}
+                appearanceKey="home-hero-bitter"
+                style={styles.heroSecondaryValue}
+              />
+            )}
             <Text style={styles.heroSecondaryLabel}>Avg score</Text>
           </View>
           <View testID="home-hero-best" style={styles.heroSecondaryItem}>
-            <Text style={styles.heroSecondaryValue}>
-              {asNumber(user?.best_value_score).toFixed(0)}
-            </Text>
+            <CountUp
+              value={asNumber(user?.best_value_score)}
+              format={(value) => value.toFixed(0)}
+              appearanceKey="home-hero-best"
+              style={styles.heroSecondaryValue}
+            />
             <Text style={styles.heroSecondaryLabel}>Best cal/$</Text>
           </View>
         </View>
-        <TouchableOpacity
+        <PressableScale
           style={styles.scanButton}
+          haptic="light"
           onPress={() => router.push('/(tabs)/scan')}
           accessibilityRole="button"
           accessibilityLabel="Scan receipt"
         >
           <Icon name="camera" size={22} color={COLORS.onAccent} />
           <Text style={styles.scanButtonText}>Scan receipt</Text>
-        </TouchableOpacity>
+        </PressableScale>
       </Card>
+      </StaggeredEntrance>
 
       {shouldShowBudgetNudge(insights) ? (
         <TouchableOpacity
@@ -777,6 +799,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
       ) : null}
 
+      <StaggeredEntrance index={1} appearanceKey="home-actions">
       <Card padded={false} style={styles.actionList}>
         <ListRow
           inset
@@ -800,6 +823,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/(tabs)/discover')}
         />
       </Card>
+      </StaggeredEntrance>
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent scans</Text>
@@ -841,6 +865,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <AuroraBackdrop />
       <FlatList
         testID="home-list"
         data={receipts}

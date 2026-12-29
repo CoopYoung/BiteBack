@@ -1,6 +1,15 @@
-import { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
-import { COLORS, THEME } from '@/constants/colors';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  ReduceMotion,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { COLORS, MOTION, THEME } from '@/constants/colors';
 import { useReduceMotion } from '@/lib/motion';
 
 interface ListSkeletonProps {
@@ -15,22 +24,27 @@ export function ListSkeleton({
   accessibilityLabel = 'Loading list',
 }: ListSkeletonProps) {
   const reduceMotion = useReduceMotion();
-  const pulse = useRef(new Animated.Value(0.55)).current;
+  const pulse = useSharedValue(0.55);
 
   useEffect(() => {
     if (reduceMotion) {
-      pulse.setValue(0.7);
+      pulse.set(0.7);
       return;
     }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.55, duration: 700, useNativeDriver: true }),
-      ]),
+    pulse.set(
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: MOTION.skeletonMs, reduceMotion: ReduceMotion.System }),
+          withTiming(0.55, { duration: MOTION.skeletonMs, reduceMotion: ReduceMotion.System }),
+        ),
+        -1,
+        false,
+      ),
     );
-    loop.start();
-    return () => loop.stop();
+    return () => cancelAnimation(pulse);
   }, [pulse, reduceMotion]);
+
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulse.get() }));
 
   return (
     <View
@@ -41,7 +55,7 @@ export function ListSkeleton({
       accessibilityLabel={accessibilityLabel}
     >
       {Array.from({ length: rows }, (_, index) => (
-        <Animated.View key={index} style={[styles.row, { opacity: pulse }]} testID={`${testID}-row`}>
+        <Animated.View key={index} style={[styles.row, pulseStyle]} testID={`${testID}-row`}>
           <View style={styles.lineWide} />
           <View style={styles.lineNarrow} />
         </Animated.View>

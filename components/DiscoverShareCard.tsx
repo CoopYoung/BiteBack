@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { BitterScaleDial } from '@/components/BitterScaleDial';
+import { GlassSurface } from '@/components/GlassSurface';
+import { GlossSheen } from '@/components/GlossSheen';
 import { bitterBandColor, bitterBandLabel, formatBitterScore, type BitterScore } from '@/lib/bitterScale';
 import type { DiscoverRestaurant } from '@/lib/discover';
 import { DISCOVER_SHARE_TOP_N } from '@/lib/discover';
@@ -38,7 +40,8 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
   const top = rows.slice(0, DISCOVER_SHARE_TOP_N);
   const lead = top[0];
   return (
-    <View testID="discover-share-card" style={styles.card}>
+    <GlassSurface testID="discover-share-card" style={styles.card}>
+      <GlossSheen radius={THEME.borderRadius.lg} />
       <Text style={styles.brand}>BiteBack</Text>
       <Text style={styles.heading}>
         {city.trim() ? `Go now in ${city.trim()}` : 'Go now'}
@@ -80,16 +83,12 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
           ))}
         </>
       )}
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: THEME.borderRadius.lg,
-    borderWidth: 1,
-    borderColor: COLORS.hairline,
     padding: THEME.spacing.lg,
     gap: THEME.spacing.sm,
     marginBottom: THEME.spacing.lg,

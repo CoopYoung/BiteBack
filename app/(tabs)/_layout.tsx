@@ -2,12 +2,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
-import { COLORS, THEME } from '@/constants/colors';
+import { COLORS, GLASS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PendingSyncBanner } from '@/components/PendingSyncBanner';
 import { ScanQueueSync } from '@/components/ScanQueueSync';
 import { OnboardingGate } from '@/components/OnboardingGate';
+import { GlassTabBarBackground } from '@/components/GlassTabBarBackground';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -21,7 +22,9 @@ export default function TabLayout() {
       <PendingSyncBanner />
       <Tabs
         screenLayout={({ children, route }) => (
-          <ErrorBoundary screen={route.name}>{children}</ErrorBoundary>
+          <ErrorBoundary screen={route.name}>
+            <View style={{ flex: 1, paddingBottom: tabBarHeight }}>{children}</View>
+          </ErrorBoundary>
         )}
         screenOptions={{
           headerShown: false,
@@ -39,12 +42,15 @@ export default function TabLayout() {
               </Text>
             </View>
           ),
+          tabBarBackground: () => <GlassTabBarBackground />,
           tabBarStyle: {
-            backgroundColor: COLORS.bg,
-            borderTopColor: COLORS.hairline,
+            backgroundColor: 'transparent',
+            borderTopColor: GLASS.hairline,
+            position: 'absolute',
             height: tabBarHeight,
             paddingTop: 6,
             paddingBottom: Math.max(insets.bottom, 6),
+            elevation: 0,
           },
         }}
       >
