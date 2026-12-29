@@ -109,7 +109,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — 2026-12-29
+- [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — 2026-12-29, commit b309945
   Notes: `restaurant_bitter_score_weeks` stores one aggregate snapshot per
   restaurant, city, and UTC Monday. `snapshot_bitter_score_weeks` is
   service-role only. Score refreshes upsert the current week for the
