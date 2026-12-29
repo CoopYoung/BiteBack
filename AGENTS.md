@@ -2,6 +2,10 @@
 
 This folder is home. Treat it that way.
 
+Security rules, the RLS checklist, and vulnerability reporting live in
+[SECURITY.md](SECURITY.md). Read that file before changing migrations,
+grants, or auth.
+
 ## First Run
 
 If `BOOTSTRAP.md` exists, that's your birth certificate. Follow it, figure out who you are, then delete it. You won't need it again.

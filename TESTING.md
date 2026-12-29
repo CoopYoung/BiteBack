@@ -153,6 +153,12 @@ What this suite checks:
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
   insert cannot spoof `user_id`. `cleanup_app_errors` is denied to a
   diner and succeeds for the service role.
+- Security catalog: every public table has RLS, every SECURITY DEFINER
+  function pins `search_path` with `pg_temp`, anon cannot execute
+  refresh/snapshot/cleanup/admin helpers for both anon and authenticated,
+  and those roles have no TRUNCATE, REFERENCES, or TRIGGER grants. An oversized display
+  name is rejected. A diner cannot rewrite `best_value_score`. Anon
+  cannot call `set_content_hidden`.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
@@ -224,7 +230,7 @@ eight-week sparkline, and searches restaurants in the selected city.
 `.github/workflows/ci.yml` runs, on every pull request and on pushes to `main`:
 
 1. **unit** — `npm run lint`, `npm run typecheck`, `npm run test:unit`
-2. **integration** — `supabase start`, then `npm run test:integration`
+2. **integration** — `supabase start`, `supabase db reset`, `supabase db lint --fail-on error`, then `npm run test:integration`
 3. **e2e** — `supabase start`, Playwright Chromium, then `npm run test:e2e`
 
 Lint, typecheck, unit, and integration run on `ubuntu-latest`. End-to-end runs on `ubuntu-24.04` because Playwright 1.57 cannot install Chromium on the current `ubuntu-latest` image (26.04). Every job uses Node 22.

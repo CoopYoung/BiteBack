@@ -1,4 +1,5 @@
 import { localDay } from '@/lib/localDay';
+import { CITY_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import { asNumber } from '@/lib/utils';
 
 export const TOTAL_MISMATCH_TOLERANCE = 0.01;
@@ -163,6 +164,12 @@ export function validateReceiptReview(input: ReceiptReviewInput): string | null 
   if (!input.restaurantName.trim()) {
     return 'Enter a restaurant name';
   }
+  if (input.restaurantName.trim().length > RESTAURANT_NAME_MAX) {
+    return 'Restaurant name is too long';
+  }
+  if (input.city.trim().length > CITY_MAX) {
+    return 'City is too long';
+  }
 
   const subtotal = parseOptionalAmount(input.subtotal);
   const tax = parseOptionalAmount(input.tax);
@@ -179,6 +186,7 @@ export function validateReceiptReview(input: ReceiptReviewInput): string | null 
 
   for (const item of input.items) {
     if (!item.item_name.trim()) return 'Each item needs a name';
+    if (item.item_name.trim().length > ITEM_NAME_MAX) return 'Item name is too long';
     if (!Number.isFinite(item.price) || item.price < 0) return 'Amounts cannot be negative';
     if (!Number.isFinite(item.quantity) || item.quantity < 0) return 'Amounts cannot be negative';
     if (!(item.quantity > 0)) return 'Each item needs a quantity greater than 0';

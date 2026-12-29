@@ -302,6 +302,9 @@ full row through `get_own_profile()`. Migrations:
 `20261229094000_private_profile_columns.sql`,
 `20261229110000_content_hidden.sql`,
 `20261229120000_local_calendar_day.sql`.
+Username and display name are capped at 64 characters, bio at 280, and
+city at 80. Restaurant and item names are capped at 80. Post captions
+are capped at 280. Apply `20261229130000_security_hardening.sql`.
 The app writes `time_zone` from `Intl.DateTimeFormat().resolvedOptions().timeZone`
 on sign-in or profile load, and only when the value changed. A trigger
 rejects a name that is not in `pg_timezone_names`.

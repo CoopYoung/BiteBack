@@ -6,6 +6,7 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import { restaurantKey } from '@/lib/restaurantKeys';
+import { RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import type { RestaurantFavorite } from '@/types';
 
 export type { RestaurantFavorite };
@@ -54,7 +55,7 @@ export async function setRestaurantFavorite(
     if (saved) {
       const { error } = await supabase.from('restaurant_favorites').insert({
         user_id: userId,
-        restaurant_name: restaurantName.trim(),
+        restaurant_name: restaurantName.trim().slice(0, RESTAURANT_NAME_MAX),
         restaurant_key: key,
       });
       const duplicate = (error as { code?: string } | null)?.code === '23505';

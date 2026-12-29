@@ -1,0 +1,92 @@
+# Security
+
+Bite Back is a diner-facing Expo app. The mobile and web clients talk to
+Supabase with the anonymous key. Row Level Security, column grants, and
+function EXECUTE grants are the access control. The service role stays on
+the server and in local integration tests.
+
+## Threat model
+
+Attackers are assumed to have the public anon key, a signed-in diner
+session, or both. They can call PostgREST, Auth, and Storage directly.
+They cannot be trusted to send honest profile stats, hide flags, or
+another diner's ids.
+
+What we protect:
+
+- Receipt photos, receipt rows, line items, meal ratings, and private
+  profile columns (`bio`, `dietary_preferences`, `is_premium`, `time_zone`)
+- Moderator actions and `hidden_at`
+- Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
+- Crash-report rows and write-rate records
+
+What is public by product design:
+
+- Display name, city, scan count, and best calories-per-dollar
+- Community posts, comments, follows, restaurant reviews, crowd prices,
+  Bitter Scale aggregates, and Discover lists
+- Leaderboard pages from `list_leaderboard`
+
+The weekly leaderboard window, crowd price weeks, and stored Bitter
+Scale scores stay global. Blocks are per viewer and apply to live
+rating summaries, not to the stored aggregates.
+
+## RLS conventions
+
+- Every table in `public` has RLS enabled.
+- Clients receive only the table privileges the app uses. `TRUNCATE`,
+  `REFERENCES`, and `TRIGGER` stay revoked from `anon` and
+  `authenticated`.
+- `SELECT` policies name the roles that may read. Owner writes use
+  `auth.uid()`.
+- Private profile columns are omitted from the `users` SELECT grant.
+  The owner loads the full row through `get_own_profile()`.
+- `SECURITY DEFINER` functions set `search_path = public, pg_temp`.
+- Functions that refresh, snapshot, clean up, or administer data are
+  executable by `service_role` only, unless a client RPC is required.
+  Moderator RPCs stay executable by `authenticated` and check
+  `is_moderator()` in SQL.
+- Default EXECUTE for new `public` functions is revoked from `PUBLIC`,
+  `anon`, and `authenticated`. Every client RPC is granted explicitly
+  in the hardening migration. A new client RPC needs its own GRANT.
+- RLS helpers that policies call, currently `is_user_hidden`, stay
+  executable by `anon` and `authenticated`.
+- Receipt images live in the private `receipt-images` bucket. Object
+  paths start with the owner's user id.
+
+## Secrets
+
+- Supabase URL and anon key are Expo public env vars. They are not
+  service-role secrets, but they still belong in `.env`, not in git.
+- The service role key is for local tests and hosted admin work only.
+- A future Nutritionix key stays outside this repo. Do not commit it,
+  log it, or put it in `EXPO_PUBLIC_*`.
+- Do not read `.env` from app code. `lib/supabase.ts` is the only
+  client bootstrap.
+
+## Reporting a vulnerability
+
+Report a suspected vulnerability privately to the repository owner.
+Include the affected table, function, or screen, the role you used
+(`anon` or a diner session), and the smallest reproduction. Do not
+open a public issue for an unfixed leak of private data.
+
+## New migration checklist
+
+1. Add the file under `supabase/migrations` with a timestamp after the
+   latest migration on `main`. Do not edit a migration that is already
+   merged.
+2. Enable RLS on every new public table and write least-privilege
+   policies.
+3. `REVOKE ALL` from `anon` and `authenticated`, then grant only the
+   needed `SELECT` / `INSERT` / `UPDATE` / `DELETE` privileges.
+4. Pin `search_path = public, pg_temp` on every new function.
+5. Revoke `EXECUTE` from `PUBLIC`, `anon`, and `authenticated` on
+   definer helpers that write, refresh, or administer. Grant client
+   execute only for RPCs the app calls.
+6. Check `auth.uid()` in any definer function that acts on a user.
+7. Add CHECK constraints for new user-entered text, matching the
+   client cap in `lib/textLimits.ts` or the feature helper.
+8. Keep receipt-image policies limited to `{userId}/...` paths.
+9. Run `supabase db reset`, `supabase db lint --fail-on error`, and
+   the integration suite, including `integration/security-catalog.test.ts`.

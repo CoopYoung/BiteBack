@@ -6,6 +6,8 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { isReceiptImagePath } from '@/lib/receiptImage';
 import { deleteReceiptImage } from '@/lib/receiptImageStore';
 import { Receipt, LineItem } from '@/types';
+import { ITEM_NAME_MAX } from '@/lib/textLimits';
+
 interface ParsedLineItem {
   item_name: string;
   price: number;
@@ -63,7 +65,7 @@ export async function addLineItems(
     const nutrition = nutritionMap.get(item.item_name);
     return {
       receipt_id: receiptId,
-      item_name: item.item_name,
+      item_name: item.item_name.trim().slice(0, ITEM_NAME_MAX),
       price: item.price,
       quantity: item.quantity,
       calories: nutrition ? nutrition.calories * item.quantity : null,

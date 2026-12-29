@@ -33,7 +33,6 @@ describe('private profile columns', () => {
       .from('users')
       .update({
         bio: 'secret bio',
-        is_premium: true,
         dietary_preferences: { vegan: true, vegetarian: false, keto: false, allergies: ['peanuts'] },
       })
       .eq('id', owner.id);

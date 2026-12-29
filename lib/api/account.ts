@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { runRead } from '@/lib/api/read';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
+import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import {
   AppNotification,
@@ -59,9 +60,25 @@ export async function updateUserProfile(
   userId: string,
   updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
 ): Promise<User> {
-  if (isDemoMode()) return demoUpdateProfile(userId, updates);
+  const bounded = {
+    ...updates,
+    ...(updates.display_name !== undefined
+      ? {
+          display_name: requireBoundedText(
+            updates.display_name,
+            DISPLAY_NAME_MAX,
+            'Failed to update profile: display name required',
+            'Failed to update profile: display name is too long',
+          ),
+        }
+      : {}),
+    ...(updates.city !== undefined
+      ? { city: updates.city.trim().slice(0, CITY_MAX) }
+      : {}),
+  };
+  if (isDemoMode()) return demoUpdateProfile(userId, bounded);
   try {
-    const { error } = await supabase.from('users').update(updates).eq('id', userId);
+    const { error } = await supabase.from('users').update(bounded).eq('id', userId);
     if (error) throw error;
     const profile = await fetchOwnProfile();
     if (!profile) throw new Error('profile not found');

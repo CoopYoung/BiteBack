@@ -21,6 +21,7 @@ import {
   UserDataExport,
 } from '@/types';
 import { commentBody } from '@/lib/comments';
+import { CAPTION_MAX, CITY_MAX, DISPLAY_NAME_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX, USERNAME_MAX, clipText } from '@/lib/textLimits';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
@@ -558,9 +559,9 @@ export function demoSignIn(email: string): User {
 }
 
 export function demoSignUp(email: string, username: string): User {
-  const name = username.trim() || email.split('@')[0]?.trim() || 'demo';
+  const name = clipText(username.trim() || email.split('@')[0]?.trim() || 'demo', USERNAME_MAX) || 'demo';
   state.user.username = name;
-  state.user.display_name = `${name} (sample)`;
+  state.user.display_name = clipText(`${name} (sample)`, DISPLAY_NAME_MAX);
   state.user.time_zone = deviceTimeZone();
   state.isModerator = demoModeratorEmail(email);
   return copyUser(state.user);
@@ -807,8 +808,8 @@ export function demoSaveReceipt(
   const saved: Receipt = {
     id: receiptId,
     user_id: userId,
-    restaurant_name: params.restaurantName.trim(),
-    location_city: params.locationCity,
+    restaurant_name: clipText(params.restaurantName, RESTAURANT_NAME_MAX),
+    location_city: params.locationCity ? clipText(params.locationCity, CITY_MAX) : params.locationCity,
     subtotal: params.subtotal,
     tax,
     total: params.total,
@@ -851,8 +852,10 @@ export function demoUpdateProfile(
   updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
 ): User {
   if (userId === state.user.id) {
-    if (updates.display_name !== undefined) state.user.display_name = updates.display_name;
-    if (updates.city !== undefined) state.user.city = updates.city;
+    if (updates.display_name !== undefined) {
+      state.user.display_name = clipText(updates.display_name, DISPLAY_NAME_MAX);
+    }
+    if (updates.city !== undefined) state.user.city = clipText(updates.city, CITY_MAX);
     if (updates.dietary_preferences !== undefined) {
       state.user.dietary_preferences = updates.dietary_preferences;
     }
@@ -907,7 +910,7 @@ export function demoCreatePost(
     id: nextId('demo-post'),
     user_id: userId,
     receipt_id: params.receiptId,
-    caption: params.caption,
+    caption: clipText(params.caption, CAPTION_MAX),
     image_url: params.imageUrl,
     calories_per_dollar: scored,
     likes_count: 0,
@@ -1243,7 +1246,7 @@ export function demoSetRestaurantFavorite(userId: string, restaurantName: string
     state.favorites.unshift({
       userId,
       restaurant_key: key,
-      restaurant_name: restaurantName.trim().replace(/\s+/g, ' '),
+      restaurant_name: clipText(restaurantName.replace(/\s+/g, ' '), RESTAURANT_NAME_MAX),
       created_at: new Date().toISOString(),
     });
   } else if (!saved && index !== -1) {
