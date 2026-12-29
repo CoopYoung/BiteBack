@@ -639,7 +639,8 @@ export async function retryReceiptPhoto(
 ): Promise<string> {
   if (isDemoMode()) return localUri;
   try {
-    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+    const preparedUri = await loadReceiptPrepare().prepareReceiptImage(localUri);
+    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, preparedUri);
   } catch (error) {
     throw new Error(
       `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`

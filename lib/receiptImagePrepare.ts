@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { resizeNativeReceiptJpeg } from '@/lib/nativeReceiptResize';
 
 export const RECEIPT_LONG_EDGE = 1600;
 export const RECEIPT_JPEG_QUALITY = 0.7;
@@ -49,8 +50,9 @@ function loadHtmlImage(uri: string): Promise<HTMLImageElement> {
 /**
  * Downscale and compress a receipt photo before upload.
  * Web uses canvas (long edge 1600, JPEG 0.7). Native Expo Go has no
- * expo-image-manipulator in this repo, so the existing camera/gallery
- * pipeline is left unchanged there.
+ * expo-image-manipulator in this repo, so baseline JPEGs are downscaled
+ * with the pure TypeScript codec in lib/jpegResize.ts. Other formats and
+ * any failure keep the original photo.
  */
 export async function prepareReceiptImage(uri: string): Promise<string> {
   const source = uri.trim();
@@ -59,7 +61,7 @@ export async function prepareReceiptImage(uri: string): Promise<string> {
     if (Platform.OS === 'web' || source.startsWith('blob:') || source.startsWith('data:')) {
       return await compressOnWeb(source);
     }
-    return source;
+    return await resizeNativeReceiptJpeg(source, receiptResizeTarget, RECEIPT_LONG_EDGE, RECEIPT_JPEG_QUALITY);
   } catch {
     return source;
   }

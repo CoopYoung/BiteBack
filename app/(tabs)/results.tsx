@@ -239,8 +239,10 @@ export default function ResultsScreen() {
       if (restaurantName.trim() || draftItems.length > 0) return;
       void (async () => {
         try {
+          const imageHash = await hashReceiptImage(imageUri);
           const parsed = await parseReceiptImage(imageUri, {
             imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
+            imageHash,
           });
           if (!parsed.restaurantName.trim() && parsed.items.length === 0) {
             if (parsed.scanMessage) setScanMessage(parsed.scanMessage);

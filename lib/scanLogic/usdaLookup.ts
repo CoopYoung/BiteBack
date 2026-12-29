@@ -56,6 +56,35 @@ function scoreMatch(query: string, description: string, dataType: string): Nutri
   return 'low';
 }
 
+const MATCH_STOP_WORDS = new Set([
+  'and', 'the', 'with', 'without', 'from', 'nfs', 'ns', 'as', 'to', 'of', 'in', 'on', 'or',
+  'food', 'foods', 'include', 'includes', 'including',
+]);
+
+function matchTokens(value: string): string[] {
+  return value
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 2 && !MATCH_STOP_WORDS.has(token))
+    .map((token) => (token.length > 3 && token.endsWith('s') && !token.endsWith('ss') ? token.slice(0, -1) : token));
+}
+
+/**
+ * USDA search ranks loosely, so an unknown item name can return an unrelated
+ * food ("zzqx nonexistent" -> oats). Keep a food only when it shares a word
+ * with the item name, so a bad match never fills in wrong calories.
+ */
+export function isRelevantFood(query: string, description: string): boolean {
+  const queryTokens = matchTokens(query);
+  if (queryTokens.length === 0) return false;
+  const descriptionTokens = matchTokens(description);
+  return queryTokens.some((token) =>
+    descriptionTokens.some(
+      (other) => other === token || (token.length >= 4 && other.includes(token)) || (other.length >= 4 && token.includes(other)),
+    ),
+  );
+}
+
 function pickFood(query: string, foods: unknown[], types: string[]): UsdaMatch | null {
   for (const entry of foods) {
     if (!entry || typeof entry !== 'object') continue;
@@ -64,6 +93,7 @@ function pickFood(query: string, foods: unknown[], types: string[]): UsdaMatch |
     if (!types.includes(dataType)) continue;
     const kcal = nutrientKcal(food);
     if (kcal == null) continue;
+    if (typeof food.description === 'string' && !isRelevantFood(query, food.description)) continue;
     const description = typeof food.description === 'string' ? food.description : query;
     const fdcId = typeof food.fdcId === 'number' ? food.fdcId : Number(food.fdcId);
     return {
