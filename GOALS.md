@@ -39,6 +39,7 @@ When writing goals, be specific about:
 - [x] **Community scores** — see Completed.
 - [x] **Compare two meals** — see Completed.
 - [x] **Like a community post** — see Completed.
+- [x] **Pre-save receipt review** — see Completed.
 
 ### P1 — Important
 
@@ -100,6 +101,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Pre-save receipt review** — 2026-12-29
+  Notes: After a scan, results is an editable review. The diner can fix
+  restaurant, city, date, items, tax, tip, and total before confirm.
+  A mismatch between items + tax + tip and the total offers Use computed
+  total. `ReceiptParser` defaults to manual entry; an OCR provider can
+  plug in later and must keep its key outside the repo. Draft total stays
+  0 until confirm, so crowd prices skip uncorrected data. The duplicate
+  check runs on the corrected values. No migration.
 
 - [x] **Warn before saving a duplicate receipt** — 2026-12-29, commit 4082b02
   Notes: Before the final save, the results screen asks

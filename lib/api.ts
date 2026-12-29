@@ -7,6 +7,8 @@ export {
   fetchWeekInReview,
   fetchBestMeals,
   saveReceipt,
+  updateDraftReceipt,
+  parseReceiptImage,
   findPossibleDuplicateReceipts,
   hashReceiptImage,
   createDraftReceipt,
@@ -24,6 +26,7 @@ export {
   fetchItemMedian,
 } from '@/lib/api/receipts';
 export type { ReceiptLineItemInput } from '@/lib/api/receipts';
+export type { ParsedReceipt, ReceiptParser } from '@/lib/receiptParser';
 export type { DuplicateReceiptQuery, PossibleDuplicateReceipt } from '@/types';
 export type { HistoryCursor, TimeIdCursor } from '@/lib/paging';
 export { timeIdCursorFrom } from '@/lib/paging';

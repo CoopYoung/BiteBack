@@ -146,7 +146,10 @@ The native camera capture path is not what web exercises. The scan screen
 offers a gallery fallback without camera permission, and the e2e test uses
 that file picker. Alerts go through `lib/alert.ts`. On web a validation
 message uses `window.alert`, and sign-out or account deletion uses
-`window.confirm`. A successful save alerts, then navigates home when that
+`window.confirm`. The scan opens a review form. The diner can correct the restaurant,
+city, date, items, tax, tip, and total before confirming. A mismatch
+between items + tax + tip and the total shows a hint and a one-tap
+computed total. A successful save alerts, then navigates home when that
 dialog is dismissed. Leaving the form keeps the unfinished draft on Home.
 Opening it returns the edit form. Discard confirms, deletes that scan, and
 returns home. A saved meal stays on the list. Edit opens that meal, changes
