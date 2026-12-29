@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
@@ -16,6 +17,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
 import { createClientRequestId, fetchScanQuota, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
+import { scanFallbackMessage } from '@/lib/scanLogic/scanErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
 
@@ -27,22 +29,75 @@ export default function ScanScreen() {
   const [facing, setFacing] = useState<CameraType>('back');
   const [isProcessing, setIsProcessing] = useState(false);
   const [scansLeft, setScansLeft] = useState<number | null>(null);
+  const [dailyCap, setDailyCap] = useState<number | null>(null);
+  const [scanTier, setScanTier] = useState<'free' | 'premium' | null>(null);
+  const atLimit = scansLeft === 0;
 
-  useEffect(() => {
-    let cancelled = false;
+  const loadQuota = useCallback(() => {
     fetchScanQuota()
       .then((quota) => {
-        if (!cancelled && quota) setScansLeft(quota.scansRemaining);
+        if (!quota) {
+          setScansLeft(null);
+          return;
+        }
+        setScansLeft(quota.scansRemaining);
+        setDailyCap(quota.dailyCap);
+        setScanTier(quota.tier);
       })
       .catch(() => {
-        if (!cancelled) setScansLeft(null);
+        setScansLeft(null);
       });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      loadQuota();
+    }, [loadQuota]),
+  );
+
+  const blockIfLimited = () => {
+    if (!atLimit) return false;
+    return true;
+  };
+
+  const openManualEntry = () => {
+    const receiptId = createClientRequestId();
+    router.push({
+      pathname: '/(tabs)/results',
+      params: { receiptId, manual: receiptId },
+    });
+  };
+
+  const limitNotice = atLimit ? (
+    <View style={styles.limitBlock}>
+      <Text testID="scan-limit" style={styles.limitText}>
+        {scanFallbackMessage('limit', scanTier, dailyCap)}
+      </Text>
+      <TouchableOpacity
+        testID="scan-manual-entry"
+        onPress={openManualEntry}
+        accessibilityRole="button"
+        accessibilityLabel="Enter receipt by hand"
+        style={styles.premiumLink}
+      >
+        <Text style={styles.premiumLinkText}>Enter receipt by hand</Text>
+      </TouchableOpacity>
+      {scanTier !== 'premium' ? (
+        <TouchableOpacity
+          testID="scan-premium-link"
+          onPress={() => router.push('/(tabs)/profile')}
+          accessibilityRole="button"
+          accessibilityLabel="Go premium for more scans"
+          style={styles.premiumLink}
+        >
+          <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  ) : null;
+
   const handleTakePhoto = async () => {
+    if (blockIfLimited()) return;
     if (!cameraRef.current || !user?.id) return;
 
     setIsProcessing(true);
@@ -59,6 +114,7 @@ export default function ScanScreen() {
   };
 
   const handlePickImage = async () => {
+    if (blockIfLimited()) return;
     if (!user?.id) {
       showAlert('Error', 'Sign in to scan a receipt');
       return;
@@ -85,6 +141,7 @@ export default function ScanScreen() {
 
   const processReceipt = async (imageUri: string) => {
     if (!user?.id) return;
+    if (blockIfLimited()) return;
 
     try {
       const stored = await storeReceiptPhoto(user.id, imageUri);
@@ -148,10 +205,14 @@ export default function ScanScreen() {
           />
           <View style={styles.permissionContainer}>
             {scansLeft != null ? (
-              <Text testID="scan-remaining" style={styles.permissionHint}>
+              <Text
+                testID="scan-remaining"
+                style={[styles.permissionHint, atLimit ? styles.limitText : null]}
+              >
                 {scansLeft} scans left today
               </Text>
             ) : null}
+            {limitNotice}
             <Text testID="scan-privacy" style={styles.permissionHint}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
             </Text>
@@ -166,9 +227,9 @@ export default function ScanScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               testID="scan-gallery-fallback"
-              style={styles.galleryFallbackButton}
+              style={[styles.galleryFallbackButton, atLimit ? { opacity: 0.4 } : null]}
               onPress={handlePickImage}
-              disabled={isProcessing}
+              disabled={isProcessing || atLimit}
               accessibilityRole="button"
               accessibilityLabel="Upload receipt from gallery"
             >
@@ -191,10 +252,11 @@ export default function ScanScreen() {
           <View style={styles.header}>
             <Text style={styles.headerText}>Scan receipt</Text>
             {scansLeft != null ? (
-              <Text testID="scan-remaining" style={styles.subtitle}>
+              <Text testID="scan-remaining" style={[styles.subtitle, atLimit ? styles.limitText : null]}>
                 {scansLeft} scans left today
               </Text>
             ) : null}
+            {limitNotice}
             <Text testID="scan-privacy" style={styles.subtitle}>
               Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
             </Text>
@@ -210,18 +272,18 @@ export default function ScanScreen() {
             <View style={styles.buttonContainer}>
               <TouchableOpacity
                 testID="scan-gallery"
-                style={[styles.button, styles.galleryButton]}
+                style={[styles.button, styles.galleryButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handlePickImage}
-                disabled={isProcessing}
+                disabled={isProcessing || atLimit}
               >
                 <Icon name="image" size={24} color={COLORS.primary} />
                 <Text style={styles.buttonLabel}>Gallery</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.button, styles.captureButton]}
+                style={[styles.button, styles.captureButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handleTakePhoto}
-                disabled={isProcessing}
+                disabled={isProcessing || atLimit}
               >
                 <Icon name="camera" size={32} color={COLORS.dark} />
               </TouchableOpacity>
@@ -289,6 +351,25 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.base,
     textAlign: 'center',
     marginBottom: THEME.spacing.lg,
+  },
+  limitBlock: {
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  limitText: {
+    color: COLORS.warning,
+    fontSize: THEME.fonts.base,
+    textAlign: 'center',
+  },
+  premiumLink: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
+  premiumLinkText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
   },
   permissionButtonText: {
     color: COLORS.dark,

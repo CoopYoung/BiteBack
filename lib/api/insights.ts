@@ -7,6 +7,7 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import {
+  BEST_VALUE_MEAL_MIN,
   currentLocalMonth,
   isValidMonthlyBudget,
   monthStart,
@@ -30,7 +31,9 @@ function asMeal(value: unknown): MonthlyInsightsMeal | null {
 function asInsights(value: unknown, fallbackMonth: string): MonthlyInsights {
   const row = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
   const meals = Array.isArray(row.top_meals)
-    ? row.top_meals.map(asMeal).filter((meal): meal is MonthlyInsightsMeal => meal != null)
+    ? row.top_meals
+        .map(asMeal)
+        .filter((meal): meal is MonthlyInsightsMeal => meal != null && meal.caloriesPerDollar >= BEST_VALUE_MEAL_MIN)
     : [];
   const budgetRaw = row.budget;
   const bitterRaw = row.avg_bitter_scale;

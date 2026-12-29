@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
 import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
@@ -53,12 +54,13 @@ interface DraftLineItem {
   price: number;
   quantity: number;
   calories: number | null;
+  calorieSource?: CalorieSource | null;
 }
 
 export default function ResultsScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const { receiptId, imageUri, imagePath } = useLocalSearchParams();
+  const { receiptId, imageUri, imagePath, manual } = useLocalSearchParams();
   const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
   const [editingDraft, setEditingDraft] = useState(false);
   const [editingSaved, setEditingSaved] = useState(false);
@@ -68,7 +70,10 @@ export default function ResultsScreen() {
   // History opens with a receipt id and no local photo. A saved receipt stays
   // read-only until the owner chooses Edit. An unfinished draft (total not
   // greater than 0) switches to the edit form so it can be finished or discarded.
-  const openedFromHistory = !!receiptId && !imageUri;
+  const [completedManualReceipt, setCompletedManualReceipt] = useState<string | null>(null);
+  const isManualEntry =
+    typeof receiptId === 'string' && manual === receiptId && completedManualReceipt !== receiptId;
+  const openedFromHistory = !!receiptId && !imageUri && !isManualEntry;
   const isViewMode = openedFromHistory && !editingDraft && !editingSaved;
 
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -132,6 +137,41 @@ export default function ResultsScreen() {
     clientRequestIdRef.current = createClientRequestId();
   }
 
+  const userCity = user?.city ?? '';
+  useEffect(() => {
+    if (typeof receiptId !== 'string' || manual !== receiptId) return;
+    setCompletedManualReceipt(null);
+    setReceipt(null);
+    setStoredPath('');
+    setEditingDraft(false);
+    editingDraftRef.current = false;
+    setEditingSaved(false);
+    setEditingItemKey(null);
+    setRestaurantName('');
+    setCity(userCity);
+    setReceiptDate('');
+    setSubtotal('');
+    setTax('');
+    setTip('');
+    setTotal('');
+    setCalories('');
+    setDuplicateMatches([]);
+    setPendingImageHash(null);
+    setDraftItems([]);
+    setSavedItems([]);
+    setItemName('');
+    setItemPrice('');
+    setItemQuantity('1');
+    setItemCalories('');
+    setItemHint(null);
+    setCaloriesEdited(false);
+    setScanMessage(null);
+    setScanNeedsPremium(false);
+    scanAppliedRef.current = false;
+    // Reset only when a new manual receipt is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receiptId, manual]);
+
   useEffect(() => {
     if (isViewMode && receiptId) {
       loadReceipt(receiptId as string);
@@ -191,32 +231,46 @@ export default function ResultsScreen() {
                   calories: item.calories,
                 })),
           );
-          const missingCalories = parsed.items.some((item) => item.calories == null);
-          if (missingCalories) {
-            const filled = await Promise.all(
-              parsed.items.map(async (item) => {
-                if (item.calories != null) return item;
-                try {
-                  const nutrition = await getNutritionData(item.name);
-                  return {
-                    ...item,
-                    calories: nutrition ? nutrition.calories * item.quantity : null,
-                  };
-                } catch {
-                  return item;
-                }
-              }),
+          const filled: Array<{
+            name: string;
+            price: number;
+            quantity: number;
+            calories: number | null;
+            calorieSource: CalorieSource | null;
+          }> = await Promise.all(
+            parsed.items.map(async (item) => {
+              try {
+                const nutrition = await getNutritionData(item.name);
+                const calorieSource =
+                  calorieSourceFromLookup(nutrition, false) ?? (item.calories != null ? 'manual' : null);
+                return {
+                  name: item.name,
+                  price: item.price,
+                  quantity: item.quantity,
+                  calories: item.calories ?? (nutrition ? nutrition.calories * item.quantity : null),
+                  calorieSource,
+                };
+              } catch {
+                return {
+                  name: item.name,
+                  price: item.price,
+                  quantity: item.quantity,
+                  calories: item.calories,
+                  calorieSource: item.calories != null ? ('manual' as const) : null,
+                };
+              }
+            }),
+          );
+          if (!cancelled) {
+            setDraftItems((current) =>
+              current.length === filled.length
+                ? current.map((row, index) => ({
+                    ...row,
+                    calories: row.calories ?? filled[index]?.calories ?? null,
+                    calorieSource: filled[index]?.calorieSource ?? row.calorieSource ?? null,
+                  }))
+                : current,
             );
-            if (!cancelled) {
-              setDraftItems((current) =>
-                current.length === filled.length
-                  ? current.map((row, index) => ({
-                      ...row,
-                      calories: row.calories ?? filled[index]?.calories ?? null,
-                    }))
-                  : current,
-              );
-            }
           }
         }
         if (user?.id && parsed.rawText) {
@@ -659,7 +713,9 @@ export default function ResultsScreen() {
 
     const nutrition = await getNutritionData(name);
     const catalogCalories = nutrition ? nutrition.calories * quantity : null;
-    const resolvedCalories = typedCalories != null && !Number.isNaN(typedCalories) ? typedCalories : catalogCalories;
+    const typed = typedCalories != null && !Number.isNaN(typedCalories);
+    const resolvedCalories = typed ? typedCalories : catalogCalories;
+    const calorieSource = calorieSourceFromLookup(nutrition, typed);
     if (editingItemKey) {
       setDraftItems((current) =>
         current.map((item) =>
@@ -670,18 +726,13 @@ export default function ResultsScreen() {
                 price,
                 quantity,
                 calories: resolvedCalories ?? item.calories,
+                calorieSource: calorieSource ?? item.calorieSource ?? null,
               }
             : item
         )
       );
       setEditingItemKey(null);
-      setItemHint(
-        nutrition
-          ? nutrition.estimated
-            ? `Estimated ${nutrition.calories} cal each`
-            : `Matched ${nutrition.calories} cal each`
-          : 'No calorie match. Enter calories.'
-      );
+      setItemHint(nutrition || typed ? null : 'No calorie match. Enter calories.');
       setItemName('');
       setItemPrice('');
       setItemQuantity('1');
@@ -697,18 +748,16 @@ export default function ResultsScreen() {
         price,
         quantity,
         calories: resolvedCalories,
+        calorieSource,
       },
     ]);
 
-    let hint = nutrition
-      ? nutrition.estimated
-        ? `Estimated ${nutrition.calories} cal each`
-        : `Matched ${nutrition.calories} cal each`
-      : 'No calorie match. Enter calories.';
+    let hint = nutrition || typed ? null : 'No calorie match. Enter calories.';
     try {
       const median = await fetchItemMedian(name, restaurantName, user?.city);
       if (median?.average_price != null && median.sample_count > 0) {
-        hint = `${hint}. Typical price ${formatCurrency(Number(median.average_price))} (${median.sample_count} scans)`;
+        const typical = `Typical price ${formatCurrency(Number(median.average_price))} (${median.sample_count} scans)`;
+        hint = hint ? `${hint}. ${typical}` : typical;
       }
     } catch (err) {
       // Typical price is optional. The item is still added.
@@ -750,6 +799,15 @@ export default function ResultsScreen() {
             {formatCurrency(item.price)}
             {item.calories != null ? `, ${item.calories} cal` : ', calories unknown'}
           </Text>
+          {item.calorieSource ? (
+            <Text
+              testID={`results-calorie-source-${item.key}`}
+              style={styles.itemSource}
+              accessibilityLabel={calorieSourceLabel(item.calorieSource).full}
+            >
+              {calorieSourceLabel(item.calorieSource).short}
+            </Text>
+          ) : null}
         </View>
         <TouchableOpacity
           testID={`results-edit-item-${item.key}`}
@@ -978,8 +1036,10 @@ export default function ResultsScreen() {
         }
       }
 
-      const openSaved = () =>
+      const openSaved = () => {
+        if (isManualEntry) setCompletedManualReceipt(receiptId as string);
         router.replace({ pathname: '/(tabs)/results', params: { receiptId: receiptId as string } });
+      };
       const finish = (title: string, message: string) => {
         showAlert(title, message, [{ text: 'OK', onPress: openSaved }]);
       };
@@ -1240,7 +1300,7 @@ export default function ResultsScreen() {
             isViewMode ? receipt?.image_url ?? undefined : storedPath || undefined
           }
         />
-        {!isViewMode && !storedPath ? (
+        {!isViewMode && !storedPath && !isDemoMode() && !isManualEntry ? (
           <Text testID="results-photo-missing" style={styles.photoMissing}>
             The photo could not be stored yet. Saving will try again.
           </Text>
@@ -1942,6 +2002,11 @@ const styles = StyleSheet.create({
   itemMeta: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
+  },
+  itemSource: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.xs,
     marginTop: THEME.spacing.xs,
   },
   removeText: {

@@ -158,7 +158,7 @@ describe('summarizeMonthlyInsights', () => {
     expect(insights.avgBitterScale).toBe(60);
     expect(insights.savedVsMedian).toBe(0);
     expect(insights.projectedSpend).toBeCloseTo(93);
-    expect(insights.topMeals.map((meal) => meal.id)).toEqual(['burger', 'salad']);
+    expect(insights.topMeals.map((meal) => meal.id)).toEqual(['burger']);
   });
 });
 

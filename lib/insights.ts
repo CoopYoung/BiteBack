@@ -1,6 +1,9 @@
 import { localDay } from '@/lib/localDay';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
-import { asNumber } from '@/lib/utils';
+import { SCORE_FAIR_MIN, asNumber } from '@/lib/utils';
+
+/** Best-value meals must clear the fair calories-per-dollar band. */
+export const BEST_VALUE_MEAL_MIN = SCORE_FAIR_MIN;
 
 /** Highest monthly food budget a diner can store. */
 export const MONTHLY_BUDGET_MAX = 100000;
@@ -251,13 +254,15 @@ export function summarizeMonthlyInsights(input: {
     const score = asNumber(receipt.caloriesPerDollar);
     spent += total;
     calories += asNumber(receipt.totalCalories);
-    meals.push({
-      id: receipt.id,
-      restaurantName: receipt.restaurantName,
-      caloriesPerDollar: score,
-      total,
-      createdAt: receipt.createdAt,
-    });
+    if (score >= BEST_VALUE_MEAL_MIN) {
+      meals.push({
+        id: receipt.id,
+        restaurantName: receipt.restaurantName,
+        caloriesPerDollar: score,
+        total,
+        createdAt: receipt.createdAt,
+      });
+    }
     const placeKey = `${restaurantKey(receipt.restaurantName)}|${cityKey(receipt.city)}`;
     if (!places.has(placeKey)) {
       const bitter = input.bitterScores.find(

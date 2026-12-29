@@ -198,6 +198,8 @@ interface DemoModerationAction {
   targetId: string;
   reason: string | null;
   createdAt: string;
+  automatic: boolean;
+  actorDeleted: boolean;
 }
 
 interface DemoFollow {
@@ -749,6 +751,8 @@ function seed(): DemoState {
         targetId: 'demo-rev-crowd-ada',
         reason: 'spam',
         createdAt: daysAgo(1),
+        automatic: false,
+        actorDeleted: false,
       },
       {
         id: 'demo-action-hide-post',
@@ -758,6 +762,8 @@ function seed(): DemoState {
         targetId: 'demo-p-hidden-sam',
         reason: 'spam',
         createdAt: daysAgo(1),
+        automatic: true,
+        actorDeleted: false,
       },
     ],
     noticeState: {
@@ -2355,6 +2361,8 @@ function demoRecordAction(
     targetId,
     reason,
     createdAt: new Date().toISOString(),
+    automatic: actorId == null,
+    actorDeleted: false,
   });
 }
 
@@ -2753,6 +2761,8 @@ export function demoListModerationActions(
         id: row.id,
         actor_id: row.actorId,
         actor_name: row.actorId ? demoActorName(row.actorId) : null,
+        automatic: row.automatic,
+        actor_deleted: row.actorDeleted,
         action: row.action,
         target_type: row.targetType,
         target_id: row.targetId,
@@ -2977,12 +2987,13 @@ function demoBitterWeeks(): BitterWeekSnapshot[] {
   const weeks = sparklineWeekStarts();
   const current = utcWeekStart();
   const rows: BitterWeekSnapshot[] = [];
+  const weeklySwing = [-14, -8, 6, 12, -10, 3, 9, 0];
   for (const score of demoBitterTables().restaurants) {
     for (const weekStart of weeks) {
       const weekIndex = weeks.indexOf(weekStart);
-      let value = Math.max(0, Math.min(100, score.score + ((weekIndex % 3) - 1) * 4));
+      let value = Math.max(0, Math.min(100, score.score + (weeklySwing[weekIndex] ?? 0)));
       if (score.restaurantKey === 'fading tacos (sample)' && weekStart !== current) {
-        value = Math.min(100, score.score + 22);
+        value = Math.min(100, score.score + 22 + (weeklySwing[weekIndex] ?? 0));
       }
       if (weekStart === current) value = score.score;
       rows.push({
@@ -3410,6 +3421,23 @@ export function demoFetchScanQuota(): {
 export function demoScanReceipt(imageUri: string): ParsedReceipt {
   void imageUri;
   const quota = demoFetchScanQuota();
+  if (quota.scansRemaining <= 0) {
+    return {
+      restaurantName: '',
+      city: '',
+      date: null,
+      items: [],
+      subtotal: null,
+      tax: null,
+      tip: null,
+      total: null,
+      rawText: '',
+      scanError: 'limit',
+      scanMessage: scanFallbackMessage('limit', quota.tier, quota.dailyCap),
+      scanTier: quota.tier,
+      scanQuota: quota,
+    };
+  }
   if (demoScanFailRequested()) {
     return {
       restaurantName: '',

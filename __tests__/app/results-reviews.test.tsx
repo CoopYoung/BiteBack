@@ -20,6 +20,7 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
     createClientRequestId: jest.fn(() => 'client-req-1'),
+  isDemoMode: jest.fn(() => false),
   isQueueableReceiptSaveFailure: jest.fn(() => false),
   queueReceiptSave: jest.fn(),
   SCAN_QUEUE_STORAGE_UNAVAILABLE: 'queue unavailable',

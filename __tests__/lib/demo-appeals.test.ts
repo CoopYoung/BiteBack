@@ -44,5 +44,10 @@ describe('demo appeals and notices', () => {
     demoDecideAppeal(queue[0]!.id, 'restored', 'Looks fine');
     expect(demoListOpenAppeals(20, 0).some((row) => row.id === queue[0]!.id)).toBe(false);
     expect(demoListModerationActions('appeal_restore', 'appeal', 20, 0).length).toBeGreaterThan(0);
+    const autoHide = demoListModerationActions('hide', 'post', 20, 0).find(
+      (row) => row.id === 'demo-action-hide-post',
+    );
+    expect(autoHide?.automatic).toBe(true);
+    expect(autoHide?.actor_id).toBeNull();
   });
 });

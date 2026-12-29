@@ -13,6 +13,9 @@ test('sets a monthly budget and shows insights in demo mode', async ({ page }) =
   await expect(page.getByTestId('insights-spent')).toBeVisible();
   await expect(page.getByTestId('insights-receipts')).toBeVisible();
   await expect(page.getByTestId('insights-top-meal').first()).toBeVisible();
+  await expect(
+    page.getByTestId('insights-top-meal').filter({ hasText: 'Sample Salad (sample)' }),
+  ).toHaveCount(0);
 
   await page.getByTestId('insights-budget-input').fill('10');
   await page.getByTestId('insights-budget-save').click();

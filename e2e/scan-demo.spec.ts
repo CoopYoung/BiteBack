@@ -50,6 +50,8 @@ test('scans a demo receipt, reviews estimated calories, and saves', async ({ pag
   await expect(page.getByText('Review receipt')).toBeVisible();
   await expect(page.getByTestId('results-restaurant')).toHaveValue('Sample Grill');
   await expect(page.getByText('1× Demo Burger')).toBeVisible();
+  await expect(page.getByText('Estimated from USDA').first()).toBeVisible();
+  await expect(page.getByTestId('results-photo-missing')).toHaveCount(0);
   await expect(page.getByTestId('results-calories')).toHaveValue('1120');
 
   const saved = nextDialogMessage(page);
@@ -86,9 +88,54 @@ test('falls back to manual entry when a demo scan cannot read the photo', async 
   await page.getByTestId('results-item-quantity').fill('1');
   await page.getByTestId('results-item-calories').fill('700');
   await page.getByTestId('results-add-item').click();
+  await expect(page.getByTestId('results-calorie-source-item-1')).toHaveText('Manual');
   await page.getByTestId('results-calories').fill('700');
 
   const saved = nextDialogMessage(page);
   await page.getByTestId('results-save').click();
   expect(await saved).toContain('Receipt saved');
+});
+
+test('blocks a demo scan when no scans remain', async ({ page }) => {
+  await signInDemo(page);
+  await page.evaluate(() => sessionStorage.setItem('biteback-demo-scans-used', '10'));
+  await page.getByTestId('tab-scan').click();
+  await expect(page.getByTestId('scan-remaining')).toContainText('0 scans left today');
+  await expect(page.getByTestId('scan-limit')).toBeVisible();
+  await expect(page.getByTestId('scan-premium-link')).toBeVisible();
+  await expect(page.getByTestId('scan-gallery-fallback')).toBeDisabled();
+  await expect(page.getByText('Review receipt')).toHaveCount(0);
+  await expect(page.getByTestId('scan-limit')).toBeVisible();
+});
+
+test('allows manual entry and saving after the daily scan limit', async ({ page }) => {
+  await signInDemo(page);
+  await page.getByTestId('tab-scan').click();
+  await chooseGalleryPhoto(page);
+  await expect(page.getByTestId('results-restaurant')).toHaveValue('Sample Grill');
+
+  await page.evaluate(() => sessionStorage.setItem('biteback-demo-scans-used', '10'));
+  await page.getByTestId('tab-scan').click();
+  await expect(page.getByTestId('scan-gallery-fallback')).toBeDisabled();
+  await page.getByTestId('scan-manual-entry').click();
+
+  await expect(page.getByText('Review receipt')).toBeVisible();
+  await expect(page.getByTestId('results-restaurant')).toHaveValue('');
+  await expect(page.getByText('1× Demo Burger')).toHaveCount(0);
+  await expect(page.getByTestId('results-photo-missing')).toHaveCount(0);
+
+  await page.getByTestId('results-restaurant').fill('Hand Entered Diner');
+  await page.getByTestId('results-city').fill('Austin');
+  await page.getByTestId('results-subtotal').fill('7');
+  await page.getByTestId('results-tax').fill('1');
+  await page.getByTestId('results-tip').fill('0');
+  await page.getByTestId('results-total').fill('8');
+  await page.getByTestId('results-calories').fill('700');
+  const saved = nextDialogMessage(page);
+  await page.getByTestId('results-save').click();
+  expect(await saved).toContain('Receipt saved');
+  await expect(page.getByText('Review receipt')).toHaveCount(0);
+  await expect(page.getByText('Hand Entered Diner').first()).toBeVisible();
+  await page.getByTestId('tab-scan').click();
+  await expect(page.getByTestId('scan-remaining')).toContainText('0 scans left today');
 });

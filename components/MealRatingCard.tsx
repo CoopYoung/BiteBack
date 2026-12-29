@@ -329,6 +329,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md,
     padding: THEME.spacing.md,
     marginTop: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
     gap: THEME.spacing.sm,
   },
   title: {

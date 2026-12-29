@@ -151,7 +151,7 @@ export default function CompareScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <ScreenHeader title="Compare meals" onBack={() => router.back()} backTestID="compare-back" />
-        <Text style={styles.hint}>
+        <Text testID="compare-hint" style={styles.hint}>
           {comparison ? 'The higher calories per dollar is the better deal.' : 'Pick two scored meals.'}
         </Text>
       </View>
@@ -209,7 +209,7 @@ export default function CompareScreen() {
               <Text style={styles.loadMoreText}>Load more</Text>
             </TouchableOpacity>
           ) : scored.length > 0 ? (
-            <Text testID="compare-end" style={styles.loadMoreText}>
+            <Text testID="compare-end" style={styles.endText}>
               No more scans
             </Text>
           ) : null
@@ -347,8 +347,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: THEME.spacing.md,
     paddingTop: THEME.spacing.lg,
     gap: THEME.spacing.sm,
@@ -367,7 +365,6 @@ const styles = StyleSheet.create({
   hint: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
-    marginTop: THEME.spacing.xs,
   },
   content: {
     paddingHorizontal: THEME.spacing.md,
@@ -491,5 +488,11 @@ const styles = StyleSheet.create({
   loadMoreText: {
     color: COLORS.primary,
     fontWeight: '600',
+  },
+  endText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+    textAlign: 'center',
+    paddingVertical: THEME.spacing.md,
   },
 });
