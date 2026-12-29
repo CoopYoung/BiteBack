@@ -127,8 +127,12 @@ Competitive gaps that stay inside the approved packages, in order:
   with a keyset cursor, and returns aggregates only. Hidden and blocked
   authors are excluded. Filters cover max price, min calories, last 30
   or 90 days, and vegetarian tags when the profile supports that.
-  Apply `20261230000000_city_dish_search.sql`.
-  Lint 0 errors, tsc clean, unit 772, integration 131, Playwright 34.
+  Apply `20261230000000_city_dish_search.sql`,
+  `20261230001000_city_dish_search_review_fixes.sql`, and
+  `20261230028000_city_dish_search_anti_gaming.sql`. The last file
+  restores the dish rebuild hook after the anti-gaming score migrations
+  and skips excluded ratings and receipts past the per-user cap.
+  Lint 0 errors, tsc clean, unit 788, integration 143, Playwright 35.
 
 - [x] **Q19 Bitter Scale anti-gaming protections** — 2026-12-29
   Notes: Daily and weekly caps on ratings, reviews, and verdicts.

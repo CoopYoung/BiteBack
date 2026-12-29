@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
-import { saveReceipt, searchCityDishes, setUserBlock, type DishSearchCursor } from '@/lib/api';
+import { saveMealRating, saveReceipt, searchCityDishes, setUserBlock, type DishSearchCursor } from '@/lib/api';
 import { createDraftReceipt } from '@/lib/services/receipt';
 import {
   createTestUser,
@@ -53,7 +53,7 @@ async function saveDish(
   price: number,
   calories: number,
   receiptTotal = price,
-): Promise<void> {
+): Promise<{ receiptId: string; lineItemId: string }> {
   await useApiAs(user);
   const receiptId = await createDraftReceipt(user.id, 'file:///private.jpg');
   await saveReceipt(receiptId, user.id, {
@@ -63,14 +63,19 @@ async function saveDish(
     totalCalories: calories,
     locationCity: city,
   });
-  const { error } = await user.client.from('line_items').insert({
-    receipt_id: receiptId,
-    item_name: item,
-    price,
-    quantity: 1,
-    calories,
-  });
-  if (error) throw new Error(error.message);
+  const { data, error } = await user.client
+    .from('line_items')
+    .insert({
+      receipt_id: receiptId,
+      item_name: item,
+      price,
+      quantity: 1,
+      calories,
+    })
+    .select('id')
+    .single();
+  if (error || !data) throw new Error(error?.message ?? 'line item insert failed');
+  return { receiptId, lineItemId: data.id as string };
 }
 
 describe('city dish search', () => {
@@ -83,6 +88,7 @@ describe('city dish search', () => {
     await service.from('city_dish_scores').delete().like('city_key', 'blockdish%');
     await service.from('city_dish_scores').delete().like('city_key', 'indexdish%');
     await service.from('city_dish_scores').delete().like('city_key', 'pagedish%');
+    await service.from('city_dish_scores').delete().like('city_key', 'refreshdish%');
   });
 
   it('searches visible city dishes, pages with a keyset, and hides private rows', async () => {
@@ -230,5 +236,120 @@ describe('city dish search', () => {
 
     const direct = await diners[0].client.from('city_dish_scores').select('item_key').eq('city_key', city.toLowerCase());
     expect(direct.error).not.toBeNull();
+  });
+
+  it('refreshes dish scores after a receipt or rating change and skips excluded ratings', async () => {
+    const hook = query(`
+      SELECT pg_get_functiondef('public.refresh_bitter_scores(text[])'::regprocedure)
+    `);
+    expect(hook).toContain('refresh_city_dish_scores');
+
+    const city = `Refreshdish ${Date.now().toString(36)}`;
+    const cityKey = city.toLowerCase();
+    const ada = await createTestUser(city);
+    const nia = await createTestUser(city);
+    created.push(ada, nia);
+
+    const adaMeal = await saveDish(ada, 'Hook Kitchen', city, 'Hook burrito', 8, 800);
+    await saveDish(nia, 'Hook Kitchen', city, 'Hook burrito', 9, 820);
+
+    const before = query(`
+      SELECT sample_count::text || '|' || score::text
+      FROM public.city_dish_scores
+      WHERE city_key = '${cityKey}'
+        AND restaurant_key = 'hook kitchen'
+        AND item_key = 'hook burrito'
+    `);
+    expect(before.startsWith('2|')).toBe(true);
+
+    await saveDish(ada, 'Hook Kitchen', city, 'Hook burrito', 8.5, 810);
+    const afterReceipt = query(`
+      SELECT sample_count::text
+      FROM public.city_dish_scores
+      WHERE city_key = '${cityKey}'
+        AND restaurant_key = 'hook kitchen'
+        AND item_key = 'hook burrito'
+    `);
+    expect(afterReceipt).toBe('3');
+
+    await useApiAs(ada);
+    await saveMealRating({
+      userId: ada.id,
+      receiptId: adaMeal.receiptId,
+      lineItemId: adaMeal.lineItemId,
+      taste: 1,
+      quality: 1,
+      portion: 1,
+    });
+    const niaMeal = query(`
+      SELECT r.id::text || '|' || li.id::text
+      FROM public.receipts r
+      JOIN public.line_items li ON li.receipt_id = r.id
+      WHERE r.user_id = '${nia.id}'
+        AND r.restaurant_key = 'hook kitchen'
+      LIMIT 1
+    `);
+    const [niaReceiptId, niaLineId] = niaMeal.split('|');
+    await useApiAs(nia);
+    await saveMealRating({
+      userId: nia.id,
+      receiptId: niaReceiptId,
+      lineItemId: niaLineId,
+      taste: 5,
+      quality: 5,
+      portion: 5,
+    });
+
+    const scored = query(`
+      SELECT d.score::text || '|' || i.score::text || '|' || d.sample_count::text
+      FROM public.city_dish_scores d
+      JOIN public.item_bitter_scores i
+        ON i.city_key = d.city_key
+       AND i.restaurant_key = d.restaurant_key
+       AND i.item_key = d.item_key
+      WHERE d.city_key = '${cityKey}'
+        AND d.restaurant_key = 'hook kitchen'
+        AND d.item_key = 'hook burrito'
+    `);
+    const [dishScore, itemScore, sampleBeforeExclude] = scored.split('|');
+    expect(dishScore).toBe(itemScore);
+
+    const { error: excludeError } = await service
+      .from('meal_ratings')
+      .update({ score_excluded: true })
+      .eq('user_id', ada.id)
+      .eq('item_key', 'hook burrito');
+    expect(excludeError).toBeNull();
+    query(`SELECT public.refresh_bitter_scores(ARRAY['${cityKey}'])`);
+
+    const afterExclude = query(`
+      SELECT d.score::text || '|' || i.score::text || '|' || d.sample_count::text || '|' || i.sample_count::text
+      FROM public.city_dish_scores d
+      JOIN public.item_bitter_scores i
+        ON i.city_key = d.city_key
+       AND i.restaurant_key = d.restaurant_key
+       AND i.item_key = d.item_key
+      WHERE d.city_key = '${cityKey}'
+        AND d.restaurant_key = 'hook kitchen'
+        AND d.item_key = 'hook burrito'
+    `);
+    const [nextDish, nextItem, nextSample, itemSample] = afterExclude.split('|');
+    expect(nextDish).toBe(nextItem);
+    expect(Number(nextDish)).toBeGreaterThan(Number(dishScore));
+    expect(Number(nextSample)).toBeLessThanOrEqual(Number(sampleBeforeExclude));
+    expect(Number(nextSample)).toBeGreaterThanOrEqual(2);
+    expect(Number(itemSample)).toBeGreaterThanOrEqual(2);
+
+    for (let index = 0; index < 5; index += 1) {
+      await saveDish(ada, 'Hook Kitchen', city, 'Hook burrito', 8, 800);
+    }
+    const capped = query(`
+      SELECT sample_count::text
+      FROM public.city_dish_scores
+      WHERE city_key = '${cityKey}'
+        AND restaurant_key = 'hook kitchen'
+        AND item_key = 'hook burrito'
+    `);
+    expect(Number(capped)).toBeLessThanOrEqual(5);
   });
 });

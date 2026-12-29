@@ -8,6 +8,7 @@ import {
   type BitterBand,
   type BitterConfidence,
 } from '@/lib/bitterScale';
+import { BITTER_USER_RECEIPT_CAP } from '@/lib/bitterWeights';
 import type { DietaryPreferences } from '@/types';
 
 export const DISH_SEARCH_QUERY_MAX = 80;
@@ -100,6 +101,22 @@ export function dietUsesVegetarianTags(diet: DietaryPreferences | null | undefin
 
 export function dishRankBucket(sampleCount: number): number {
   return sampleCount >= DISH_SEARCH_RANK_MIN_SAMPLES ? 1 : 0;
+}
+
+/** Keep the newest receipts from each diner, up to the Bitter Scale receipt cap. */
+export function capDishSamples(rows: DishSearchSample[]): DishSearchSample[] {
+  const byUser = new Map<string, DishSearchSample[]>();
+  for (const row of rows) {
+    const list = byUser.get(row.userId) ?? [];
+    list.push(row);
+    byUser.set(row.userId, list);
+  }
+  const kept: DishSearchSample[] = [];
+  for (const list of byUser.values()) {
+    list.sort((left, right) => right.seenAt.localeCompare(left.seenAt));
+    kept.push(...list.slice(0, BITTER_USER_RECEIPT_CAP));
+  }
+  return kept;
 }
 
 /** Unknown price or value is null and sorts last, matching search_city_dishes. */
@@ -218,7 +235,8 @@ export function aggregateDishSearchHits(
   }
 
   const hits: DishSearchHit[] = [];
-  for (const rows of grouped.values()) {
+  for (const rawRows of grouped.values()) {
+    const rows = capDishSamples(rawRows);
     const prices = rows.map((row) => row.price).filter((price) => price > 0);
     const calories = rows
       .map((row) => row.calories)

@@ -200,7 +200,10 @@ What this suite checks:
   typical price, calories, and Bitter Scale aggregates. Hidden and
   blocked authors are excluded. Anon cannot call the RPC. Clients cannot
   write `city_dish_scores`. EXPLAIN of a city item-name search uses
-  `city_dish_scores_city_item_idx` or the trigram index.
+  `city_dish_scores_city_item_idx` or the trigram index. After a full
+  reset, a receipt or rating change still refreshes `city_dish_scores`.
+  An excluded rating does not count, and one diner's extra receipts stop
+  at the per-user cap.
 - Verdicts: keys come from an owned scored receipt. Another diner's
   receipt is rejected. One verdict per diner per restaurant, editable.
   The twenty-first verdict insert in an hour is rejected. The tally

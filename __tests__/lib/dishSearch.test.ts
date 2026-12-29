@@ -54,6 +54,25 @@ describe('dish search helpers', () => {
     expect(hits.some((row) => row.itemName === 'One-off taco')).toBe(false);
   });
 
+  it('caps one diner at four receipts for a dish sample count', () => {
+    const rows = [
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-01T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-02T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-03T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-04T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-05T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'ada', seenAt: '2026-12-06T00:00:00.000Z' }),
+      sample({ itemName: 'Cap burrito', restaurantName: 'Cap Kitchen', userId: 'nia', seenAt: '2026-12-07T00:00:00.000Z' }),
+    ];
+    const hits = aggregateDishSearchHits(rows, {
+      city: 'Austin',
+      query: 'burrito',
+      now: new Date('2026-12-29T00:00:00.000Z'),
+    });
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.sampleCount).toBe(5);
+  });
+
   it('filters price, calories, recency, diet, hidden, and blocked samples', () => {
     const hits = aggregateDishSearchHits(
       [
