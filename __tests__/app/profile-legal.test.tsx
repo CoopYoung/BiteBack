@@ -71,7 +71,7 @@ describe('profile legal links and account deletion', () => {
     fireEvent.press(screen.getByTestId('profile-about'));
     fireEvent.press(screen.getByTestId('profile-licenses'));
 
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/notification-settings');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/notification-settings', params: { from: 'profile' } });
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/privacy');
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/terms');
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/about');

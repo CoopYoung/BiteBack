@@ -106,7 +106,7 @@ export function notificationText(
     const place = restaurantName?.trim();
     return place ? `Bitter Scale changed at ${place}` : 'Bitter Scale changed at a saved restaurant';
   }
-  if (kind === 'budget_reminder') return 'Your monthly spending is over budget';
+  if (kind === 'budget_reminder') return 'You may go over your monthly budget';
   if (kind === 'moderation') return 'A moderation update is ready';
   if (kind === 'account_security') return 'Account security notice';
   return `${who} followed you`;

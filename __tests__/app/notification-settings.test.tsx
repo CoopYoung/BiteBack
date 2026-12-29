@@ -1,8 +1,12 @@
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
+const mockNavigate = jest.fn();
+let mockFrom: string | undefined;
+
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), navigate: mockNavigate }),
+  useLocalSearchParams: () => ({ from: mockFrom }),
   useFocusEffect: (effect: () => void | (() => void)) => {
     const ReactLib = require('react') as typeof import('react');
     ReactLib.useEffect(() => effect(), [effect]);
@@ -56,5 +60,42 @@ describe('notification settings screen', () => {
         expect.objectContaining({ likes: false, comments: true }),
       );
     });
+  });
+  it('hides toggles after a load failure and lets the diner retry', async () => {
+    (fetchNotificationPreferences as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    (fetchNotificationPreferences as jest.Mock).mockResolvedValue({ ...defaults, likes: false });
+    (setNotificationPreferences as jest.Mock).mockClear();
+
+    const screen = render(<NotificationSettingsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('notification-settings-retry')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('notify-pref-likes')).toBeNull();
+    fireEvent.press(screen.getByTestId('notification-settings-retry'));
+    await waitFor(() => {
+      expect(screen.getByTestId('notify-pref-likes').props.value).toBe(false);
+    });
+    expect(setNotificationPreferences).not.toHaveBeenCalled();
+  });
+
+  it('toggles from the whole row and returns to the screen that opened it', async () => {
+    mockFrom = 'profile';
+    (fetchNotificationPreferences as jest.Mock).mockResolvedValue(defaults);
+    (setNotificationPreferences as jest.Mock).mockResolvedValue({ ...defaults, likes: false });
+
+    const screen = render(<NotificationSettingsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('notify-pref-likes-row')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('notify-pref-likes-row'));
+    await waitFor(() => {
+      expect(setNotificationPreferences).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ likes: false }),
+      );
+    });
+    fireEvent.press(screen.getByTestId('notification-settings-back'));
+    expect(mockNavigate).toHaveBeenCalledWith('/(tabs)/profile');
+    mockFrom = undefined;
   });
 });

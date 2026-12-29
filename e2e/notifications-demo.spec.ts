@@ -15,12 +15,22 @@ test('opens sample notifications, settings, and mark all as read in demo mode', 
 
   await page.getByTestId('notifications-settings').click();
   await expect(page.getByText('Notification settings')).toBeVisible();
-  await page.getByTestId('notify-pref-likes').click();
-  await expect(page.getByTestId('notify-pref-likes')).toBeVisible();
+  const likes = page.getByTestId('notify-pref-likes-row');
+  const likesSwitch = page.getByRole('switch', { name: 'Likes' }).and(page.locator('input'));
+  await expect(likesSwitch).toBeChecked();
+  await likes.click({ position: { x: 30, y: 30 } });
+  await expect(likesSwitch).not.toBeChecked();
+  expect((await likes.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByTestId('notification-settings-back').click();
-  if (await page.getByTestId('home-notifications').isVisible()) {
-    await page.getByTestId('home-notifications').click();
-  }
+  await expect(page).toHaveURL(/\/notifications$/);
+
+  await page.getByTestId('tab-profile').click();
+  await page.getByTestId('profile-notification-settings').click();
+  await expect(likesSwitch).not.toBeChecked();
+  await page.getByTestId('notification-settings-back').click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await page.getByTestId('tab-home').click();
+  await page.getByTestId('home-notifications').click();
 
   await page.getByTestId('notifications-mark-all').click();
   await expect(page.getByTestId('notifications-unread-count')).toHaveCount(0);

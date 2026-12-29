@@ -141,7 +141,7 @@ describe('notifications screen', () => {
       expect(screen.getByTestId('notifications-settings')).toBeTruthy();
     });
     fireEvent.press(screen.getByTestId('notifications-settings'));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/notification-settings');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/notification-settings', params: { from: 'notifications' } });
   });
 
   it('opens the appeal from a hidden-content notice', async () => {

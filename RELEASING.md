@@ -35,6 +35,7 @@ project, in filename order. Current latest on this branch's base:
 9. `20261229220000_notification_preferences.sql`
 10. `20261229221000_notification_delivery.sql`
 11. `20261229222000_notification_retention.sql`
+12. `20261229223000_notification_review_fixes.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.

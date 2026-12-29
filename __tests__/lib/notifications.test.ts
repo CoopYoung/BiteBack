@@ -26,7 +26,7 @@ describe('notification text', () => {
     expect(notificationText('follow', '  ')).toBe('A diner followed you');
     expect(notificationText('go_verdict', 'Sam', 'Taco Stand')).toBe('Sam said Go at Taco Stand');
     expect(notificationText('like', 'Alex', null, 4)).toBe('Alex and 3 others liked your score');
-    expect(notificationText('budget_reminder', 'BiteBack')).toBe('Your monthly spending is over budget');
+    expect(notificationText('budget_reminder', 'BiteBack')).toBe('You may go over your monthly budget');
     expect(notificationText('bitter_trend', 'BiteBack', 'Taco Stand')).toBe(
       'Bitter Scale changed at Taco Stand',
     );

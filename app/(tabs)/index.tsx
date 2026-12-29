@@ -712,9 +712,11 @@ export default function HomeScreen() {
             accessibilityLabel={unreadNotes > 0 ? `Notifications, ${unreadNotes} unread` : 'Notifications'}
           >
             <Text style={styles.noteText}>Notifications</Text>
-            <Text testID="home-notification-count" style={styles.noteCount}>
-              {unreadNotes}
-            </Text>
+            {unreadNotes > 0 ? (
+              <Text testID="home-notification-count" style={styles.noteCount}>
+                {unreadNotes}
+              </Text>
+            ) : null}
           </TouchableOpacity>
         </View>
       </View>
@@ -929,9 +931,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   noteCount: {
-    color: COLORS.white,
+    color: COLORS.dark,
+    backgroundColor: COLORS.primary,
     fontSize: THEME.fonts.sm,
     fontWeight: '700',
+    minWidth: 24,
+    textAlign: 'center',
+    borderRadius: THEME.borderRadius.full,
+    overflow: 'hidden',
+    paddingHorizontal: THEME.spacing.xs,
   },
   welcome: {
     fontSize: THEME.fonts.base,

@@ -539,7 +539,8 @@ is granted only to `service_role`. Migrations:
 `20261229091000_notification_followups.sql`,
 `20261229220000_notification_preferences.sql`,
 `20261229221000_notification_delivery.sql`,
-`20261229222000_notification_retention.sql`. Account export includes
+`20261229222000_notification_retention.sql`,
+`20261229223000_notification_review_fixes.sql`. Account export includes
 the diner's notifications, the actor name, and notification settings.
 
 **notification_preferences**

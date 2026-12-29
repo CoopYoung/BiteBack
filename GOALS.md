@@ -128,8 +128,9 @@ Competitive gaps that stay inside the approved packages, in order:
   days are deleted by `cleanup_read_notifications()`. Apply, in order:
   `20261229220000_notification_preferences.sql`,
   `20261229221000_notification_delivery.sql`,
-  `20261229222000_notification_retention.sql`.
-  Lint 0 errors, tsc clean, unit 755, integration 124, Playwright 32.
+  `20261229222000_notification_retention.sql`,
+  `20261229223000_notification_review_fixes.sql`.
+  Lint 0 errors, tsc clean, unit 757, integration 127, Playwright 32.
 
 - [x] **Moderation follow-ups: notices, action log, and appeals** — 2026-12-29
   Notes: Hiding or unhiding a post, comment, review, or verdict writes one

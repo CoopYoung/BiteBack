@@ -1,12 +1,12 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SettingSwitch } from '@/components/SettingSwitch';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchNotificationPreferences, setNotificationPreferences } from '@/lib/api';
-import { defaultNotificationPreferences } from '@/lib/notifications';
 import type { NotificationPreferences } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -26,10 +26,11 @@ const TOGGLES: {
 export default function NotificationSettingsScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { from } = useLocalSearchParams<{ from?: string }>();
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -39,7 +40,7 @@ export default function NotificationSettingsScreen() {
       setPrefs(await fetchNotificationPreferences(user.id));
     } catch {
       setError('Could not load notification settings');
-      setPrefs(defaultNotificationPreferences(user.id));
+      setPrefs(null);
     } finally {
       setIsLoading(false);
     }
@@ -53,10 +54,10 @@ export default function NotificationSettingsScreen() {
 
   const handleToggle = useCallback(
     (key: keyof Omit<NotificationPreferences, 'user_id' | 'updated_at'>, value: boolean) => {
-      if (!user?.id || !prefs) return;
+      if (!user?.id || !prefs || savingRef.current) return;
+      savingRef.current = true;
       const next = { ...prefs, [key]: value };
       setPrefs(next);
-      setIsSaving(true);
       void (async () => {
         try {
           const saved = await setNotificationPreferences(user.id, {
@@ -73,7 +74,7 @@ export default function NotificationSettingsScreen() {
           setPrefs(prefs);
           setError('Could not save notification settings');
         } finally {
-          setIsSaving(false);
+          savingRef.current = false;
         }
       })();
     },
@@ -84,7 +85,9 @@ export default function NotificationSettingsScreen() {
     <Screen>
       <ScreenHeader
         title="Notification settings"
-        onBack={() => router.back()}
+        onBack={() =>
+          router.navigate(from === 'profile' ? '/(tabs)/profile' : '/(tabs)/notifications')
+        }
         backTestID="notification-settings-back"
       />
       {isLoading ? (
@@ -92,26 +95,38 @@ export default function NotificationSettingsScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={styles.help}>
-            Choose which alerts BiteBack stores for you. Turning a category off stops new alerts of that kind.
+            Choose which notifications you want to get.
           </Text>
           {error ? (
             <Text testID="notification-settings-error" style={styles.error}>
               {error}
             </Text>
           ) : null}
-          {TOGGLES.map((toggle) => (
-            <View key={toggle.key} style={styles.row}>
-              <SettingSwitch
-                testID={toggle.testID}
-                label={toggle.label}
-                value={prefs?.[toggle.key] ?? true}
-                onValueChange={(value) => {
-                  if (!isSaving) handleToggle(toggle.key, value);
-                }}
-              />
-            </View>
-          ))}
-          <Text testID="notification-settings-always" style={styles.help}>
+          {!prefs && error ? (
+            <Button title="Try again" variant="secondary" onPress={() => void load()} testID="notification-settings-retry" />
+          ) : null}
+          {prefs
+            ? TOGGLES.map((toggle) => (
+                <Pressable
+                  key={toggle.key}
+                  testID={toggle.testID + '-row'}
+                  accessible={false}
+                  tabIndex={-1}
+                  onPress={() => handleToggle(toggle.key, !prefs[toggle.key])}
+                  style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+                >
+                  <View pointerEvents="none">
+                    <SettingSwitch
+                      testID={toggle.testID}
+                      label={toggle.label}
+                      value={prefs[toggle.key]}
+                      onValueChange={(value) => handleToggle(toggle.key, value)}
+                    />
+                  </View>
+                </Pressable>
+              ))
+            : null}
+          <Text testID="notification-settings-always" style={[styles.help, styles.always]}>
             Moderation and account security notices are always delivered.
           </Text>
         </ScrollView>
@@ -130,6 +145,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.gray800,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.sm,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
   },
+  pressed: {
+    backgroundColor: COLORS.gray700,
+  },
+  always: { marginTop: THEME.spacing.sm },
 });

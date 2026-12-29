@@ -61,6 +61,7 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import {
   defaultNotificationPreferences,
   notificationKindEnabled,
+  isModerationNotice,
 } from '@/lib/notifications';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
@@ -1630,6 +1631,11 @@ function demoBlocksEachOther(userId: string, actorId: string | null): boolean {
 }
 
 function demoNotificationVisible(note: DemoNotification): boolean {
+  if (
+    isModerationNotice(note.kind) ||
+    note.kind === 'moderation' ||
+    note.kind === 'account_security'
+  ) return true;
   if (note.actorId && demoAuthorHidden(note.actorId)) return false;
   if (demoBlocksEachOther(note.userId, note.actorId)) return false;
   return true;
@@ -1700,7 +1706,11 @@ export function demoNotifications(
         post_id: note.postId,
         created_at: note.createdAt,
         read_at: note.readAt,
-        actor_name: demoAuthorName(note.actorId),
+        actor_name:
+          (note.actorId && demoAuthorHidden(note.actorId)) ||
+          demoBlocksEachOther(note.userId, note.actorId)
+            ? 'BiteBack'
+            : demoAuthorName(note.actorId),
         restaurant_name: note.restaurantName ?? post?.restaurant_name ?? null,
         city: note.city ?? post?.city ?? null,
         receipt_id: post?.receipt_id ?? null,

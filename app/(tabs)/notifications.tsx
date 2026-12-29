@@ -200,7 +200,7 @@ export default function NotificationsScreen() {
             ) : null}
             <TouchableOpacity
               testID="notifications-settings"
-              onPress={() => router.push('/(tabs)/notification-settings')}
+              onPress={() => router.push({ pathname: '/(tabs)/notification-settings', params: { from: 'notifications' } })}
               style={styles.textButton}
               accessibilityRole="button"
               accessibilityLabel="Notification settings"
@@ -310,6 +310,8 @@ const styles = StyleSheet.create({
   },
   textButton: {
     minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: THEME.spacing.sm,
   },
