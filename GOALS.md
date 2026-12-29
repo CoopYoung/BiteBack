@@ -66,6 +66,7 @@ When writing goals, be specific about:
 - [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — see Completed.
 - [x] **Lightweight Go/Avoid verdicts** — see Completed.
 - [x] **City and country leaderboards** — see Completed.
+- [x] **Monthly budget and insights** — see Completed.
 
 ---
 
@@ -111,6 +112,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Monthly budget and insights** — 2026-12-29
+  Notes: Optional monthly food budget lives in owner-only `user_budgets`
+  with a positive CHECK and a 100000 max. Writes go through
+  `set_my_monthly_budget()`. `get_my_monthly_insights(month)` returns
+  spend, pace, receipt count, average cal/$, average Bitter Scale,
+  clamped savings versus `item_medians`, and the top 3 meals for the
+  diner's local month. Drafts are skipped. Home shows a banner when
+  projected spend exceeds the budget. Apply
+  `20261229170000_monthly_budget_insights.sql`.
+  Lint 0 errors, tsc clean, unit 678, integration 107, Playwright 26.
 
 - [x] **Onboarding and empty states** — 2026-12-29
   Notes: First-run onboarding is four steps, skippable, and asks for

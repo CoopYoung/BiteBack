@@ -232,6 +232,13 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
       .eq('user_id', userId);
     if (ratingError) throw ratingError;
 
+    const { data: budgetRow, error: budgetError } = await supabase
+      .from('user_budgets')
+      .select('monthly_amount')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (budgetError) throw budgetError;
+
     return {
       exported_at: new Date().toISOString(),
       user: user as User,
@@ -258,6 +265,10 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
       content_reports: (reports ?? []) as UserDataExport['content_reports'],
       user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],
       meal_ratings: (mealRatings ?? []) as UserDataExport['meal_ratings'],
+      monthly_budget:
+        budgetRow && typeof budgetRow === 'object' && 'monthly_amount' in budgetRow
+          ? Number((budgetRow as { monthly_amount: number | string }).monthly_amount)
+          : null,
     };
 }
 

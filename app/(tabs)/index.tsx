@@ -22,6 +22,7 @@ import {
   fetchMyPostLikes,
   fetchUnreadNotificationCount,
   fetchPostComments,
+  fetchMyMonthlyInsights,
   fetchRecentReceipts,
   fetchRecentPosts,
   setFollow,
@@ -29,6 +30,7 @@ import {
   submitContentReport,
   subscribeToPosts,
   subscribeToUserReceipts,
+  type MonthlyInsights,
   type TimeIdCursor,
 } from '@/lib/api';
 import { HiddenBadge } from '@/components/HiddenBadge';
@@ -50,6 +52,7 @@ import {
 import { COLORS, THEME } from '@/constants/colors';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { EmptyState } from '@/components/EmptyState';
+import { shouldShowBudgetNudge } from '@/lib/insights';
 import { Camera } from 'lucide-react-native';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
@@ -94,6 +97,7 @@ export default function HomeScreen() {
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const postsCursor = useRef<TimeIdCursor | null>(null);
   const POST_PAGE = 5;
+  const [insights, setInsights] = useState<MonthlyInsights | null>(null);
 
   const loadReceipts = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -110,6 +114,15 @@ export default function HomeScreen() {
       if (!options?.silent) setError('Failed to load recent scans');
     } finally {
       if (!options?.silent) setIsLoading(false);
+    }
+  }, [user?.id]);
+
+  const loadInsights = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setInsights(await fetchMyMonthlyInsights(user.id));
+    } catch {
+      setInsights(null);
     }
   }, [user?.id]);
 
@@ -194,7 +207,8 @@ export default function HomeScreen() {
       void loadLikes();
       void loadFollowing();
       void loadUnread();
-    }, [loadFollowing, loadLikes, loadReceipts, loadPosts, loadUnread])
+      void loadInsights();
+    }, [loadFollowing, loadInsights, loadLikes, loadReceipts, loadPosts, loadUnread])
   );
 
   useEffect(() => {
@@ -250,12 +264,13 @@ export default function HomeScreen() {
           loadLikes(),
           loadFollowing(),
           loadUnread(),
+          loadInsights(),
         ]);
       } finally {
         setRefreshing(false);
       }
     })();
-  }, [loadFollowing, loadLikes, loadPosts, loadReceipts, loadUnread]);
+  }, [loadFollowing, loadInsights, loadLikes, loadPosts, loadReceipts, loadUnread]);
 
   const handleDeletePost = useCallback(
     (item: Post) => {
@@ -667,6 +682,27 @@ export default function HomeScreen() {
         <Text style={styles.scanButtonText}>Start Scanning</Text>
       </TouchableOpacity>
 
+      {shouldShowBudgetNudge(insights) ? (
+        <TouchableOpacity
+          testID="home-budget-nudge"
+          style={styles.nudgeBanner}
+          onPress={() => router.push('/(tabs)/insights')}
+        >
+          <Text style={styles.nudgeText}>
+            At this pace you will spend about {formatCurrency(insights?.projectedSpend)} this
+            month, above your {formatCurrency(insights?.budget)} budget.
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <TouchableOpacity
+        testID="home-insights"
+        style={styles.picksButton}
+        onPress={() => router.push('/(tabs)/insights')}
+      >
+        <Text style={styles.picksText}>Monthly insights</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity
         testID="home-picks"
         style={styles.picksButton}
@@ -858,6 +894,17 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: 'bold',
     color: COLORS.white,
+  },
+  nudgeBanner: {
+    backgroundColor: COLORS.gray800,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
+  },
+  nudgeText: {
+    color: COLORS.warning,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   picksButton: {
     alignSelf: 'flex-start',

@@ -1024,6 +1024,18 @@ describe('exportUserData', () => {
           }),
         } as any;
       }
+      if (table === 'user_budgets') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              maybeSingle: jest.fn().mockResolvedValue({
+                data: { monthly_amount: 250 },
+                error: null,
+              }),
+            }),
+          }),
+        } as any;
+      }
       return {
         select: jest.fn().mockReturnValue({
           eq: jest.fn().mockResolvedValue({
@@ -1045,6 +1057,7 @@ describe('exportUserData', () => {
     expect(result.post_comments[0]?.body).toBe('Worth it');
     expect(result.user_follows).toEqual([{ following_id: 'u2', created_at: '2026-12-17' }]);
     expect(result.restaurant_favorites[0]?.restaurant_key).toBe('taco bell');
+    expect(result.monthly_budget).toBe(250);
   });
 
   it('skips line items when the user has no receipts', async () => {
@@ -1055,6 +1068,15 @@ describe('exportUserData', () => {
       }
       if (table === 'line_items') {
         throw new Error('should not load line items');
+      }
+      if (table === 'user_budgets') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+            }),
+          }),
+        } as any;
       }
       return {
         select: jest.fn().mockReturnValue({

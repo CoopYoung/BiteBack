@@ -54,6 +54,13 @@ import { calculateValueScore } from '@/lib/utils';
 import { currentStreak } from '@/lib/streak';
 import { deviceTimeZone, localDay } from '@/lib/localDay';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
+import {
+  currentLocalMonth,
+  isValidMonthlyBudget,
+  monthStart,
+  summarizeMonthlyInsights,
+  type MonthlyInsights,
+} from '@/lib/insights';
 import { isHidden } from '@/lib/moderation';
 import {
   isAfterHistory,
@@ -175,6 +182,7 @@ interface DemoState {
   isModerator: boolean;
   badges: Badge[];
   medians: ItemMedian[];
+  monthlyBudget: number | null;
   seq: number;
 }
 
@@ -479,6 +487,16 @@ function seed(): DemoState {
       median_calories: 550,
       sample_count: 12,
     },
+    {
+      id: 'demo-m2',
+      item_name: 'big mac (sample)',
+      restaurant_name: 'Sample Burger (sample)',
+      city: 'Austin',
+      median_price: 6.49,
+      average_price: 6.49,
+      median_calories: 550,
+      sample_count: 12,
+    },
   ];
 
   return {
@@ -511,6 +529,7 @@ function seed(): DemoState {
     favorites: [],
     reports: [],
     blocks: [],
+    monthlyBudget: null,
     ratings: [
       {
         id: 'demo-rate-1',
@@ -653,6 +672,59 @@ export function demoScanStreak(userId: string, now: Date = new Date()): number {
       .map((receipt) => receipt.created_at),
     now,
   );
+}
+
+export function demoSetMonthlyBudget(userId: string, amount: number | null): number | null {
+  if (userId !== state.user.id) {
+    throw new Error('Failed to save monthly budget: profile not found');
+  }
+  if (!isValidMonthlyBudget(amount)) {
+    throw new Error('Failed to save monthly budget: enter an amount greater than 0');
+  }
+  state.monthlyBudget = amount == null ? null : Math.round(amount * 100) / 100;
+  return state.monthlyBudget;
+}
+
+export function demoMonthlyInsights(userId: string, month?: string | null): MonthlyInsights {
+  const zone = state.user.time_zone || deviceTimeZone() || 'UTC';
+  const resolved = monthStart(month) ?? currentLocalMonth(new Date(), zone);
+  const receipts = state.receipts.filter((receipt) => receipt.user_id === userId);
+  const receiptIds = new Set(receipts.map((receipt) => receipt.id));
+  const bitter = demoBitterTables().restaurants;
+  return summarizeMonthlyInsights({
+    month: resolved,
+    timeZone: zone,
+    budget: userId === state.user.id ? state.monthlyBudget : null,
+    receipts: receipts.map((receipt) => ({
+      id: receipt.id,
+      restaurantName: receipt.restaurant_name,
+      city: receipt.location_city,
+      total: receipt.total,
+      totalCalories: receipt.total_calories,
+      caloriesPerDollar: receipt.calories_per_dollar,
+      createdAt: receipt.created_at,
+      receiptDate: receipt.receipt_date,
+    })),
+    lineItems: state.lineItems
+      .filter((item) => receiptIds.has(item.receipt_id))
+      .map((item) => ({
+        receiptId: item.receipt_id,
+        itemName: item.item_name,
+        price: item.price,
+        quantity: item.quantity,
+      })),
+    medians: state.medians.map((median) => ({
+      itemName: median.item_name,
+      restaurantName: median.restaurant_name,
+      city: median.city,
+      medianPrice: median.median_price,
+    })),
+    bitterScores: bitter.map((row) => ({
+      restaurantKey: row.restaurantKey,
+      cityKey: row.cityKey,
+      score: row.score,
+    })),
+  });
 }
 
 export function demoWeekInReview(userId: string, sinceIso: string): WeekInReview {
@@ -1605,6 +1677,7 @@ export function demoExport(userId: string): UserDataExport {
         created_at: rating.created_at,
         updated_at: rating.updated_at,
       })),
+    monthly_budget: userId === state.user.id ? state.monthlyBudget : null,
   };
 }
 

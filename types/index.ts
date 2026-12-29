@@ -303,6 +303,7 @@ export interface UserDataExport {
     created_at: string;
     updated_at: string;
   }>;
+  monthly_budget: number | null;
 }
 
 export const CONTENT_REPORT_REASONS = [

@@ -173,6 +173,12 @@ What this suite checks:
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
   insert cannot spoof `user_id`. `cleanup_app_errors` is denied to a
   diner and succeeds for the service role.
+- Monthly budget and insights: the owner can set a positive budget up
+  to 100000 and read `get_my_monthly_insights`. Another diner cannot
+  read that budget. Anon cannot call the RPCs. Drafts stay out. A
+  Chicago receipt just before local midnight stays in the previous
+  month. Crowd-median savings use the clamped median gap. Helpers
+  `clamp_median_savings` and `monthly_budget_max` are not client RPCs.
 - Security catalog: every public table has RLS, every SECURITY DEFINER
   function pins `search_path` with `pg_temp`, anon cannot execute
   refresh/snapshot/cleanup/admin helpers for both anon and authenticated,
@@ -251,6 +257,9 @@ The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.
 The demo leaderboard defaults to the sample city, then switches Global,
 Country, and the restaurant board.
+The demo insights suite sets a monthly budget, checks spend and the
+progress bar, and confirms the home nudge when projected spend exceeds
+that budget.
 
 ## CI
 
