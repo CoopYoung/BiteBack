@@ -399,11 +399,15 @@ export async function fetchDinerPosts(
 type NotificationRow = {
   id: string;
   user_id: string;
-  actor_id: string;
+  actor_id: string | null;
   kind: NotificationKind;
   post_id: string | null;
   created_at: string;
   read_at: string | null;
+  body?: string | null;
+  target_type?: AppNotification['target_type'];
+  target_id?: string | null;
+  reason?: AppNotification['reason'];
   actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
   post?: { restaurant_name?: string | null } | { restaurant_name?: string | null }[] | null;
 };
@@ -424,6 +428,10 @@ function attachActor(row: NotificationRow): AppNotification {
     read_at: row.read_at,
     actor_name: name || 'A diner',
     restaurant_name: restaurant || null,
+    body: row.body ?? null,
+    target_type: row.target_type ?? null,
+    target_id: row.target_id ?? null,
+    reason: row.reason ?? null,
   };
 }
 
@@ -440,7 +448,7 @@ export async function fetchNotifications(
       const selected = supabase
         .from('notifications')
         .select(
-          'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name), post:posts!notifications_post_id_fkey(restaurant_name)'
+          'id, user_id, actor_id, kind, post_id, created_at, read_at, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name), post:posts!notifications_post_id_fkey(restaurant_name)'
         )
         .eq('user_id', userId);
       const result = await applyNewestPage(selected, size, cursor);

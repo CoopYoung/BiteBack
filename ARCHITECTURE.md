@@ -54,10 +54,13 @@ BiteBack/
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
-│       ├── notifications.tsx    ← Likes, comments, and follows
+│       ├── notifications.tsx    ← Likes, comments, follows, and hidden-content notices
 │       ├── picks.tsx            ← Crowd picks from city scores
 │       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
 │       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
+│       ├── moderation-appeals.tsx ← Moderator appeals queue, hidden from the tab bar
+│       ├── moderation-log.tsx   ← Moderator action log, hidden from the tab bar
+│       ├── appeal.tsx           ← Author appeal for a hidden item, hidden from the tab bar
 │       ├── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
 │       ├── about.tsx            ← Version, build, and git commit
 │       ├── privacy.tsx          ← Draft privacy policy
@@ -184,10 +187,13 @@ app/_layout.tsx  ←  Root layout
     ├── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
     ├── compare          → /compare — Two of your meals, side by side
     ├── diner            → /diner — Public diner card
-    ├── notifications    → /notifications — Likes, comments, and follows
+    ├── notifications    → /notifications — Likes, comments, follows, and hidden-content notices
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
+    ├── moderation-appeals → /moderation-appeals — Moderator appeals queue
+    ├── moderation-log   → /moderation-log — Moderator action log
+    ├── appeal           → /appeal — Author appeal for a hidden item
     ├── insights         → /insights — Monthly budget, pace, and value insights
     ├── about            → /about — Version, build, and git commit
     ├── privacy          → /privacy — Draft privacy policy
@@ -495,8 +501,12 @@ can delete their post. Pulling the home list reloads it.
 ```
 id          uuid  PK
 user_id     uuid  FK → users.id  recipient
-actor_id    uuid  FK → users.id
-kind        text  like, comment, follow, or go_verdict
+actor_id    uuid  FK → users.id, nullable for a system notice
+kind        text  like, comment, follow, go_verdict, content_hidden, content_unhidden, appeal_upheld, or appeal_restored
+body        text  nullable notice copy for moderation kinds
+target_type text  nullable post, comment, review, or user
+target_id   uuid  nullable hidden item
+reason      text  nullable report reason category
 post_id     uuid  FK → posts.id, null for a follow
 read_at     timestamptz
 ```
@@ -711,6 +721,11 @@ ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
 ```
 
   Migration: `20261229112000_moderator_roles.sql`. The sample session treats a sign-in whose email local part starts with `moderator` as a moderator.
+- Hiding or unhiding a post, comment, review, or verdict writes one in-app notice for the author. The copy names the item, the reason category, and that the author can appeal. Reporter identities stay out of the notice. Blocks skip the notice. Apply `20261229190000_moderation_notices.sql`.
+- `moderation_actions` is an append-only log of hide, unhide, role change, and appeal decisions. Moderators read it through `list_moderation_actions`. Apply `20261229191000_moderation_actions.sql`.
+- An author can appeal a hidden post, comment, review, or verdict once, with a reason up to 500 characters. Appeal inserts are capped at 5 an hour. Moderators uphold or restore from `list_open_content_appeals`. Apply `20261229192000_content_appeals.sql`.
+- A moderator can delete their own account. The role-removal log stores a null actor when that user row is already gone. Apply `20261229193000_moderation_log_account_delete.sql`.
+- A hide with no reports tells the author the item was hidden by a moderator. The action log returns the actor name, or a deleted account, plus a short target excerpt. Apply `20261229194000_moderation_notice_and_log_details.sql`.
 - A diner can block another diner in `user_blocks`. The blocker no longer sees that diner's posts or comments. Migration: `20261229113000_user_blocks.sql`.
 - `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE own_time_zone())::date)`, where `own_time_zone()` is the caller's `users.time_zone` or `UTC` when that column is null. The client passes the device's local day. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`, `20261229120000_local_calendar_day.sql`.
 - Diner-facing day buckets use the local calendar: current scan streak, consecutive-day badges, duplicate same-day matching, and week in review (today plus the previous six local days). Client math goes through `lib/localDay.ts`. Demo mode uses the same helper.
@@ -891,10 +906,13 @@ violates these.
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
-| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
+| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, and hidden-content notices |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
+| Appeals queue | `app/(tabs)/moderation-appeals.tsx` | `/moderation-appeals` | Open appeals, hidden from the tab bar |
+| Action log | `app/(tabs)/moderation-log.tsx` | `/moderation-log` | Moderator action log, hidden from the tab bar |
+| Appeal | `app/(tabs)/appeal.tsx` | `/appeal` | Author appeal for a hidden item |
 | Insights | `app/(tabs)/insights.tsx` | `/insights` | Monthly budget, pace, savings, and best-value meals |
 | About | `app/(tabs)/about.tsx` | `/about` | App version, build number, and git commit |
 | Privacy | `app/(tabs)/privacy.tsx` | `/privacy` | Draft privacy policy |

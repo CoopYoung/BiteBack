@@ -69,6 +69,7 @@ When writing goals, be specific about:
 - [x] **Lightweight Go/Avoid verdicts** — see Completed.
 - [x] **City and country leaderboards** — see Completed.
 - [x] **Monthly budget and insights** — see Completed.
+- [x] **Moderation follow-ups: notices, action log, and appeals** — see Completed.
 
 ---
 
@@ -114,6 +115,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Moderation follow-ups: notices, action log, and appeals** — 2026-12-29
+  Notes: Hiding or unhiding a post, comment, review, or verdict writes one
+  author notice with the reason category and appeal path. Reporter
+  identities stay out of the notice. `moderation_actions` is append-only.
+  Authors can appeal a hidden item once. Apply, in order:
+  `20261229190000_moderation_notices.sql`,
+  `20261229191000_moderation_actions.sql`,
+  `20261229192000_content_appeals.sql`,
+  `20261229193000_moderation_log_account_delete.sql`,
+  `20261229194000_moderation_notice_and_log_details.sql`.
+  Appeals, the review queue, the action log, and notices use ScreenHeader,
+  ListRow, the shared spacing scale, and 44pt targets.
 
 - [x] **Q13 accessibility, performance, and UI polish** — 2026-12-29
   Notes: Shared spacing, type, and radius tokens; Ionicons; Bitter Scale

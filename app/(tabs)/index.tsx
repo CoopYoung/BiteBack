@@ -447,6 +447,21 @@ export default function HomeScreen() {
             ) : null}
           </View>
           {isHidden(item.hidden_at) ? <HiddenBadge testID="home-post-hidden" /> : null}
+          {isHidden(item.hidden_at) && item.user_id === user?.id ? (
+            <TouchableOpacity
+              testID="home-post-appeal"
+              accessibilityRole="button"
+              accessibilityLabel="Appeal hidden post"
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/appeal',
+                  params: { targetType: 'post', targetId: item.id },
+                })
+              }
+            >
+              <Text style={styles.discardText}>Appeal</Text>
+            </TouchableOpacity>
+          ) : null}
           <View style={styles.receiptHeader}>
             <Text style={styles.postCaption}>
               {item.verdict
@@ -507,6 +522,21 @@ export default function HomeScreen() {
                       {comment.body}
                     </Text>
                     {isHidden(comment.hidden_at) ? <HiddenBadge testID="home-comment-hidden" /> : null}
+                    {isHidden(comment.hidden_at) && comment.user_id === user?.id ? (
+                      <TouchableOpacity
+                        testID="home-comment-appeal"
+                        accessibilityRole="button"
+                        accessibilityLabel="Appeal hidden comment"
+                        onPress={() =>
+                          router.push({
+                            pathname: '/(tabs)/appeal',
+                            params: { targetType: 'comment', targetId: comment.id },
+                          })
+                        }
+                      >
+                        <Text style={styles.discardText}>Appeal</Text>
+                      </TouchableOpacity>
+                    ) : null}
                     {comment.user_id === user?.id ? (
                       <TouchableOpacity
                         testID="home-comment-delete"

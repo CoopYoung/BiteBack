@@ -30,6 +30,7 @@ interface RestaurantReviewsProps {
   onDelete: () => void;
   currentUserId?: string;
   onReport?: (review: RestaurantReview) => void;
+  onAppeal?: (review: RestaurantReview) => void;
 }
 
 const STARS = [1, 2, 3, 4, 5];
@@ -49,6 +50,7 @@ export function RestaurantReviews({
   onDelete,
   currentUserId,
   onReport,
+  onAppeal,
 }: RestaurantReviewsProps) {
   const [rating, setRating] = useState(mine?.rating ?? 0);
   const [body, setBody] = useState(mine?.body ?? '');
@@ -66,6 +68,16 @@ export function RestaurantReviews({
       {item.body ? <Text style={styles.reviewBody}>{item.body}</Text> : null}
       <Text style={styles.reviewDate}>{formatDate(item.created_at)}</Text>
       {isHidden(item.hidden_at) ? <HiddenBadge testID={`review-hidden-${item.id}`} /> : null}
+      {onAppeal && isHidden(item.hidden_at) && item.user_id === currentUserId ? (
+        <TouchableOpacity
+          testID={`review-appeal-${item.id}`}
+          accessibilityRole="button"
+          accessibilityLabel="Appeal hidden review"
+          onPress={() => onAppeal(item)}
+        >
+          <Text style={styles.deleteText}>Appeal</Text>
+        </TouchableOpacity>
+      ) : null}
       {onReport && item.user_id !== currentUserId ? (
         <TouchableOpacity
           testID={`review-report-${item.id}`}

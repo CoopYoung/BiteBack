@@ -23,11 +23,6 @@ jest.mock('@/lib/api', () => ({
   timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
-jest.mock('lucide-react-native', () => ({
-  ArrowLeft: () => null,
-  Bell: () => null,
-}));
-
 import NotificationsScreen from '@/app/(tabs)/notifications';
 import { fetchNotifications, markNotificationsRead } from '@/lib/api';
 
@@ -82,5 +77,35 @@ describe('notifications screen', () => {
       expect(screen.getByText('Sam followed you')).toBeTruthy();
     });
     expect(screen.queryByText('Could not load notifications')).toBeNull();
+  });
+
+  it('opens the appeal from a hidden-content notice', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: 'n-hide',
+        user_id: 'user-1',
+        actor_id: 'user-1',
+        kind: 'content_hidden',
+        post_id: null,
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: null,
+        actor_name: 'Ada',
+        body: 'Your review of Crowd Kitchen was hidden for spam. You can appeal.',
+        target_type: 'review',
+        target_id: 'rev-1',
+      },
+    ]);
+
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(
+        screen.getByText('Your review of Crowd Kitchen was hidden for spam. You can appeal.'),
+      ).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('notification-row'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/appeal',
+      params: { targetType: 'review', targetId: 'rev-1' },
+    });
   });
 });

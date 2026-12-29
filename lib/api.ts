@@ -143,12 +143,17 @@ export type { ScanQuota } from '@/lib/api/scan';
 
 export {
   actionContentReports,
+  decideContentAppeal,
   dismissContentReports,
   fetchIsModerator,
+  fetchModerationActions,
   fetchMyBlocks,
+  fetchOpenAppealQueue,
   fetchOpenReportQueue,
+  fetchOwnAppeals,
   hideContentTarget,
   setUserBlock,
+  submitContentAppeal,
   submitContentReport,
   unhideContentTarget,
 } from '@/lib/api/moderation';

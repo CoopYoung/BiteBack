@@ -90,10 +90,10 @@ describe('demo sample session', () => {
   it('follows another sample diner and filters their posts', () => {
     expect(() => demoSetFollow(DEMO_USER_ID, DEMO_USER_ID, true)).toThrow(/yourself/);
     demoSetFollow('demo-sam', DEMO_USER_ID, true);
-    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(2);
     expect(demoNotifications(DEMO_USER_ID, 5)[0]?.kind).toBe('follow');
     demoSetFollow('demo-sam', DEMO_USER_ID, false);
-    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(0);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
 
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
@@ -407,7 +407,7 @@ describe('demo sample session', () => {
     const first = demoNotifications(DEMO_USER_ID, 1)[0];
     expect(first?.read_at).toBeNull();
     demoMarkNotificationsRead(DEMO_USER_ID, first ? [first.id] : []);
-    expect(demoNotifications(DEMO_USER_ID, 2).filter((note) => note.read_at == null)).toHaveLength(1);
+    expect(demoNotifications(DEMO_USER_ID, 3).filter((note) => note.read_at == null)).toHaveLength(2);
   });
 
   it('returns a typical price for a known sample item', () => {

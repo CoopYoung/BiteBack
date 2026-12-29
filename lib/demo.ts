@@ -1,11 +1,17 @@
 import {
   AppNotification,
+  AppealTarget,
   Badge,
+  ContentAppeal,
   ContentReport,
   ContentReportReason,
   ContentReportTarget,
   DinerProfile,
+  ModerationAction,
+  ModerationActionKind,
+  ModerationActionTarget,
   NotificationKind,
+  OpenAppealGroup,
   ItemMedian,
   LeaderboardEntry,
   RestaurantLeaderboardEntry,
@@ -64,7 +70,11 @@ import {
   summarizeMonthlyInsights,
   type MonthlyInsights,
 } from '@/lib/insights';
-import { isHidden } from '@/lib/moderation';
+import {
+  appealDecisionCopy,
+  hiddenNoticeCopy,
+  isHidden,
+} from '@/lib/moderation';
 import type { ParsedReceipt } from '@/lib/receiptParser';
 import { scanFallbackMessage } from '@/lib/scanLogic/scanErrors';
 import {
@@ -153,6 +163,33 @@ interface DemoNotification {
   postId: string | null;
   createdAt: string;
   readAt: string | null;
+  body?: string | null;
+  targetType?: ContentReportTarget | null;
+  targetId?: string | null;
+  reason?: ContentReportReason | null;
+}
+
+interface DemoAppeal {
+  id: string;
+  authorId: string;
+  targetType: AppealTarget;
+  targetId: string;
+  reason: string;
+  status: ContentAppeal['status'];
+  decisionNote: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+}
+
+interface DemoModerationAction {
+  id: string;
+  actorId: string | null;
+  action: ModerationActionKind;
+  targetType: ModerationActionTarget;
+  targetId: string;
+  reason: string | null;
+  createdAt: string;
 }
 
 interface DemoFollow {
@@ -183,6 +220,9 @@ interface DemoState {
   reviews: DemoReview[];
   reports: DemoReport[];
   blocks: DemoBlock[];
+  appeals: DemoAppeal[];
+  moderationActions: DemoModerationAction[];
+  noticeState: Record<string, 'content_hidden' | 'content_unhidden'>;
   ratings: MealRating[];
   itemTags: ItemTag[];
   itemTagTallies: ItemTagTally[];
@@ -427,15 +467,25 @@ function seed(): DemoState {
       created_at: '2026-12-10T19:00:00.000Z',
       user,
     },
-    {
-      id: 'demo-p2',
-      user_id: 'demo-sam',
-      caption: 'Sample score: 120 cal/$ at Sample Tacos',
-      calories_per_dollar: 120,
-      likes_count: 0,
-      comments_count: 1,
-      created_at: '2026-12-09T19:00:00.000Z',
-    },
+      {
+        id: 'demo-p2',
+        user_id: 'demo-sam',
+        caption: 'Sample score: 120 cal/$ at Sample Tacos',
+        calories_per_dollar: 120,
+        likes_count: 0,
+        comments_count: 1,
+        created_at: '2026-12-09T19:00:00.000Z',
+      },
+      {
+        id: 'demo-p-hidden-sam',
+        user_id: 'demo-sam',
+        caption: 'Sample hidden lunch score',
+        calories_per_dollar: 90,
+        likes_count: 0,
+        comments_count: 0,
+        created_at: daysAgo(1),
+        hidden_at: daysAgo(1),
+      },
     {
       id: 'demo-verdict-lee-crowd',
       user_id: 'demo-lee',
@@ -542,6 +592,19 @@ function seed(): DemoState {
     ],
     notifications: [
       {
+        id: 'demo-note-hidden-review',
+        userId: DEMO_USER_ID,
+        actorId: DEMO_USER_ID,
+        kind: 'content_hidden',
+        postId: null,
+        createdAt: daysAgo(1),
+        readAt: null,
+        body: 'Your review of Crowd Kitchen (sample) was hidden for spam. You can appeal.',
+        targetType: 'review',
+        targetId: 'demo-rev-crowd-ada',
+        reason: 'spam',
+      },
+      {
         id: 'demo-n1',
         userId: DEMO_USER_ID,
         actorId: 'demo-sam',
@@ -562,8 +625,71 @@ function seed(): DemoState {
     ],
     goVerdictNotices: new Set<string>(),
     favorites: [],
-    reports: [],
+    reports: [
+      {
+        id: 'demo-report-crowd-ada',
+        reporterId: 'demo-sam',
+        targetType: 'review',
+        targetId: 'demo-rev-crowd-ada',
+        reason: 'spam',
+        note: null,
+        status: 'actioned',
+        reviewedBy: 'demo-mod',
+        reviewedAt: daysAgo(1),
+        createdAt: daysAgo(1),
+      },
+      {
+        id: 'demo-report-sam-post',
+        reporterId: DEMO_USER_ID,
+        targetType: 'post',
+        targetId: 'demo-p-hidden-sam',
+        reason: 'spam',
+        note: null,
+        status: 'actioned',
+        reviewedBy: 'demo-mod',
+        reviewedAt: daysAgo(1),
+        createdAt: daysAgo(1),
+      },
+    ],
     blocks: [],
+    appeals: [
+      {
+        id: 'demo-appeal-sam-post',
+        authorId: 'demo-sam',
+        targetType: 'post',
+        targetId: 'demo-p-hidden-sam',
+        reason: 'This was a real lunch photo, not spam.',
+        status: 'open',
+        decisionNote: null,
+        decidedBy: null,
+        decidedAt: null,
+        createdAt: daysAgo(0),
+      },
+    ],
+    moderationActions: [
+      {
+        id: 'demo-action-hide-review',
+        actorId: 'demo-mod',
+        action: 'hide',
+        targetType: 'review',
+        targetId: 'demo-rev-crowd-ada',
+        reason: 'spam',
+        createdAt: daysAgo(1),
+      },
+      {
+        id: 'demo-action-hide-post',
+        actorId: null,
+        action: 'hide',
+        targetType: 'post',
+        targetId: 'demo-p-hidden-sam',
+        reason: 'spam',
+        createdAt: daysAgo(1),
+      },
+    ],
+    noticeState: {
+      'demo-user:review:demo-rev-crowd-ada': 'content_hidden',
+      'demo-sam:post:demo-p-hidden-sam': 'content_hidden',
+    },
     monthlyBudget: null,
     itemTags: [
       {
@@ -664,6 +790,20 @@ function seed(): DemoState {
         receipt_id: 'demo-r1',
         created_at: '2026-12-10T18:00:00.000Z',
         updated_at: '2026-12-10T18:00:00.000Z',
+      },
+      {
+        id: 'demo-rev-crowd-ada',
+        user_id: 'demo-user',
+        restaurant_name: 'Crowd Kitchen (sample)',
+        restaurant_key: 'crowd kitchen (sample)',
+        city: 'Austin',
+        rating: 4,
+        body: 'Fast lunch, fair price',
+        display_name: 'Ada (sample)',
+        receipt_id: null,
+        created_at: daysAgo(2),
+        updated_at: daysAgo(2),
+        hidden_at: daysAgo(1),
       },
       ...discoverReviews(),
     ],
@@ -1314,6 +1454,13 @@ export function demoCreatePost(
   return { ...post };
 }
 
+function demoActorName(userId: string): string | null {
+  if (userId === 'demo-mod') return 'Sample moderator';
+  const person = demoPerson(userId);
+  if (!person) return null;
+  return person.display_name || person.username || null;
+}
+
 function demoAuthorName(userId: string): string {
   if (userId === state.user.id) return state.user.display_name || state.user.username;
   const other = state.others.find((person) => person.id === userId);
@@ -1442,6 +1589,10 @@ export function demoNotifications(
       actor_name: demoAuthorName(note.actorId),
       restaurant_name:
         state.posts.find((post) => post.id === note.postId)?.restaurant_name ?? null,
+      body: note.body ?? null,
+      target_type: note.targetType ?? null,
+      target_id: note.targetId ?? null,
+      reason: note.reason ?? null,
     }))
     .sort(newestFirst);
   const page = cursor ? ordered.filter((note) => isAfterTimeId(note, cursor)) : ordered;
@@ -2008,25 +2159,106 @@ function demoTargetOwner(targetType: ContentReportTarget, targetId: string): str
   return demoPerson(targetId)?.id ?? null;
 }
 
-function demoSetHidden(targetType: ContentReportTarget, targetId: string, hidden: boolean): void {
+function demoTargetReason(targetType: ContentReportTarget, targetId: string): ContentReportReason | null {
+  const match = state.reports.find(
+    (report) => report.targetType === targetType && report.targetId === targetId,
+  );
+  return match?.reason ?? null;
+}
+
+function demoBlockedPair(left: string, right: string): boolean {
+  if (left === right) return false;
+  return state.blocks.some(
+    (block) =>
+      (block.blockerId === left && block.blockedId === right) ||
+      (block.blockerId === right && block.blockedId === left),
+  );
+}
+
+function demoRecordAction(
+  action: ModerationActionKind,
+  targetType: ModerationActionTarget,
+  targetId: string,
+  reason: string | null,
+  actorId: string | null,
+): void {
+  state.moderationActions.unshift({
+    id: nextId('demo-action'),
+    actorId,
+    action,
+    targetType,
+    targetId,
+    reason,
+    createdAt: new Date().toISOString(),
+  });
+}
+
+function demoNotifyAuthor(
+  targetType: ContentReportTarget,
+  targetId: string,
+  hidden: boolean,
+): void {
+  if (targetType !== 'post' && targetType !== 'comment' && targetType !== 'review') return;
+  const owner = demoTargetOwner(targetType, targetId);
+  if (!owner) return;
+  const kind = hidden ? 'content_hidden' : 'content_unhidden';
+  const key = `${owner}:${targetType}:${targetId}`;
+  if (state.noticeState[key] === kind) return;
+  const actorId = state.isModerator ? state.user.id : owner;
+  if (demoBlockedPair(owner, actorId)) return;
+  const post = targetType === 'post' ? state.posts.find((row) => row.id === targetId) : undefined;
+  const review = targetType === 'review' ? state.reviews.find((row) => row.id === targetId) : undefined;
+  const reason = demoTargetReason(targetType, targetId);
+  state.notifications.unshift({
+    id: nextId('demo-note'),
+    userId: owner,
+    actorId,
+    kind,
+    postId: targetType === 'post' ? targetId : null,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+    body: hiddenNoticeCopy({
+      targetType,
+      hidden,
+      reason,
+      restaurantName: review?.restaurant_name ?? post?.restaurant_name ?? null,
+      verdict: post?.verdict === 'go' || post?.verdict === 'avoid' ? post.verdict : null,
+    }),
+    targetType,
+    targetId,
+    reason: hidden ? reason : null,
+  });
+  state.noticeState[key] = kind;
+}
+
+function demoSetHidden(
+  targetType: ContentReportTarget,
+  targetId: string,
+  hidden: boolean,
+  options: { log?: boolean; notify?: boolean } = {},
+): void {
+  const wasHidden = demoTargetHidden(targetType, targetId);
   const hiddenAt = hidden ? new Date().toISOString() : null;
   if (targetType === 'post') {
     const post = state.posts.find((row) => row.id === targetId);
     if (post) post.hidden_at = hidden ? post.hidden_at ?? hiddenAt : null;
-    return;
-  }
-  if (targetType === 'comment') {
+  } else if (targetType === 'comment') {
     const comment = state.comments.find((row) => row.id === targetId);
     if (comment) comment.hiddenAt = hidden ? comment.hiddenAt ?? hiddenAt : null;
-    return;
-  }
-  if (targetType === 'review') {
+  } else if (targetType === 'review') {
     const review = state.reviews.find((row) => row.id === targetId);
     if (review) review.hidden_at = hidden ? review.hidden_at ?? hiddenAt : null;
-    return;
+  } else {
+    const person = demoPerson(targetId);
+    if (person) person.hidden_at = hidden ? person.hidden_at ?? hiddenAt : null;
   }
-  const person = demoPerson(targetId);
-  if (person) person.hidden_at = hidden ? person.hidden_at ?? hiddenAt : null;
+  if (wasHidden === hidden) return;
+  const actorId = state.isModerator ? state.user.id : null;
+  const reason = demoTargetReason(targetType, targetId);
+  if (options.log !== false) {
+    demoRecordAction(hidden ? 'hide' : 'unhide', targetType, targetId, reason, actorId);
+  }
+  if (options.notify !== false) demoNotifyAuthor(targetType, targetId, hidden);
 }
 
 function demoRequireModerator(): void {
@@ -2188,6 +2420,201 @@ export function demoDismissReports(targetType: ContentReportTarget, targetId: st
 
 export function demoActionReports(targetType: ContentReportTarget, targetId: string): void {
   demoReviewReports(targetType, targetId, 'actioned');
+}
+
+function demoAppealRow(row: DemoAppeal): ContentAppeal {
+  return {
+    id: row.id,
+    author_id: row.authorId,
+    target_type: row.targetType,
+    target_id: row.targetId,
+    reason: row.reason,
+    status: row.status,
+    decision_note: row.decisionNote,
+    decided_by: row.decidedBy,
+    decided_at: row.decidedAt,
+    created_at: row.createdAt,
+  };
+}
+
+export function demoSubmitAppeal(input: {
+  targetType: AppealTarget;
+  targetId: string;
+  reason: string;
+}): ContentAppeal {
+  const owner = demoTargetOwner(input.targetType, input.targetId);
+  if (!owner) throw new Error('Could not send the appeal: Report target not found');
+  if (owner !== state.user.id) throw new Error('Could not send the appeal: You can only appeal your own content');
+  if (!demoTargetHidden(input.targetType, input.targetId)) {
+    throw new Error('Could not send the appeal: Only hidden content can be appealed');
+  }
+  if (
+    state.appeals.some(
+      (row) =>
+        row.authorId === state.user.id &&
+        row.targetType === input.targetType &&
+        row.targetId === input.targetId,
+    )
+  ) {
+    throw new Error('You already appealed this item');
+  }
+  const recent = state.appeals.filter(
+    (row) => row.authorId === state.user.id && Date.now() - Date.parse(row.createdAt) < 60 * 60 * 1000,
+  );
+  if (recent.length >= 5) throw new Error('Too many writes. Try again later.');
+  const row: DemoAppeal = {
+    id: nextId('demo-appeal'),
+    authorId: state.user.id,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    reason: input.reason,
+    status: 'open',
+    decisionNote: null,
+    decidedBy: null,
+    decidedAt: null,
+    createdAt: new Date().toISOString(),
+  };
+  state.appeals.unshift(row);
+  return demoAppealRow(row);
+}
+
+export function demoListOwnAppeals(): ContentAppeal[] {
+  return state.appeals.filter((row) => row.authorId === state.user.id).map(demoAppealRow);
+}
+
+export function demoListOpenAppeals(limit: number, offset: number): OpenAppealGroup[] {
+  demoRequireModerator();
+  return state.appeals
+    .filter((row) => row.status === 'open')
+    .sort((left, right) => (left.createdAt < right.createdAt ? 1 : -1))
+    .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit))
+    .map((row) => {
+      const reports = state.reports.filter(
+        (report) => report.targetType === row.targetType && report.targetId === row.targetId,
+      );
+      return {
+        id: row.id,
+        author_id: row.authorId,
+        target_type: row.targetType,
+        target_id: row.targetId,
+        reason: row.reason,
+        created_at: row.createdAt,
+        preview: demoTargetPreview(row.targetType, row.targetId),
+        report_count: reports.length,
+        reports: reports.map((report) => ({
+          reason: report.reason,
+          note: report.note,
+          status: report.status,
+          created_at: report.createdAt,
+        })),
+        hidden: demoTargetHidden(row.targetType, row.targetId),
+      };
+    });
+}
+
+export function demoDecideAppeal(
+  appealId: string,
+  decision: 'upheld' | 'restored',
+  note: string | null,
+): void {
+  demoRequireModerator();
+  const appeal = state.appeals.find((row) => row.id === appealId);
+  if (!appeal) throw new Error('Could not save the appeal decision: Appeal not found');
+  if (appeal.status !== 'open') throw new Error('Could not save the appeal decision: Appeal already decided');
+  appeal.status = decision;
+  appeal.decisionNote = note;
+  appeal.decidedBy = state.user.id;
+  appeal.decidedAt = new Date().toISOString();
+  if (decision === 'restored') {
+    demoSetHidden(appeal.targetType, appeal.targetId, false, { notify: false });
+  }
+  demoRecordAction(
+    decision === 'restored' ? 'appeal_restore' : 'appeal_uphold',
+    'appeal',
+    appeal.id,
+    note ?? appeal.reason,
+    state.user.id,
+  );
+  if (!demoBlockedPair(appeal.authorId, state.user.id)) {
+    const post = appeal.targetType === 'post' ? state.posts.find((row) => row.id === appeal.targetId) : undefined;
+    const review =
+      appeal.targetType === 'review' ? state.reviews.find((row) => row.id === appeal.targetId) : undefined;
+    state.notifications.unshift({
+      id: nextId('demo-note'),
+      userId: appeal.authorId,
+      actorId: state.user.id,
+      kind: decision === 'restored' ? 'appeal_restored' : 'appeal_upheld',
+      postId: appeal.targetType === 'post' ? appeal.targetId : null,
+      createdAt: new Date().toISOString(),
+      readAt: null,
+      body: appealDecisionCopy({
+        targetType: appeal.targetType,
+        restored: decision === 'restored',
+        restaurantName: review?.restaurant_name ?? post?.restaurant_name ?? null,
+        verdict: post?.verdict === 'go' || post?.verdict === 'avoid' ? post.verdict : null,
+        note,
+      }),
+      targetType: appeal.targetType,
+      targetId: appeal.targetId,
+      reason: null,
+    });
+  }
+}
+
+export function demoListModerationActions(
+  action: ModerationActionKind | null,
+  targetType: ModerationActionTarget | null,
+  limit: number,
+  offset: number,
+): ModerationAction[] {
+  demoRequireModerator();
+  return state.moderationActions
+    .filter((row) => (action ? row.action === action : true))
+    .filter((row) => (targetType ? row.targetType === targetType : true))
+    .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit))
+    .map((row) => {
+      const preview =
+        row.targetType === 'appeal'
+          ? state.appeals.find((appeal) => appeal.id === row.targetId)
+          : null;
+      const previewType = preview?.targetType ?? (row.targetType === 'appeal' ? null : row.targetType);
+      const previewId = preview?.targetId ?? row.targetId;
+      const review =
+        previewType === 'review' ? state.reviews.find((item) => item.id === previewId) : undefined;
+      const post = previewType === 'post' ? state.posts.find((item) => item.id === previewId) : undefined;
+      return {
+        id: row.id,
+        actor_id: row.actorId,
+        actor_name: row.actorId ? demoActorName(row.actorId) : null,
+        action: row.action,
+        target_type: row.targetType,
+        target_id: row.targetId,
+        target_preview:
+          previewType === 'post' || previewType === 'comment' || previewType === 'review'
+            ? demoTargetPreview(previewType, previewId)
+            : row.targetType === 'user'
+              ? demoPerson(row.targetId)?.display_name ?? null
+              : null,
+        target_author_id:
+          previewType === 'post' || previewType === 'comment' || previewType === 'review'
+            ? demoTargetOwner(previewType, previewId)
+            : row.targetType === 'user'
+              ? row.targetId
+              : preview?.authorId ?? null,
+        restaurant_name: review?.restaurant_name ?? post?.restaurant_name ?? null,
+        restaurant_city: review?.city ?? post?.city ?? null,
+        target_available:
+          row.targetType === 'appeal'
+            ? Boolean(preview)
+            : row.targetType === 'user'
+              ? Boolean(demoPerson(row.targetId))
+              : previewType === 'post' || previewType === 'comment' || previewType === 'review'
+                ? Boolean(demoTargetOwner(previewType, previewId))
+                : false,
+        reason: row.reason,
+        created_at: row.createdAt,
+      };
+    });
 }
 
 export function demoMyBlocks(userId: string): string[] {

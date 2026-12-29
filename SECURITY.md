@@ -17,7 +17,7 @@ What we protect:
 - Receipt photos, receipt rows, line items, meal ratings, monthly
   budgets, monthly insights, and private profile columns (`bio`,
   `dietary_preferences`, `is_premium`, `time_zone`, `onboarded_at`)
-- Moderator actions and `hidden_at`
+- Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows and write-rate records
 
