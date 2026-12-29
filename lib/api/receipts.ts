@@ -5,6 +5,7 @@ import {
   demoFetchLineItems,
   demoFetchReceipt,
   demoRecentReceipts,
+  demoScannedRestaurantNames,
   demoReceiptHistory,
   demoScanStreak,
   demoWeekInReview,
@@ -22,6 +23,25 @@ import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
+
+/** Restaurant names this diner has already scanned. */
+export async function fetchScannedRestaurantNames(userId: string): Promise<string[]> {
+  if (isDemoMode()) return demoScannedRestaurantNames(userId);
+  try {
+    const { data, error } = await supabase
+      .from('receipts')
+      .select('restaurant_name')
+      .eq('user_id', userId);
+    if (error) throw error;
+    return ((data ?? []) as Array<{ restaurant_name: string | null }>)
+      .map((row) => row.restaurant_name?.trim() ?? '')
+      .filter((name) => name.length > 0);
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch scanned restaurants: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
 
 /**
  * Fetch a user's most recent receipts.
