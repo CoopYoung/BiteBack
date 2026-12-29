@@ -65,6 +65,8 @@ import {
   type MonthlyInsights,
 } from '@/lib/insights';
 import { isHidden } from '@/lib/moderation';
+import type { ParsedReceipt } from '@/lib/receiptParser';
+import { scanFallbackMessage } from '@/lib/scanLogic/scanErrors';
 import {
   isAfterHistory,
   isAfterTimeId,
@@ -2769,4 +2771,112 @@ export function demoSetItemTagVote(input: {
     tag,
     vote: input.vote,
   });
+}
+
+const DEMO_SCAN_USED_KEY = 'biteback-demo-scans-used';
+
+function demoScanFailRequested(): boolean {
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('biteback-demo-scan-fail') === '1') {
+      return true;
+    }
+  } catch {
+    // Demo still returns the canned receipt when storage is unavailable.
+  }
+  return false;
+}
+
+function demoScansUsed(): number {
+  try {
+    if (typeof sessionStorage === 'undefined') return 2;
+    const raw = sessionStorage.getItem(DEMO_SCAN_USED_KEY);
+    const parsed = raw ? Number(raw) : 2;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 2;
+  } catch {
+    return 2;
+  }
+}
+
+export function demoFetchScanQuota(): {
+  scansUsed: number;
+  scansRemaining: number;
+  dailyCap: number;
+  tier: 'free' | 'premium';
+} {
+  const used = demoScansUsed();
+  const dailyCap = 10;
+  return {
+    scansUsed: used,
+    scansRemaining: Math.max(dailyCap - used, 0),
+    dailyCap,
+    tier: 'free',
+  };
+}
+
+export function demoScanReceipt(imageUri: string): ParsedReceipt {
+  void imageUri;
+  const quota = demoFetchScanQuota();
+  if (demoScanFailRequested()) {
+    return {
+      restaurantName: '',
+      city: '',
+      date: null,
+      items: [],
+      subtotal: null,
+      tax: null,
+      tip: null,
+      total: null,
+      rawText: '',
+      scanError: 'unreadable',
+      scanMessage: scanFallbackMessage('unreadable'),
+      scanTier: 'free',
+      scanQuota: quota,
+    };
+  }
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(DEMO_SCAN_USED_KEY, String(quota.scansUsed + 1));
+    }
+  } catch {
+    // Remaining count is display-only in demo mode.
+  }
+  return {
+    restaurantName: 'Sample Grill',
+    city: 'Austin',
+    date: '2026-12-28',
+    items: [
+      { name: 'Demo Burger', price: 9, quantity: 1, calories: 800 },
+      { name: 'Demo Fries', price: 4, quantity: 1, calories: 320 },
+    ],
+    subtotal: 13,
+    tax: 1,
+    tip: 2,
+    total: 16,
+    rawText: '',
+    scanError: null,
+    scanMessage: null,
+    scanTier: 'free',
+    scanQuota: demoFetchScanQuota(),
+  };
+}
+
+export function demoNutritionData(itemName: string): {
+  calories: number;
+  description: string;
+  fdcId: number;
+  confidence: string;
+  estimated: boolean;
+} | null {
+  const name = itemName.trim().toLowerCase();
+  if (!name) return null;
+  if (name.includes('burger')) {
+    return { calories: 800, description: 'Hamburger, NFS', fdcId: 2706920, confidence: 'high', estimated: true };
+  }
+  if (name.includes('fries')) {
+    return { calories: 320, description: 'Potato, french fries, from fresh', fdcId: 2709458, confidence: 'high', estimated: true };
+  }
+  if (name.includes('taco')) {
+    return { calories: 170, description: 'Taco, NFS', fdcId: 2708614, confidence: 'medium', estimated: true };
+  }
+  return null;
 }

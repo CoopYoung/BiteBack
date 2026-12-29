@@ -1,16 +1,22 @@
 import { fuzzyMatch } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
+import { demoNutritionData, isDemoMode } from '@/lib/demo';
 
-interface NutritionData {
+export interface NutritionData {
   calories: number;
   protein?: number;
   carbs?: number;
   fat?: number;
+  description?: string;
+  fdcId?: number | null;
+  confidence?: string | null;
+  estimated?: boolean;
 }
 
 /** Minimum fuzzyMatch score before a catalog hit replaces a manual calorie entry. */
 const FUZZY_NUTRITION_MIN = 0.75;
 
-// Mock nutrition data for MVP - in production, integrate with Nutritionix API
+// Local catalog used when USDA has no match, the lookup fails, or tests run offline.
 const MOCK_NUTRITION_DB: Record<string, NutritionData> = {
   'big mac': { calories: 550, protein: 25, carbs: 45, fat: 28 },
   'mcchicken': { calories: 400, protein: 17, carbs: 39, fat: 20 },
@@ -32,7 +38,7 @@ const MOCK_NUTRITION_DB: Record<string, NutritionData> = {
 /**
  * Match a receipt item to the local nutrition catalog.
  * Exact, then substring, then fuzzy. Empty names never match.
- * Nutritionix is not called — that package is not approved yet.
+ * Live USDA lookup goes through the nutrition-lookup Edge Function first.
  */
 function findNutritionEntry(itemName: string): NutritionData | null {
   const normalizedName = itemName.toLowerCase().trim();
@@ -63,12 +69,37 @@ function findNutritionEntry(itemName: string): NutritionData | null {
   return null;
 }
 
+async function lookupRemoteNutrition(itemName: string): Promise<NutritionData | null> {
+  const { data, error } = await supabase.functions.invoke('nutrition-lookup', {
+    body: { items: [{ name: itemName, quantity: 1 }] },
+  });
+  if (error) return null;
+  const payload = data as { items?: Array<Record<string, unknown>> } | null;
+  const row = payload?.items?.[0];
+  if (!row || row.found !== true) return null;
+  const calories = Number(row.kcalPerServing ?? row.calories);
+  if (!Number.isFinite(calories) || calories < 0) return null;
+  return {
+    calories,
+    description: typeof row.description === 'string' ? row.description : undefined,
+    fdcId: typeof row.fdcId === 'number' ? row.fdcId : null,
+    confidence: typeof row.confidence === 'string' ? row.confidence : null,
+    estimated: true,
+  };
+}
+
 export async function getNutritionData(itemName: string): Promise<NutritionData | null> {
   try {
+    if (isDemoMode()) return demoNutritionData(itemName) ?? findNutritionEntry(itemName);
+    try {
+      const remote = await lookupRemoteNutrition(itemName);
+      if (remote) return remote;
+    } catch {
+      // USDA lookup is optional. The local catalog and manual entry still work.
+    }
     return findNutritionEntry(itemName);
-  } catch (error) {
-    console.error('Error fetching nutrition data:', error);
-    return null;
+  } catch {
+    return findNutritionEntry(itemName);
   }
 }
 

@@ -26,6 +26,12 @@ jest.mock('@/lib/api', () => ({
   storeReceiptPhoto: jest.fn(),
   isQueueableReceiptSaveFailure: jest.fn(() => false),
   createClientRequestId: jest.fn(() => 'local-draft-1'),
+  fetchScanQuota: jest.fn().mockResolvedValue({
+    scansUsed: 2,
+    scansRemaining: 8,
+    dailyCap: 10,
+    tier: 'free',
+  }),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -60,6 +66,8 @@ describe('ScanScreen camera permission', () => {
 
     expect(screen.getByText('Upload from gallery')).toBeTruthy();
     expect(screen.getByTestId('scan-grant-permission')).toBeTruthy();
+    expect(await screen.findByText('8 scans left today')).toBeTruthy();
+    expect(screen.getByTestId('scan-privacy')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
 

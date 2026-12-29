@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import * as Linking from 'expo-linking';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
-import { createClientRequestId, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
+import { createClientRequestId, fetchScanQuota, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
 
@@ -26,6 +26,21 @@ export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('back');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [scansLeft, setScansLeft] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchScanQuota()
+      .then((quota) => {
+        if (!cancelled && quota) setScansLeft(quota.scansRemaining);
+      })
+      .catch(() => {
+        if (!cancelled) setScansLeft(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleTakePhoto = async () => {
     if (!cameraRef.current || !user?.id) return;
@@ -132,6 +147,14 @@ export default function ScanScreen() {
             }}
           />
           <View style={styles.permissionContainer}>
+            {scansLeft != null ? (
+              <Text testID="scan-remaining" style={styles.permissionHint}>
+                {scansLeft} scans left today
+              </Text>
+            ) : null}
+            <Text testID="scan-privacy" style={styles.permissionHint}>
+              Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
+            </Text>
             <TouchableOpacity
               testID="scan-grant-permission"
               style={styles.permissionButton}
@@ -167,6 +190,14 @@ export default function ScanScreen() {
         <View style={styles.overlay}>
           <View style={styles.header}>
             <Text style={styles.headerText}>Scan receipt</Text>
+            {scansLeft != null ? (
+              <Text testID="scan-remaining" style={styles.subtitle}>
+                {scansLeft} scans left today
+              </Text>
+            ) : null}
+            <Text testID="scan-privacy" style={styles.subtitle}>
+              Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
+            </Text>
           </View>
 
           <View style={styles.receiptFrame}>

@@ -430,7 +430,7 @@ export async function updateDraftReceipt(
   }
 }
 
-/** Parse a receipt photo with the active parser. Default is manual entry. */
+/** Parse a receipt photo with the active parser. Default is the vision scan. */
 export { parseReceiptImage } from '@/lib/receiptParser';
 export type { ParsedReceipt, ReceiptParser } from '@/lib/receiptParser';
 
@@ -470,6 +470,14 @@ interface ReceiptHashModule {
 
 function loadReceiptHash(): ReceiptHashModule {
   return require('@/lib/receiptHash') as ReceiptHashModule;
+}
+
+interface ReceiptPrepareModule {
+  prepareReceiptImage: (uri: string) => Promise<string>;
+}
+
+function loadReceiptPrepare(): ReceiptPrepareModule {
+  return require('@/lib/receiptImagePrepare') as ReceiptPrepareModule;
 }
 
 /** Hash a local receipt photo. Screens call this through lib/api. */
@@ -531,14 +539,15 @@ export async function storeReceiptPhoto(
 ): Promise<{ receiptId: string; imagePath: string | null }> {
   try {
     const receiptId = await loadReceiptService().createDraftReceipt(userId, localUri);
+    const preparedUri = await loadReceiptPrepare().prepareReceiptImage(localUri);
     try {
-      const imageHash = await hashReceiptImage(localUri);
+      const imageHash = await hashReceiptImage(preparedUri);
       if (imageHash) await persistReceiptImageHash(receiptId, imageHash);
     } catch {
       // A missing hash only drops photo matching. The scan still continues.
     }
     try {
-      const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+      const imagePath = await loadReceiptStorage().uploadReceiptImage(userId, receiptId, preparedUri);
       return { receiptId, imagePath };
     } catch {
       return { receiptId, imagePath: null };
@@ -633,7 +642,8 @@ export async function retryReceiptPhoto(
 ): Promise<string> {
   if (isDemoMode()) return localUri;
   try {
-    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
+    const preparedUri = await loadReceiptPrepare().prepareReceiptImage(localUri);
+    return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, preparedUri);
   } catch (error) {
     throw new Error(
       `Failed to store receipt photo: ${error instanceof Error ? error.message : String(error)}`
