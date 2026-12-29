@@ -59,8 +59,8 @@ What this suite checks:
   include bio, dietary preferences, or premium status. Limit and offset page
   that board. Anonymous clients can call it.
 - Scoped leaderboards: `users.country` and `receipts.country` accept only
-  ISO 3166-1 alpha-2. A saved receipt copies the diner's country when the
-  receipt has none. City, country, and global diner boards page, skip
+  ISO 3166-1 alpha-2. A saved receipt derives country from the owner and
+  ignores a client-supplied receipt country. City, country, and global diner boards page, skip
   hidden diners, and drop diners the viewer blocked. The viewer rank is
   returned even when that diner is off the page. Restaurant boards keep
   Bitter Scale rows with at least 5 samples and med or high confidence.

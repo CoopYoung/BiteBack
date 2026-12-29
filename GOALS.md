@@ -121,7 +121,9 @@ The agent moves finished items here with date, commit hash, and notes.
   RPCs page with a bound, skip hidden diners, drop blocked diners, and
   return the viewer's rank. Apply
   `20261229140000_city_country_leaderboards.sql`.
-  Lint 0 errors, tsc clean, unit 620, integration 91, Playwright 23.
+  Receipt country is derived server-side from the owner. Apply
+  `20261229141000_receipt_country_server_derived.sql`.
+  Lint 0 errors, tsc clean, unit 620, integration 92, Playwright 23.
 
 - [x] **Security audit and CI hardening** — 2026-12-29
   Notes: Least-privilege grants, locked profile stats, text CHECK

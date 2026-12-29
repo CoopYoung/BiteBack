@@ -11,7 +11,7 @@ import {
   removeUser,
   service,
   signOutApi,
-  useApiAs,
+  useApiAs as signInTestApi,
   type TestUser,
 } from './helpers';
 
@@ -22,7 +22,7 @@ async function saveScored(
   name: string,
   city: string,
 ): Promise<string> {
-  await useApiAs(user);
+  await signInTestApi(user);
   const id = await createDraftReceipt(user.id);
   await saveReceipt(id, user.id, {
     restaurantName: name,
@@ -49,7 +49,7 @@ describe('scoped leaderboards', () => {
     const { error: bad } = await diner.client.from('users').update({ country: 'USA' }).eq('id', diner.id);
     expect(bad).not.toBeNull();
 
-    await useApiAs(diner);
+    await signInTestApi(diner);
     const profile = await updateUserProfile(diner.id, { country: 'us' });
     expect(profile.country).toBe('US');
 
@@ -83,7 +83,7 @@ describe('scoped leaderboards', () => {
     await saveScored(low, 1000, 10, `Low ${stamp}`, city);
     await saveScored(away, 4000, 10, `Away ${stamp}`, `Away${stamp}`);
 
-    await useApiAs(low);
+    await signInTestApi(low);
     const cityBoard = await fetchScopedDinerLeaderboard({
       period: 'alltime',
       scope: 'city',
@@ -193,7 +193,7 @@ describe('scoped leaderboards', () => {
     await sparse.client.from('users').update({ country: 'US' }).eq('id', sparse.id);
     await saveScored(sparse, 1800, 10, `Sparse ${stamp}`, city);
 
-    await useApiAs(diners[0]);
+    await signInTestApi(diners[0]);
     const board = await fetchScopedRestaurantLeaderboard({
       period: 'alltime',
       scope: 'city',
@@ -269,11 +269,13 @@ describe('scoped leaderboards', () => {
       .single();
     expect(inserted.error).toBeNull();
     expect(inserted.data?.country).toBe('US');
+    const receiptId = inserted.data?.id;
+    expect(receiptId).toBeTruthy();
 
     const updated = await diner.client
       .from('receipts')
       .update({ country: 'FR' })
-      .eq('id', inserted.data!.id)
+      .eq('id', receiptId ?? '')
       .select('country')
       .single();
     expect(updated.error).toBeNull();
