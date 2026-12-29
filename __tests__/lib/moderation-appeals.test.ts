@@ -76,6 +76,14 @@ describe('moderation notice copy', () => {
       moderationActorLabel({
         actor_id: null,
         actor_name: null,
+        automatic: true,
+        action: 'score_flag',
+      }),
+    ).toBe('System');
+    expect(
+      moderationActorLabel({
+        actor_id: null,
+        actor_name: null,
         automatic: false,
         actor_deleted: true,
       }),

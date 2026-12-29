@@ -262,4 +262,99 @@ describe('score anti-gaming', () => {
     expect((data ?? []).length).toBeGreaterThan(0);
     expect(Number(data?.[0]?.score)).toBeGreaterThan(0);
   });
+
+  it('keeps the weekly rating cap when receipts are renamed to another restaurant', async () => {
+    const ada = await createTestUser('Austin');
+    created.push(ada);
+    const meals: string[] = [];
+    for (let index = 0; index < 8; index += 1) {
+      meals.push(await saveScoredReceipt(ada, 'Rename Cap Grill', 'Austin'));
+    }
+    const extra = await saveScoredReceipt(ada, 'Rename Side Grill', 'Austin');
+    await useApiAs(ada);
+    for (const receiptId of meals) {
+      await saveMealRating({ userId: ada.id, receiptId, taste: 4 });
+    }
+    await saveMealRating({ userId: ada.id, receiptId: extra, taste: 2 });
+
+    // Moving a rated receipt into a restaurant that is already at the cap is rejected.
+    const intoFull = await ada.client
+      .from('receipts')
+      .update({ restaurant_name: 'Rename Cap Grill' })
+      .eq('id', extra);
+    expect(intoFull.error?.message ?? '').toMatch(/rated this restaurant enough this week/);
+
+    // Renaming the capped receipts away and back cannot free a ninth rating there.
+    const away = await ada.client
+      .from('receipts')
+      .update({ restaurant_name: 'Rename Temp Grill' })
+      .eq('user_id', ada.id)
+      .eq('restaurant_name', 'Rename Cap Grill');
+    expect(away.error).toBeNull();
+    const ninth = await saveScoredReceipt(ada, 'Rename Temp Grill', 'Austin');
+    await useApiAs(ada);
+    await expect(
+      saveMealRating({ userId: ada.id, receiptId: ninth, taste: 1 }),
+    ).rejects.toThrow(WEEKLY_RESTAURANT_RATING_LIMIT_MESSAGE);
+  });
+
+  it('does not flag one new diner who rates several meals and items, and keeps a cleared burst cleared', async () => {
+    const solo = await createTestUser('Austin');
+    created.push(solo);
+    const soloMeals: string[] = [];
+    for (let index = 0; index < 6; index += 1) {
+      soloMeals.push(await saveScoredReceipt(solo, 'Solo Ratings Grill', 'Austin'));
+    }
+    await useApiAs(solo);
+    for (const receiptId of soloMeals) {
+      await saveMealRating({ userId: solo.id, receiptId, taste: 5 });
+    }
+    const { data: soloFlags } = await service
+      .from('score_abuse_flags')
+      .select('id')
+      .eq('restaurant_key', 'solo ratings grill');
+    expect(soloFlags ?? []).toHaveLength(0);
+
+    const diners: TestUser[] = [];
+    for (let index = 0; index < 7; index += 1) {
+      const diner = await createTestUser('Austin');
+      created.push(diner);
+      diners.push(diner);
+    }
+    const meals: string[] = [];
+    for (const diner of diners) {
+      meals.push(await saveScoredReceipt(diner, 'Cleared Burst Grill', 'Austin'));
+    }
+    for (let index = 0; index < 6; index += 1) {
+      await useApiAs(diners[index]);
+      await saveMealRating({ userId: diners[index].id, receiptId: meals[index], taste: 5 });
+    }
+    const moderator = await createTestUser('Austin');
+    created.push(moderator);
+    const { error: roleError } = await service
+      .from('user_roles')
+      .insert({ user_id: moderator.id, role: 'moderator' });
+    expect(roleError).toBeNull();
+    await useApiAs(moderator);
+    const flag = (await fetchOpenScoreFlags()).find(
+      (row) => row.restaurant_key === 'cleared burst grill',
+    );
+    expect(flag).toBeTruthy();
+    await reviewScoreFlag(flag!.id, 'cleared');
+
+    await useApiAs(diners[6]);
+    await saveMealRating({ userId: diners[6].id, receiptId: meals[6], taste: 5 });
+    const { data: after } = await service
+      .from('meal_ratings')
+      .select('id')
+      .eq('restaurant_key', 'cleared burst grill')
+      .eq('score_excluded', true);
+    expect(after ?? []).toHaveLength(0);
+    const { data: pending } = await service
+      .from('score_abuse_flags')
+      .select('id')
+      .eq('restaurant_key', 'cleared burst grill')
+      .eq('status', 'pending');
+    expect(pending ?? []).toHaveLength(0);
+  });
 });
