@@ -20,6 +20,8 @@ jest.mock('@/lib/api', () => ({
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),
   exportUserData: jest.fn(),
+  deliverUserDataExport: jest.fn(),
+  isExportRateLimitError: jest.fn(() => false),
   deleteOwnAccount: jest.fn(),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
   fetchWeekInReview: jest.fn().mockResolvedValue({

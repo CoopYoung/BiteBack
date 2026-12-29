@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q18 personal data export** — see Completed.
+
 - [x] **Q16 UI polish follow-ups** — see Completed.
 
 - [x] **Q13 accessibility, performance, and UI polish** — see Completed.
@@ -118,6 +120,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q18 personal data export** — 2026-12-30
+  Notes: Profile Export my data calls SECURITY DEFINER `export_my_data()`.
+  The JSON includes the caller's private profile columns and own content.
+  Other diners appear only as public id and display name. Hidden authors
+  drop the display name. Exports are capped at 3 per day in
+  `data_export_events`. Native writes JSON and a receipts CSV to the
+  cache directory and opens the share sheet. Web downloads both files.
+  Apply `20261230010000_export_my_data.sql`,
+  `20261230015000_export_notification_blocks.sql`, and
+  `20261230029000_export_score_flags.sql`.
 
 - [x] **Q19 Bitter Scale anti-gaming protections** — 2026-12-29
   Notes: Daily and weekly caps on ratings, reviews, and verdicts.
