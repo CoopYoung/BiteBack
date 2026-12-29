@@ -17,6 +17,7 @@ export interface User {
   best_value_score: number;
   leaderboard_rank?: number;
   is_premium: boolean;
+  hidden_at?: string | null;
   created_at: string;
 }
 
@@ -99,6 +100,7 @@ export interface Post {
   likes_count: number;
   comments_count: number;
   created_at: string;
+  hidden_at?: string | null;
   /** Name shown on the feed. Receipts stay private. */
   author_name?: string | null;
   user?: User;
@@ -111,6 +113,7 @@ export interface DinerProfile {
   city: string | null;
   best_value_score: number;
   total_scans: number;
+  hidden_at?: string | null;
 }
 
 export interface FollowCounts {
@@ -143,6 +146,7 @@ export interface PostComment {
   body: string;
   display_name: string;
   created_at: string;
+  hidden_at?: string | null;
 }
 
 /** Fields the leaderboard is allowed to show. Profile fields stay off this type. */
@@ -171,6 +175,7 @@ export interface RestaurantReview {
   receipt_id: string | null;
   created_at: string;
   updated_at: string;
+  hidden_at?: string | null;
 }
 
 export interface ItemTag {
@@ -245,4 +250,44 @@ export interface UserDataExport {
   user_follows: UserFollow[];
   notifications: AppNotification[];
   restaurant_favorites: RestaurantFavorite[];
+  content_reports: ContentReport[];
+  user_blocks: Array<{ blocked_id: string; created_at: string }>;
+}
+
+export const CONTENT_REPORT_REASONS = [
+  'spam',
+  'harassment',
+  'inappropriate',
+  'false_info',
+  'other',
+] as const;
+export type ContentReportReason = (typeof CONTENT_REPORT_REASONS)[number];
+
+export const CONTENT_REPORT_TARGETS = ['post', 'comment', 'review', 'user'] as const;
+export type ContentReportTarget = (typeof CONTENT_REPORT_TARGETS)[number];
+
+export type ContentReportStatus = 'open' | 'actioned' | 'dismissed';
+
+export interface ContentReport {
+  id: string;
+  reporter_id: string;
+  target_type: ContentReportTarget;
+  target_id: string;
+  reason: ContentReportReason;
+  note: string | null;
+  status: ContentReportStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface OpenReportGroup {
+  target_type: ContentReportTarget;
+  target_id: string;
+  report_count: number;
+  reasons: ContentReportReason[];
+  latest_at: string;
+  hidden: boolean;
+  preview: string | null;
+  author_id: string | null;
 }

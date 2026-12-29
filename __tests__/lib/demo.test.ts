@@ -84,6 +84,7 @@ describe('demo sample session', () => {
     expect(demoFollowing(DEMO_USER_ID)).toEqual(['demo-sam']);
     expect(demoRecentPosts(5, demoFollowing(DEMO_USER_ID)).map((post) => post.id)).toEqual([
       samPost.id,
+      'demo-p2',
     ]);
     expect(demoExport(DEMO_USER_ID).user_follows[0]?.following_id).toBe('demo-sam');
     demoSetFollow(DEMO_USER_ID, 'demo-sam', false);

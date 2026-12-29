@@ -26,17 +26,27 @@ import {
   fetchRecentPosts,
   setFollow,
   setPostLike,
+  submitContentReport,
   subscribeToPosts,
   subscribeToUserReceipts,
   type TimeIdCursor,
 } from '@/lib/api';
+import { HiddenBadge } from '@/components/HiddenBadge';
+import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
 import { commentBody } from '@/lib/comments';
+import { isHidden } from '@/lib/moderation';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
-import { Post, PostComment, Receipt } from '@/types';
+import {
+  ContentReportReason,
+  ContentReportTarget,
+  Post,
+  PostComment,
+  Receipt,
+} from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Camera } from 'lucide-react-native';
 
@@ -73,6 +83,11 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [postError, setPostError] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<{
+    type: ContentReportTarget;
+    id: string;
+    title: string;
+  } | null>(null);
   const [postsHasMore, setPostsHasMore] = useState(false);
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const postsCursor = useRef<TimeIdCursor | null>(null);
@@ -338,6 +353,38 @@ export default function HomeScreen() {
     [loadPosts, openPostId, user?.id]
   );
 
+  const handleReportSubmit = useCallback(
+    (reason: ContentReportReason, note: string) => {
+      if (!user?.id || !reportTarget) return;
+      const target = reportTarget;
+      setReportTarget(null);
+      showAlert('Submit report', 'Send this report for review?', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Report',
+          onPress: () => {
+            void (async () => {
+              try {
+                await submitContentReport({
+                  reporterId: user.id,
+                  targetType: target.type,
+                  targetId: target.id,
+                  reason,
+                  note,
+                });
+                showAlert('Report sent', 'Thanks. We will review this.');
+                await loadPosts();
+              } catch (err) {
+                showAlert('Error', writeFailureMessage(err, 'Could not send this report'));
+              }
+            })();
+          },
+        },
+      ]);
+    },
+    [loadPosts, reportTarget, user?.id],
+  );
+
   const renderPost = useCallback(
     ({ item }: { item: Post }) => {
       const score = sharedScore(item.calories_per_dollar);
@@ -369,7 +416,20 @@ export default function HomeScreen() {
                 </Text>
               </TouchableOpacity>
             ) : null}
+            {item.user_id && item.user_id !== user?.id ? (
+              <TouchableOpacity
+                testID="home-post-report"
+                accessibilityRole="button"
+                accessibilityLabel="Report post"
+                onPress={() =>
+                  setReportTarget({ type: 'post', id: item.id, title: 'Report this post' })
+                }
+              >
+                <Text style={styles.discardText}>Report</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
+          {isHidden(item.hidden_at) ? <HiddenBadge testID="home-post-hidden" /> : null}
           <View style={styles.receiptHeader}>
             <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
             {score == null ? null : (
@@ -425,6 +485,7 @@ export default function HomeScreen() {
                       <Text style={styles.commentName}>{comment.display_name} </Text>
                       {comment.body}
                     </Text>
+                    {isHidden(comment.hidden_at) ? <HiddenBadge testID="home-comment-hidden" /> : null}
                     {comment.user_id === user?.id ? (
                       <TouchableOpacity
                         testID="home-comment-delete"
@@ -432,7 +493,22 @@ export default function HomeScreen() {
                       >
                         <Text style={styles.discardText}>Delete</Text>
                       </TouchableOpacity>
-                    ) : null}
+                    ) : (
+                      <TouchableOpacity
+                        testID="home-comment-report"
+                        accessibilityRole="button"
+                        accessibilityLabel="Report comment"
+                        onPress={() =>
+                          setReportTarget({
+                            type: 'comment',
+                            id: comment.id,
+                            title: 'Report this comment',
+                          })
+                        }
+                      >
+                        <Text style={styles.discardText}>Report</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 ))
               )}
@@ -708,6 +784,12 @@ export default function HomeScreen() {
           </View>
         }
         contentContainerStyle={styles.content}
+      />
+      <ReportSheet
+        visible={reportTarget != null}
+        title={reportTarget?.title ?? 'Report'}
+        onCancel={() => setReportTarget(null)}
+        onSubmit={handleReportSubmit}
       />
     </SafeAreaView>
   );

@@ -1,11 +1,15 @@
 import {
   AppNotification,
   Badge,
+  ContentReport,
+  ContentReportReason,
+  ContentReportTarget,
   DinerProfile,
   NotificationKind,
   ItemMedian,
   LeaderboardEntry,
   LineItem,
+  OpenReportGroup,
   Post,
   PostComment,
   DuplicateReceiptQuery,
@@ -24,6 +28,7 @@ import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
 import { currentStreak, utcDay } from '@/lib/streak';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
+import { isHidden } from '@/lib/moderation';
 import {
   isAfterHistory,
   isAfterTimeId,
@@ -61,6 +66,26 @@ interface DemoComment {
   body: string;
   displayName: string;
   createdAt: string;
+  hiddenAt: string | null;
+}
+
+interface DemoReport {
+  id: string;
+  reporterId: string;
+  targetType: ContentReportTarget;
+  targetId: string;
+  reason: ContentReportReason;
+  note: string | null;
+  status: ContentReport['status'];
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+interface DemoBlock {
+  blockerId: string;
+  blockedId: string;
+  createdAt: string;
 }
 
 interface DemoNotification {
@@ -97,6 +122,9 @@ interface DemoState {
   notifications: DemoNotification[];
   favorites: DemoFavorite[];
   reviews: DemoReview[];
+  reports: DemoReport[];
+  blocks: DemoBlock[];
+  isModerator: boolean;
   badges: Badge[];
   medians: ItemMedian[];
   seq: number;
@@ -195,6 +223,15 @@ function seed(): DemoState {
       created_at: '2026-12-10T19:00:00.000Z',
       user,
     },
+    {
+      id: 'demo-p2',
+      user_id: 'demo-sam',
+      caption: 'Sample score: 120 cal/$ at Sample Tacos',
+      calories_per_dollar: 120,
+      likes_count: 0,
+      comments_count: 1,
+      created_at: '2026-12-09T19:00:00.000Z',
+    },
   ];
 
   const badges: Badge[] = [
@@ -243,10 +280,23 @@ function seed(): DemoState {
     lineItems,
     posts,
     likes: [],
-    comments: [],
+    comments: [
+      {
+        id: 'demo-c1',
+        postId: 'demo-p2',
+        userId: 'demo-sam',
+        body: 'Crispy shells',
+        displayName: 'Sam (sample)',
+        createdAt: '2026-12-11T19:05:00.000Z',
+        hiddenAt: null,
+      },
+    ],
     follows: [],
     notifications: [],
     favorites: [],
+    reports: [],
+    blocks: [],
+    isModerator: false,
     reviews: [
       {
         id: 'demo-rev-1',
@@ -296,10 +346,16 @@ function copyUser(user: User): User {
   return { ...user };
 }
 
+function demoModeratorEmail(email: string): boolean {
+  const local = email.split('@')[0]?.trim().toLowerCase() ?? '';
+  return local === 'moderator' || local.startsWith('moderator');
+}
+
 export function demoSignIn(email: string): User {
   const local = email.split('@')[0]?.trim() || 'demo';
   state.user.username = local;
   state.user.display_name = `${local} (sample)`;
+  state.isModerator = demoModeratorEmail(email);
   return copyUser(state.user);
 }
 
@@ -307,7 +363,12 @@ export function demoSignUp(email: string, username: string): User {
   const name = username.trim() || email.split('@')[0]?.trim() || 'demo';
   state.user.username = name;
   state.user.display_name = `${name} (sample)`;
+  state.isModerator = demoModeratorEmail(email);
   return copyUser(state.user);
+}
+
+export function demoIsModerator(): boolean {
+  return state.isModerator;
 }
 
 export function demoCurrentUser(): User {
@@ -467,7 +528,7 @@ export function demoLeaderboard(
     rows = [];
     for (const [userId, stats] of byUser) {
       const person = people.find((row) => row.id === userId);
-      if (!person || (city && person.city !== city)) continue;
+      if (!person || isHidden(person.hidden_at) || (city && person.city !== city)) continue;
       rows.push({
         user: publicLeaderboardUser(person),
         best_score: stats.score,
@@ -476,7 +537,7 @@ export function demoLeaderboard(
     }
   } else {
     rows = people
-      .filter((person) => person.total_scans > 0 && (!city || person.city === city))
+      .filter((person) => person.total_scans > 0 && !isHidden(person.hidden_at) && (!city || person.city === city))
       .map((person) => ({
         user: publicLeaderboardUser(person),
         best_score: person.best_value_score,
@@ -650,6 +711,25 @@ function newestFirst<T extends { id: string; created_at?: string; createdAt?: st
   return left.id < right.id ? 1 : -1;
 }
 
+function demoAuthorHidden(userId: string): boolean {
+  const person = demoPerson(userId);
+  return isHidden(person?.hidden_at);
+}
+
+function demoBlocked(authorId: string): boolean {
+  return state.blocks.some(
+    (block) => block.blockerId === state.user.id && block.blockedId === authorId,
+  );
+}
+
+function demoPostVisible(post: Post): boolean {
+  if (post.user_id === state.user.id) return true;
+  if (isHidden(post.hidden_at) || demoAuthorHidden(post.user_id) || demoBlocked(post.user_id)) {
+    return false;
+  }
+  return true;
+}
+
 export function demoRecentPosts(
   limit: number,
   authorIds?: string[],
@@ -658,6 +738,7 @@ export function demoRecentPosts(
   const allowed = authorIds ? new Set(authorIds) : null;
   const ordered = state.posts
     .filter((post) => (allowed ? allowed.has(post.user_id) : true))
+    .filter(demoPostVisible)
     .slice()
     .sort(newestFirst);
   const page = cursor ? ordered.filter((post) => isAfterTimeId(post, cursor)) : ordered;
@@ -675,12 +756,16 @@ function demoPerson(userId: string): User | undefined {
 export function demoDinerProfile(userId: string): DinerProfile {
   const person = demoPerson(userId);
   if (!person) throw new Error('Failed to fetch diner: diner not found');
+  if (userId !== state.user.id && isHidden(person.hidden_at)) {
+    throw new Error('Failed to fetch diner: diner not found');
+  }
   return {
     id: person.id,
     display_name: person.display_name || person.username,
     city: person.city ?? null,
     best_value_score: person.best_value_score,
     total_scans: person.total_scans,
+    hidden_at: person.hidden_at ?? null,
   };
 }
 
@@ -757,14 +842,22 @@ export function demoRestaurantReviews(
     .filter((review) => city.length === 0 || cityKey(review.city) === city)
     .slice()
     .sort(newestFirst);
+  const visible = matching.filter(
+    (review) =>
+      review.user_id === state.user.id ||
+      (!isHidden(review.hidden_at) && !demoAuthorHidden(review.user_id)),
+  );
+  const counted = matching.filter(
+    (review) => !isHidden(review.hidden_at) && !demoAuthorHidden(review.user_id),
+  );
   const summary =
-    matching.length === 0
+    counted.length === 0
       ? emptyReviewSummary()
       : summarizeReviews(
-          matching.map((review) => review.rating),
+          counted.map((review) => review.rating),
           false,
         );
-  const page = options.cursor ? matching.filter((review) => isAfterTimeId(review, options.cursor as TimeIdCursor)) : matching;
+  const page = options.cursor ? visible.filter((review) => isAfterTimeId(review, options.cursor as TimeIdCursor)) : visible;
   const mine = userId ? matching.find((review) => review.user_id === userId) ?? null : null;
   return {
     reviews: page.slice(0, limit).map((review) => ({ ...review })),
@@ -830,6 +923,13 @@ export function demoSetFollow(userId: string, targetId: string, following: boole
 export function demoPostComments(postId: string): PostComment[] {
   return state.comments
     .filter((comment) => comment.postId === postId)
+    .filter(
+      (comment) =>
+        comment.userId === state.user.id ||
+        (!isHidden(comment.hiddenAt) &&
+          !demoAuthorHidden(comment.userId) &&
+          !demoBlocked(comment.userId)),
+    )
     .map((comment) => ({
       id: comment.id,
       post_id: comment.postId,
@@ -837,6 +937,7 @@ export function demoPostComments(postId: string): PostComment[] {
       body: comment.body,
       display_name: comment.displayName,
       created_at: comment.createdAt,
+      hidden_at: comment.hiddenAt,
     }));
 }
 
@@ -852,6 +953,7 @@ export function demoCreatePostComment(userId: string, postId: string, body: stri
     body: text,
     displayName: demoAuthorName(userId),
     createdAt: new Date().toISOString(),
+    hiddenAt: null,
   };
   state.comments.push(comment);
   post.comments_count += 1;
@@ -966,6 +1068,7 @@ export function demoExport(userId: string): UserDataExport {
         body: comment.body,
         display_name: comment.displayName,
         created_at: comment.createdAt,
+        hidden_at: comment.hiddenAt,
       })),
     restaurant_favorites: state.favorites
       .filter((favorite) => favorite.userId === userId)
@@ -974,6 +1077,23 @@ export function demoExport(userId: string): UserDataExport {
         restaurant_name: favorite.restaurant_name,
         created_at: favorite.created_at,
       })),
+    content_reports: state.reports
+      .filter((report) => report.reporterId === userId)
+      .map((report) => ({
+        id: report.id,
+        reporter_id: report.reporterId,
+        target_type: report.targetType,
+        target_id: report.targetId,
+        reason: report.reason,
+        note: report.note,
+        status: report.status,
+        reviewed_by: report.reviewedBy,
+        reviewed_at: report.reviewedAt,
+        created_at: report.createdAt,
+      })),
+    user_blocks: state.blocks
+      .filter((block) => block.blockerId === userId)
+      .map((block) => ({ blocked_id: block.blockedId, created_at: block.createdAt })),
   };
 }
 
@@ -1001,6 +1121,10 @@ export function demoDeleteAccount(): void {
     (note) => note.userId !== userId && note.actorId !== userId
   );
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
+  state.reports = state.reports.filter((report) => report.reporterId !== userId);
+  state.blocks = state.blocks.filter(
+    (block) => block.blockerId !== userId && block.blockedId !== userId,
+  );
   state.badges = state.badges.map((badge) => ({
     ...badge,
     earned: false,
@@ -1185,4 +1309,221 @@ export function demoInsertLineItems(
     return { ...item };
   });
   return created;
+}
+
+const DEMO_HIDE_THRESHOLD = 3;
+
+function demoTargetOwner(targetType: ContentReportTarget, targetId: string): string | null {
+  if (targetType === 'post') {
+    return state.posts.find((post) => post.id === targetId)?.user_id ?? null;
+  }
+  if (targetType === 'comment') {
+    return state.comments.find((comment) => comment.id === targetId)?.userId ?? null;
+  }
+  if (targetType === 'review') {
+    return state.reviews.find((review) => review.id === targetId)?.user_id ?? null;
+  }
+  return demoPerson(targetId)?.id ?? null;
+}
+
+function demoSetHidden(targetType: ContentReportTarget, targetId: string, hidden: boolean): void {
+  const hiddenAt = hidden ? new Date().toISOString() : null;
+  if (targetType === 'post') {
+    const post = state.posts.find((row) => row.id === targetId);
+    if (post) post.hidden_at = hidden ? post.hidden_at ?? hiddenAt : null;
+    return;
+  }
+  if (targetType === 'comment') {
+    const comment = state.comments.find((row) => row.id === targetId);
+    if (comment) comment.hiddenAt = hidden ? comment.hiddenAt ?? hiddenAt : null;
+    return;
+  }
+  if (targetType === 'review') {
+    const review = state.reviews.find((row) => row.id === targetId);
+    if (review) review.hidden_at = hidden ? review.hidden_at ?? hiddenAt : null;
+    return;
+  }
+  const person = demoPerson(targetId);
+  if (person) person.hidden_at = hidden ? person.hidden_at ?? hiddenAt : null;
+}
+
+function demoRequireModerator(): void {
+  if (!state.isModerator) {
+    throw new Error('permission denied');
+  }
+}
+
+export function demoSubmitReport(input: {
+  reporterId: string;
+  targetType: ContentReportTarget;
+  targetId: string;
+  reason: ContentReportReason;
+  note: string | null;
+}): ContentReport {
+  const owner = demoTargetOwner(input.targetType, input.targetId);
+  if (!owner) throw new Error('Failed to submit report: Report target not found');
+  if (owner === input.reporterId) {
+    throw new Error('Failed to submit report: Cannot report your own content');
+  }
+  const duplicate = state.reports.some(
+    (report) =>
+      report.reporterId === input.reporterId &&
+      report.targetType === input.targetType &&
+      report.targetId === input.targetId &&
+      report.status === 'open',
+  );
+  if (duplicate) throw new Error('Failed to submit report: duplicate report');
+  const report: DemoReport = {
+    id: nextId('demo-report'),
+    reporterId: input.reporterId,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    reason: input.reason,
+    note: input.note,
+    status: 'open',
+    reviewedBy: null,
+    reviewedAt: null,
+    createdAt: new Date().toISOString(),
+  };
+  state.reports.unshift(report);
+  const openReporters = new Set(
+    state.reports
+      .filter(
+        (row) =>
+          row.targetType === input.targetType &&
+          row.targetId === input.targetId &&
+          row.status === 'open',
+      )
+      .map((row) => row.reporterId),
+  );
+  if (openReporters.size >= DEMO_HIDE_THRESHOLD) {
+    demoSetHidden(input.targetType, input.targetId, true);
+  }
+  return {
+    id: report.id,
+    reporter_id: report.reporterId,
+    target_type: report.targetType,
+    target_id: report.targetId,
+    reason: report.reason,
+    note: report.note,
+    status: report.status,
+    reviewed_by: report.reviewedBy,
+    reviewed_at: report.reviewedAt,
+    created_at: report.createdAt,
+  };
+}
+
+function demoTargetPreview(targetType: ContentReportTarget, targetId: string): string | null {
+  if (targetType === 'post') {
+    return state.posts.find((post) => post.id === targetId)?.caption ?? 'Shared a score';
+  }
+  if (targetType === 'comment') {
+    return state.comments.find((comment) => comment.id === targetId)?.body ?? null;
+  }
+  if (targetType === 'review') {
+    const review = state.reviews.find((row) => row.id === targetId);
+    return review ? review.body || review.restaurant_name : null;
+  }
+  const person = demoPerson(targetId);
+  return person?.display_name || person?.username || null;
+}
+
+function demoTargetHidden(targetType: ContentReportTarget, targetId: string): boolean {
+  if (targetType === 'post') {
+    return isHidden(state.posts.find((post) => post.id === targetId)?.hidden_at);
+  }
+  if (targetType === 'comment') {
+    return isHidden(state.comments.find((comment) => comment.id === targetId)?.hiddenAt);
+  }
+  if (targetType === 'review') {
+    return isHidden(state.reviews.find((review) => review.id === targetId)?.hidden_at);
+  }
+  return isHidden(demoPerson(targetId)?.hidden_at);
+}
+
+export function demoListOpenReports(limit: number, offset: number): OpenReportGroup[] {
+  demoRequireModerator();
+  const groups = new Map<string, OpenReportGroup>();
+  for (const report of state.reports.filter((row) => row.status === 'open')) {
+    const key = `${report.targetType}:${report.targetId}`;
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        target_type: report.targetType,
+        target_id: report.targetId,
+        report_count: 1,
+        reasons: [report.reason],
+        latest_at: report.createdAt,
+        hidden: demoTargetHidden(report.targetType, report.targetId),
+        preview: demoTargetPreview(report.targetType, report.targetId),
+        author_id: demoTargetOwner(report.targetType, report.targetId),
+      });
+    } else {
+      existing.report_count += 1;
+      if (!existing.reasons.includes(report.reason)) existing.reasons.push(report.reason);
+      if (report.createdAt > existing.latest_at) existing.latest_at = report.createdAt;
+    }
+  }
+  return [...groups.values()]
+    .sort((left, right) => (left.latest_at < right.latest_at ? 1 : -1))
+    .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit));
+}
+
+export function demoHideTarget(targetType: ContentReportTarget, targetId: string): void {
+  demoRequireModerator();
+  if (!demoTargetOwner(targetType, targetId)) {
+    throw new Error('Failed to hide content: Report target not found');
+  }
+  demoSetHidden(targetType, targetId, true);
+}
+
+export function demoUnhideTarget(targetType: ContentReportTarget, targetId: string): void {
+  demoRequireModerator();
+  if (!demoTargetOwner(targetType, targetId)) {
+    throw new Error('Failed to unhide content: Report target not found');
+  }
+  demoSetHidden(targetType, targetId, false);
+}
+
+function demoReviewReports(
+  targetType: ContentReportTarget,
+  targetId: string,
+  status: 'actioned' | 'dismissed',
+): void {
+  demoRequireModerator();
+  const reviewedAt = new Date().toISOString();
+  state.reports = state.reports.map((report) =>
+    report.targetType === targetType && report.targetId === targetId && report.status === 'open'
+      ? { ...report, status, reviewedBy: state.user.id, reviewedAt }
+      : report,
+  );
+  if (status === 'actioned') demoSetHidden(targetType, targetId, true);
+}
+
+export function demoDismissReports(targetType: ContentReportTarget, targetId: string): void {
+  demoReviewReports(targetType, targetId, 'dismissed');
+}
+
+export function demoActionReports(targetType: ContentReportTarget, targetId: string): void {
+  demoReviewReports(targetType, targetId, 'actioned');
+}
+
+export function demoMyBlocks(userId: string): string[] {
+  return state.blocks.filter((block) => block.blockerId === userId).map((block) => block.blockedId);
+}
+
+export function demoSetBlock(userId: string, targetId: string, blocked: boolean): void {
+  if (userId === targetId) throw new Error('Failed to update block: cannot block yourself');
+  const index = state.blocks.findIndex(
+    (block) => block.blockerId === userId && block.blockedId === targetId,
+  );
+  if (blocked && index === -1) {
+    state.blocks.push({
+      blockerId: userId,
+      blockedId: targetId,
+      createdAt: new Date().toISOString(),
+    });
+  } else if (!blocked && index !== -1) {
+    state.blocks.splice(index, 1);
+  }
 }

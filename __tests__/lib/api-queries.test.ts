@@ -682,6 +682,7 @@ describe('fetchDinerProfile', () => {
         city: 'Austin',
         best_value_score: '120',
         total_scans: 4,
+        hidden_at: null,
       },
       error: null,
     });
@@ -696,8 +697,9 @@ describe('fetchDinerProfile', () => {
       city: 'Austin',
       best_value_score: 120,
       total_scans: 4,
+      hidden_at: null,
     });
-    expect(select).toHaveBeenCalledWith('id, display_name, city, best_value_score, total_scans');
+    expect(select).toHaveBeenCalledWith('id, display_name, city, best_value_score, total_scans, hidden_at');
   });
 });
 

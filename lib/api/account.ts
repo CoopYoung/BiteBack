@@ -99,7 +99,7 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
 
     const { data: postComments, error: commentError } = await supabase
       .from('post_comments')
-      .select('id, post_id, user_id, body, display_name, created_at')
+      .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
       .eq('user_id', userId);
     if (commentError) throw commentError;
 
@@ -122,6 +122,20 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
       .select('restaurant_key, restaurant_name, created_at')
       .eq('user_id', userId);
     if (favoriteError) throw favoriteError;
+
+    const { data: reports, error: reportError } = await supabase
+      .from('content_reports')
+      .select(
+        'id, reporter_id, target_type, target_id, reason, note, status, reviewed_by, reviewed_at, created_at',
+      )
+      .eq('reporter_id', userId);
+    if (reportError) throw reportError;
+
+    const { data: blocks, error: blockError } = await supabase
+      .from('user_blocks')
+      .select('blocked_id, created_at')
+      .eq('blocker_id', userId);
+    if (blockError) throw blockError;
 
     return {
       exported_at: new Date().toISOString(),
@@ -146,6 +160,8 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
         return { ...row, actor_name: name || 'A diner' };
       }),
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
+      content_reports: (reports ?? []) as UserDataExport['content_reports'],
+      user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],
     };
   } catch (error) {
     throw new Error(

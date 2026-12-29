@@ -16,14 +16,20 @@ import {
   fetchDinerProfile,
   fetchFollowCounts,
   fetchFollowing,
+  fetchMyBlocks,
   setFollow,
+  setUserBlock,
+  submitContentReport,
   timeIdCursorFrom,
   type TimeIdCursor,
 } from '@/lib/api';
+import { HiddenBadge } from '@/components/HiddenBadge';
+import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
+import { isHidden } from '@/lib/moderation';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { asNumber, formatDate, getScoreColor } from '@/lib/utils';
-import type { DinerProfile, FollowCounts, Post } from '@/types';
+import type { ContentReportReason, DinerProfile, FollowCounts, Post } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 function routeParam(value: string | string[] | undefined): string {
@@ -49,6 +55,8 @@ export default function DinerScreen() {
   const [counts, setCounts] = useState<FollowCounts>({ followers: 0, following: 0 });
   const [posts, setPosts] = useState<Post[]>([]);
   const [following, setFollowing] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -65,11 +73,12 @@ export default function DinerScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [nextProfile, nextCounts, nextPosts, mine] = await Promise.all([
+      const [nextProfile, nextCounts, nextPosts, mine, blocks] = await Promise.all([
         fetchDinerProfile(userId),
         fetchFollowCounts(userId),
         fetchDinerPosts(userId, POST_PAGE),
         user?.id ? fetchFollowing(user.id) : Promise.resolve([]),
+        user?.id ? fetchMyBlocks(user.id) : Promise.resolve([]),
       ]);
       setProfile(nextProfile);
       setCounts(nextCounts);
@@ -78,6 +87,7 @@ export default function DinerScreen() {
       const last = nextPosts[nextPosts.length - 1];
       cursorRef.current = last ? timeIdCursorFrom(last) : null;
       setFollowing(mine.includes(userId));
+      setBlocked(blocks.includes(userId));
     } catch {
       setError('Could not load this diner');
     } finally {
@@ -105,11 +115,54 @@ export default function DinerScreen() {
     })();
   };
 
+  const handleBlock = () => {
+    if (!user?.id || !userId || user.id === userId) return;
+    const next = !blocked;
+    void (async () => {
+      try {
+        await setUserBlock(user.id, userId, next);
+        setBlocked(next);
+        if (next) setPosts([]);
+        else await load();
+      } catch {
+        showAlert('Error', 'Could not update this block');
+      }
+    })();
+  };
+
+  const handleReportSubmit = (reason: ContentReportReason, note: string) => {
+    if (!user?.id || !userId) return;
+    setReportOpen(false);
+    showAlert('Submit report', 'Send this report for review?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Report',
+        onPress: () => {
+          void (async () => {
+            try {
+              await submitContentReport({
+                reporterId: user.id,
+                targetType: 'user',
+                targetId: userId,
+                reason,
+                note,
+              });
+              showAlert('Report sent', 'Thanks. We will review this.');
+            } catch (err) {
+              showAlert('Error', writeFailureMessage(err, 'Could not send this report'));
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
   const renderPost = ({ item }: { item: Post }) => {
     const score = sharedScore(item.calories_per_dollar);
     return (
       <View style={styles.post}>
         <Text style={styles.caption}>{item.caption || 'Shared a score'}</Text>
+        {isHidden(item.hidden_at) ? <HiddenBadge testID="diner-post-hidden" /> : null}
         <View style={styles.postFooter}>
           <Text style={styles.date}>{formatDate(item.created_at)}</Text>
           {score == null ? null : (
@@ -155,6 +208,7 @@ export default function DinerScreen() {
                   {profile.city}
                 </Text>
               ) : null}
+              {isHidden(profile.hidden_at) ? <HiddenBadge testID="diner-hidden" /> : null}
               <View style={styles.stats}>
                 <View style={styles.stat}>
                   <Text
@@ -176,9 +230,28 @@ export default function DinerScreen() {
                 {counts.followers} followers · {counts.following} following
               </Text>
               {user?.id && user.id !== profile.id ? (
-                <TouchableOpacity testID="diner-follow" onPress={handleFollow} style={styles.followButton}>
-                  <Text style={styles.followText}>{following ? 'Following' : 'Follow'}</Text>
-                </TouchableOpacity>
+                <View style={styles.dinerActions}>
+                  <TouchableOpacity testID="diner-follow" onPress={handleFollow} style={styles.followButton}>
+                    <Text style={styles.followText}>{following ? 'Following' : 'Follow'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    testID="diner-block"
+                    accessibilityRole="button"
+                    accessibilityLabel={blocked ? 'Unblock diner' : 'Block diner'}
+                    onPress={handleBlock}
+                    style={styles.followButton}
+                  >
+                    <Text style={styles.followText}>{blocked ? 'Unblock' : 'Block'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    testID="diner-report"
+                    accessibilityRole="button"
+                    accessibilityLabel="Report diner"
+                    onPress={() => setReportOpen(true)}
+                  >
+                    <Text style={styles.reportText}>Report</Text>
+                  </TouchableOpacity>
+                </View>
               ) : null}
               <Text style={styles.section}>Shared scores</Text>
             </View>
@@ -218,6 +291,12 @@ export default function DinerScreen() {
           }
         />
       )}
+      <ReportSheet
+        visible={reportOpen}
+        title="Report this diner"
+        onCancel={() => setReportOpen(false)}
+        onSubmit={handleReportSubmit}
+      />
     </SafeAreaView>
   );
 }
@@ -279,12 +358,23 @@ const styles = StyleSheet.create({
     color: COLORS.gray300,
     fontSize: THEME.fonts.sm,
   },
+  dinerActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+  },
   followButton: {
     alignSelf: 'flex-start',
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+  },
+  reportText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   followText: {
     color: COLORS.dark,

@@ -73,6 +73,18 @@ export { fetchOwnProfile, updateUserProfile, exportUserData, deleteOwnAccount } 
 export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api/nutrition';
 
 export {
+  actionContentReports,
+  dismissContentReports,
+  fetchIsModerator,
+  fetchMyBlocks,
+  fetchOpenReportQueue,
+  hideContentTarget,
+  setUserBlock,
+  submitContentReport,
+  unhideContentTarget,
+} from '@/lib/api/moderation';
+
+export {
   subscribeToUserTable,
   subscribeToLeaderboard,
   subscribeToBadges,

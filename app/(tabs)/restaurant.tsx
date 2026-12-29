@@ -22,15 +22,18 @@ import {
   fetchRestaurantSpots,
   saveRestaurantReview,
   setRestaurantFavorite,
+  submitContentReport,
   type RestaurantReviewBundle,
   type TimeIdCursor,
 } from '@/lib/api';
+import { ReportSheet } from '@/components/ReportSheet';
 import { showAlert } from '@/lib/alert';
+import { writeFailureMessage } from '@/lib/writeErrors';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
 import { asNumber, formatCurrency, formatDate, getScoreColor, getScoreLabel } from '@/lib/utils';
-import type { Receipt } from '@/types';
+import type { ContentReportReason, Receipt, RestaurantReview } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 const VISIT_LIMIT = 20;
@@ -64,6 +67,7 @@ export default function RestaurantScreen() {
   const [reviewsHasMore, setReviewsHasMore] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [reportReview, setReportReview] = useState<RestaurantReview | null>(null);
   const reviewCursor = useRef<TimeIdCursor | null>(null);
   const REVIEW_PAGE = 20;
   const [restaurantTrend, setRestaurantTrend] = useState<PriceTrend | null>(null);
@@ -371,6 +375,8 @@ export default function RestaurantScreen() {
           onLoadMore={loadMoreReviews}
           onSubmit={handleSaveReview}
           onDelete={handleDeleteReview}
+          currentUserId={user?.id}
+          onReport={setReportReview}
         />
       </View>
     );
@@ -386,6 +392,39 @@ export default function RestaurantScreen() {
         onEndReached={loadMoreReviews}
         onEndReachedThreshold={0.4}
         contentContainerStyle={styles.content}
+      />
+      <ReportSheet
+        visible={reportReview != null}
+        title="Report this review"
+        onCancel={() => setReportReview(null)}
+        onSubmit={(reason: ContentReportReason, note: string) => {
+          if (!user?.id || !reportReview) return;
+          const target = reportReview;
+          setReportReview(null);
+          showAlert('Submit report', 'Send this report for review?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Report',
+              onPress: () => {
+                void (async () => {
+                  try {
+                    await submitContentReport({
+                      reporterId: user.id,
+                      targetType: 'review',
+                      targetId: target.id,
+                      reason,
+                      note,
+                    });
+                    showAlert('Report sent', 'Thanks. We will review this.');
+                    setReviewAttempt((attempt) => attempt + 1);
+                  } catch (err) {
+                    showAlert('Error', writeFailureMessage(err, 'Could not send this report'));
+                  }
+                })();
+              },
+            },
+          ]);
+        }}
       />
     </SafeAreaView>
   );
