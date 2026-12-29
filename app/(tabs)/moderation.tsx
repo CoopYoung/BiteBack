@@ -148,6 +148,12 @@ export default function ModerationScreen() {
             accessibilityLabel="Open moderation action log"
             onPress={() => router.push('/(tabs)/moderation-log')}
           />
+          <ListRow
+            testID="moderation-health-link"
+            title="App health"
+            accessibilityLabel="Open app health"
+            onPress={() => router.push('/(tabs)/moderation-health')}
+          />
         </View>
       ) : null}
       {isLoading ? (

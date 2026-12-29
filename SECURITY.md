@@ -21,7 +21,8 @@ What we protect:
 - Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows, write-rate records, and score-write records
-- Score-abuse flags, except for moderators
+- Score-abuse flags, except for moderators and admins
+- Operations health aggregates, job-run timestamps, and scan refund rows
 
 What is public by product design:
 
@@ -48,7 +49,13 @@ rating summaries, not to the stored aggregates.
 - Functions that refresh, snapshot, clean up, or administer data are
   executable by `service_role` only, unless a client RPC is required.
   Moderator RPCs stay executable by `authenticated` and check
-  `is_moderator()` in SQL.
+  `is_moderator()` in SQL. `user_roles.role` is `moderator` or `admin`.
+  `is_moderator()` is true for both.
+- `get_ops_health(p_days)` is a moderator/admin RPC. It returns
+  aggregate counts only. Crash messages are truncated and emails and
+  UUIDs are redacted. Stacks, user ids, scan cache payloads, and private
+  profile columns stay out of the result. Clients cannot read
+  `ops_job_runs` or `receipt_scan_refunds`.
 - Default EXECUTE for new `public` functions is revoked from `PUBLIC`,
   `anon`, and `authenticated`. Every client RPC is granted explicitly
   in the hardening migration. A new client RPC needs its own GRANT.

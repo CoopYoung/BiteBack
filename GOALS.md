@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q21 operations health dashboard** — see Completed.
+
 - [x] **Q17 citywide dish search** — see Completed.
 
 - [x] **Q18 personal data export** — see Completed.
@@ -122,6 +124,13 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q21 operations health dashboard** — 2026-12-29
+  Notes: Moderators and admins open App health from the review queue.
+  `get_ops_health(p_days)` returns aggregate counts only. Apply
+  `20261230040000_ops_health.sql`. Demo mode shows sample numbers for
+  `moderator@` and `admin@`.
+  Lint 0 errors, tsc clean, unit 800, integration 144, Playwright 21 live + 16 demo.
 
 - [x] **Q17 citywide dish search** — 2026-12-30
   Notes: Discover search switches between restaurants and dishes.

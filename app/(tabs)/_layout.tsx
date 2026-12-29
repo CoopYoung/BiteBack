@@ -170,6 +170,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="moderation-health"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="appeal"
         options={{
           href: null,

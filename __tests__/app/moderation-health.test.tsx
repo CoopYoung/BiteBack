@@ -1,0 +1,93 @@
+import React from 'react';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+
+const mockPush = jest.fn();
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    const ReactLib = require('react') as typeof import('react');
+    ReactLib.useEffect(() => effect(), [effect]);
+  },
+}));
+
+jest.mock('@/lib/api', () => ({
+  fetchIsModerator: jest.fn(),
+  fetchOpsHealth: jest.fn(),
+}));
+
+import ModerationHealthScreen from '@/app/(tabs)/moderation-health';
+import { fetchIsModerator, fetchOpsHealth } from '@/lib/api';
+
+const sample = {
+  days: 7 as const,
+  errors_by_day: [{ day: '2026-12-29', count: 4 }],
+  top_errors: [{ fingerprint: 'demo-network', message: 'Network request failed', count: 14 }],
+  scans_by_day: [
+    {
+      day: '2026-12-29',
+      fresh_scans: 18,
+      cached_scans: 6,
+      refunded_scans: 1,
+      users_at_limit: 2,
+    },
+  ],
+  global_scans_today: 412,
+  global_scan_cap: 2000,
+  open_reports: 3,
+  pending_appeals: 1,
+  pending_score_flags: 1,
+  auto_hidden_items: 4,
+  exports_by_day: [{ day: '2026-12-29', count: 2 }],
+  last_cleanup_app_errors: '2026-12-28T03:00:00.000Z',
+  last_cleanup_read_notifications: '2026-12-28T03:15:00.000Z',
+};
+
+describe('moderation health screen', () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    (fetchIsModerator as jest.Mock).mockReset();
+    (fetchOpsHealth as jest.Mock).mockReset();
+    (fetchIsModerator as jest.Mock).mockResolvedValue(true);
+    (fetchOpsHealth as jest.Mock).mockResolvedValue(sample);
+  });
+
+  it('shows period switch, tiles, bars, and queue navigation', async () => {
+    const screen = render(<ModerationHealthScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ops-health-list')).toBeTruthy();
+    });
+    expect(screen.getByTestId('ops-health-period-7d')).toBeTruthy();
+    expect(screen.getByText('412 of 2000')).toBeTruthy();
+    expect(screen.getByTestId('ops-health-errors-2026-12-29')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('ops-health-queue-appeals'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/moderation-appeals');
+    fireEvent.press(screen.getByTestId('ops-health-period-24h'));
+    await waitFor(() => {
+      expect(fetchOpsHealth).toHaveBeenCalledWith(1);
+    });
+  });
+
+  it('denies a diner who is not a moderator', async () => {
+    (fetchIsModerator as jest.Mock).mockResolvedValue(false);
+    const screen = render(<ModerationHealthScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ops-health-error')).toBeTruthy();
+    });
+    expect(screen.getByText('Moderator access required')).toBeTruthy();
+    expect(fetchOpsHealth).not.toHaveBeenCalled();
+  });
+
+  it('shows retry when the health read fails', async () => {
+    (fetchOpsHealth as jest.Mock).mockRejectedValueOnce(new Error('network'));
+    const screen = render(<ModerationHealthScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ops-health-retry')).toBeTruthy();
+    });
+    (fetchOpsHealth as jest.Mock).mockResolvedValueOnce(sample);
+    fireEvent.press(screen.getByTestId('ops-health-retry'));
+    await waitFor(() => {
+      expect(screen.getByTestId('ops-health-list')).toBeTruthy();
+    });
+  });
+});

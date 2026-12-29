@@ -61,6 +61,7 @@ BiteBack/
 │       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
 │       ├── moderation-appeals.tsx ← Moderator appeals queue, hidden from the tab bar
 │       ├── moderation-log.tsx   ← Moderator action log, hidden from the tab bar
+│       ├── moderation-health.tsx ← Moderator and admin app health, hidden from the tab bar
 │       ├── appeal.tsx           ← Author appeal for a hidden item, hidden from the tab bar
 │       ├── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
 │       ├── about.tsx            ← Version, build, and git commit
@@ -108,6 +109,7 @@ BiteBack/
 │   │   ├── verdicts.ts          ← Go/Avoid verdicts, tally, friends picks
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
+│   │   ├── opsHealth.ts         ← Moderator and admin operations counts
 │   │   ├── errors.ts            ← Crash reports, never throws
 │   │   ├── read.ts              ← Retry wrapper for idempotent reads
 │   │   └── nutrition.ts         ← Local calorie catalog
@@ -199,6 +201,7 @@ app/_layout.tsx  ←  Root layout
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
     ├── moderation-appeals → /moderation-appeals — Moderator appeals queue
     ├── moderation-log   → /moderation-log — Moderator action log
+    ├── moderation-health → /moderation-health — App health for moderators and admins
     ├── appeal           → /appeal — Author appeal for a hidden item
     ├── insights         → /insights — Monthly budget, pace, and value insights
     ├── about            → /about — Version, build, and git commit
@@ -738,6 +741,26 @@ to `service_role`. `refresh_bitter_scores()` snapshots the affected
 cities after scores rebuild. Discover lists and city search read these
 aggregates. Migration: `20261229125000_bitter_weekly_discover.sql`.
 
+**ops_job_runs**
+```
+job_name       text  PK
+ran_at         timestamptz
+rows_affected  int
+```
+Last successful run of `cleanup_app_errors` and `cleanup_read_notifications`.
+Clients cannot read or write the table. The cleanup functions upsert the
+row. Migration: `20261230040000_ops_health.sql`.
+
+**receipt_scan_refunds**
+```
+id          uuid  PK
+user_id     uuid  FK → users.id
+created_at  timestamptz
+```
+One row when `refund_receipt_scan` gives a charged scan back after a
+provider failure. Clients cannot read the table. The health RPC counts
+rows per day and does not return user ids.
+
 **item_tag_tallies**
 ```
 item_name        text
@@ -779,6 +802,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.
 - `list_discover_cities()`, `list_discover_restaurants(city, list, limit, offset)`, `search_city_restaurants(city, query, limit, offset)`, and `list_restaurant_bitter_weeks(restaurant, city)` are SECURITY DEFINER reads that return aggregates only. Discover lists: Go now is score 60+ with medium or high confidence and at least 5 samples; Hidden gems are score 60+ with 2–7 samples and at most 4 public reviews; Slipping is the largest drop versus the snapshot from 4 weeks ago, minimum 5 samples and a drop of at least 1; Avoid is the Bitter band with medium or high confidence and at least 5 samples. Search is city-scoped `ILIKE` on `restaurant_name` with literal characters escaped, paged, and can use `restaurant_bitter_scores_city_name_idx` or the trigram index `restaurant_bitter_scores_name_trgm_idx`. Hidden authors stay out of the stored scores. Review counts skip hidden reviews and hidden authors. Blocks remain per-viewer on live rating summaries.
 - `city_dish_scores` stores one public dish aggregate per city, restaurant, and `item_key`: display names, typical price, typical calories, calories per dollar, Bitter Scale score, band, confidence, sample count, last seen time, and vegetarian tag tallies. Hidden authors are excluded. One diner contributes at most 4 receipts and 4 non-excluded ratings to one dish. Ratings with `score_excluded` stay out of the sample. Clients cannot write the table. `refresh_city_dish_scores(city_keys)` rebuilds only the requested cities after `refresh_bitter_scores`. Migration `20261230028000_city_dish_search_anti_gaming.sql` restores that hook after the anti-gaming score functions. `search_city_dishes` is a SECURITY DEFINER read granted to `authenticated`, not `anon`. It matches `item_key` case-insensitively, bounds query length at 80 and page size at 50, filters max price, min calories, last 30 or 90 days, and vegetarian tags when the signed-in profile is vegetarian or vegan, and pages with a keyset cursor. Dishes with fewer than 2 samples stay off the list. Rows with at least 5 samples rank above sparser dishes. Blocked authors are removed for the viewer. Results never include receipt ids or user ids. Discover has a Restaurants / Dishes switch on the existing search. Migration: `20261230000000_city_dish_search.sql`.
+- `get_ops_health(p_days)` returns aggregate operations counts for a moderator or admin: app errors per day, top redacted error fingerprints, receipt scan usage (fresh charged scans, cache rows written, refunded provider failures, users at the daily limit), today's global scan cap, open reports, pending appeals, pending score-burst flags, currently hidden items, data exports per day, and the last cleanup timestamps. `p_days` is 1, 7, or 30. The RPC does not return user ids, stacks, cache payloads, or private profile columns. Apply `20261230040000_ops_health.sql`.
 - `get_my_notification_preferences()` and `set_my_notification_preferences(...)` read and write the signed-in diner's category toggles. `list_my_notifications` and `unread_notification_count` skip hidden authors and blocks. `mark_all_notifications_read` marks the caller's unread rows. `try_insert_notification` is the server insert path and is not a client RPC. `cleanup_read_notifications()` is granted only to `service_role`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
@@ -794,7 +818,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
 - `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Hidden reviews are excluded. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
 - Content reports live in `content_reports`. A diner can insert and read only their own rows. One open report per reporter per target. A diner cannot report their own post, comment, review, or profile. Report inserts are capped at 20 per hour with the same write-rate lock as posts. Three distinct open reports hide the target (`content_hide_threshold()`). Hidden-author checks use `is_user_hidden()`, a SECURITY DEFINER helper that returns only a boolean, because a hidden profile is invisible under users RLS. Migrations: `20261229110000_content_hidden.sql`, `20261229111000_content_reports.sql`, `20261229114000_hidden_author_visibility.sql`.
-- Moderators are rows in `user_roles`. A diner cannot grant that role. `is_moderator()` gates the review-queue screen. `list_open_content_reports`, `hide_content_target`, `unhide_content_target`, and `review_content_reports` raise permission denied for anyone else. Assign a moderator on hosted Supabase with the service role. Replace the uuid; do not commit a real user id:
+- Moderators and admins are rows in `user_roles` with role `moderator` or `admin`. A diner cannot grant that role. `is_moderator()` is true for both roles and gates the review-queue screen. `list_open_content_reports`, `hide_content_target`, `unhide_content_target`, and `review_content_reports` raise permission denied for anyone else. Assign a moderator on hosted Supabase with the service role. Replace the uuid; do not commit a real user id:
 
 ```sql
 INSERT INTO public.user_roles (user_id, role)
@@ -996,6 +1020,7 @@ violates these.
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Appeals queue | `app/(tabs)/moderation-appeals.tsx` | `/moderation-appeals` | Open appeals, hidden from the tab bar |
 | Action log | `app/(tabs)/moderation-log.tsx` | `/moderation-log` | Moderator action log, hidden from the tab bar |
+| App health | `app/(tabs)/moderation-health.tsx` | `/moderation-health` | Aggregate operations counts for moderators and admins |
 | Appeal | `app/(tabs)/appeal.tsx` | `/appeal` | Author appeal for a hidden item |
 | Insights | `app/(tabs)/insights.tsx` | `/insights` | Monthly budget, pace, savings, and best-value meals |
 | About | `app/(tabs)/about.tsx` | `/about` | App version, build number, and git commit |
