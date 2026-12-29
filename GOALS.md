@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Onboarding and empty states** — see Completed.
+
 - [x] **Security audit and CI hardening** — see Completed.
 - [x] **Three-level test environment** — unit, local Supabase integration, Playwright e2e, CI, TESTING.md. See Completed.
 - [x] **Receipt spinner and coalesced realtime reloads** — see Completed.
@@ -109,6 +111,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Onboarding and empty states** — 2026-12-29
+  Notes: First-run onboarding is four steps, skippable, and asks for
+  city and country on the last step. Completion is stored in private
+  `users.onboarded_at` via `mark_onboarded()` and locally. Demo mode
+  shows it once per session unless `EXPO_PUBLIC_SKIP_ONBOARDING=1`.
+  Shared `EmptyState` covers the listed empty screens. Home, Discover,
+  and leaderboard lists use skeletons. Apply
+  `20261229160000_onboarded_at.sql`.
+  Lint 0 errors, tsc clean, unit 648, integration 104, Playwright 25.
+
 
 The agent moves finished items here with date, commit hash, and notes.
 

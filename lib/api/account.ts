@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { runRead } from '@/lib/api/read';
-import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
+import { demoDeleteAccount, demoExport, demoMarkOnboarded, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
 import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
 import { normalizeCountryCode } from '@/lib/countries';
@@ -51,6 +51,30 @@ export async function syncOwnTimeZone(profile: User): Promise<User> {
     return { ...profile, time_zone: zone };
   } catch {
     return profile;
+  }
+}
+
+/** Stamp first-run onboarding complete for the signed-in diner. */
+export async function markOnboarded(expectedUserId?: string): Promise<string> {
+  if (isDemoMode()) return demoMarkOnboarded();
+  try {
+    if (expectedUserId) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (sessionData.session?.user.id !== expectedUserId) {
+        throw new Error('signed-in diner changed');
+      }
+    }
+    const { data, error } = await supabase.rpc('mark_onboarded');
+    if (error) throw error;
+    if (typeof data !== 'string' || !data) {
+      throw new Error('onboarded_at missing');
+    }
+    return data;
+  } catch (error) {
+    throw new Error(
+      `Failed to save onboarding: ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 }
 

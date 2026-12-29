@@ -1,6 +1,6 @@
 import '../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
-import { deleteOwnAccount } from '@/lib/api';
+import { deleteOwnAccount, markOnboarded } from '@/lib/api';
 
 beforeEach(() => {
   resetSupabaseMocks();
@@ -23,5 +23,13 @@ describe('deleteOwnAccount', () => {
     await expect(deleteOwnAccount()).rejects.toThrow(
       'Failed to delete account: Not authenticated'
     );
+  });
+});
+
+describe('markOnboarded', () => {
+  it('calls the mark_onboarded database function', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: '2026-12-29T12:00:00.000Z', error: null });
+    await expect(markOnboarded()).resolves.toBe('2026-12-29T12:00:00.000Z');
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('mark_onboarded');
   });
 });

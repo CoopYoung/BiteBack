@@ -20,6 +20,8 @@ import { LeaderboardEntry, RestaurantLeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 import { Trophy, Medal } from 'lucide-react-native';
+import { EmptyState } from '@/components/EmptyState';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import {
   LEADERBOARD_PAGE_SIZE,
   defaultLeaderboardScope,
@@ -202,7 +204,7 @@ export default function LeaderboardScreen() {
 
   const renderEmpty = () => {
     if (isLoading) {
-      return <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />;
+      return <ListSkeleton testID="leaderboard-skeleton" accessibilityLabel="Loading leaderboard" />;
     }
     if (error) {
       return (
@@ -214,10 +216,19 @@ export default function LeaderboardScreen() {
         </View>
       );
     }
+    const needsCity = scope === 'city' && !user?.city;
+    const needsCountry = scope === 'country' && !user?.country;
     return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyText}>{emptyCopy()}</Text>
-      </View>
+      <EmptyState
+        testID="leaderboard-empty"
+        icon={<Trophy size={32} color={COLORS.primary} />}
+        title={needsCity || needsCountry ? 'Set your place' : 'No entries yet'}
+        body={emptyCopy()}
+        ctaLabel={needsCity || needsCountry ? 'Open Profile' : 'Scan a receipt'}
+        onCtaPress={() =>
+          router.push(needsCity || needsCountry ? '/(tabs)/profile' : '/(tabs)/scan')
+        }
+      />
     );
   };
 

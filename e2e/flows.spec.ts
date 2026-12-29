@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOnboardingIfShown } from './skip-onboarding';
 
 const receiptImage = path.join(process.cwd(), 'assets/images/icon.png');
 
@@ -35,6 +36,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
 }
 
@@ -94,6 +96,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('signup-password').fill(password);
     await page.getByTestId('signup-confirm').fill(password);
     await page.getByTestId('signup-submit').click();
+    await skipOnboardingIfShown(page);
 
     await expect(page.getByTestId('home-username')).toHaveText(username);
   });
@@ -195,7 +198,8 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('picks-limit')).toHaveText('Free plan shows up to 3.');
     await page.getByTestId('picks-back').click();
     await page.getByTestId('home-notifications').click();
-    await expect(page.getByTestId('notifications-empty')).toHaveText('No notifications yet');
+    await expect(page.getByTestId('notifications-empty')).toBeVisible();
+    await expect(page.getByText('No notifications yet')).toBeVisible();
     await page.getByTestId('notifications-back').click();
     await page.getByTestId('home-post-comments').first().click();
     await page.getByTestId('home-comment-input').fill('Worth it');
@@ -492,6 +496,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('login-email').fill(email);
     await page.getByTestId('login-password').fill(password);
     await page.getByTestId('login-submit').click();
+    await skipOnboardingIfShown(page);
     await expect(page.getByTestId('home-username')).toHaveText(`${username} eats`);
   });
 

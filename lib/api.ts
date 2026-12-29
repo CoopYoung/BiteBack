@@ -134,7 +134,7 @@ export {
   setFollow,
   setPostLike,
 } from '@/lib/api/social';
-export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, exportUserData, deleteOwnAccount } from '@/lib/api/account';
+export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
 export { getNutritionData, batchGetNutrition, estimateCalories } from '@/lib/api/nutrition';
 
 export {

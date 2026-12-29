@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { skipOnboardingIfShown } from './skip-onboarding';
 
 test('profile name field stops at the display-name cap', async ({ page }) => {
   const stamp = Date.now().toString(36);
@@ -10,6 +11,7 @@ test('profile name field stops at the display-name cap', async ({ page }) => {
   await page.getByTestId('signup-password').fill('password123');
   await page.getByTestId('signup-confirm').fill('password123');
   await page.getByTestId('signup-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
 
   await page.getByTestId('tab-profile').click();

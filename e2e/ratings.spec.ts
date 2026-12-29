@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOnboardingIfShown } from './skip-onboarding';
 
 const receiptImage = path.join(process.cwd(), 'assets/images/icon.png');
 
@@ -46,6 +47,7 @@ test('rates a saved meal and shows chips on the restaurant page', async ({ page 
   await page.getByTestId('signup-password').fill(password);
   await page.getByTestId('signup-confirm').fill(password);
   await page.getByTestId('signup-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toHaveText(username);
 
   await page.getByTestId('tab-scan').click();

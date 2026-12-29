@@ -6,10 +6,12 @@ import { DemoBanner } from '@/components/DemoBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PendingSyncBanner } from '@/components/PendingSyncBanner';
 import { ScanQueueSync } from '@/components/ScanQueueSync';
+import { OnboardingGate } from '@/components/OnboardingGate';
 
 export default function TabLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.dark }}>
+      <OnboardingGate>
       <ScanQueueSync />
       <DemoBanner />
       <PendingSyncBanner />
@@ -124,6 +126,7 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+      </OnboardingGate>
     </View>
   );
 }

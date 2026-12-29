@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { skipOnboardingIfShown } from './skip-onboarding';
 
 async function signUp(page: Page) {
   const stamp = Date.now().toString(36);
@@ -13,6 +14,7 @@ async function signUp(page: Page) {
   await page.getByTestId('signup-password').fill(password);
   await page.getByTestId('signup-confirm').fill(password);
   await page.getByTestId('signup-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
 }
 
@@ -35,6 +37,7 @@ test('shows the offline banner when API calls are blocked and hides it on recove
   await page.unroute(API_GLOB);
 
   await page.reload();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
   await expect(page.getByTestId('offline-banner')).toHaveCount(0);
 });

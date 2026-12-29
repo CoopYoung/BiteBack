@@ -32,6 +32,7 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
+  GitCompare: () => null,
 }));
 
 import CompareScreen from '@/app/(tabs)/compare';

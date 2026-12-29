@@ -116,6 +116,8 @@ What this suite checks:
   `dietary_preferences`, `is_premium`, or `time_zone`. The owner can load those
   fields through `get_own_profile`. The diner page, feed, leaderboard,
   and notification actor names still load. An invalid `time_zone` is rejected.
+  Another diner cannot select `onboarded_at`. The owner stamps it through
+  `mark_onboarded` and cannot clear it with a direct update.
 - Keyset paging: receipt history, the community feed, restaurant
   reviews, and notifications return the next page after a cursor
   without repeating the boundary row. History score sort still pages.
@@ -242,6 +244,9 @@ also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
 eight-week sparkline, and searches restaurants in the selected city.
+Demo e2e sets `EXPO_PUBLIC_SKIP_ONBOARDING=1` so existing sample flows
+still land on Home. A live-stack e2e signs up a fresh diner, skips
+onboarding, and checks the empty history state.
 The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.
 The demo leaderboard defaults to the sample city, then switches Global,

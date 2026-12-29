@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Bell } from 'lucide-react-native';
+import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
 import { notificationText } from '@/lib/notifications';
@@ -115,9 +116,14 @@ export default function NotificationsScreen() {
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
           ListEmptyComponent={
-            <Text testID="notifications-empty" style={styles.emptyText}>
-              No notifications yet
-            </Text>
+            <EmptyState
+              testID="notifications-empty"
+              icon={<Bell size={32} color={COLORS.primary} />}
+              title="No notifications yet"
+              body="Likes, comments, follows, and Go verdicts from other diners show up here."
+              ctaLabel="See the leaderboard"
+              onCtaPress={() => router.push('/(tabs)/leaderboard')}
+            />
           }
           ListFooterComponent={
             isLoadingMore ? (
