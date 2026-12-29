@@ -14,10 +14,16 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
+  deleteQueuedScan,
+  dismissQueuedDuplicate,
+  fetchQueuedScans,
   fetchReceiptHistory,
   historyCursorFrom,
+  retryQueuedScan,
+  subscribeScanQueue,
   subscribeToUserReceipts,
   type HistoryCursor,
+  type QueuedScanSave,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { coalesceAsync } from '@/lib/coalesce';
@@ -40,6 +46,7 @@ export default function HistoryScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [pending, setPending] = useState<QueuedScanSave[]>([]);
   const [draftQuery, setDraftQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -51,6 +58,18 @@ export default function HistoryScreen() {
   const sortRef = useRef<HistorySort>('newest');
   const cursorRef = useRef<HistoryCursor | null>(null);
   const generation = useRef(0);
+
+  const loadPending = useCallback(async () => {
+    if (!user?.id) {
+      setPending([]);
+      return;
+    }
+    try {
+      setPending(await fetchQueuedScans(user.id));
+    } catch {
+      setPending([]);
+    }
+  }, [user?.id]);
 
   const loadPage = useCallback(
     async (query: string, cursor: HistoryCursor | null, options?: { append?: boolean; silent?: boolean }) => {
@@ -92,8 +111,16 @@ export default function HistoryScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadPage(activeQueryRef.current, null);
-    }, [loadPage]),
+      void loadPending();
+    }, [loadPage, loadPending]),
   );
+
+  useEffect(() => {
+    return subscribeScanQueue(() => {
+      void loadPending();
+      void loadPage(activeQueryRef.current, null, { silent: true });
+    });
+  }, [loadPage, loadPending]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -145,6 +172,46 @@ export default function HistoryScreen() {
     [router],
   );
 
+  const handleRetryPending = useCallback(
+    (clientRequestId: string, saveAnyway = false) => {
+      if (!user?.id) return;
+      void (async () => {
+        try {
+          await retryQueuedScan(user.id, clientRequestId, { saveAnyway });
+          await loadPending();
+          await loadPage(activeQueryRef.current, null, { silent: true });
+        } catch {
+          showAlert('Error', 'Could not sync this receipt');
+        }
+      })();
+    },
+    [loadPage, loadPending, user?.id],
+  );
+
+  const handleDeletePending = useCallback(
+    (clientRequestId: string) => {
+      if (!user?.id) return;
+      showAlert('Delete pending receipt', 'This unsynced receipt will be removed from this device.', [
+        { text: 'Keep', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await deleteQueuedScan(user.id, clientRequestId);
+                await loadPending();
+              } catch {
+                showAlert('Error', 'Could not delete this pending receipt');
+              }
+            })();
+          },
+        },
+      ]);
+    },
+    [loadPending, user?.id],
+  );
+
   const handleDiscard = useCallback(
     (receiptId: string) => {
       showAlert('Discard scan', 'This unfinished scan and its photo will be deleted.', [
@@ -166,6 +233,100 @@ export default function HistoryScreen() {
       ]);
     },
     [loadPage],
+  );
+
+  const visiblePending = pending.filter((entry) => {
+    const needle = activeQuery.toLowerCase();
+    return needle.length === 0 || entry.restaurantName.toLowerCase().includes(needle);
+  });
+
+  const renderPendingItem = useCallback(
+    (entry: QueuedScanSave) => {
+      const matches = entry.duplicateMatches ?? [];
+      return (
+        <View
+          key={entry.clientRequestId}
+          testID="history-pending-card"
+          style={[styles.receiptCard, styles.pendingCard]}
+        >
+          <View style={styles.receiptHeader}>
+            <Text testID="history-pending-name" style={styles.restaurantName}>
+              {entry.restaurantName}
+            </Text>
+            <Text testID="history-pending-badge" style={styles.pendingBadge}>
+              Pending sync
+            </Text>
+          </View>
+          <View style={styles.receiptFooter}>
+            <Text style={styles.stats}>
+              {entry.totalCalories} cal · {formatCurrency(entry.total)}
+            </Text>
+            {entry.needsManualRetry ? (
+              <Text testID="history-pending-manual" style={styles.date}>
+                Retry needed
+              </Text>
+            ) : null}
+          </View>
+          {matches.length > 0 ? (
+            <View testID="history-duplicate-warning" style={styles.duplicateCard}>
+              <Text style={styles.duplicateTitle}>Looks like you already saved this receipt</Text>
+              {matches.map((match) => (
+                <View key={match.id} style={styles.duplicateMatch}>
+                  <Text testID="history-duplicate-restaurant" style={styles.duplicateMatchText}>
+                    {match.restaurant_name}
+                  </Text>
+                  <Text style={styles.duplicateMatchText}>{formatCurrency(match.total)}</Text>
+                  <Text style={styles.date}>{formatDate(match.created_at)}</Text>
+                  <TouchableOpacity
+                    testID="history-duplicate-view"
+                    onPress={() =>
+                      router.push({ pathname: '/(tabs)/results', params: { receiptId: match.id } })
+                    }
+                  >
+                    <Text style={styles.compareLink}>View existing receipt</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+              <View style={styles.pendingActions}>
+                <TouchableOpacity
+                  testID="history-duplicate-cancel"
+                  onPress={() => {
+                    if (!user?.id) return;
+                    void dismissQueuedDuplicate(user.id, entry.clientRequestId).then(() => loadPending());
+                  }}
+                >
+                  <Text style={styles.retryText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  testID="history-duplicate-save-anyway"
+                  onPress={() => handleRetryPending(entry.clientRequestId, true)}
+                >
+                  <Text style={styles.compareLink}>Save anyway</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.pendingActions}>
+              <TouchableOpacity
+                testID="history-pending-retry"
+                onPress={() => handleRetryPending(entry.clientRequestId)}
+                style={styles.discardButton}
+              >
+                <Text style={styles.retryText}>Retry</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="history-pending-delete"
+                onPress={() => handleDeletePending(entry.clientRequestId)}
+                style={styles.discardButton}
+              >
+                <Text style={styles.discardText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      );
+    },
+    [handleDeletePending, handleRetryPending, loadPending, router, user?.id],
   );
 
   const renderReceiptItem = useCallback(
@@ -289,7 +450,12 @@ export default function HistoryScreen() {
         data={receipts}
         renderItem={renderReceiptItem}
         keyExtractor={(item) => item.id}
-        ListEmptyComponent={renderEmpty}
+        ListHeaderComponent={
+          visiblePending.length > 0 ? (
+            <View testID="history-pending-list">{visiblePending.map(renderPendingItem)}</View>
+          ) : null
+        }
+        ListEmptyComponent={visiblePending.length > 0 ? null : renderEmpty}
         onEndReached={loadMore}
         onEndReachedThreshold={0.4}
         ListFooterComponent={
@@ -397,6 +563,38 @@ const styles = StyleSheet.create({
   },
   draftCard: {
     borderLeftColor: COLORS.warning,
+  },
+  pendingCard: {
+    borderLeftColor: COLORS.warning,
+    marginBottom: THEME.spacing.md,
+  },
+  pendingBadge: {
+    color: COLORS.warning,
+    fontWeight: 'bold',
+    fontSize: THEME.fonts.sm,
+    marginLeft: THEME.spacing.sm,
+  },
+  pendingActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: THEME.spacing.sm,
+    marginTop: THEME.spacing.sm,
+  },
+  duplicateCard: {
+    marginTop: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
+  duplicateTitle: {
+    color: COLORS.white,
+    fontWeight: '600',
+    fontSize: THEME.fonts.sm,
+  },
+  duplicateMatch: {
+    gap: THEME.spacing.xs,
+  },
+  duplicateMatchText: {
+    color: COLORS.gray300,
+    fontSize: THEME.fonts.sm,
   },
   draftBadge: {
     color: COLORS.warning,

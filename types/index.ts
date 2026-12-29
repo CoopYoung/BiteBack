@@ -42,6 +42,10 @@ export interface Receipt {
   raw_ocr_text?: string;
   /** Diner-reviewed calendar day. Null when they left the date blank. */
   receipt_date?: string | null;
+  /** Client-generated idempotency key for an offline or retried save. */
+  client_request_id?: string | null;
+  /** Local-only flag for a receipt waiting in the offline scan queue. */
+  pending_sync?: boolean;
   created_at: string;
   line_items?: LineItem[];
 }

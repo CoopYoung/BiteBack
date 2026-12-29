@@ -25,6 +25,25 @@ export {
   fetchLineItems,
   fetchItemMedian,
 } from '@/lib/api/receipts';
+export {
+  deleteQueuedScan,
+  dismissQueuedDuplicate,
+  fetchPendingHistoryReceipts,
+  fetchQueuedScanCount,
+  fetchQueuedScans,
+  isQueueableReceiptSaveFailure,
+  queueReceiptSave,
+  retryQueuedScan,
+  setActiveScanQueueUser,
+  subscribeScanQueue,
+  syncQueuedScans,
+} from '@/lib/api/scanQueue';
+export type { QueuedScanLineItem, QueuedScanSave, QueueReceiptSaveInput } from '@/lib/api/scanQueue';
+export { createClientRequestId } from '@/lib/uuid';
+export {
+  SCAN_QUEUE_BACKOFF_BASE_MS,
+  SCAN_QUEUE_STORAGE_UNAVAILABLE,
+} from '@/lib/scanQueue';
 export type { ReceiptLineItemInput } from '@/lib/api/receipts';
 export type { ParsedReceipt, ReceiptParser } from '@/lib/receiptParser';
 export type { DuplicateReceiptQuery, PossibleDuplicateReceipt } from '@/types';

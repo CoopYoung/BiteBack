@@ -5,7 +5,7 @@ const port = process.env.E2E_PORT ?? '8089';
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
-  testIgnore: '**/bitter-scale-demo.spec.ts',
+  testIgnore: ['**/bitter-scale-demo.spec.ts', '**/offline-queue-demo.spec.ts'],
   timeout: 90_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

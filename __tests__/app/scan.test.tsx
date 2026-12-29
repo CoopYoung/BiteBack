@@ -24,6 +24,8 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   storeReceiptPhoto: jest.fn(),
+  isQueueableReceiptSaveFailure: jest.fn(() => false),
+  createClientRequestId: jest.fn(() => 'local-draft-1'),
 }));
 
 jest.mock('lucide-react-native', () => ({

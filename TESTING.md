@@ -151,6 +151,10 @@ What this suite checks:
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
   deletion removes the folder.
+- Offline scan queue: saving the same `client_request_id` twice returns the
+  first receipt, including `receipt_date`. Another diner cannot read that row
+  or insert a receipt as the owner. The same client UUID on a second diner
+  creates that diner's own receipt.
 
 ## End-to-end
 
@@ -203,7 +207,9 @@ disappears after those routes recover and the page reloads.
 
 After the live-stack suite, `npm run test:e2e` exports a second web
 bundle with `EXPO_PUBLIC_DEMO=1` and checks that the Bitter Scale badge
-renders on the sample receipt, restaurant page, and map.
+renders on the sample receipt, restaurant page, and map. The demo suite
+also goes offline, saves a receipt, confirms it appears as Pending sync,
+then restores the network and checks that the receipt syncs.
 
 ## CI
 

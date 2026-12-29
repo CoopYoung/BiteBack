@@ -68,6 +68,8 @@ BiteBack/
 │   ├── MealRatingCard.tsx
 │   ├── RatingChips.tsx
 │   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
+│   ├── PendingSyncBanner.tsx    ← Count of receipts waiting to sync
+│   ├── ScanQueueSync.tsx        ← Auto-sync queued receipts on reconnect
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
@@ -79,6 +81,7 @@ BiteBack/
 │   ├── api/                     ← Feature modules behind that entry point
 │   │   ├── cache.ts             ← Shared AsyncStorage read and write
 │   │   ├── receipts.ts          ← Receipts, photos, line items, best meals
+│   │   ├── scanQueue.ts         ← Queue, sync, retry, and delete pending saves
 │   │   ├── restaurants.ts       ← Map spots
 │   │   ├── leaderboard.ts
 │   │   ├── badges.ts
@@ -108,6 +111,8 @@ BiteBack/
 │   ├── errorMessages.ts         ← Maps Supabase and network errors to diner-facing copy
 │   ├── retry.ts                 ← Idempotent read retries with backoff and jitter
 │   ├── connectivity.ts          ← Online/offline from fetch outcomes and navigator
+│   ├── scanQueue.ts             ← Offline receipt queue, backoff, and per-user storage
+│   ├── uuid.ts                  ← Client-generated receipt request ids
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
 │   ├── ratings.ts               ← Meal rating helpers
@@ -309,6 +314,8 @@ score         float  (calories / total_spent)
 scanned_at    timestamptz
 image_url     text   (private storage key: {userId}/{receiptId}/original.{jpg|png|webp})
 image_hash    text   (nullable photo hash: MD5 on native, SHA-256 on web)
+receipt_date  date   (nullable diner-reviewed calendar day)
+client_request_id uuid (nullable idempotency key, unique per user)
 ```
 
 **line_items**
@@ -638,6 +645,7 @@ ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
 - Diner-facing day buckets use the local calendar: current scan streak, consecutive-day badges, duplicate same-day matching, and week in review (today plus the previous six local days). Client math goes through `lib/localDay.ts`. Demo mode uses the same helper.
 - These windows stay global and are not converted to each diner's zone: `list_leaderboard` weekly rank is scored receipts in the last 7×24 hours from `now()`; `item_price_history.week_start` is the crowd Monday from `created_at`; `priceHistorySince` is a rolling 26-week crowd lookup.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
+- Offline receipt saves persist in a per-user queue. Native stores a JSON file and a copied photo under `documentDirectory/scan-queue/{userId}/`. Web uses `localStorage`. Each entry has a `client_request_id`. `saveReceipt` writes that id; a retried insert that hits `UNIQUE (user_id, client_request_id)` returns the existing receipt. Sync reruns `find_possible_duplicate_receipts` and shows the same warning as a normal save. Automatic retries use exponential backoff and stop after 3 failures until the diner taps Retry. The queue is keyed by user id so a later sign-in cannot sync another diner's items. Migration: `20261229124000_offline_scan_queue.sql`.
 
 ---
 

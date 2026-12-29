@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { isOnline } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
@@ -119,6 +120,12 @@ export default function ResultsScreen() {
   const [ratingAttempt, setRatingAttempt] = useState(0);
   const itemKey = useRef(0);
   const loadGeneration = useRef(0);
+  const clientRequestIdRef = useRef(createClientRequestId());
+  const clientRequestReceiptRef = useRef<string | null>(null);
+  if (typeof receiptId === 'string' && clientRequestReceiptRef.current !== receiptId) {
+    clientRequestReceiptRef.current = receiptId;
+    clientRequestIdRef.current = createClientRequestId();
+  }
 
   useEffect(() => {
     if (isViewMode && receiptId) {
@@ -797,16 +804,70 @@ export default function ResultsScreen() {
       }
 
       setDuplicateMatches([]);
-      await saveReceipt(receiptId as string, user.id, {
+      const queuedItems = draftItems.map((item) => ({
+        item_name: item.item_name,
+        price: item.price,
+        quantity: item.quantity,
+        calories: item.calories,
+      }));
+      const queuePayload = {
+        clientRequestId: clientRequestIdRef.current,
+        userId: user.id,
+        draftReceiptId: receiptId as string,
         restaurantName: review.restaurantName,
+        locationCity: review.city || user.city || '',
         subtotal: review.subtotal,
         tax: review.tax,
         total: review.total,
         totalCalories: review.calories,
-        locationCity: review.city || user.city,
-        imageHash,
         receiptDate: review.date || null,
-      });
+        imageHash,
+        imageUri: typeof imageUri === 'string' ? imageUri : null,
+        lineItems: queuedItems,
+      };
+
+      const queueAndLeave = async () => {
+        try {
+          await queueReceiptSave(queuePayload);
+        } catch (queueError) {
+          const message =
+            queueError instanceof Error && queueError.message === SCAN_QUEUE_STORAGE_UNAVAILABLE
+              ? SCAN_QUEUE_STORAGE_UNAVAILABLE
+              : 'Could not keep this receipt on the device. Stay here and try again when you are online.';
+          showAlert('Error', message);
+          return;
+        }
+        showAlert(
+          'Pending sync',
+          'This receipt is saved on this device and will sync when you are back online.',
+          [{ text: 'OK', onPress: () => router.replace('/(tabs)/history') }],
+        );
+      };
+
+      if (!isOnline()) {
+        await queueAndLeave();
+        return;
+      }
+
+      try {
+        await saveReceipt(receiptId as string, user.id, {
+          restaurantName: review.restaurantName,
+          subtotal: review.subtotal,
+          tax: review.tax,
+          total: review.total,
+          totalCalories: review.calories,
+          locationCity: review.city || user.city,
+          imageHash,
+          receiptDate: review.date || null,
+          clientRequestId: clientRequestIdRef.current,
+        });
+      } catch (saveError) {
+        if (isQueueableReceiptSaveFailure(saveError)) {
+          await queueAndLeave();
+          return;
+        }
+        throw saveError;
+      }
       await refreshUser();
 
       let photoNote = '';
