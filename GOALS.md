@@ -58,6 +58,7 @@ When writing goals, be specific about:
 - [x] **Local calendar day instead of the UTC day** — see Completed.
 - [x] **Production resilience: boundaries, offline banner, retries, and error logs** — see Completed.
 - [x] **Multi-dimension meal ratings** — see Completed.
+- [x] **Bitter Scale** — see Completed.
 
 ---
 
@@ -105,6 +106,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Bitter Scale** — 2026-12-29, commit bbf2044
+  Notes: A 0–100 restaurant and item score combines city calories-per-dollar
+  percentile, taste, quality, portion, would-order-again, and consistency.
+  Missing components re-normalize the weights. Scores shrink toward the city
+  mean, or the global mean when the city is sparse. Stored aggregates live in
+  `restaurant_bitter_scores` and `item_bitter_scores` and refresh from receipt,
+  line-item, rating, and hidden-author triggers. Hidden authors are excluded.
+  Blocks stay on the live rating summaries because they are per-viewer.
+  Apply `20261229123000_bitter_scale.sql`.
+  Lint 0 errors, tsc clean, unit 547, integration 75, Playwright 19.
 
 - [x] **Multi-dimension meal ratings** — 2026-12-29, commit 84c2c1f
   Notes: Diners can rate taste, quality, and portion on a saved receipt,

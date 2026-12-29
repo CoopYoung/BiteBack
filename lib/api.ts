@@ -56,6 +56,13 @@ export {
 } from '@/lib/api/ratings';
 export type { ItemRatingSummary, MealRating, RatingSummary } from '@/lib/api/ratings';
 
+export {
+  fetchRestaurantBitterScore,
+  fetchItemBitterScores,
+  fetchCityBitterScores,
+} from '@/lib/api/bitter';
+export type { BitterScore } from '@/lib/api/bitter';
+
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
 

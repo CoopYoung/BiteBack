@@ -67,6 +67,7 @@ BiteBack/
 │   ├── ReportSheet.tsx
 │   ├── MealRatingCard.tsx
 │   ├── RatingChips.tsx
+│   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
@@ -85,6 +86,7 @@ BiteBack/
 │   │   ├── tags.ts
 │   │   ├── prices.ts
 │   │   ├── ratings.ts           ← Meal ratings and aggregate summaries
+│   │   ├── bitter.ts            ← Stored Bitter Scale aggregates
 │   │   ├── social.ts            ← Posts
 │   │   ├── account.ts           ← Profile, export, account deletion
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
@@ -108,6 +110,9 @@ BiteBack/
 │   ├── connectivity.ts          ← Online/offline from fetch outcomes and navigator
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
+│   ├── ratings.ts               ← Meal rating helpers
+│   ├── bitterScale.ts           ← Bitter Scale math, bands, confidence, colors
+│   ├── bitterCompute.ts         ← Demo and local Bitter Scale aggregation
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
 ├── constants/                   ← App-wide constants
@@ -535,8 +540,41 @@ receipt is saved, and on the saved receipt view, the diner can rate
 the meal and expand per-item ratings. The restaurant page shows
 aggregate chips and per-item summaries. Migration:
 `20261229122000_meal_ratings.sql`. Account export includes the
-diner's ratings. A later Bitter Scale score can aggregate these same
-keys and dimensions.
+diner's ratings.
+
+**restaurant_bitter_scores / item_bitter_scores**
+```
+restaurant_key            text
+city_key                  text
+item_key                  text   (item table only)
+restaurant_name           text
+city                      text
+score                     numeric  0–100 after shrinkage
+raw_score                 numeric
+band                      text     sweet, solid, meh, or bitter
+confidence                text     low, med, or high
+sample_count              int
+value_score               numeric  calories-per-dollar percentile in the city
+taste_score               numeric  taste 1–5 scaled to 0–100
+quality_score             numeric
+portion_score             numeric
+would_order_again_score   numeric
+consistency_score         numeric  lower spread of value and taste = higher
+prior_mean                numeric
+prior_weight              numeric
+updated_at                timestamptz
+```
+Public reads are aggregates only. Clients cannot write these tables.
+`refresh_bitter_scores()` rebuilds both tables from scored receipts,
+line items, and meal ratings, the same trigger-maintained pattern as
+crowd prices. Hidden authors are excluded. Blocks are per-viewer, so
+the stored score cannot honor them; live rating summaries still skip
+diners the caller blocked. Missing components re-normalize the
+weights. A sparse city shrinks toward the global mean. Constants:
+prior weight 8, city sparse minimum 5, confidence med at 5 samples,
+high at 15. Bands: 80+ Sweet deal, 60–79 Solid, 40–59 Meh, under 40
+Bitter - avoid. The results screen, restaurant page, map list, and
+compare screen show the badge. Migration: `20261229123000_bitter_scale.sql`.
 
 **item_tag_tallies**
 ```
@@ -572,6 +610,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - Idempotent reads retry up to 3 times with a 300ms base, exponential backoff, and jitter. 4xx responses are not retried except 408 and 429. Writes are not retried. `lib/errorMessages.ts` maps raw Supabase and network errors to short diner-facing sentences.
 - Write rate limits take a transaction-scoped advisory lock per user and kind, then count. Rows older than one hour are pruned on the next write of that kind. Caps stay 10 posts, 30 comments, 60 likes, 30 follows, 20 reports, and 30 meal ratings. A rejected write still raises `Too many writes. Try again later.` Screens show that message. Migrations: `20261218110000_write_rate_limits.sql`, `20261229090000_write_rate_limit_lock.sql`, `20261229122000_meal_ratings.sql`.
 - `get_restaurant_rating_summary(restaurant, city)` and `get_item_rating_summaries(restaurant, city)` return count, average taste, average quality, average portion, would-order-again percent, and `last_rated_at`. Item summaries are one row per `item_key`. Both are SECURITY DEFINER and STABLE, skip hidden authors and blocked diners, and do not return individual ratings. A blank city aggregates every city. Migration: `20261229122000_meal_ratings.sql`.
+- `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` call it. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.

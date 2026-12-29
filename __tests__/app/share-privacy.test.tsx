@@ -50,6 +50,7 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchPriceOutlookData: jest.fn().mockResolvedValue({ history: [], medians: [] }),
   fetchReceiptRatings: jest.fn().mockResolvedValue([]),
   saveMealRating: jest.fn().mockResolvedValue({ id: 'rate-1' }),
+  fetchRestaurantBitterScore: jest.fn().mockResolvedValue(null),
   createPost: jest.fn().mockResolvedValue({ id: 'p1' }),
   fetchRecentReceipts: jest.fn().mockResolvedValue([]),
   fetchRecentPosts: jest.fn().mockResolvedValue([

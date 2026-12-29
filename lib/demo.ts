@@ -44,6 +44,8 @@ import {
   type MealRating,
   type RatingSummary,
 } from '@/lib/ratings';
+import { computeBitterScoreTables } from '@/lib/bitterCompute';
+import type { BitterScore } from '@/lib/bitterScale';
 
 /**
  * Local sample session for the MVP.
@@ -1745,6 +1747,72 @@ export function demoFetchRestaurantRatingSummary(
   city?: string,
 ): RatingSummary {
   return summarizeMealRatings(demoRatingsForRestaurant(restaurantName, city));
+}
+
+function demoBitterTables(): { restaurants: BitterScore[]; items: BitterScore[] } {
+  const visibleReceipts = state.receipts.filter(
+    (receipt) => Number(receipt.total) > 0 && !demoAuthorHidden(receipt.user_id),
+  );
+  const visibleIds = new Set(visibleReceipts.map((receipt) => receipt.id));
+  return computeBitterScoreTables({
+    receipts: visibleReceipts.map((receipt) => ({
+      id: receipt.id,
+      userId: receipt.user_id,
+      restaurantName: receipt.restaurant_name,
+      city: receipt.location_city ?? null,
+      total: Number(receipt.total) || 0,
+      caloriesPerDollar: Number(receipt.calories_per_dollar) || 0,
+    })),
+    lineItems: state.lineItems
+      .filter((item) => visibleIds.has(item.receipt_id))
+      .map((item) => ({
+        receiptId: item.receipt_id,
+        itemName: item.item_name,
+        price: Number(item.price) || 0,
+        calories: item.calories ?? null,
+      })),
+    ratings: state.ratings
+      .filter((rating) => !demoAuthorHidden(rating.user_id))
+      .map((rating) => ({
+        userId: rating.user_id,
+        restaurantKey: rating.restaurant_key,
+        cityKey: rating.city_key,
+        itemKey: rating.item_key,
+        taste: rating.taste,
+        quality: rating.quality,
+        portion: rating.portion,
+        wouldOrderAgain: rating.would_order_again,
+      })),
+  });
+}
+
+export function demoFetchRestaurantBitterScore(
+  restaurantName: string,
+  city?: string | null,
+): BitterScore | null {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  return (
+    demoBitterTables().restaurants.find(
+      (row) => row.restaurantKey === key && (!cityMatch || row.cityKey === cityMatch),
+    ) ?? null
+  );
+}
+
+export function demoFetchItemBitterScores(
+  restaurantName: string,
+  city?: string | null,
+): BitterScore[] {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  return demoBitterTables().items.filter(
+    (row) => row.restaurantKey === key && (!cityMatch || row.cityKey === cityMatch),
+  );
+}
+
+export function demoFetchCityBitterScores(city?: string | null): BitterScore[] {
+  const cityMatch = cityKey(city);
+  return demoBitterTables().restaurants.filter((row) => !cityMatch || row.cityKey === cityMatch);
 }
 
 export function demoFetchItemRatingSummaries(

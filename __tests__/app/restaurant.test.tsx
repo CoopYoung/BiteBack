@@ -23,6 +23,8 @@ jest.mock('@/lib/api', () => ({
   setRestaurantFavorite: jest.fn().mockResolvedValue(undefined),
   fetchRestaurantRatingSummary: jest.fn(),
   fetchItemRatingSummaries: jest.fn(),
+  fetchRestaurantBitterScore: jest.fn(),
+  fetchItemBitterScores: jest.fn(),
 }));
 
 
@@ -38,6 +40,8 @@ import {
   fetchRestaurantSpots,
   fetchRestaurantRatingSummary,
   fetchItemRatingSummaries,
+  fetchRestaurantBitterScore,
+  fetchItemBitterScores,
 } from '@/lib/api';
 
 const spots = [
@@ -83,6 +87,28 @@ beforeEach(() => {
     wouldOrderAgainPct: 100,
     lastRatedAt: '2026-12-11T18:10:00.000Z',
   });
+  (fetchRestaurantBitterScore as jest.Mock).mockResolvedValue({
+    restaurantKey: 'taco stand',
+    cityKey: 'austin',
+    restaurantName: 'Taco Stand',
+    city: 'Austin',
+    itemKey: null,
+    score: 82,
+    rawScore: 88,
+    band: 'sweet',
+    bandLabel: 'Sweet deal',
+    confidence: 'med',
+    sampleCount: 8,
+    components: {
+      value: 90,
+      taste: 75,
+      quality: 70,
+      portion: 60,
+      wouldOrderAgain: 80,
+      consistency: 85,
+    },
+  });
+  (fetchItemBitterScores as jest.Mock).mockResolvedValue([]);
   (fetchItemRatingSummaries as jest.Mock).mockResolvedValue([
     {
       itemKey: 'chicken taco',
@@ -107,6 +133,9 @@ describe('RestaurantScreen', () => {
     expect(screen.queryByText('$9.00')).toBeNull();
     expect(screen.getByText('No reviews yet. Be the first.')).toBeTruthy();
     expect(screen.getByText('Not enough crowd scans to predict a price yet.')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-bitter-scale')).toBeTruthy();
+    expect(screen.getByText('Sweet deal')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();
     expect(screen.getByTestId('restaurant-rating-chips')).toBeTruthy();
     expect(screen.getByText('Taste 4.5')).toBeTruthy();
     expect(screen.getByText('chicken taco')).toBeTruthy();

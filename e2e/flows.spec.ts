@@ -297,6 +297,7 @@ test.describe('signed-in diner', () => {
     await openTab(page, 'tab-map');
     await expect(page.getByTestId('map-city')).toHaveText('Austin');
     await expect(page.getByTestId('restaurant-spot-name').filter({ hasText: 'Taco Stand' })).toBeVisible();
+    await expect(page.getByTestId('map-bitter-scale').first()).toBeVisible();
     await page.getByTestId('restaurant-spot').filter({ hasText: 'Taco Stand' }).click();
     await expect(page.getByTestId('restaurant-page-name')).toHaveText('Taco Stand');
     await expect(page.getByTestId('restaurant-crowd-score')).toHaveText('200');
@@ -329,6 +330,7 @@ test.describe('signed-in diner', () => {
     await expect(salad.getByTestId('compare-score')).toHaveText('40 cals/$');
     await expect(salad.getByTestId('compare-winner')).toHaveCount(0);
     await expect(page.getByTestId('compare-gap')).toHaveText('160 more cals/$');
+    await expect(page.getByTestId('compare-bitter-scale').first()).toBeVisible();
   });
 
   test('resumes an unfinished draft and discards another', async ({ page }) => {

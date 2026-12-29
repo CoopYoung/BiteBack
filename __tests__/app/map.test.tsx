@@ -23,10 +23,11 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   fetchRestaurantSpots: jest.fn(),
+  fetchCityBitterScores: jest.fn(),
 }));
 
 import MapScreen from '@/app/(tabs)/map';
-import { fetchRestaurantSpots } from '@/lib/api';
+import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
 
 const spots = [
   {
@@ -50,6 +51,29 @@ const spots = [
 describe('MapScreen', () => {
   beforeEach(() => {
     (fetchRestaurantSpots as jest.Mock).mockReset();
+    (fetchCityBitterScores as jest.Mock).mockResolvedValue([
+      {
+        restaurantKey: 'taco stand',
+        cityKey: 'austin',
+        restaurantName: 'Taco Stand',
+        city: 'Austin',
+        itemKey: null,
+        score: 82,
+        rawScore: 88,
+        band: 'sweet',
+        bandLabel: 'Sweet deal',
+        confidence: 'med',
+        sampleCount: 8,
+        components: {
+          value: 90,
+          taste: 75,
+          quality: 70,
+          portion: 60,
+          wouldOrderAgain: 80,
+          consistency: 85,
+        },
+      },
+    ]);
     mockRouter.push.mockReset();
   });
 
@@ -63,6 +87,8 @@ describe('MapScreen', () => {
     expect(screen.queryByText('Salad Bar')).toBeNull();
     expect(screen.getByTestId('map-city').props.children).toBe('Austin');
     expect(screen.getByTestId('restaurant-map')).toBeTruthy();
+    expect(screen.getByTestId('map-bitter-scale')).toBeTruthy();
+    expect(screen.getByText('Sweet deal')).toBeTruthy();
     fireEvent.press(screen.getByTestId('restaurant-spot'));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/(tabs)/restaurant',

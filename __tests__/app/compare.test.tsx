@@ -26,6 +26,7 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   fetchReceiptHistory: jest.fn(),
+  fetchCityBitterScores: jest.fn(),
   historyCursorFrom: jest.requireActual('@/lib/paging').historyCursorFrom,
 }));
 
@@ -34,12 +35,13 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 import CompareScreen from '@/app/(tabs)/compare';
-import { fetchReceiptHistory } from '@/lib/api';
+import { fetchCityBitterScores, fetchReceiptHistory } from '@/lib/api';
 
 const grill = {
   id: 'grill',
   user_id: 'u1',
   restaurant_name: 'Gallery Grill',
+  location_city: 'Austin',
   subtotal: 7,
   tax: 1,
   total: 8,
@@ -53,6 +55,7 @@ const salad = {
   id: 'salad',
   user_id: 'u1',
   restaurant_name: 'Salad Stop',
+  location_city: 'Austin',
   subtotal: 9,
   tax: 1,
   total: 10,
@@ -78,6 +81,29 @@ const draft = {
 beforeEach(() => {
   mockBack.mockClear();
   (fetchReceiptHistory as jest.Mock).mockReset();
+  (fetchCityBitterScores as jest.Mock).mockResolvedValue([
+    {
+      restaurantKey: 'gallery grill',
+      cityKey: 'austin',
+      restaurantName: 'Gallery Grill',
+      city: 'Austin',
+      itemKey: null,
+      score: 84,
+      rawScore: 90,
+      band: 'sweet',
+      bandLabel: 'Sweet deal',
+      confidence: 'low',
+      sampleCount: 2,
+      components: {
+        value: 100,
+        taste: 80,
+        quality: 70,
+        portion: 60,
+        wouldOrderAgain: 100,
+        consistency: 90,
+      },
+    },
+  ]);
 });
 
 describe('CompareScreen', () => {
@@ -99,6 +125,8 @@ describe('CompareScreen', () => {
     expect(scores[1].props.children).toEqual(['40', ' cals/$']);
     expect(StyleSheet.flatten(scores[1].props.style).color).toBe(COLORS.poor);
     expect(screen.getByTestId('compare-gap').props.children).toEqual(['160', ' more cals/$']);
+    expect(screen.getAllByTestId('compare-bitter-scale').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sweet deal').length).toBeGreaterThan(0);
   });
 
   it('calls a matching score a tie', async () => {
@@ -131,5 +159,15 @@ describe('CompareScreen', () => {
     await waitFor(() => {
       expect(screen.getByText('Gallery Grill')).toBeTruthy();
     });
+  });
+
+  it('matches the Bitter Scale badge to the meal city, not another city', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([
+      { ...grill, id: 'dallas-grill', location_city: 'Dallas' },
+    ]);
+    const screen = render(<CompareScreen />);
+    expect(await screen.findByText('Gallery Grill')).toBeTruthy();
+    expect(fetchCityBitterScores).toHaveBeenCalledWith();
+    expect(screen.queryByTestId('compare-meal-bitter-scale')).toBeNull();
   });
 });
