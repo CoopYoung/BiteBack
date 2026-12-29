@@ -162,7 +162,7 @@ deletion is also covered by the integration suite.
 2. **integration** — `supabase start`, then `npm run test:integration`
 3. **e2e** — `supabase start`, Playwright Chromium, then `npm run test:e2e`
 
-Lint, typecheck, unit, and integration run on `ubuntu-latest`. End-to-end runs on `ubuntu-24.04` because Playwright 1.57 cannot install Chromium on the current `ubuntu-latest` image (26.04).
+Lint, typecheck, unit, and integration run on `ubuntu-latest`. End-to-end runs on `ubuntu-24.04` because Playwright 1.57 cannot install Chromium on the current `ubuntu-latest` image (26.04). Every job uses Node 22.
 
 ## Known gaps
 

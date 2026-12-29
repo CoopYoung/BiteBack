@@ -51,6 +51,7 @@ When writing goals, be specific about:
 - [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — see Completed.
 - [x] **Restaurant and city keys, city-paged map spots, and query indexes** — see Completed.
 - [x] **Paging and server-side review summaries** — see Completed.
+- [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — see Completed.
 
 ---
 
@@ -98,6 +99,13 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — 2026-12-29, commit d3a4714
+  Notes: `.github/workflows/test.yml` (`Test / test`) ran Jest on Node 20, where
+  `navigator` is undefined, so `__tests__/lib/shareImage.test.ts` failed on every
+  push. `.github/workflows/ci.yml` already runs lint, typecheck, and the same
+  unit suite on Node 22. The share-image tests now stub `navigator` when it is
+  missing and restore it afterward. `.nvmrc` pins Node 22.
 
 - [x] **Paging and server-side review summaries** — 2026-12-29, commit 40771aa
   Notes: Receipt history, the community feed, restaurant reviews, and
@@ -263,8 +271,10 @@ The agent moves finished items here with date, commit hash, and notes.
   that is not approved.
 
 - [x] **MVP test loop: CI plus a sample web session** — 2026-12-11
-  Notes: `.github/workflows/test.yml` runs `tsc` and Jest on pushes to main and on pull
-  requests (Node 20, `npm ci`). `npm run dev:web:demo` sets `EXPO_PUBLIC_DEMO=1` and
+  Notes: `.github/workflows/ci.yml` is the CI workflow. The earlier
+  `.github/workflows/test.yml` job ran `tsc` and Jest on Node 20 and was
+  removed because it duplicated the unit job and failed on `navigator`.
+  `npm run dev:web:demo` sets `EXPO_PUBLIC_DEMO=1` and
   serves Expo web with labeled sample receipts, posts, badges, and a leaderboard.
   Any email and password signs into that sample account. The flag is off during Jest,
   so tests still hit the Supabase mocks. Live Supabase is unchanged: apply
@@ -826,3 +836,9 @@ home, the leaderboard, and the open receipt starts one refetch and, if
 more events arrived while it was in flight, one trailing refetch. A
 single event still refetches immediately. Profile badge alerts are
 unchanged.
+
+[2026-12-29] — **Legacy Test workflow.** `Test / test` failed on Node 20
+because `shareImage.test.ts` called `Object.defineProperty(navigator, ...)`.
+CI on Node 22 already covers lint, typecheck, unit, integration, and e2e,
+so the Node 20 workflow was removed. The share-image tests now run on
+Node 20 and Node 22.

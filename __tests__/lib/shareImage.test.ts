@@ -109,20 +109,58 @@ describe('sharePng', () => {
 
 describe('sharePngOnWeb', () => {
   const originalFetch = global.fetch;
+  // Node 20 has no global navigator. Node 21+ does. Stub only when missing.
+  const navigatorWasMissing = typeof globalThis.navigator === 'undefined';
+  let originalCanShare: PropertyDescriptor | undefined;
+  let originalShare: PropertyDescriptor | undefined;
+
+  const restoreNavigatorShareProperties = () => {
+    if (typeof globalThis.navigator === 'undefined') return;
+    if (originalCanShare) {
+      Object.defineProperty(globalThis.navigator, 'canShare', originalCanShare);
+    } else {
+      Reflect.deleteProperty(globalThis.navigator, 'canShare');
+    }
+    if (originalShare) {
+      Object.defineProperty(globalThis.navigator, 'share', originalShare);
+    } else {
+      Reflect.deleteProperty(globalThis.navigator, 'share');
+    }
+  };
+
+  beforeAll(() => {
+    if (navigatorWasMissing) {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        writable: true,
+        value: {},
+      });
+    }
+    originalCanShare = Object.getOwnPropertyDescriptor(globalThis.navigator, 'canShare');
+    originalShare = Object.getOwnPropertyDescriptor(globalThis.navigator, 'share');
+  });
 
   afterEach(() => {
     global.fetch = originalFetch;
     jest.restoreAllMocks();
+    restoreNavigatorShareProperties();
+  });
+
+  afterAll(() => {
+    restoreNavigatorShareProperties();
+    if (navigatorWasMissing) {
+      Reflect.deleteProperty(globalThis, 'navigator');
+    }
   });
 
   it('uses the Web Share API when the browser can send a file', async () => {
     global.fetch = jest.fn(async () => new Response('png'));
     const share = jest.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'canShare', {
+    Object.defineProperty(globalThis.navigator, 'canShare', {
       configurable: true,
       value: () => true,
     });
-    Object.defineProperty(navigator, 'share', {
+    Object.defineProperty(globalThis.navigator, 'share', {
       configurable: true,
       value: share,
     });
@@ -133,7 +171,7 @@ describe('sharePngOnWeb', () => {
 
   it('downloads the png when file sharing is unavailable', async () => {
     global.fetch = jest.fn(async () => new Response('png'));
-    Object.defineProperty(navigator, 'canShare', {
+    Object.defineProperty(globalThis.navigator, 'canShare', {
       configurable: true,
       value: () => false,
     });
@@ -163,7 +201,7 @@ describe('sharePngOnWeb', () => {
 
   it('throws when the page cannot download the image', async () => {
     global.fetch = jest.fn(async () => new Response('png'));
-    Object.defineProperty(navigator, 'canShare', {
+    Object.defineProperty(globalThis.navigator, 'canShare', {
       configurable: true,
       value: undefined,
     });

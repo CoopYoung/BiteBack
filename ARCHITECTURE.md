@@ -18,7 +18,7 @@ nutritional value per dollar spent
 
 **Platform:** React Native with Expo (managed workflow)
 **Language:** TypeScript (strict mode)
-**Node version:** 16+ (see .nvmrc or package.json engines)
+**Node version:** 22 (see .nvmrc)
 **Package manager:** npm
 **Project directory:** `/home/agentuser/projects/BiteBack/`
 
