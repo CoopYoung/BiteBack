@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
+import { deviceTimeZone } from '@/lib/localDay';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import {
   AppNotification,
@@ -26,6 +27,23 @@ export async function fetchOwnProfile(): Promise<User | null> {
     throw new Error(
       `Failed to fetch profile: ${error instanceof Error ? error.message : String(error)}`
     );
+  }
+}
+
+/**
+ * Store the device IANA zone when it differs from the saved profile.
+ * A failed write leaves the previous zone in place so sign-in still succeeds.
+ */
+export async function syncOwnTimeZone(profile: User): Promise<User> {
+  if (isDemoMode()) return profile;
+  const zone = deviceTimeZone();
+  if (!zone || profile.time_zone === zone) return profile;
+  try {
+    const { error } = await supabase.from('users').update({ time_zone: zone }).eq('id', profile.id);
+    if (error) throw error;
+    return { ...profile, time_zone: zone };
+  } catch {
+    return profile;
   }
 }
 

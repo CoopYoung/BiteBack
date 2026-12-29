@@ -42,13 +42,24 @@ async function saveScoredReceipt(
 
 describe('find_possible_duplicate_receipts', () => {
   const created: TestUser[] = [];
+  const originalTz = process.env.TZ;
+
+  beforeAll(() => {
+    process.env.TZ = 'UTC';
+  });
 
   afterEach(async () => {
+    process.env.TZ = 'UTC';
     await signOutApi();
     await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
   });
 
-  it('matches the same restaurant, city, total, and UTC day', async () => {
+  afterAll(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  it('matches the same restaurant, city, total, and local day', async () => {
     const diner = await createTestUser('Austin');
     created.push(diner);
     await useApiAs(diner);
@@ -102,7 +113,7 @@ describe('find_possible_duplicate_receipts', () => {
     expect(matches[0]?.matched_rule).toBe('photo');
   });
 
-  it('does not match another diner, a draft, or the next UTC day', async () => {
+  it('does not match another diner, a draft, or the next local day', async () => {
     const diner = await createTestUser('Austin');
     const other = await createTestUser('Austin');
     created.push(diner, other);
@@ -244,5 +255,38 @@ describe('find_possible_duplicate_receipts', () => {
       createdAt: '2026-12-29T18:00:00.000Z',
     });
     expect(byScanDay).toEqual([]);
+  });
+
+  it('matches 5:30 PM and 6:30 PM Chicago receipts on the same local day', async () => {
+    const diner = await createTestUser('Chicago');
+    created.push(diner);
+    const { error: zoneError } = await diner.client
+      .from('users')
+      .update({ time_zone: 'America/Chicago' })
+      .eq('id', diner.id);
+    expect(zoneError).toBeNull();
+    await useApiAs(diner);
+
+    const restaurant = `Chicago Grill ${Date.now().toString(36)}`;
+    // 5:30 PM and 6:30 PM America/Chicago on 2026-12-29.
+    const savedId = await saveScoredReceipt(diner, {
+      restaurantName: restaurant,
+      city: 'Chicago',
+      total: 16,
+      createdAt: '2026-12-29T23:30:00.000Z',
+    });
+
+    // CI runs in UTC, so pass the Chicago local day the device would send.
+    const { data, error } = await diner.client.rpc('find_possible_duplicate_receipts', {
+      p_restaurant: restaurant,
+      p_city: 'Chicago',
+      p_total: 16,
+      p_day: '2026-12-29',
+      p_image_hash: null,
+      p_exclude_id: null,
+    });
+    expect(error).toBeNull();
+    expect((data ?? []).map((row: { id: string }) => row.id)).toEqual([savedId]);
+    expect((data ?? [])[0]?.matched_rule).toBe('details');
   });
 });

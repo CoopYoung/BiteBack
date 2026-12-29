@@ -26,7 +26,8 @@ import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
-import { currentStreak, utcDay } from '@/lib/streak';
+import { currentStreak } from '@/lib/streak';
+import { deviceTimeZone, localDay } from '@/lib/localDay';
 import { summarizeWeek, type WeekInReview } from '@/lib/week';
 import { isHidden } from '@/lib/moderation';
 import {
@@ -140,6 +141,7 @@ function sampleUser(): User {
     best_value_score: 180,
     leaderboard_rank: 1,
     is_premium: false,
+    time_zone: deviceTimeZone(),
     created_at: SEEDED_AT,
   };
 }
@@ -355,6 +357,7 @@ export function demoSignIn(email: string): User {
   const local = email.split('@')[0]?.trim() || 'demo';
   state.user.username = local;
   state.user.display_name = `${local} (sample)`;
+  state.user.time_zone = deviceTimeZone();
   state.isModerator = demoModeratorEmail(email);
   return copyUser(state.user);
 }
@@ -363,6 +366,7 @@ export function demoSignUp(email: string, username: string): User {
   const name = username.trim() || email.split('@')[0]?.trim() || 'demo';
   state.user.username = name;
   state.user.display_name = `${name} (sample)`;
+  state.user.time_zone = deviceTimeZone();
   state.isModerator = demoModeratorEmail(email);
   return copyUser(state.user);
 }
@@ -372,6 +376,8 @@ export function demoIsModerator(): boolean {
 }
 
 export function demoCurrentUser(): User {
+  const zone = deviceTimeZone();
+  if (zone && state.user.time_zone !== zone) state.user.time_zone = zone;
   return copyUser(state.user);
 }
 
@@ -1167,7 +1173,7 @@ export function demoFindPossibleDuplicateReceipts(
   query: DuplicateReceiptQuery,
 ): PossibleDuplicateReceipt[] {
   const reviewed = query.receiptDate?.trim() ?? '';
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(reviewed) ? reviewed : utcDay(query.createdAt);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(reviewed) ? reviewed : localDay(query.createdAt);
   const restaurant = restaurantKey(query.restaurantName);
   const city = cityKey(query.city);
   const hash = query.imageHash?.trim().toLowerCase() ?? '';
@@ -1185,7 +1191,7 @@ export function demoFindPossibleDuplicateReceipts(
       restaurantKey(receipt.restaurant_name) === restaurant &&
       cityKey(receipt.location_city) === city &&
       receipt.total === query.total &&
-      (receipt.receipt_date?.trim() || utcDay(receipt.created_at)) === day;
+      (receipt.receipt_date?.trim() || localDay(receipt.created_at)) === day;
     const matchedPhoto =
       hash.length > 0 &&
       typeof receipt.image_hash === 'string' &&

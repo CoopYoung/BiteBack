@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { fetchOwnProfile } from '@/lib/api/account';
+import { fetchOwnProfile, syncOwnTimeZone } from '@/lib/api/account';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import {
   clearAuthHash,
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await fetchOwnProfile();
       if (!profile || profile.id !== userId) return null;
-      return profile;
+      return syncOwnTimeZone(profile);
     } catch {
       return null;
     }
