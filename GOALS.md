@@ -49,6 +49,7 @@ When writing goals, be specific about:
 (All completed.)
 
 - [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — see Completed.
+- [x] **Restaurant and city keys, city-paged map spots, and query indexes** — see Completed.
 
 ---
 
@@ -96,6 +97,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Restaurant and city keys, city-paged map spots, and query indexes** — 2026-12-29
+  Notes: `restaurant_key` and `city_key` live in SQL and in `lib/restaurantKeys.ts`.
+  Reviews, favorites, map spots, crowd picks, prices, and tags use those keys.
+  Receipts keep the typed name. Grouped spots show the most common spelling.
+  `list_restaurant_spots` accepts city, limit, and offset. A no-arg call still
+  returns every grouped spot. Leaderboard city matching stays exact. Apply, in order:
+  `20261229100000_restaurant_city_keys.sql`,
+  `20261229101000_query_indexes.sql`.
 
 - [x] **Review follow-ups for notifications, premium, crowd picks, and rate limits** — 2026-12-29, commit 4044ae1
   Notes: Write caps take a per-user, per-kind advisory lock and prune

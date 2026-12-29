@@ -31,13 +31,13 @@ export default function MapScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      setSpots(await fetchRestaurantSpots());
+      setSpots(await fetchRestaurantSpots({ city: user?.city }));
     } catch {
       setError('Could not load restaurants');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user?.city]);
 
   useEffect(() => {
     void loadSpots();

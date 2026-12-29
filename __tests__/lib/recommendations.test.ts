@@ -31,4 +31,15 @@ describe('crowd picks', () => {
       'Taco Bell',
     ]);
   });
+
+  it('treats name variants and city case as the same restaurant', () => {
+    const variants = [
+      spot('CHIPOTLE  Mexican Grill', 'austin', 90),
+      spot('Chipotle Mexican Grill', 'Austin', 120),
+      spot('Curry House', 'Austin', 200),
+    ];
+    expect(crowdPicks(variants, 'AUSTIN', ['chipotle mexican grill'], 3).map((row) => row.restaurantName)).toEqual([
+      'Curry House',
+    ]);
+  });
 });

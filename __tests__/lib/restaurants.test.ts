@@ -58,8 +58,8 @@ describe('restaurant spots', () => {
     expect(spot.scanCount).toBe(2);
   });
 
-  it('filters to the profile city with an exact match and ranks by score', () => {
-    const nearby = nearbyRestaurantSpots([salad, unpinned, taco], 'Austin');
+  it('filters to the profile city without regard to case and ranks by score', () => {
+    const nearby = nearbyRestaurantSpots([salad, unpinned, taco], 'austin');
     expect(nearby.map((spot) => spot.restaurantName)).toEqual(['Taco Stand', 'Gallery Grill']);
   });
 
@@ -81,5 +81,6 @@ describe('restaurant spots', () => {
       city: 'Austin',
     });
     expect(matchRestaurantCrowd([taco, salad], 'Taco Stand', 'New York')).toBeNull();
+    expect(matchRestaurantCrowd([taco], 'taco  stand', 'austin')?.scanCount).toBe(1);
   });
 });

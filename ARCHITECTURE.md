@@ -84,6 +84,7 @@ BiteBack/
 │   │   ├── receipt.ts           ← Draft create, line-item insert, photo delete
 │   │   └── storage.ts           ← Private photo upload
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
+│   ├── restaurantKeys.ts        ← Shared restaurant and city keys
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, and follow
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
@@ -250,7 +251,10 @@ full row through `get_own_profile()`. Migration:
 ```
 id            uuid  PK
 user_id       uuid  FK → users.id
-restaurant    text
+restaurant    text   (the name the diner typed)
+restaurant_key text  (generated from restaurant_name)
+location_city text
+city_key      text   (generated from location_city)
 total_spent   numeric
 total_calories int
 score         float  (calories / total_spent)
@@ -271,6 +275,10 @@ calories      int
 ```
 id            uuid  PK
 item_name     text
+restaurant_name text  (most common spelling in the group)
+restaurant_key  text
+city            text
+city_key        text
 median_price  numeric
 median_cals   int
 sample_count  int
@@ -280,8 +288,10 @@ sample_count  int
 ```
 id              uuid  PK
 item_name       text   (lowercased)
-restaurant_name text
+restaurant_name text   (most common spelling in the group)
+restaurant_key  text   (trim, lowercase, collapsed spaces)
 city            text   (blank when unknown)
+city_key        text   (same rule as restaurant_key)
 week_start      date   (Monday, from the receipt date)
 average_price   numeric
 sample_count    int
@@ -390,7 +400,7 @@ includes those rows. Deleting the post or the account removes them.
 id              uuid  PK
 user_id         uuid  FK → users.id
 restaurant_name text
-restaurant_key  text   (lowercased, collapsed spaces)
+restaurant_key  text   (`restaurant_key()`, trim, lowercase, collapsed spaces)
 city            text
 rating          smallint  1–5
 body            text      max 500
@@ -463,7 +473,9 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - An unfinished draft stays on the owner's receipt history, labeled unfinished. Opening it returns the edit form, including the stored photo. Discard calls `deleteOwnReceipt`, which removes the private photo and then the row. Share and reviews stay on saved receipts. The sample session (`EXPO_PUBLIC_DEMO=1`) uses the same total rule.
 - A saved receipt opens read-only. Edit changes the restaurant, subtotal, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
-- `list_restaurant_spots()` returns restaurant name, city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. Migration: `20261212210000_restaurant_spots.sql`. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
+- `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
+- `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
+- Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---
@@ -640,8 +652,8 @@ Intentional shortcuts — do not "fix" without being told to.
   role is not capped. Migration: `20261218110000_write_rate_limits.sql`.
 
 - **City is a free-text field:** users.city is a plain string with
-  no validation or normalization. Leaderboard city grouping uses
-  exact string matching. This is intentional for MVP simplicity.
+  no validation. Leaderboard city grouping still uses exact string
+  matching. Map spots, crowd picks, and price lookups use `city_key`.
 
 ---
 

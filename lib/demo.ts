@@ -14,7 +14,7 @@ import {
   UserDataExport,
 } from '@/types';
 import { commentBody } from '@/lib/comments';
-import { restaurantKey } from '@/lib/reviews';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
@@ -322,7 +322,7 @@ export function demoRestaurantSpots(): Array<{
     const city = receipt.location_city ?? '';
     const lat = receipt.location_lat ?? null;
     const lng = receipt.location_lng ?? null;
-    const key = `${receipt.restaurant_name}|${city}|${lat ?? ''}|${lng ?? ''}`;
+    const key = `${restaurantKey(receipt.restaurant_name)}|${cityKey(city)}`;
     const score = Number(receipt.calories_per_dollar) || 0;
     const existing = groups.get(key);
     if (!existing) {
@@ -336,7 +336,18 @@ export function demoRestaurantSpots(): Array<{
       });
     } else {
       existing.scan_count += 1;
-      existing.best_score = Math.max(existing.best_score, score);
+      if (score > existing.best_score) {
+        existing.best_score = score;
+        existing.restaurant_name = receipt.restaurant_name;
+        existing.location_city = city;
+        if (lat != null && lng != null) {
+          existing.location_lat = lat;
+          existing.location_lng = lng;
+        }
+      } else if (existing.location_lat == null && lat != null && lng != null) {
+        existing.location_lat = lat;
+        existing.location_lng = lng;
+      }
     }
   }
 
@@ -529,8 +540,8 @@ export function demoFetchItemMedian(
   const name = itemName.toLowerCase().trim();
   const match = state.medians.find((median) => {
     if (median.item_name !== name && !name.includes(median.item_name)) return false;
-    if (restaurantName?.trim() && median.restaurant_name !== restaurantName.trim()) return false;
-    if (city?.trim() && median.city !== city.trim()) return false;
+    if (restaurantName?.trim() && restaurantKey(median.restaurant_name ?? '') !== restaurantKey(restaurantName)) return false;
+    if (city?.trim() && cityKey(median.city) !== cityKey(city)) return false;
     return true;
   });
   return match ? { ...match } : null;

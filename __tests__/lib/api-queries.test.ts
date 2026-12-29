@@ -454,7 +454,7 @@ describe('fetchItemMedian', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({ eq: eqRestaurant }),
       }),
-    } as any);
+    });
 
     const result = await fetchItemMedian('Fries', 'McDonalds', 'Austin');
 
