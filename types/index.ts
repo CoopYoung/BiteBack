@@ -148,7 +148,11 @@ export type NotificationKind =
   | 'content_hidden'
   | 'content_unhidden'
   | 'appeal_upheld'
-  | 'appeal_restored';
+  | 'appeal_restored'
+  | 'bitter_trend'
+  | 'budget_reminder'
+  | 'moderation'
+  | 'account_security';
 
 export interface AppNotification {
   id: string;
@@ -164,6 +168,21 @@ export interface AppNotification {
   target_type?: 'post' | 'comment' | 'review' | 'user' | null;
   target_id?: string | null;
   reason?: 'spam' | 'harassment' | 'inappropriate' | 'false_info' | 'other' | null;
+  city?: string | null;
+  receipt_id?: string | null;
+  post_hidden?: boolean;
+  post_missing?: boolean;
+}
+
+export interface NotificationPreferences {
+  user_id: string;
+  likes: boolean;
+  comments: boolean;
+  follows: boolean;
+  go_verdicts: boolean;
+  bitter_trends: boolean;
+  budget_reminders: boolean;
+  updated_at: string;
 }
 
 export interface UserFollow {
@@ -300,6 +319,7 @@ export interface UserDataExport {
   post_comments: PostComment[];
   user_follows: UserFollow[];
   notifications: AppNotification[];
+  notification_preferences: NotificationPreferences;
   restaurant_favorites: RestaurantFavorite[];
   content_reports: ContentReport[];
   user_blocks: Array<{ blocked_id: string; created_at: string }>;

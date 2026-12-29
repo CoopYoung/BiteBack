@@ -25,11 +25,52 @@ Apply every file in `supabase/migrations` that is not yet on the hosted
 project, in filename order. Current latest on this branch's base:
 
 1. `20261229170000_monthly_budget_insights.sql`
+2. `20261229180000_receipt_scan_and_nutrition.sql`
+3. `20261229181000_refund_receipt_scan.sql`
+4. `20261229190000_moderation_notices.sql`
+5. `20261229191000_moderation_actions.sql`
+6. `20261229192000_content_appeals.sql`
+7. `20261229193000_moderation_log_account_delete.sql`
+8. `20261229194000_moderation_notice_and_log_details.sql`
+9. `20261229220000_notification_preferences.sql`
+10. `20261229221000_notification_delivery.sql`
+11. `20261229222000_notification_retention.sql`
 
-After a parallel vision-scan change lands, also apply that change's
-migration if it is not already listed above. Never edit a migration that
-is already merged. New files must sort after the latest timestamp on
-`main`.
+Never edit a migration that is already merged. New files must sort after
+the latest timestamp on `main`.
+
+## 3a. Schedule cleanup on hosted Supabase
+
+`cleanup_app_errors()` deletes crash reports older than 30 days.
+`cleanup_read_notifications()` deletes read notifications older than 90
+days. Both are executable only by `service_role`.
+
+1. In the hosted project, enable the `pg_cron` extension.
+2. In the SQL editor, schedule both jobs. The session sets the service
+   role claim so the functions accept the call:
+
+```sql
+select cron.schedule(
+  'biteback-cleanup-app-errors',
+  '0 3 * * *',
+  $$
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.cleanup_app_errors();
+  $$
+);
+
+select cron.schedule(
+  'biteback-cleanup-read-notifications',
+  '15 3 * * *',
+  $$
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.cleanup_read_notifications();
+  $$
+);
+```
+
+3. Confirm the jobs with `select * from cron.job;`. Do not grant these
+   functions to `anon` or `authenticated`.
 
 Then run:
 

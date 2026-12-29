@@ -19,21 +19,30 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   fetchNotifications: jest.fn(),
+  fetchUnreadNotificationCount: jest.fn().mockResolvedValue(1),
   markNotificationsRead: jest.fn().mockResolvedValue(undefined),
+  markAllNotificationsRead: jest.fn().mockResolvedValue(undefined),
   timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
 import NotificationsScreen from '@/app/(tabs)/notifications';
-import { fetchNotifications, markNotificationsRead } from '@/lib/api';
+import {
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationsRead,
+} from '@/lib/api';
 
 describe('notifications screen', () => {
   beforeEach(() => {
     mockPush.mockClear();
     (markNotificationsRead as jest.Mock).mockClear();
     (markNotificationsRead as jest.Mock).mockResolvedValue(undefined);
+    (markAllNotificationsRead as jest.Mock).mockClear();
+    (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(1);
   });
 
-  it('shows the alert, marks it read, and opens the actor', async () => {
+  it('shows grouped likes, marks the group read, and opens the receipt', async () => {
     (fetchNotifications as jest.Mock).mockResolvedValue([
       {
         id: 'n1',
@@ -41,6 +50,48 @@ describe('notifications screen', () => {
         actor_id: 'user-2',
         kind: 'like',
         post_id: 'p1',
+        receipt_id: 'r1',
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: null,
+        actor_name: 'Alex',
+      },
+      {
+        id: 'n2',
+        user_id: 'user-1',
+        actor_id: 'user-3',
+        kind: 'like',
+        post_id: 'p1',
+        receipt_id: 'r1',
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: null,
+        actor_name: 'Sam',
+      },
+    ]);
+    (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(2);
+
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Alex and 1 other liked your score')).toBeTruthy();
+    });
+    expect(screen.getByTestId('notifications-unread-count').props.children).toBe(2);
+    expect(markNotificationsRead).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('notification-row'));
+    await waitFor(() => {
+      expect(markNotificationsRead).toHaveBeenCalledWith('user-1', ['n1', 'n2']);
+    });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/results', params: { receiptId: 'r1' } });
+  });
+
+  it('shows a plain message when the item is gone', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: 'n1',
+        user_id: 'user-1',
+        actor_id: 'user-2',
+        kind: 'comment',
+        post_id: null,
+        post_missing: true,
         created_at: '2026-12-18T00:00:00.000Z',
         read_at: null,
         actor_name: 'Sam',
@@ -49,15 +100,16 @@ describe('notifications screen', () => {
 
     const screen = render(<NotificationsScreen />);
     await waitFor(() => {
-      expect(screen.getByText('Sam liked your score')).toBeTruthy();
+      expect(screen.getByText('Sam commented on your score')).toBeTruthy();
     });
-    expect(markNotificationsRead).toHaveBeenCalledWith('user-1', ['n1']);
-
     fireEvent.press(screen.getByTestId('notification-row'));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/diner', params: { userId: 'user-2' } });
+    await waitFor(() => {
+      expect(screen.getByText('This item is no longer available.')).toBeTruthy();
+    });
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it('keeps the list when marking read fails', async () => {
+  it('marks every alert read', async () => {
     (fetchNotifications as jest.Mock).mockResolvedValue([
       {
         id: 'n1',
@@ -70,13 +122,26 @@ describe('notifications screen', () => {
         actor_name: 'Sam',
       },
     ]);
-    (markNotificationsRead as jest.Mock).mockRejectedValue(new Error('offline'));
 
     const screen = render(<NotificationsScreen />);
     await waitFor(() => {
       expect(screen.getByText('Sam followed you')).toBeTruthy();
     });
-    expect(screen.queryByText('Could not load notifications')).toBeNull();
+    fireEvent.press(screen.getByTestId('notifications-mark-all'));
+    await waitFor(() => {
+      expect(markAllNotificationsRead).toHaveBeenCalledWith('user-1');
+    });
+  });
+
+  it('opens notification settings', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([]);
+    (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(0);
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('notifications-settings')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('notifications-settings'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/notification-settings');
   });
 
   it('opens the appeal from a hidden-content notice', async () => {
@@ -103,9 +168,11 @@ describe('notifications screen', () => {
       ).toBeTruthy();
     });
     fireEvent.press(screen.getByTestId('notification-row'));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(tabs)/appeal',
-      params: { targetType: 'review', targetId: 'rev-1' },
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/appeal',
+        params: { targetType: 'review', targetId: 'rev-1' },
+      });
     });
   });
 });

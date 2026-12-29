@@ -547,6 +547,13 @@ export default function ProfileScreen() {
         onPress={() => router.push('/(tabs)/insights')}
       />
 
+      <ListRow
+        testID="profile-notification-settings"
+        title="Notification settings"
+        accessibilityLabel="Notification settings"
+        onPress={() => router.push('/(tabs)/notification-settings')}
+      />
+
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
         <View style={styles.errorState}>

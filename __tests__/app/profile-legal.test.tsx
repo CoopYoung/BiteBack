@@ -65,11 +65,13 @@ describe('profile legal links and account deletion', () => {
     const screen = render(<ProfileScreen />);
     expect(await screen.findByTestId('profile-privacy')).toBeTruthy();
 
+    fireEvent.press(screen.getByTestId('profile-notification-settings'));
     fireEvent.press(screen.getByTestId('profile-privacy'));
     fireEvent.press(screen.getByTestId('profile-terms'));
     fireEvent.press(screen.getByTestId('profile-about'));
     fireEvent.press(screen.getByTestId('profile-licenses'));
 
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/notification-settings');
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/privacy');
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/terms');
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/about');
