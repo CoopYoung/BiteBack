@@ -629,6 +629,16 @@ export function demoUserBadges(): Badge[] {
   return state.badges.map((badge) => ({ ...badge }));
 }
 
+export function demoFindReceiptByClientRequestId(
+  userId: string,
+  clientRequestId: string,
+): Receipt | null {
+  const found = state.receipts.find(
+    (receipt) => receipt.user_id === userId && receipt.client_request_id === clientRequestId,
+  );
+  return found ? { ...found } : null;
+}
+
 export function demoSaveReceipt(
   receiptId: string,
   userId: string,

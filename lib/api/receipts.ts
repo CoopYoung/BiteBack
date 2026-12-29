@@ -13,6 +13,7 @@ import {
   demoReplaceLineItems,
   demoSaveReceipt,
   demoFindPossibleDuplicateReceipts,
+  demoFindReceiptByClientRequestId,
   demoSetReceiptImageHash,
   demoUpdateDraftReceipt,
   isDemoMode,
@@ -355,10 +356,13 @@ function isUniqueViolation(error: unknown): boolean {
   return typeof message === 'string' && message.toLowerCase().includes('duplicate key');
 }
 
-async function findReceiptByClientRequestId(
+export async function findReceiptByClientRequestId(
   userId: string,
   clientRequestId: string,
 ): Promise<Receipt | null> {
+  if (isDemoMode()) {
+    return demoFindReceiptByClientRequestId(userId, clientRequestId);
+  }
   const { data, error } = await supabase
     .from('receipts')
     .select('*')
@@ -621,6 +625,7 @@ export async function retryReceiptPhoto(
   receiptId: string,
   localUri: string
 ): Promise<string> {
+  if (isDemoMode()) return localUri;
   try {
     return await loadReceiptStorage().uploadReceiptImage(userId, receiptId, localUri);
   } catch (error) {

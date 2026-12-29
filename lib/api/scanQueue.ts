@@ -1,9 +1,10 @@
-import { isOnline } from '@/lib/connectivity';
+import { isUuid } from '@/lib/uuid';
 import {
   enqueueScanSave,
   isQueueableSaveFailure,
   listQueuedScans,
   markQueuedScanFailure,
+  nextScanQueueRetryAt,
   queuedScanCount,
   queuedScanToPendingReceipt,
   removeQueuedScan,
@@ -16,6 +17,7 @@ import {
 } from '@/lib/scanQueue';
 import {
   findPossibleDuplicateReceipts,
+  findReceiptByClientRequestId,
   replaceReceiptLineItems,
   retryReceiptPhoto,
   saveReceipt,
@@ -49,13 +51,44 @@ export interface SyncQueuedScanResult {
   synced: Receipt[];
   pendingDuplicates: QueuedScanSave[];
   remaining: number;
+  nextRetryAt: number | null;
 }
 
 let syncInFlight: Promise<SyncQueuedScanResult> | null = null;
 let activeUserId: string | null = null;
+let followUp: {
+  userId: string;
+  clientRequestIds: Set<string>;
+  waiters: Array<(result: SyncQueuedScanResult) => void>;
+} | null = null;
+
+function syncAborted(userId: string): boolean {
+  return activeUserId !== userId;
+}
+
+async function syncResultFor(
+  userId: string,
+  synced: Receipt[],
+  pendingDuplicates: QueuedScanSave[],
+): Promise<SyncQueuedScanResult> {
+  const entries = userId ? await listQueuedScans(userId) : [];
+  return {
+    synced,
+    pendingDuplicates,
+    remaining: entries.length,
+    nextRetryAt: nextScanQueueRetryAt(entries),
+  };
+}
 
 export function setActiveScanQueueUser(userId: string | null): void {
   activeUserId = userId;
+  if (!userId && followUp) {
+    const pending = followUp;
+    followUp = null;
+    void syncResultFor(pending.userId, [], []).then((result) => {
+      for (const waiter of pending.waiters) waiter(result);
+    });
+  }
 }
 
 export function getActiveScanQueueUser(): string | null {
@@ -133,11 +166,7 @@ async function persistSyncedReceipt(entry: QueuedScanSave): Promise<Receipt> {
   }
 
   if (entry.imageUri) {
-    try {
-      await retryReceiptPhoto(entry.userId, saved.id, entry.imageUri);
-    } catch {
-      // The receipt is saved. A missing photo can be retried later from the receipt.
-    }
+    await retryReceiptPhoto(entry.userId, saved.id, entry.imageUri);
   }
 
   return saved;
@@ -148,11 +177,20 @@ async function syncOne(
   entry: QueuedScanSave,
   options: { manual?: boolean },
 ): Promise<{ receipt?: Receipt; duplicate?: QueuedScanSave }> {
+  if (syncAborted(userId)) return {};
   if (entry.userId !== userId) return {};
   if (!options.manual && !shouldAutoRetry(entry)) return {};
 
   if (!entry.skipDuplicateCheck) {
     try {
+      // Prefer the row this queued save already created (a previous attempt
+      // may have written the receipt before its line items failed).
+      let ownReceiptId: string | null = null;
+      try {
+        ownReceiptId = (await findReceiptByClientRequestId(userId, entry.clientRequestId))?.id ?? null;
+      } catch {
+        ownReceiptId = null;
+      }
       const matches = await findPossibleDuplicateReceipts({
         restaurantName: entry.restaurantName,
         city: entry.locationCity,
@@ -160,7 +198,14 @@ async function syncOne(
         createdAt: entry.createdAt,
         receiptDate: entry.receiptDate,
         imageHash: entry.imageHash,
-        excludeReceiptId: entry.draftReceiptId,
+        // A retry after the receipt row was written but its line items failed
+        // must not flag that same row as a duplicate, even when the queued
+        // entry has no draft id (the row id is then the client request id).
+        excludeReceiptId:
+          ownReceiptId ??
+          (entry.draftReceiptId && isUuid(entry.draftReceiptId)
+            ? entry.draftReceiptId
+            : entry.clientRequestId),
       });
       if (matches.length > 0) {
         const updated = await updateQueuedScan(userId, entry.clientRequestId, {
@@ -174,59 +219,81 @@ async function syncOne(
   }
 
   try {
+    if (syncAborted(userId)) return {};
     const receipt = await persistSyncedReceipt(entry);
+    if (syncAborted(userId)) return {};
     await removeQueuedScan(userId, entry.clientRequestId);
     return { receipt };
   } catch (error) {
-    if (isQueueableSaveFailure(error) || !isOnline()) {
-      await markQueuedScanFailure(userId, entry.clientRequestId, error);
-      return {};
-    }
+    if (syncAborted(userId)) return {};
     await markQueuedScanFailure(userId, entry.clientRequestId, error);
     return {};
   }
 }
 
+async function runSync(
+  userId: string,
+  options: { manual?: boolean; clientRequestId?: string; clientRequestIds?: string[] } = {},
+): Promise<SyncQueuedScanResult> {
+  const synced: Receipt[] = [];
+  const pendingDuplicates: QueuedScanSave[] = [];
+  const onlyIds = options.clientRequestIds
+    ? new Set(options.clientRequestIds)
+    : options.clientRequestId
+      ? new Set([options.clientRequestId])
+      : null;
+  const entries = await listQueuedScans(userId);
+  for (const entry of entries) {
+    if (syncAborted(userId)) break;
+    if (onlyIds && !onlyIds.has(entry.clientRequestId)) continue;
+    if (options.manual && onlyIds) {
+      await updateQueuedScan(userId, entry.clientRequestId, {
+        needsManualRetry: false,
+        nextAttemptAt: 0,
+      });
+    }
+    const latest =
+      (await listQueuedScans(userId)).find((row) => row.clientRequestId === entry.clientRequestId) ??
+      entry;
+    const result = await syncOne(userId, latest, { manual: options.manual === true });
+    if (result.receipt) synced.push(result.receipt);
+    if (result.duplicate) pendingDuplicates.push(result.duplicate);
+  }
+  return syncResultFor(userId, synced, pendingDuplicates);
+}
+
 export async function syncQueuedScans(
   userId: string,
-  options: { manual?: boolean; clientRequestId?: string } = {},
+  options: { manual?: boolean; clientRequestId?: string; clientRequestIds?: string[] } = {},
 ): Promise<SyncQueuedScanResult> {
-  if (!userId || (activeUserId && activeUserId !== userId)) {
-    return { synced: [], pendingDuplicates: [], remaining: userId ? await queuedScanCount(userId) : 0 };
+  if (!userId || syncAborted(userId)) {
+    return syncResultFor(userId, [], []);
   }
   if (syncInFlight) return syncInFlight;
 
-  syncInFlight = (async () => {
-    const synced: Receipt[] = [];
-    const pendingDuplicates: QueuedScanSave[] = [];
-    const entries = await listQueuedScans(userId);
-    for (const entry of entries) {
-      if (activeUserId && activeUserId !== userId) break;
-      if (options.clientRequestId && entry.clientRequestId !== options.clientRequestId) continue;
-      if (options.manual && options.clientRequestId) {
-        await updateQueuedScan(userId, entry.clientRequestId, {
-          needsManualRetry: false,
-          nextAttemptAt: 0,
-        });
-      }
-      const latest =
-        (await listQueuedScans(userId)).find((row) => row.clientRequestId === entry.clientRequestId) ??
-        entry;
-      const result = await syncOne(userId, latest, { manual: options.manual === true });
-      if (result.receipt) synced.push(result.receipt);
-      if (result.duplicate) pendingDuplicates.push(result.duplicate);
-    }
-    return {
-      synced,
-      pendingDuplicates,
-      remaining: await queuedScanCount(userId),
-    };
-  })();
+  syncInFlight = runSync(userId, options);
 
   try {
-    return await syncInFlight;
-  } finally {
+    const result = await syncInFlight;
+    const pending = followUp;
+    followUp = null;
     syncInFlight = null;
+    if (pending && pending.userId === userId && !syncAborted(userId)) {
+      const follow = await syncQueuedScans(userId, {
+        manual: true,
+        clientRequestIds: [...pending.clientRequestIds],
+      });
+      for (const waiter of pending.waiters) waiter(follow);
+      return result;
+    }
+    if (pending) {
+      const empty = await syncResultFor(pending.userId, [], []);
+      for (const waiter of pending.waiters) waiter(empty);
+    }
+    return result;
+  } catch (error) {
+    syncInFlight = null;
+    throw error;
   }
 }
 
@@ -241,6 +308,15 @@ export async function retryQueuedScan(
       duplicateMatches: null,
       needsManualRetry: false,
       nextAttemptAt: 0,
+    });
+  }
+  if (syncInFlight) {
+    if (!followUp || followUp.userId !== userId) {
+      followUp = { userId, clientRequestIds: new Set(), waiters: [] };
+    }
+    followUp.clientRequestIds.add(clientRequestId);
+    return new Promise((resolve) => {
+      followUp?.waiters.push(resolve);
     });
   }
   return syncQueuedScans(userId, { manual: true, clientRequestId });

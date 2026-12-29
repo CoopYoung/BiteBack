@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/scanQueue';
 import {
   findPossibleDuplicateReceipts,
+  findReceiptByClientRequestId,
   replaceReceiptLineItems,
   retryReceiptPhoto,
   saveReceipt,
@@ -26,6 +27,7 @@ import { resetConnectivityForTests } from '@/lib/connectivity';
 
 jest.mock('@/lib/api/receipts', () => ({
   findPossibleDuplicateReceipts: jest.fn(),
+  findReceiptByClientRequestId: jest.fn(),
   replaceReceiptLineItems: jest.fn(),
   retryReceiptPhoto: jest.fn(),
   saveReceipt: jest.fn(),
@@ -71,6 +73,7 @@ describe('scan queue sync API', () => {
     setScanQueueStoreForTests(memoryStore());
     setActiveScanQueueUser('user-a');
     (findPossibleDuplicateReceipts as jest.Mock).mockReset().mockResolvedValue([]);
+    (findReceiptByClientRequestId as jest.Mock).mockReset().mockResolvedValue(null);
     (saveReceipt as jest.Mock).mockReset().mockResolvedValue({
       id: 'saved-1',
       user_id: 'user-a',
@@ -86,6 +89,7 @@ describe('scan queue sync API', () => {
     setActiveScanQueueUser(null);
     resetScanQueueForTests();
     resetConnectivityForTests();
+    (saveReceipt as jest.Mock).mockReset();
   });
 
   it('queues a save and lists it only for that user', async () => {
@@ -163,6 +167,133 @@ describe('scan queue sync API', () => {
     (saveReceipt as jest.Mock).mockResolvedValue({ id: 'saved-1', user_id: 'user-a' });
     await retryQueuedScan('user-a', payload.clientRequestId);
     expect(await fetchQueuedScanCount('user-a')).toBe(0);
+  });
+
+  it('does not flag a partial save as its own duplicate', async () => {
+    (findReceiptByClientRequestId as jest.Mock).mockResolvedValue({
+      id: payload.clientRequestId,
+      user_id: 'user-a',
+    });
+    (findPossibleDuplicateReceipts as jest.Mock).mockImplementation(async (query: { excludeReceiptId?: string }) => {
+      if (query.excludeReceiptId === payload.clientRequestId) return [];
+      return [
+        {
+          id: payload.clientRequestId,
+          created_at: '2026-12-28T18:00:00.000Z',
+          total: 8,
+          restaurant_name: 'Queue Grill',
+          matched_rule: 'details',
+        },
+      ];
+    });
+    await enqueueScanSave({ ...payload, draftReceiptId: null });
+    const result = await syncQueuedScans('user-a');
+    expect(result.pendingDuplicates).toHaveLength(0);
+    expect(result.synced).toHaveLength(1);
+    expect(replaceReceiptLineItems).toHaveBeenCalled();
+  });
+
+  it('keeps the queued receipt and photo when the photo upload fails', async () => {
+    (retryReceiptPhoto as jest.Mock).mockRejectedValue(new Error('upload failed'));
+    await enqueueScanSave(payload);
+    const result = await syncQueuedScans('user-a');
+    expect(result.synced).toHaveLength(0);
+    const queued = await fetchQueuedScans('user-a');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.imageUri).toBe(payload.imageUri);
+    expect(queued[0]?.attemptCount).toBe(1);
+  });
+
+  it('aborts an in-flight sync when the active user signs out', async () => {
+    let release: (() => void) | undefined;
+    let started: (() => void) | undefined;
+    const saveStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    (saveReceipt as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          started?.();
+          release = () =>
+            resolve({
+              id: 'saved-1',
+              user_id: 'user-a',
+            });
+        }),
+    );
+    await enqueueScanSave(payload);
+    await enqueueScanSave({
+      ...payload,
+      clientRequestId: '22222222-2222-4222-8222-222222222222',
+      restaurantName: 'Second Grill',
+    });
+    const syncing = syncQueuedScans('user-a');
+    await saveStarted;
+    setActiveScanQueueUser(null);
+    release?.();
+    const result = await syncing;
+    expect(result.synced.length).toBeLessThan(2);
+    expect(await fetchQueuedScanCount('user-a')).toBeGreaterThan(0);
+  });
+
+  it('runs one follow-up sync when Retry is pressed during an in-flight sync', async () => {
+    let release: (() => void) | undefined;
+    let started: (() => void) | undefined;
+    const saveStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    (saveReceipt as jest.Mock).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          started?.();
+          release = () =>
+            resolve({
+              id: 'saved-1',
+              user_id: 'user-a',
+            });
+        }),
+    );
+    await enqueueScanSave(payload);
+    await enqueueScanSave({
+      ...payload,
+      clientRequestId: '22222222-2222-4222-8222-222222222222',
+      restaurantName: 'Second Grill',
+    });
+    const { updateQueuedScan } = require('@/lib/scanQueue') as typeof import('@/lib/scanQueue');
+    await updateQueuedScan('user-a', '22222222-2222-4222-8222-222222222222', {
+      nextAttemptAt: Date.now() + 60_000,
+    });
+    const first = syncQueuedScans('user-a');
+    await saveStarted;
+    const retry = retryQueuedScan('user-a', '22222222-2222-4222-8222-222222222222');
+    (saveReceipt as jest.Mock).mockResolvedValue({ id: 'saved-1', user_id: 'user-a' });
+    release?.();
+    await first;
+    const follow = await retry;
+    expect(follow.synced.length).toBeGreaterThan(0);
+    expect(await fetchQueuedScanCount('user-a')).toBe(0);
+  });
+
+  it('reports the earliest backoff time and no timer when every entry needs a manual retry', async () => {
+    await enqueueScanSave(payload);
+    await enqueueScanSave({
+      ...payload,
+      clientRequestId: '22222222-2222-4222-8222-222222222222',
+    });
+    const { updateQueuedScan } = require('@/lib/scanQueue') as typeof import('@/lib/scanQueue');
+    await updateQueuedScan('user-a', payload.clientRequestId, {
+      nextAttemptAt: Date.now() + 4000,
+    });
+    await updateQueuedScan('user-a', '22222222-2222-4222-8222-222222222222', {
+      needsManualRetry: true,
+    });
+    const waiting = await syncQueuedScans('user-a');
+    expect(waiting.synced).toHaveLength(0);
+    expect(waiting.nextRetryAt).toBeGreaterThan(Date.now());
+
+    await updateQueuedScan('user-a', payload.clientRequestId, { needsManualRetry: true });
+    const manualOnly = await syncQueuedScans('user-a');
+    expect(manualOnly.nextRetryAt).toBeNull();
   });
 
   it('deletes a queued item and can dismiss a duplicate warning', async () => {

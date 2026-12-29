@@ -95,6 +95,26 @@ export function shouldAutoRetry(entry: QueuedScanSave, now: number = Date.now())
   return entry.nextAttemptAt <= now;
 }
 
+/**
+ * Earliest time an automatic retry can run. Null when every remaining entry
+ * is waiting on a manual retry or a duplicate decision.
+ */
+export function nextScanQueueRetryAt(
+  entries: QueuedScanSave[],
+  now: number = Date.now(),
+): number | null {
+  let earliest: number | null = null;
+  for (const entry of entries) {
+    if (entry.needsManualRetry) continue;
+    if (entry.duplicateMatches && entry.duplicateMatches.length > 0 && !entry.skipDuplicateCheck) {
+      continue;
+    }
+    const when = entry.nextAttemptAt <= now ? now : entry.nextAttemptAt;
+    if (earliest == null || when < earliest) earliest = when;
+  }
+  return earliest;
+}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
@@ -195,6 +215,20 @@ function parseQueue(raw: string | null, userId: string): QueuedScanSave[] {
   }
 }
 
+/** True when stored queue text exists but is not a JSON array. */
+export function isCorruptQueueJson(raw: string | null): boolean {
+  if (raw == null || raw === '') return false;
+  try {
+    return !Array.isArray(JSON.parse(raw));
+  } catch {
+    return true;
+  }
+}
+
+function corruptBackupName(base: string, now: number = Date.now()): string {
+  return `${base}.${now}.corrupt`;
+}
+
 function webStorage(): Storage | null {
   try {
     if (typeof localStorage === 'undefined') return null;
@@ -232,7 +266,14 @@ function createWebStore(): ScanQueueFileStore | null {
   if (!storage) return null;
   return {
     async readQueue(userId) {
-      return parseQueue(storage.getItem(`${WEB_STORAGE_PREFIX}${userId}`), userId);
+      const key = `${WEB_STORAGE_PREFIX}${userId}`;
+      const raw = storage.getItem(key);
+      if (isCorruptQueueJson(raw)) {
+        storage.setItem(corruptBackupName(key), raw ?? '');
+        storage.removeItem(key);
+        return [];
+      }
+      return parseQueue(raw, userId);
     },
     async writeQueue(userId, entries) {
       storage.setItem(`${WEB_STORAGE_PREFIX}${userId}`, JSON.stringify(entries));
@@ -271,6 +312,7 @@ function createNativeStore(): ScanQueueFileStore | null {
       readAsStringAsync: (path: string) => Promise<string>;
       writeAsStringAsync: (path: string, contents: string) => Promise<void>;
       copyAsync: (options: { from: string; to: string }) => Promise<void>;
+      moveAsync: (options: { from: string; to: string }) => Promise<void>;
       deleteAsync: (path: string, options?: { idempotent?: boolean }) => Promise<void>;
       getInfoAsync: (path: string) => Promise<{ exists: boolean }>;
     };
@@ -289,9 +331,15 @@ function createNativeStore(): ScanQueueFileStore | null {
     return {
       async readQueue(userId) {
         try {
-          const info = await FileSystem.getInfoAsync(queuePath(userId));
+          const path = queuePath(userId);
+          const info = await FileSystem.getInfoAsync(path);
           if (!info.exists) return [];
-          return parseQueue(await FileSystem.readAsStringAsync(queuePath(userId)), userId);
+          const raw = await FileSystem.readAsStringAsync(path);
+          if (isCorruptQueueJson(raw)) {
+            await FileSystem.moveAsync({ from: path, to: corruptBackupName(path) });
+            return [];
+          }
+          return parseQueue(raw, userId);
         } catch {
           return [];
         }
@@ -342,9 +390,24 @@ export function setScanQueueStoreForTests(store: ScanQueueFileStore | null): voi
   fileStoreOverride = store;
 }
 
+// Queue writes are read-modify-write. Without a lock, an enqueue that lands
+// while a sync removes another entry (or two enqueues at once) can read the
+// same snapshot and the later write drops the other change.
+let queueLock: Promise<unknown> = Promise.resolve();
+
 export function resetScanQueueForTests(): void {
   fileStoreOverride = null;
   memoryStore = null;
+  queueLock = Promise.resolve();
+}
+
+function withQueueLock<T>(work: () => Promise<T>): Promise<T> {
+  const run = queueLock.then(work, work);
+  queueLock = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 async function loadUserQueue(userId: string): Promise<QueuedScanSave[]> {
@@ -382,44 +445,47 @@ export async function enqueueScanSave(
     | 'imageUri'
   > & { imageUri?: string | null; createdAt?: string },
 ): Promise<QueuedScanSave> {
-  if (!input.userId) throw new Error('missing user');
-  const store = resolveStore();
-  const existing = await store.readQueue(input.userId);
-  const already = existing.find((entry) => entry.clientRequestId === input.clientRequestId);
-  if (already) return already;
 
-  let imageUri = input.imageUri ?? null;
-  if (imageUri) {
-    imageUri = await store.copyImage(input.userId, input.clientRequestId, imageUri);
-  }
+  return withQueueLock(async () => {
+    if (!input.userId) throw new Error('missing user');
+    const store = resolveStore();
+    const existing = await store.readQueue(input.userId);
+    const already = existing.find((entry) => entry.clientRequestId === input.clientRequestId);
+    if (already) return already;
 
-  const entry: QueuedScanSave = {
-    clientRequestId: input.clientRequestId,
-    userId: input.userId,
-    draftReceiptId: input.draftReceiptId,
-    restaurantName: input.restaurantName,
-    locationCity: input.locationCity,
-    subtotal: input.subtotal,
-    tax: input.tax,
-    total: input.total,
-    totalCalories: input.totalCalories,
-    receiptDate: input.receiptDate,
-    imageHash: input.imageHash,
-    imageUri,
-    lineItems: input.lineItems.map((item) => ({ ...item })),
-    createdAt: input.createdAt ?? new Date().toISOString(),
-    attemptCount: 0,
-    nextAttemptAt: 0,
-    needsManualRetry: false,
-    lastError: null,
-    duplicateMatches: null,
-    skipDuplicateCheck: false,
-  };
-  await saveUserQueue(input.userId, [entry, ...existing]);
-  return entry;
+    let imageUri = input.imageUri ?? null;
+    if (imageUri) {
+      imageUri = await store.copyImage(input.userId, input.clientRequestId, imageUri);
+    }
+
+    const entry: QueuedScanSave = {
+      clientRequestId: input.clientRequestId,
+      userId: input.userId,
+      draftReceiptId: input.draftReceiptId,
+      restaurantName: input.restaurantName,
+      locationCity: input.locationCity,
+      subtotal: input.subtotal,
+      tax: input.tax,
+      total: input.total,
+      totalCalories: input.totalCalories,
+      receiptDate: input.receiptDate,
+      imageHash: input.imageHash,
+      imageUri,
+      lineItems: input.lineItems.map((item) => ({ ...item })),
+      createdAt: input.createdAt ?? new Date().toISOString(),
+      attemptCount: 0,
+      nextAttemptAt: 0,
+      needsManualRetry: false,
+      lastError: null,
+      duplicateMatches: null,
+      skipDuplicateCheck: false,
+    };
+    await saveUserQueue(input.userId, [entry, ...existing]);
+    return entry;
+  });
 }
 
-export async function updateQueuedScan(
+async function updateQueuedScanUnlocked(
   userId: string,
   clientRequestId: string,
   patch: Partial<QueuedScanSave>,
@@ -444,14 +510,45 @@ export async function updateQueuedScan(
   return next;
 }
 
+export async function updateQueuedScan(
+  userId: string,
+  clientRequestId: string,
+  patch: Partial<QueuedScanSave>,
+): Promise<QueuedScanSave | null> {
+
+  return withQueueLock(async () => {
+    const entries = await loadUserQueue(userId);
+    const index = entries.findIndex(
+      (entry) => entry.clientRequestId === clientRequestId && entry.userId === userId,
+    );
+    if (index < 0) return null;
+    const current = entries[index];
+    if (!current) return null;
+    const next: QueuedScanSave = {
+      ...current,
+      ...patch,
+      clientRequestId: current.clientRequestId,
+      userId: current.userId,
+      lineItems: patch.lineItems ? patch.lineItems.map((item) => ({ ...item })) : current.lineItems,
+    };
+    const copy = [...entries];
+    copy[index] = next;
+    await saveUserQueue(userId, copy);
+    return next;
+  });
+}
+
 export async function removeQueuedScan(userId: string, clientRequestId: string): Promise<void> {
-  const store = resolveStore();
-  const entries = await store.readQueue(userId);
-  const next = entries.filter(
-    (entry) => !(entry.clientRequestId === clientRequestId && entry.userId === userId),
-  );
-  await store.deleteImage(userId, clientRequestId);
-  await saveUserQueue(userId, next);
+
+  return withQueueLock(async () => {
+    const store = resolveStore();
+    const entries = await store.readQueue(userId);
+    const next = entries.filter(
+      (entry) => !(entry.clientRequestId === clientRequestId && entry.userId === userId),
+    );
+    await store.deleteImage(userId, clientRequestId);
+    await saveUserQueue(userId, next);
+  });
 }
 
 export async function markQueuedScanFailure(
@@ -460,18 +557,21 @@ export async function markQueuedScanFailure(
   error: unknown,
   now: number = Date.now(),
 ): Promise<QueuedScanSave | null> {
-  const entries = await loadUserQueue(userId);
-  const current = entries.find(
-    (entry) => entry.clientRequestId === clientRequestId && entry.userId === userId,
-  );
-  if (!current) return null;
-  const attemptCount = current.attemptCount + 1;
-  const needsManualRetry = attemptCount >= SCAN_QUEUE_AUTO_RETRY_LIMIT;
-  return updateQueuedScan(userId, clientRequestId, {
-    attemptCount,
-    needsManualRetry,
-    nextAttemptAt: needsManualRetry ? now : now + scanQueueBackoffMs(attemptCount - 1),
-    lastError: errorText(error) || 'Could not sync this receipt',
+
+  return withQueueLock(async () => {
+    const entries = await loadUserQueue(userId);
+    const current = entries.find(
+      (entry) => entry.clientRequestId === clientRequestId && entry.userId === userId,
+    );
+    if (!current) return null;
+    const attemptCount = current.attemptCount + 1;
+    const needsManualRetry = attemptCount >= SCAN_QUEUE_AUTO_RETRY_LIMIT;
+    return updateQueuedScanUnlocked(userId, clientRequestId, {
+      attemptCount,
+      needsManualRetry,
+      nextAttemptAt: needsManualRetry ? now : now + scanQueueBackoffMs(attemptCount - 1),
+      lastError: errorText(error) || 'Could not sync this receipt',
+    });
   });
 }
 
