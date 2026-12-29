@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bite Back",
+    "name": "BiteBack",
     "slug": "bite-back",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,8 +18,8 @@
       "bundleIdentifier": "com.example.biteback",
       "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "Bite Back uses the camera to scan receipts.",
-        "NSPhotoLibraryUsageDescription": "Bite Back uses your photo library to pick a receipt photo."
+        "NSCameraUsageDescription": "BiteBack uses the camera to scan receipts.",
+        "NSPhotoLibraryUsageDescription": "BiteBack uses your photo library to pick a receipt photo."
       }
     },
     "android": {
@@ -30,8 +30,7 @@
         "backgroundColor": "#0F0F0F"
       },
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.READ_MEDIA_IMAGES"
+        "android.permission.CAMERA"
       ]
     },
     "web": {
@@ -46,7 +45,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Bite Back uses the camera to scan receipts.",
+          "cameraPermission": "BiteBack uses the camera to scan receipts.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -54,8 +53,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Bite Back uses your photo library to pick a receipt photo.",
-          "cameraPermission": "Bite Back uses the camera to scan receipts.",
+          "photosPermission": "BiteBack uses your photo library to pick a receipt photo.",
+          "cameraPermission": "BiteBack uses the camera to scan receipts.",
           "microphonePermission": false
         }
       ],

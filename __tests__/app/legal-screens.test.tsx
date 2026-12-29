@@ -43,6 +43,20 @@ describe('legal and info screens', () => {
     expect(screen.getByTestId('privacy-delete-link')).toBeTruthy();
   });
 
+  it('discloses budgets, leaderboards, and error report details in the privacy draft', () => {
+    const screen = render(<PrivacyScreen />);
+    expect(screen.getByTestId('legal-draft-notice').props.children).toBe(
+      'Draft - owner must review before launch',
+    );
+    expect(screen.getByText(/\[Company name\] runs BiteBack/)).toBeTruthy();
+    expect(screen.getByText(/\[contact email\]/)).toBeTruthy();
+    expect(screen.getByText(/optional monthly food budget/i)).toBeTruthy();
+    expect(screen.getByText(/Only you can read your budget/i)).toBeTruthy();
+    expect(screen.getByText(/A diner entry shows your rank, display name, city, country/i)).toBeTruthy();
+    expect(screen.getByText(/stack trace/i)).toBeTruthy();
+    expect(screen.getByText(/mark a restaurant Go or Avoid/i)).toBeTruthy();
+  });
+
   it('renders the terms draft', () => {
     const screen = render(<TermsScreen />);
     expect(screen.getByTestId('terms-screen')).toBeTruthy();

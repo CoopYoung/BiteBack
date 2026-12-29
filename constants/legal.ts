@@ -13,60 +13,70 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'intro',
     title: 'Who this covers',
-    body: `${COMPANY_NAME} runs Bite Back. This draft explains what the app collects and why. It is not a finished policy.`,
+    body: `${COMPANY_NAME} runs BiteBack. This draft explains what the app collects and why. It is not a finished policy.`,
   },
   {
     id: 'account',
     title: 'Account and profile',
-    body: 'When you create an account we store your email, username, display name, and optional bio. You can also save dietary preferences. Other diners can see your public name, city, country, scan count, and best calories-per-dollar score. Bio, diet, premium status, time zone, and onboarding status stay private to you.',
+    body: 'When you create an account we store your email, username, and display name. You can add a bio, dietary preferences and allergies, a city, and a country. We also store your device time zone, badges, scan counts, score stats, premium status, and whether you finished onboarding. Other people, including people who are not signed in, can see your username, display name, city, country, scan count, best calories-per-dollar score, leaderboard rank, and badges. Your bio, dietary preferences and allergies, premium status, time zone, and onboarding status are private to you.',
   },
   {
     id: 'receipts',
     title: 'Receipts and photos',
-    body: 'When you scan or upload a receipt we store the photo, restaurant name, city, date, totals, line items, and the calories-per-dollar score. Photos stay in private storage for your account. Crowd prices and leaderboards use scored totals, not the photo.',
+    body: 'When you save a receipt, whether you scan it, upload a photo, or type it in, we store the restaurant name, city, country, date, prices, totals, line items, calories and nutrition values, scores, any text from the receipt, and a photo fingerprint used to find duplicates. Your receipts and their photos are private to your account. Items, prices, and scores from saved receipts contribute to shared price histories and restaurant scores. If you save a receipt while offline, the app keeps the receipt and photo on your device until it syncs.',
   },
   {
     id: 'location',
     title: 'Location',
-    body: 'Bite Back does not use GPS or device location. City and country are only what you type or pick on your profile or a receipt.',
+    body: 'BiteBack does not use GPS or device location. We store the city you type and the country you choose on your profile, and the city you enter on a receipt or review. Each receipt gets the country saved on your profile. The map shows restaurant locations without asking for your location.',
   },
   {
     id: 'ratings',
     title: 'Ratings',
-    body: 'You can rate a saved meal for taste, quality, portion, and whether you would order again, and you can add a short note. Other diners see restaurant and item summaries, not your private rating rows.',
+    body: 'You can rate a saved meal or its items for taste, quality, portion, and whether you would order again, and you can add a short note. Other diners see restaurant and item summaries, not your individual meal ratings or their notes. Restaurant reviews you publish are public and include your display name. You can also tag menu items and vote on item tags.',
+  },
+  {
+    id: 'budget',
+    title: 'Monthly budget',
+    body: 'If you set an optional monthly food budget, we store that amount. The app uses it with your receipts to calculate your spending and monthly insights. Only you can read your budget and your monthly insights, and you can remove the budget at any time.',
   },
   {
     id: 'social',
-    title: 'Social posts',
-    body: 'If you share a score, comment, follow someone, like a post, or mark a restaurant Go or Avoid, we store that activity so the feed, diner pages, and notifications can show it. You can report or block another diner.',
+    title: 'Social posts and verdicts',
+    body: 'If you share a score or mark a restaurant Go or Avoid, we store the post, any caption or note, and the shared score or restaurant details. Your posts and comments are public. A Go verdict can send an in-app notification to followers in the same city. We also store likes, follows, in-app notifications, favorite restaurants, content reports, and blocked diners.',
+  },
+  {
+    id: 'leaderboards',
+    title: 'Leaderboards',
+    body: 'Weekly and all-time leaderboards show diners globally and by country or city. A diner entry shows your rank, display name, city, country, scan count, and score. Leaderboard data can be read by people who are signed in and by people who are not. Diners can open your public profile from the leaderboard.',
   },
   {
     id: 'errors',
     title: 'Error logs',
-    body: 'If the app crashes or hits an unexpected error, it may send a short report with the error message, screen name, app version, and platform. Reports are capped and are not shown to other diners.',
+    body: 'If the app crashes or hits an unexpected error, it may send a report with the error message, a stack trace that shows where the error happened, the screen name, app version, and platform. This can happen whether or not you are signed in. If you are signed in, the report is linked to your account. Reports are rate limited and are not shown to other diners.',
   },
   {
     id: 'processors',
-    title: 'Receipt reading and calorie lookup',
-    body: 'When receipt reading is turned on, the receipt photo is sent to the configured AI vision provider so the app can read the restaurant, items, and prices. Item names are sent to USDA FoodData Central to look up calories. You can still type or correct those values yourself.',
+    title: 'Storage, receipt reading, and calorie lookup',
+    body: 'BiteBack uses Supabase to store account data, receipts, and photos. When receipt reading is turned on, the receipt photo is sent to the configured AI vision provider, or to a configured backup provider if needed, to read the restaurant, items, and prices. When calorie lookup is turned on, item names are sent to USDA FoodData Central to look up calories. The built-in food list is used for local matches. In either case, you can type or correct the values yourself.',
   },
   {
     id: 'export',
     title: 'Export and deletion',
-    body: 'You can download a copy of your data from Profile with Export My Data. You can permanently delete your account from Profile with Delete Account. Deletion removes your profile, receipts, photos, and related rows.',
+    body: 'You can get a JSON copy of your account data from Profile with Export My Data. You can permanently delete your account from Profile with Delete Account. Deletion removes your account, profile, receipts, ratings, budget, posts, and related rows, and removes your receipt photos from storage. Shared price histories can remain. Your error reports can also remain after deletion, but they are no longer linked to your account.',
   },
   {
     id: 'contact',
     title: 'Contact',
-    body: `Questions about this draft can go to ${CONTACT_EMAIL}. Replace that placeholder before launch.`,
+    body: `Questions about this draft can go to ${CONTACT_EMAIL}.`,
   },
 ];
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 'intro',
-    title: 'Using Bite Back',
-    body: `${COMPANY_NAME} offers Bite Back so diners can score restaurant meals by calories per dollar. This draft is not a finished agreement.`,
+    title: 'Using BiteBack',
+    body: `${COMPANY_NAME} offers BiteBack so diners can score restaurant meals by calories per dollar. This draft is not a finished agreement.`,
   },
   {
     id: 'account',
@@ -76,7 +86,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 'content',
     title: 'Your content',
-    body: 'You keep rights to the receipts, ratings, and posts you add. You give Bite Back permission to store them and to show public scores, posts, and reviews to other diners as the product describes.',
+    body: 'You keep rights to the receipts, ratings, and posts you add. You give BiteBack permission to store them and to show public scores, posts, and reviews to other diners as the product describes.',
   },
   {
     id: 'rules',
@@ -103,8 +113,8 @@ export const TERMS_SECTIONS: LegalSection[] = [
 export const ABOUT_SECTIONS: LegalSection[] = [
   {
     id: 'what',
-    title: 'What Bite Back does',
-    body: 'Bite Back scores restaurant meals by calories per dollar. Scan a receipt, check the value, compare spots, and see how other diners rate a place.',
+    title: 'What BiteBack does',
+    body: 'BiteBack scores restaurant meals by calories per dollar. Scan a receipt, check the value, compare spots, and see how other diners rate a place.',
   },
   {
     id: 'draft',

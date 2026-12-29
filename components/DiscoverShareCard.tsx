@@ -13,7 +13,7 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
   const top = rows.slice(0, DISCOVER_SHARE_TOP_N);
   return (
     <View testID="discover-share-card" style={styles.card}>
-      <Text style={styles.brand}>Bite Back</Text>
+      <Text style={styles.brand}>BiteBack</Text>
       <Text style={styles.tagline}>More bread for your bread</Text>
       <Text style={styles.heading}>
         {city.trim() ? `Go now in ${city.trim()}` : 'Go now'}

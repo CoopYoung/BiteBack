@@ -1,4 +1,4 @@
-# Releasing Bite Back
+# Releasing BiteBack
 
 Use this checklist before a store or hosted release. `app.json` is the
 source of truth for the app version and build number. `app.config.js`
@@ -93,7 +93,7 @@ Manual checks:
 
 ## 7. Store listing
 
-- Name: Bite Back
+- Name: BiteBack
 - Camera permission: used to scan receipts
-- Photo library permission: used to pick a receipt photo
+- Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
 - No GPS, microphone, or unused permission prompts

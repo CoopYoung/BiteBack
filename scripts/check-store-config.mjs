@@ -39,31 +39,27 @@ requireFile('icon', app.icon);
 requireFile('splash', app.splash?.image);
 requireFile('adaptive icon', app.android?.adaptiveIcon?.foregroundImage);
 
-if (app.name !== 'Bite Back') failures.push('expo.name must be Bite Back');
+if (app.name !== 'BiteBack') failures.push('expo.name must be BiteBack');
 if (app.slug !== 'bite-back') failures.push('expo.slug must be bite-back');
 if (app.scheme !== 'biteback') failures.push('expo.scheme must be biteback');
 
 const cameraPlugin = pluginOptions('expo-camera');
 const pickerPlugin = pluginOptions('expo-image-picker');
-const cameraText = [
+const cameraTexts = [
   app.ios?.infoPlist?.NSCameraUsageDescription,
   cameraPlugin?.cameraPermission,
   pickerPlugin?.cameraPermission,
-]
-  .filter((value) => typeof value === 'string')
-  .join(' ');
-const photosText = [
+];
+const photosTexts = [
   app.ios?.infoPlist?.NSPhotoLibraryUsageDescription,
   pickerPlugin?.photosPermission,
-]
-  .filter((value) => typeof value === 'string')
-  .join(' ');
+];
 
-if (!cameraText.includes('to scan receipts')) {
-  failures.push('Camera permission string must say "to scan receipts"');
+if (!cameraTexts.every((value) => typeof value === 'string' && value.includes('to scan receipts'))) {
+  failures.push('Every camera permission string must say "to scan receipts"');
 }
-if (!photosText.includes('to pick a receipt photo')) {
-  failures.push('Photos permission string must say "to pick a receipt photo"');
+if (!photosTexts.every((value) => typeof value === 'string' && value.includes('to pick a receipt photo'))) {
+  failures.push('Every photos permission string must say "to pick a receipt photo"');
 }
 
 const unusedNeedles = [
@@ -103,6 +99,13 @@ if (cameraPlugin && cameraPlugin.microphonePermission !== false) {
 }
 if (pickerPlugin && pickerPlugin.microphonePermission !== false) {
   failures.push('expo-image-picker must set microphonePermission to false');
+}
+
+const allowedAndroidPermissions = new Set(['android.permission.CAMERA']);
+for (const permission of androidPermissions) {
+  if (!allowedAndroidPermissions.has(String(permission))) {
+    failures.push(`Unexpected Android permission: ${permission}`);
+  }
 }
 
 if (failures.length > 0) {

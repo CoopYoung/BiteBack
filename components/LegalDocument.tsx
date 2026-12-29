@@ -60,6 +60,7 @@ export function LegalDocument({
       </Text>
       <FlatList
         data={sections}
+        initialNumToRender={sections.length}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ListHeaderComponent={header ? <View>{header}</View> : null}

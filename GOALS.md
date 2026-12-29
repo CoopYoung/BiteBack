@@ -118,7 +118,7 @@ Competitive gaps that stay inside the approved packages, in order:
   build `1`. `app.config.js` spreads that file and injects the git
   commit. About shows version, build, and commit. Profile opens draft
   Privacy, Terms, About, and Open-source licenses. Delete Account stays
-  on Profile. Store config uses Bite Back name/slug/scheme, splash,
+  on Profile. Store config uses the BiteBack name, lowercase slug and scheme, splash,
   placeholder bundle IDs, and camera/photo permission strings. No
   migration. See RELEASING.md and CHANGELOG.md.
   Lint 0 errors, tsc clean, unit 690, integration 108, Playwright 28.

@@ -7,7 +7,7 @@
 
 ## Project Overview
 
-**App name:** Bite Back
+**App name:** BiteBack
 **Tagline:** "More bread for your bread"
 **Purpose:** Crowdsourced calories-per-dollar scoring for restaurant
 meals. Users scan receipts, get a value score, compete on leaderboards,
