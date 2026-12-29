@@ -6,5 +6,6 @@ describe('SplashScreen', () => {
     render(<SplashScreen />);
 
     expect(screen.getByText('BiteBack')).toBeTruthy();
+    expect(screen.getByText('More bread for your bread')).toBeTruthy();
   });
 });

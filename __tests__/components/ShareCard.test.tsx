@@ -15,6 +15,7 @@ describe('ShareCard', () => {
     );
 
     expect(screen.getByText('BiteBack')).toBeTruthy();
+    expect(screen.getByText('More bread for your bread')).toBeTruthy();
     expect(screen.getByText('Ada')).toBeTruthy();
     expect(screen.getByText('Taco Stand')).toBeTruthy();
     expect(screen.getByText('200 cal/$')).toBeTruthy();

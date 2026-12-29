@@ -14,6 +14,7 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
   return (
     <View testID="discover-share-card" style={styles.card}>
       <Text style={styles.brand}>BiteBack</Text>
+      <Text style={styles.tagline}>More bread for your bread</Text>
       <Text style={styles.heading}>
         {city.trim() ? `Go now in ${city.trim()}` : 'Go now'}
       </Text>
@@ -51,6 +52,10 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
+  },
+  tagline: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
   },
   heading: {
     color: COLORS.white,

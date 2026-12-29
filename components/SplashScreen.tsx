@@ -7,6 +7,7 @@ export function SplashScreen() {
     <View style={styles.container}>
       <Icon name="receipt" size={48} color={COLORS.primary} />
       <Text style={styles.title}>BiteBack</Text>
+      <Text style={styles.tagline}>More bread for your bread</Text>
     </View>
   );
 }
@@ -23,5 +24,9 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xxxl,
     fontWeight: '700',
     color: COLORS.white,
+  },
+  tagline: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
   },
 });

@@ -12,6 +12,7 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
   return (
     <View testID="share-card" style={styles.card}>
       <Text style={styles.brand}>BiteBack</Text>
+      <Text style={styles.tagline}>More bread for your bread</Text>
       <Text style={styles.name}>{displayName}</Text>
       <Text style={styles.heading}>Best calories per dollar</Text>
       {meals.length === 0 ? (
@@ -47,6 +48,10 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
+  },
+  tagline: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
   },
   name: {
     color: COLORS.white,

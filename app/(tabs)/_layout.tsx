@@ -151,6 +151,30 @@ export default function TabLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="about"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="privacy"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="terms"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
+        name="licenses"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
       </OnboardingGate>
     </View>
