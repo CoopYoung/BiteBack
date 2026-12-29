@@ -151,7 +151,10 @@ What this suite checks:
   The author can appeal a hidden item once. Another diner cannot read that
   appeal. A non-moderator cannot list the action log. Moderators can read
   the log and cannot update or delete it. Restoring an appeal unhides the
-  item, notifies the author, and records the decision.
+  item, notifies the author, and records the decision. A moderator can
+  delete their own account; the role-removal row stores a null actor.
+  A hide with no reports says the item was hidden by a moderator. The
+  action log returns the actor name and a short target excerpt.
 - Meal ratings: a diner can rate only their own saved receipt. Drafts
   and another diner's receipt are rejected. Keys come from the receipt
   even if the client sends others. One meal rating per receipt and one

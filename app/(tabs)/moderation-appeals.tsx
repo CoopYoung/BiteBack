@@ -12,6 +12,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { decideContentAppeal, fetchIsModerator, fetchOpenAppealQueue } from '@/lib/api';
+import { toUserMessage } from '@/lib/errorMessages';
 import { APPEAL_NOTE_MAX, REPORT_REASON_LABELS } from '@/lib/moderation';
 import type { OpenAppealGroup } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -27,6 +28,12 @@ export default function ModerationAppealsScreen() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [retryKind, setRetryKind] = useState<'more' | 'decision' | null>(null);
+  const [pendingDecision, setPendingDecision] = useState<{
+    item: OpenAppealGroup;
+    decision: 'upheld' | 'restored';
+  } | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -42,8 +49,8 @@ export default function ModerationAppealsScreen() {
       const page = await fetchOpenAppealQueue(PAGE, 0);
       setRows(page);
       setHasMore(page.length === PAGE);
-    } catch {
-      setError('Could not load appeals');
+    } catch (caught) {
+      setError(toUserMessage(caught, 'Could not load appeals'));
     } finally {
       setIsLoading(false);
     }
@@ -58,13 +65,16 @@ export default function ModerationAppealsScreen() {
   const loadMore = () => {
     if (!hasMore || isLoading || isLoadingMore) return;
     setIsLoadingMore(true);
+    setActionError(null);
     void (async () => {
       try {
         const page = await fetchOpenAppealQueue(PAGE, rows.length);
         setRows((current) => [...current, ...page.filter((row) => !current.some((seen) => seen.id === row.id))]);
         setHasMore(page.length === PAGE);
-      } catch {
-        setError('Could not load appeals');
+        setRetryKind(null);
+      } catch (caught) {
+        setActionError(toUserMessage(caught, 'Could not load more appeals'));
+        setRetryKind('more');
       } finally {
         setIsLoadingMore(false);
       }
@@ -72,14 +82,29 @@ export default function ModerationAppealsScreen() {
   };
 
   const decide = (item: OpenAppealGroup, decision: 'upheld' | 'restored') => {
+    setPendingDecision({ item, decision });
     void (async () => {
       try {
         await decideContentAppeal(item.id, decision, notes[item.id] ?? '');
+        setActionError(null);
+        setRetryKind(null);
+        setPendingDecision(null);
         await load();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : 'Could not save the appeal decision');
+        setActionError(toUserMessage(caught, 'Could not save the appeal decision'));
+        setRetryKind('decision');
       }
     })();
+  };
+
+  const retryAction = () => {
+    if (retryKind === 'more') {
+      loadMore();
+      return;
+    }
+    if (retryKind === 'decision' && pendingDecision) {
+      decide(pendingDecision.item, pendingDecision.decision);
+    }
   };
 
   const renderItem = ({ item }: { item: OpenAppealGroup }) => (
@@ -166,6 +191,18 @@ export default function ModerationAppealsScreen() {
               No open appeals
             </Text>
           }
+          ListHeaderComponent={
+            actionError ? (
+              <View style={styles.inlineError}>
+                <Text testID="appeals-action-error" style={styles.emptyText}>
+                  {actionError}
+                </Text>
+                <TouchableOpacity testID="appeals-action-retry" onPress={retryAction} style={styles.retry}>
+                  <Text style={styles.retryText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null
+          }
           ListFooterComponent={
             isLoadingMore ? (
               <ActivityIndicator color={COLORS.primary} />
@@ -239,4 +276,9 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
   },
   retryText: { color: COLORS.primary, fontWeight: '600' },
+  inlineError: {
+    marginHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+    gap: THEME.spacing.sm,
+  },
 });

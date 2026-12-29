@@ -121,8 +121,9 @@ Competitive gaps that stay inside the approved packages, in order:
   Authors can appeal a hidden item once. Apply, in order:
   `20261229190000_moderation_notices.sql`,
   `20261229191000_moderation_actions.sql`,
-  `20261229192000_content_appeals.sql`.
-  Lint 0 errors, tsc clean, unit 691, integration 111, Playwright 27.
+  `20261229192000_content_appeals.sql`,
+  `20261229193000_moderation_log_account_delete.sql`,
+  `20261229194000_moderation_notice_and_log_details.sql`.
 
 - [x] **Vision receipt scan and USDA calorie lookup** — 2026-12-29
   Notes: `scan-receipt` reads a photo through an OpenAI-compatible

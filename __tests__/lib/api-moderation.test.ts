@@ -180,8 +180,24 @@ describe('content moderation API', () => {
       p_note: 'Looks fine',
     });
 
-    mockSupabase.rpc.mockResolvedValueOnce({ data: [], error: null });
-    await expect(fetchModerationActions('hide', 'review')).resolves.toEqual([]);
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'act1',
+          actor_id: 'mod-1',
+          actor_name: 'Riley',
+          action: 'hide',
+          target_type: 'review',
+          target_id: 'r1',
+          target_preview: 'Fast lunch',
+          target_available: true,
+        },
+      ],
+      error: null,
+    });
+    await expect(fetchModerationActions('hide', 'review')).resolves.toEqual([
+      expect.objectContaining({ id: 'act1', actor_name: 'Riley', target_available: true }),
+    ]);
     expect(mockSupabase.rpc).toHaveBeenCalledWith('list_moderation_actions', {
       p_action: 'hide',
       p_target_type: 'review',

@@ -410,9 +410,15 @@ export type ModerationActionTarget = (typeof MODERATION_ACTION_TARGETS)[number];
 export interface ModerationAction {
   id: string;
   actor_id: string | null;
+  actor_name: string | null;
   action: ModerationActionKind;
   target_type: ModerationActionTarget;
   target_id: string;
+  target_preview: string | null;
+  target_author_id: string | null;
+  restaurant_name: string | null;
+  restaurant_city: string | null;
+  target_available: boolean;
   reason: string | null;
   created_at: string;
 }

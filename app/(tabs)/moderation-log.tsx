@@ -62,6 +62,24 @@ export default function ModerationLogScreen() {
     }, [load]),
   );
 
+  const openTarget = (item: ModerationAction) => {
+    if (item.target_type === 'appeal') {
+      router.push('/(tabs)/moderation-appeals');
+      return;
+    }
+    if (item.restaurant_name) {
+      router.push({
+        pathname: '/(tabs)/restaurant',
+        params: { name: item.restaurant_name, city: item.restaurant_city ?? '' },
+      });
+      return;
+    }
+    const dinerId = item.target_type === 'user' ? item.target_id : item.target_author_id;
+    if (dinerId) {
+      router.push({ pathname: '/(tabs)/diner', params: { userId: dinerId } });
+    }
+  };
+
   const loadMore = () => {
     if (!hasMore || isLoading || isLoadingMore) return;
     setIsLoadingMore(true);
@@ -162,15 +180,44 @@ export default function ModerationLogScreen() {
               </TouchableOpacity>
             ) : null
           }
-          renderItem={({ item }) => (
-            <View style={styles.card} testID={`moderation-log-row-${item.id}`}>
-              <Text style={styles.kind}>
-                {MODERATION_ACTION_LABELS[item.action]} · {item.target_type}
-              </Text>
-              <Text style={styles.preview}>{item.reason || 'No reason recorded'}</Text>
-              <Text style={styles.meta}>{formatDate(item.created_at)}</Text>
-            </View>
-          )}
+          renderItem={({ item }) => {
+            const actor = item.actor_id == null ? 'Deleted account' : item.actor_name || 'Moderator';
+            const excerpt = item.target_preview || item.restaurant_name || 'No excerpt';
+            const canOpen =
+              item.target_available &&
+              (item.target_type === 'user' ||
+                item.target_type === 'appeal' ||
+                Boolean(item.restaurant_name) ||
+                Boolean(item.target_author_id));
+            return (
+              <View style={styles.card} testID={`moderation-log-row-${item.id}`}>
+                <Text style={styles.kind}>
+                  {MODERATION_ACTION_LABELS[item.action]} · {item.target_type}
+                </Text>
+                <Text testID={`moderation-log-actor-${item.id}`} style={styles.preview}>
+                  {actor}
+                </Text>
+                {canOpen ? (
+                  <TouchableOpacity
+                    testID={`moderation-log-target-${item.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${item.target_type}`}
+                    onPress={() => openTarget(item)}
+                  >
+                    <Text style={styles.link}>
+                      {item.target_type}: {excerpt}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <Text testID={`moderation-log-target-${item.id}`} style={styles.preview}>
+                    {item.target_type}: {excerpt}
+                  </Text>
+                )}
+                <Text style={styles.meta}>{item.reason || 'No reason recorded'}</Text>
+                <Text style={styles.meta}>{formatDate(item.created_at)}</Text>
+              </View>
+            );
+          }}
         />
       )}
     </SafeAreaView>
@@ -215,6 +262,7 @@ const styles = StyleSheet.create({
   },
   kind: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
   preview: { color: COLORS.white, fontSize: THEME.fonts.base },
+  link: { color: COLORS.primary, fontSize: THEME.fonts.base },
   meta: { color: COLORS.gray500, fontSize: THEME.fonts.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: {

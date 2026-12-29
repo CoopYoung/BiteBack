@@ -69,12 +69,13 @@ export function appealNote(value: string): string | null {
   return text;
 }
 
-export function reasonPlainLabel(reason: string | null | undefined): string {
+export function reasonPlainLabel(reason: string | null | undefined): string | null {
   if (reason === 'spam') return 'spam';
   if (reason === 'harassment') return 'harassment';
   if (reason === 'inappropriate') return 'inappropriate content';
   if (reason === 'false_info') return 'false info';
-  return 'other';
+  if (reason === 'other') return 'another reason';
+  return null;
 }
 
 export function hiddenNoticeCopy(input: {
@@ -96,7 +97,9 @@ export function hiddenNoticeCopy(input: {
     subject = place ? `Your Avoid verdict at ${place}` : 'Your Avoid verdict';
   }
   if (input.hidden) {
-    return `${subject} was hidden for ${reasonPlainLabel(input.reason)}. You can appeal.`;
+    const label = reasonPlainLabel(input.reason);
+    if (!label) return `${subject} was hidden by a moderator. You can appeal.`;
+    return `${subject} was hidden for ${label}. You can appeal.`;
   }
   return `${subject} is visible again.`;
 }
@@ -111,7 +114,7 @@ export function appealDecisionCopy(input: {
   const hiddenLine = hiddenNoticeCopy({
     targetType: input.targetType,
     hidden: true,
-    reason: 'other',
+    reason: 'spam',
     restaurantName: input.restaurantName,
     verdict: input.verdict,
   });

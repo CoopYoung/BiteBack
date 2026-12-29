@@ -1401,6 +1401,13 @@ export function demoCreatePost(
   return { ...post };
 }
 
+function demoActorName(userId: string): string | null {
+  if (userId === 'demo-mod') return 'Sample moderator';
+  const person = demoPerson(userId);
+  if (!person) return null;
+  return person.display_name || person.username || null;
+}
+
 function demoAuthorName(userId: string): string {
   if (userId === state.user.id) return state.user.display_name || state.user.username;
   const other = state.others.find((person) => person.id === userId);
@@ -2099,11 +2106,11 @@ function demoTargetOwner(targetType: ContentReportTarget, targetId: string): str
   return demoPerson(targetId)?.id ?? null;
 }
 
-function demoTargetReason(targetType: ContentReportTarget, targetId: string): ContentReportReason {
+function demoTargetReason(targetType: ContentReportTarget, targetId: string): ContentReportReason | null {
   const match = state.reports.find(
     (report) => report.targetType === targetType && report.targetId === targetId,
   );
-  return match?.reason ?? 'other';
+  return match?.reason ?? null;
 }
 
 function demoBlockedPair(left: string, right: string): boolean {
@@ -2512,15 +2519,49 @@ export function demoListModerationActions(
     .filter((row) => (action ? row.action === action : true))
     .filter((row) => (targetType ? row.targetType === targetType : true))
     .slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit))
-    .map((row) => ({
-      id: row.id,
-      actor_id: row.actorId,
-      action: row.action,
-      target_type: row.targetType,
-      target_id: row.targetId,
-      reason: row.reason,
-      created_at: row.createdAt,
-    }));
+    .map((row) => {
+      const preview =
+        row.targetType === 'appeal'
+          ? state.appeals.find((appeal) => appeal.id === row.targetId)
+          : null;
+      const previewType = preview?.targetType ?? (row.targetType === 'appeal' ? null : row.targetType);
+      const previewId = preview?.targetId ?? row.targetId;
+      const review =
+        previewType === 'review' ? state.reviews.find((item) => item.id === previewId) : undefined;
+      const post = previewType === 'post' ? state.posts.find((item) => item.id === previewId) : undefined;
+      return {
+        id: row.id,
+        actor_id: row.actorId,
+        actor_name: row.actorId ? demoActorName(row.actorId) : null,
+        action: row.action,
+        target_type: row.targetType,
+        target_id: row.targetId,
+        target_preview:
+          previewType === 'post' || previewType === 'comment' || previewType === 'review'
+            ? demoTargetPreview(previewType, previewId)
+            : row.targetType === 'user'
+              ? demoPerson(row.targetId)?.display_name ?? null
+              : null,
+        target_author_id:
+          previewType === 'post' || previewType === 'comment' || previewType === 'review'
+            ? demoTargetOwner(previewType, previewId)
+            : row.targetType === 'user'
+              ? row.targetId
+              : preview?.authorId ?? null,
+        restaurant_name: review?.restaurant_name ?? post?.restaurant_name ?? null,
+        restaurant_city: review?.city ?? post?.city ?? null,
+        target_available:
+          row.targetType === 'appeal'
+            ? Boolean(preview)
+            : row.targetType === 'user'
+              ? Boolean(demoPerson(row.targetId))
+              : previewType === 'post' || previewType === 'comment' || previewType === 'review'
+                ? Boolean(demoTargetOwner(previewType, previewId))
+                : false,
+        reason: row.reason,
+        created_at: row.createdAt,
+      };
+    });
 }
 
 export function demoMyBlocks(userId: string): string[] {

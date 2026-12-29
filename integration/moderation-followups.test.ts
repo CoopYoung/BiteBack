@@ -66,7 +66,9 @@ describe('moderation follow-ups', () => {
     const notes = await fetchNotifications(author.id);
     const hidden = notes.filter((note) => note.kind === 'content_hidden');
     expect(hidden).toHaveLength(1);
-    expect(hidden[0]?.body).toBe('Your review of Crowd Kitchen was hidden for other. You can appeal.');
+    expect(hidden[0]?.body).toBe(
+      'Your review of Crowd Kitchen was hidden by a moderator. You can appeal.',
+    );
     expect(JSON.stringify(hidden[0])).not.toMatch(/reporter/i);
 
     const ownLog = await author.client.from('moderation_actions').select('id');
@@ -81,7 +83,13 @@ describe('moderation follow-ups', () => {
 
     await useApiAs(moderator);
     const log = await fetchModerationActions('hide', 'review');
-    expect(log.some((row) => row.target_id === review?.id)).toBe(true);
+    const hideRow = log.find((row) => row.target_id === review?.id);
+    expect(hideRow).toBeTruthy();
+    expect(hideRow?.actor_id).toBe(moderator.id);
+    expect(hideRow?.actor_name).toBe(moderator.username);
+    expect(hideRow?.target_preview).toBe('Fast lunch');
+    expect(hideRow?.restaurant_name).toBe('Crowd Kitchen');
+    expect(hideRow?.target_available).toBe(true);
 
     const mutate = await moderator.client
       .from('moderation_actions')

@@ -357,7 +357,15 @@ export async function fetchModerationActions(
       return result;
     });
     if (error) throw error;
-    return (data ?? []) as ModerationAction[];
+    return ((data ?? []) as ModerationAction[]).map((row) => ({
+      ...row,
+      actor_name: row.actor_name ?? null,
+      target_preview: row.target_preview ?? null,
+      target_author_id: row.target_author_id ?? null,
+      restaurant_name: row.restaurant_name ?? null,
+      restaurant_city: row.restaurant_city ?? null,
+      target_available: row.target_available === true,
+    }));
   } catch (error) {
     throw new Error(
       `Could not load the action log: ${error instanceof Error ? error.message : String(error)}`,

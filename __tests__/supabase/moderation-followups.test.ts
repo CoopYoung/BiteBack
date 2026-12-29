@@ -34,4 +34,18 @@ describe('moderation follow-up migrations', () => {
     expect(appeals).toMatch(/GRANT EXECUTE ON FUNCTION public.decide_content_appeal/);
     expect(appeals).not.toMatch(/GRANT EXECUTE ON FUNCTION public.submit_content_appeal.*anon/);
   });
+
+  it('stores a null actor when a deleted moderator cannot be referenced', () => {
+    const deletion = sql('20261229193000_moderation_log_account_delete.sql');
+    expect(deletion).toMatch(/actor := NULL/);
+    expect(deletion).toMatch(/NOT EXISTS/);
+  });
+
+  it('labels a moderator hide and returns log actor and target details', () => {
+    const details = sql('20261229194000_moderation_notice_and_log_details.sql');
+    expect(details).toMatch(/was hidden by a moderator/);
+    expect(details).toMatch(/another reason/);
+    expect(details).toMatch(/actor_name TEXT/);
+    expect(details).toMatch(/target_preview TEXT/);
+  });
 });
