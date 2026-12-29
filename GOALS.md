@@ -105,6 +105,14 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
+- [x] **Production resilience: boundaries, offline banner, retries, and error logs** — 2026-12-29, commit 870d617
+  Notes: Root and per-screen error boundaries show Try again and Go home.
+  Error detail is development-only. Connectivity comes from fetch outcomes
+  and, on web, navigator online/offline events. Idempotent reads retry up
+  to 3 times. Writes do not. Crash reports insert into `app_errors`.
+  Clients cannot read that table. Apply `20261229121000_app_errors.sql`.
+  Lint 0 errors, tsc clean, unit 514, integration 68, Playwright 17.
+
 - [x] **Local calendar day instead of the UTC day** — 2026-12-29, commit d87e5b8
   Notes: Diner-facing days use the device local calendar. `users.time_zone`
   stores the IANA name, stays private, and is rejected when it is not in
@@ -889,6 +897,11 @@ because `shareImage.test.ts` called `Object.defineProperty(navigator, ...)`.
 CI on Node 22 already covers lint, typecheck, unit, integration, and e2e,
 so the Node 20 workflow was removed. The share-image tests now run on
 Node 20 and Node 22.
+
+[2026-12-29] — **Production resilience.** Apply
+`20261229121000_app_errors.sql` before crash reports will save. The
+offline banner uses fetch outcomes because NetInfo is not approved.
+Demo mode still skips Supabase writes, including error logs.
 
 [2026-12-29] — **Content moderation.** Reports, auto-hide, moderator
 RPCs, and blocking are in. Apply the four migrations after
