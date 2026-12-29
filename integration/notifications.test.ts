@@ -181,6 +181,21 @@ describe('notifications', () => {
       .insert({ post_id: postId, user_id: diner.id });
     expect(relike).toBeNull();
     await useApiAs(author);
+    await expect(fetchNotifications(author.id)).resolves.toEqual([]);
+
+    const { error: unlikeAgain } = await diner.client
+      .from('post_likes')
+      .delete()
+      .eq('post_id', postId)
+      .eq('user_id', diner.id);
+    expect(unlikeAgain).toBeNull();
+
+    await service.from('notification_dedupe').delete().eq('user_id', author.id);
+    const { error: relikeAfterWindow } = await diner.client
+      .from('post_likes')
+      .insert({ post_id: postId, user_id: diner.id });
+    expect(relikeAfterWindow).toBeNull();
+    await useApiAs(author);
     const liked = await fetchNotifications(author.id);
     expect(liked.map((note) => note.kind)).toEqual(['like']);
     await markNotificationsRead(
@@ -199,11 +214,21 @@ describe('notifications', () => {
     expect(kept).toHaveLength(1);
     expect(kept[0]?.read_at).not.toBeNull();
 
-    const { error: deletePost } = await author.client.from('posts').delete().eq('id', postId);
+    const { data: deletedPosts, error: deletePost } = await author.client
+      .from('posts')
+      .delete()
+      .eq('id', postId)
+      .select('id');
     expect(deletePost).toBeNull();
-    const { data: afterPost } = await service.from('notifications').select('id').eq('user_id', author.id);
-    expect(afterPost).toEqual([]);
+    expect(deletedPosts).toHaveLength(1);
+    await useApiAs(author);
+    const keptAfterPost = await fetchNotifications(author.id);
+    expect(keptAfterPost).toHaveLength(1);
+    expect(keptAfterPost[0]?.kind).toBe('like');
+    expect(keptAfterPost[0]?.post_id).toBeNull();
+    expect(keptAfterPost[0]?.post_missing).toBe(true);
 
+    await service.from('notification_dedupe').delete().eq('user_id', author.id);
     const { error: followAgain } = await diner.client.from('user_follows').insert({
       follower_id: diner.id,
       following_id: author.id,
@@ -211,9 +236,9 @@ describe('notifications', () => {
     expect(followAgain).toBeNull();
     const { data: followNote } = await service
       .from('notifications')
-      .select('id')
+      .select('id, kind')
       .eq('user_id', author.id);
-    expect(followNote).toHaveLength(1);
+    expect(followNote?.map((row) => row.kind).sort()).toEqual(['follow', 'like']);
 
     await useApiAs(diner);
     const { deleteOwnAccount } = await import('@/lib/api');

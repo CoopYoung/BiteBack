@@ -43,7 +43,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'social',
     title: 'Social posts and verdicts',
-    body: 'If you share a score or mark a restaurant Go or Avoid, we store the post, any caption or note, and the shared score or restaurant details. Your posts and comments are public. A Go verdict can send an in-app notification to followers in the same city. We also store likes, follows, in-app notifications, favorite restaurants, content reports, and blocked diners.',
+    body: 'If you share a score or mark a restaurant Go or Avoid, we store the post, any caption or note, and the shared score or restaurant details. Your posts and comments are public. A Go verdict can send an in-app notification to followers in the same city. We also store likes, follows, in-app notifications, notification settings, favorite restaurants, content reports, and blocked diners. You can turn likes, comments, follows, friends\' Go verdicts, Bitter Scale or restaurant trend changes, and budget reminders on or off. A disabled category is not stored. Moderation and account security notices are always delivered. Read notifications older than 90 days are deleted.',
   },
   {
     id: 'leaderboards',
@@ -63,7 +63,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'export',
     title: 'Export and deletion',
-    body: 'You can get a JSON copy of your account data from Profile with Export My Data. You can permanently delete your account from Profile with Delete Account. Deletion removes your account, profile, receipts, ratings, budget, posts, and related rows, and removes your receipt photos from storage. Shared price histories can remain. Your error reports can also remain after deletion, but they are no longer linked to your account.',
+    body: 'You can get a JSON copy of your account data from Profile with Export My Data. The export includes your notification settings. You can permanently delete your account from Profile with Delete Account. Deletion removes your account, profile, receipts, ratings, budget, posts, notification settings, and related rows, and removes your receipt photos from storage. Shared price histories can remain. Your error reports can also remain after deletion, but they are no longer linked to your account.',
   },
   {
     id: 'contact',

@@ -7,8 +7,11 @@ import {
   demoDinerPosts,
   demoDinerProfile,
   demoFollowCounts,
+  demoGetNotificationPreferences,
+  demoMarkAllNotificationsRead,
   demoMarkNotificationsRead,
   demoNotifications,
+  demoSetNotificationPreferences,
   demoUnreadNotificationCount,
   demoFollowing,
   demoMyPostLikes,
@@ -21,7 +24,16 @@ import {
 import { commentBody } from '@/lib/comments';
 import { CAPTION_MAX } from '@/lib/textLimits';
 import { asNumber } from '@/lib/utils';
-import { AppNotification, DinerProfile, FollowCounts, NotificationKind, Post, PostComment } from '@/types';
+import {
+  AppNotification,
+  DinerProfile,
+  FollowCounts,
+  NotificationKind,
+  NotificationPreferences,
+  Post,
+  PostComment,
+} from '@/types';
+import { defaultNotificationPreferences } from '@/lib/notifications';
 import { withOfflineCache } from '@/lib/api/cache';
 import { runRead } from '@/lib/api/read';
 import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
@@ -404,20 +416,22 @@ type NotificationRow = {
   post_id: string | null;
   created_at: string;
   read_at: string | null;
+  restaurant_name?: string | null;
+  city?: string | null;
+  actor_name?: string | null;
+  post_hidden?: boolean | null;
+  post_missing?: boolean | null;
+  receipt_id?: string | null;
   body?: string | null;
   target_type?: AppNotification['target_type'];
   target_id?: string | null;
   reason?: AppNotification['reason'];
-  actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
-  post?: { restaurant_name?: string | null } | { restaurant_name?: string | null }[] | null;
 };
 
-function attachActor(row: NotificationRow): AppNotification {
-  const joined = Array.isArray(row.actor) ? row.actor[0] : row.actor;
-  const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
-  const post = Array.isArray(row.post) ? row.post[0] : row.post;
-  const restaurant =
-    typeof post?.restaurant_name === 'string' ? post.restaurant_name.trim() : '';
+function asNotification(row: NotificationRow): AppNotification {
+  const name = typeof row.actor_name === 'string' ? row.actor_name.trim() : '';
+  const restaurant = typeof row.restaurant_name === 'string' ? row.restaurant_name.trim() : '';
+  const city = typeof row.city === 'string' ? row.city.trim() : '';
   return {
     id: row.id,
     user_id: row.user_id,
@@ -426,12 +440,32 @@ function attachActor(row: NotificationRow): AppNotification {
     post_id: row.post_id,
     created_at: row.created_at,
     read_at: row.read_at,
-    actor_name: name || 'A diner',
+    actor_name: name || (row.actor_id ? 'A diner' : 'BiteBack'),
     restaurant_name: restaurant || null,
+    city: city || null,
+    receipt_id: row.receipt_id ?? null,
+    post_hidden: Boolean(row.post_hidden),
+    post_missing: Boolean(row.post_missing),
     body: row.body ?? null,
     target_type: row.target_type ?? null,
     target_id: row.target_id ?? null,
     reason: row.reason ?? null,
+  };
+}
+
+function asPreferences(userId: string, value: unknown): NotificationPreferences {
+  const fallback = defaultNotificationPreferences(userId);
+  if (!value || typeof value !== 'object') return fallback;
+  const row = value as Partial<NotificationPreferences>;
+  return {
+    user_id: typeof row.user_id === 'string' ? row.user_id : userId,
+    likes: row.likes !== false,
+    comments: row.comments !== false,
+    follows: row.follows !== false,
+    go_verdicts: row.go_verdicts !== false,
+    bitter_trends: row.bitter_trends !== false,
+    budget_reminders: row.budget_reminders !== false,
+    updated_at: typeof row.updated_at === 'string' ? row.updated_at : fallback.updated_at,
   };
 }
 
@@ -445,18 +479,16 @@ export async function fetchNotifications(
   if (isDemoMode()) return demoNotifications(userId, size, cursor);
   try {
     const { data, error } = await runRead(async () => {
-      const selected = supabase
-        .from('notifications')
-        .select(
-          'id, user_id, actor_id, kind, post_id, created_at, read_at, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name), post:posts!notifications_post_id_fkey(restaurant_name)'
-        )
-        .eq('user_id', userId);
-      const result = await applyNewestPage(selected, size, cursor);
+      const result = await supabase.rpc('list_my_notifications', {
+        p_limit: size,
+        p_cursor_created_at: cursor?.createdAt ?? null,
+        p_cursor_id: cursor?.id ?? null,
+      });
       if (result.error) throw result.error;
       return result;
     });
     if (error) throw error;
-    return ((data ?? []) as NotificationRow[]).map(attachActor);
+    return ((data ?? []) as NotificationRow[]).map(asNotification);
   } catch (error) {
     throw new Error(
       `Failed to fetch notifications: ${error instanceof Error ? error.message : String(error)}`
@@ -468,17 +500,13 @@ export async function fetchNotifications(
 export async function fetchUnreadNotificationCount(userId: string): Promise<number> {
   if (isDemoMode()) return demoUnreadNotificationCount(userId);
   try {
-    const { count, error } = await runRead(async () => {
-      const result = await supabase
-        .from('notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', userId)
-        .is('read_at', null);
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('unread_notification_count');
       if (result.error) throw result.error;
       return result;
     });
     if (error) throw error;
-    return count ?? 0;
+    return typeof data === 'number' ? data : Number(data) || 0;
   } catch (error) {
     throw new Error(
       `Failed to fetch notifications: ${error instanceof Error ? error.message : String(error)}`
@@ -504,6 +532,64 @@ export async function markNotificationsRead(userId: string, ids: string[]): Prom
   } catch (error) {
     throw new Error(
       `Failed to update notifications: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Mark every unread notification for the signed-in diner as read. */
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  if (isDemoMode()) {
+    demoMarkAllNotificationsRead(userId);
+    return;
+  }
+  try {
+    const { error } = await supabase.rpc('mark_all_notifications_read');
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to update notifications: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Category toggles for the signed-in diner. Missing rows use the defaults. */
+export async function fetchNotificationPreferences(userId: string): Promise<NotificationPreferences> {
+  if (isDemoMode()) return demoGetNotificationPreferences(userId);
+  try {
+    const { data, error } = await runRead(async () => {
+      const result = await supabase.rpc('get_my_notification_preferences');
+      if (result.error) throw result.error;
+      return result;
+    });
+    if (error) throw error;
+    return asPreferences(userId, data);
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch notification settings: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Save category toggles. Moderation and account-security notices stay on. */
+export async function setNotificationPreferences(
+  userId: string,
+  prefs: Omit<NotificationPreferences, 'user_id' | 'updated_at'>,
+): Promise<NotificationPreferences> {
+  if (isDemoMode()) return demoSetNotificationPreferences(userId, prefs);
+  try {
+    const { data, error } = await supabase.rpc('set_my_notification_preferences', {
+      p_likes: prefs.likes,
+      p_comments: prefs.comments,
+      p_follows: prefs.follows,
+      p_go_verdicts: prefs.go_verdicts,
+      p_bitter_trends: prefs.bitter_trends,
+      p_budget_reminders: prefs.budget_reminders,
+    });
+    if (error) throw error;
+    return asPreferences(userId, data);
+  } catch (error) {
+    throw new Error(
+      `Failed to save notification settings: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }
