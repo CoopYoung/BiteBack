@@ -52,7 +52,7 @@ BiteBack/
 │       ├── results.tsx          ← Receipt details + score
 │       ├── history.tsx          ← Searchable scan history, sorted by newest, best deal, or spend
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
-│       ├── dish.tsx             ← Dish price, Bitter Scale, ratings, tags, and nearby value
+│       ├── dish.tsx             ← Dish price, score, ratings, tags, nearby value, and save
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
 │       ├── notifications.tsx    ← Likes, comments, follows, grouped alerts, and hidden-content notices
@@ -537,8 +537,10 @@ user_id          uuid  FK → users.id  recipient
 actor_id         uuid  FK → users.id, nullable for a system notice
 kind             text  like, comment, follow, go_verdict, content_hidden,
                        content_unhidden, appeal_upheld, appeal_restored,
-                       bitter_trend, budget_reminder, moderation, or account_security
-body             text  nullable notice copy for moderation kinds
+                       bitter_trend, dish_trend, saved_price_change,
+                       budget_reminder, moderation, or account_security
+body             text  nullable notice copy for moderation and saved-item kinds
+item_name        text  nullable dish name for a saved-dish alert
 target_type      text  nullable post, comment, review, or user
 target_id        uuid  nullable hidden item
 reason           text  nullable report reason category
@@ -554,8 +556,13 @@ most once per verdict. Fan-out is capped at 500 followers, newest
 follows first. The same actor, action, and target writes at most one
 row in 24 hours, including after a like or follow is undone. A disabled
 category is never stored. Moderation and account-security notices are
-always stored. A Bitter Scale band change notifies diners who saved
-that restaurant. A scored receipt that puts projected monthly spend
+always stored. A saved restaurant or dish writes an in-app alert when
+its rating band moves or its typical price rises or falls by at least
+15% and $1. Alerts need 5 samples, 3 distinct visible diners, and
+medium or high confidence. A 7-day cooldown per diner and item, no
+duplicate refresh, and a cap of 8 saved-item alerts per diner in 24
+hours keep the list quiet. Generation runs after score refresh and is
+safe under the existing refresh lock. A scored receipt that puts projected monthly spend
 over the diner's budget writes a budget reminder. The recipient can
 read the row and mark it read. They cannot insert one. The list groups
 similar alerts. Tapping an alert opens the item, or shows that the item
@@ -569,8 +576,26 @@ is granted only to `service_role`. Migrations:
 `20261229220000_notification_preferences.sql`,
 `20261229221000_notification_delivery.sql`,
 `20261229222000_notification_retention.sql`,
-`20261229223000_notification_review_fixes.sql`. Account export includes
+`20261229223000_notification_review_fixes.sql`,
+`20261230110000_saved_item_alerts.sql`. Account export includes
 the diner's notifications, the actor name, and notification settings.
+
+**dish_favorites**
+```
+user_id          uuid  PK, FK → users.id
+city_key         text  PK
+restaurant_key   text  PK
+item_key         text  PK
+item_name        text
+restaurant_name  text
+city             text
+created_at       timestamptz
+```
+Owner-only SELECT, INSERT, and DELETE. Keys are normalized on insert.
+Account export includes these rows. Deleting the account removes them.
+`saved_item_watch` stores the last observed band and typical price for
+alert generation. Clients cannot read or write that table. Migration:
+`20261230110000_saved_item_alerts.sql`.
 
 **notification_preferences**
 ```
@@ -581,6 +606,7 @@ follows            boolean default true
 go_verdicts        boolean default true
 bitter_trends      boolean default true
 budget_reminders   boolean default true
+saved_changes      boolean default true
 updated_at         timestamptz
 ```
 Owner-only SELECT. Writes go through `set_my_notification_preferences()`.
@@ -696,7 +722,9 @@ prior_weight              numeric
 updated_at                timestamptz
 ```
 Public reads are aggregates only. Clients cannot write these tables.
-`refresh_bitter_scores()` rebuilds both tables from scored receipts,
+After rebuild, `generate_saved_item_alerts()` notifies diners who saved
+the restaurant or dish when the band or typical price changed and the
+sample gates pass. `refresh_bitter_scores()` rebuilds both tables from scored receipts,
 line items, and meal ratings, the same trigger-maintained pattern as
 crowd prices. Hidden authors are excluded. Blocks are per-viewer, so
 the stored score cannot honor them; live rating summaries still skip
@@ -1027,10 +1055,10 @@ violates these.
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | Global, country, and city diner and restaurant rankings |
 | Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
-| Dish | `app/(tabs)/dish.tsx` | `/dish` | Typical price, Bitter Scale, ratings, tags, and better-value nearby dishes |
+| Dish | `app/(tabs)/dish.tsx` | `/dish` | Typical price, score, ratings, tags, nearby dishes, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
-| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, grouped alerts, hidden-content notices, and mark all as read |
+| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, saved-item changes, grouped alerts, hidden-content notices, and mark all as read |
 | Notification settings | `app/(tabs)/notification-settings.tsx` | `/notification-settings` | Category toggles for in-app alerts |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |

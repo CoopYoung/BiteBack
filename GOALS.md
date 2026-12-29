@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q28 saved restaurant and dish alerts** — see Completed.
+
 - [x] **Q24 receipt scan accuracy hardening** — see Completed.
 
 - [x] **Q25 center score dial and trim Bitter Scale wording** — see Completed.
@@ -132,6 +134,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q28 saved restaurant and dish alerts** — 2026-12-29
+  Notes: Diners can save a dish from its page. A saved restaurant or
+  dish writes an in-app alert when the rating band moves or the typical
+  price changes by at least 15% and $1. Alerts need 5 samples, 3
+  distinct visible diners, and medium or high confidence. Cooldown is 7
+  days per item, with a cap of 8 saved-item alerts per diner in 24
+  hours. The new Saved restaurant and dish changes toggle is on by
+  default. Tapping an alert opens the restaurant or dish page. Apply
+  `20261230110000_saved_item_alerts.sql` and
+  `20261230111000_export_saved_items.sql`. No extra hosted schedule:
+  generation runs after score refresh.
+  Lint 0 errors, tsc clean, unit 875, integration 164, Playwright 21 live + 22 demo.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
