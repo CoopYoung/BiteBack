@@ -1,18 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { StatTile } from '@/components/StatTile';
 import { fetchIsModerator, fetchOpsHealth } from '@/lib/api';
 import {
   OPS_HEALTH_PERIODS,
@@ -26,7 +22,6 @@ import type { OpsHealth, OpsHealthPeriod } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 type HealthRow =
-  | { key: string; kind: 'stat'; title: string; value: string }
   | { key: string; kind: 'bar'; title: string; count: number; max: number; detail: string }
   | { key: string; kind: 'error'; title: string; count: number }
   | {
@@ -80,24 +75,6 @@ export default function ModerationHealthScreen() {
     );
     const exportMax = opsHealthMaxCount(health.exports_by_day);
     const next: HealthRow[] = [
-      {
-        key: 'global-cap',
-        kind: 'stat',
-        title: 'Scan cap today',
-        value: `${health.global_scans_today} of ${health.global_scan_cap}`,
-      },
-      {
-        key: 'cleanup-errors',
-        kind: 'stat',
-        title: 'Error cleanup',
-        value: formatOpsHealthWhen(health.last_cleanup_app_errors),
-      },
-      {
-        key: 'cleanup-notifications',
-        kind: 'stat',
-        title: 'Notification cleanup',
-        value: formatOpsHealthWhen(health.last_cleanup_read_notifications),
-      },
       {
         key: 'queue-reports',
         kind: 'queue',
@@ -180,17 +157,6 @@ export default function ModerationHealthScreen() {
         />
       );
     }
-    if (item.kind === 'stat') {
-      return (
-        <ListRow
-          testID={`ops-health-${item.key}`}
-          title={item.title}
-          subtitle={item.value}
-          accessibilityLabel={`${item.title}, ${item.value}`}
-          showChevron={false}
-        />
-      );
-    }
     if (item.kind === 'error') {
       return (
         <ListRow
@@ -203,20 +169,19 @@ export default function ModerationHealthScreen() {
       );
     }
     return (
-      <View
-        testID={`ops-health-${item.key}`}
-        style={styles.barRow}
-        accessible
-        accessibilityLabel={`${item.title}, ${item.detail}`}
-      >
-        <Text style={styles.barTitle}>{item.title}</Text>
-        <View style={styles.barTrack}>
-          <View style={[styles.barFill, { width: opsHealthBarWidth(item.count, item.max) }]} />
+      <Card testID={`ops-health-${item.key}`}>
+        <View accessible accessibilityLabel={`${item.title}, ${item.detail}`} style={styles.barBody}>
+          <Text style={styles.barTitle}>{item.title}</Text>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { width: opsHealthBarWidth(item.count, item.max) }]} />
+          </View>
+          <Text style={styles.barDetail}>{item.detail}</Text>
         </View>
-        <Text style={styles.barDetail}>{item.detail}</Text>
-      </View>
+      </Card>
     );
   };
+
+  const scanCap = health ? `${health.global_scans_today} of ${health.global_scan_cap}` : '';
 
   return (
     <Screen testID="ops-health-screen">
@@ -228,17 +193,14 @@ export default function ModerationHealthScreen() {
       {allowed ? (
         <View style={styles.periods}>
           {OPS_HEALTH_PERIODS.map((days) => (
-            <Pressable
+            <Chip
               key={days}
               testID={`ops-health-period-${opsHealthPeriodLabel(days)}`}
-              onPress={() => setPeriod(days)}
-              accessibilityRole="button"
+              label={opsHealthPeriodLabel(days)}
+              selected={period === days}
               accessibilityLabel={`Show last ${opsHealthPeriodLabel(days)}`}
-              accessibilityState={{ selected: period === days }}
-              style={[styles.period, period === days ? styles.periodSelected : null]}
-            >
-              <Text style={styles.periodText}>{opsHealthPeriodLabel(days)}</Text>
-            </Pressable>
+              onPress={() => setPeriod(days)}
+            />
           ))}
         </View>
       ) : null}
@@ -246,13 +208,13 @@ export default function ModerationHealthScreen() {
         <ActivityIndicator
           testID="ops-health-loading"
           size="large"
-          color={COLORS.primary}
+          color={COLORS.white}
           style={styles.loader}
         />
       ) : error || !allowed ? (
         <EmptyState
           testID="ops-health-error"
-          icon={<Icon name="settings" size={32} color={COLORS.gray400} />}
+          icon={<Icon name="settings" size={32} color={COLORS.textMuted} />}
           title={error ?? 'Moderator access required'}
           body="Retry to load operations counts."
           ctaLabel="Retry"
@@ -262,7 +224,7 @@ export default function ModerationHealthScreen() {
       ) : !health || rows.length === 0 ? (
         <EmptyState
           testID="ops-health-empty"
-          icon={<Icon name="leaderboard" size={32} color={COLORS.gray400} />}
+          icon={<Icon name="leaderboard" size={32} color={COLORS.textMuted} />}
           title="No health data"
           body="Counts will appear after the next cleanup or scan."
         />
@@ -272,6 +234,29 @@ export default function ModerationHealthScreen() {
           data={rows}
           keyExtractor={(item) => item.key}
           contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Card padded={false} testID="ops-health-global-cap">
+                <View style={styles.statsGrid}>
+                  <StatTile grouped value={scanCap} label="Scan cap today" />
+                  <View style={styles.statsDivider} />
+                  <StatTile grouped value={String(health.open_reports)} label="Open reports" />
+                  <View style={styles.statsDivider} />
+                  <StatTile grouped value={String(health.pending_appeals)} label="Appeals" />
+                </View>
+              </Card>
+              <Card>
+                <Text style={styles.cleanupLabel}>Error cleanup</Text>
+                <Text style={styles.cleanupValue}>
+                  {formatOpsHealthWhen(health.last_cleanup_app_errors)}
+                </Text>
+                <Text style={styles.cleanupLabel}>Notification cleanup</Text>
+                <Text style={styles.cleanupValue}>
+                  {formatOpsHealthWhen(health.last_cleanup_read_notifications)}
+                </Text>
+              </Card>
+            </View>
+          }
           renderItem={renderItem}
         />
       )}
@@ -285,26 +270,6 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.sm,
     paddingBottom: THEME.spacing.sm,
   },
-  period: {
-    minHeight: THEME.minTouch,
-    minWidth: THEME.minTouch,
-    paddingHorizontal: THEME.spacing.md,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: COLORS.gray700,
-    backgroundColor: COLORS.gray800,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodSelected: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.gray700,
-  },
-  periodText: {
-    color: COLORS.white,
-    fontSize: THEME.fonts.base,
-    fontWeight: '600',
-  },
   loader: {
     marginTop: THEME.spacing.xl,
   },
@@ -312,33 +277,52 @@ const styles = StyleSheet.create({
     paddingBottom: THEME.spacing.lg,
     gap: THEME.spacing.sm,
   },
-  barRow: {
-    minHeight: THEME.minTouch,
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: COLORS.gray700,
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: THEME.spacing.sm,
+  header: {
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.sm,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+  },
+  statsDivider: {
+    width: 1,
+    backgroundColor: COLORS.hairline,
+    marginVertical: THEME.spacing.sm,
+  },
+  cleanupLabel: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.medium,
+  },
+  cleanupValue: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: THEME.weight.semibold,
+    marginBottom: THEME.spacing.sm,
+    fontVariant: ['tabular-nums'],
+  },
+  barBody: {
     gap: THEME.spacing.xs,
+    minHeight: THEME.minTouch,
   },
   barTitle: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
-    fontWeight: '600',
+    fontWeight: THEME.weight.semibold,
   },
   barTrack: {
     height: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.sm,
-    backgroundColor: COLORS.gray700,
+    backgroundColor: COLORS.surfaceOverlay,
     overflow: 'hidden',
   },
   barFill: {
     height: THEME.spacing.sm,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.white,
   },
   barDetail: {
-    color: COLORS.gray400,
+    color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
   },
 });

@@ -132,7 +132,8 @@ Competitive gaps that stay inside the approved packages, in order:
   `get_ops_health(p_days)` returns aggregate counts only. Apply
   `20261230040000_ops_health.sql`. Demo mode shows sample numbers for
   `moderator@` and `admin@`.
-  Lint 0 errors, tsc clean, unit 812, integration 149, Playwright 21 live + 16 demo.
+  Restyled onto the redesign Card, StatTile, Chip, and theme tokens.
+  Lint 0 errors, tsc clean, unit 819, integration 149, Playwright 21 live + 17 demo.
 
 - [x] **Q20 modern visual redesign** — 2026-12-29
   Notes: Layered near-black surfaces, restrained accent, neutral links,
