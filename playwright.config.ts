@@ -18,6 +18,7 @@ export default defineConfig({
     '**/export-demo.spec.ts',
     '**/notifications-demo.spec.ts',
     '**/score-flags-demo.spec.ts',
+    '**/ops-health-demo.spec.ts',
     '**/redesign-demo.spec.ts',
     '**/motion-demo.spec.ts',
   ],
