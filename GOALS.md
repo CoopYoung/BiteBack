@@ -130,7 +130,10 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230021000_bitter_score_weighting.sql`,
   `20261230022000_score_burst_moderation.sql`,
   `20261230025000_score_anti_gaming_review_fixes.sql`,
-  `20261230026000_receipt_score_backed.sql`.
+  `20261230026000_receipt_score_backed.sql`,
+  `20261230027000_score_backed_from_scan_hash.sql`.
+  A successful scan records the user and image hash so a later save
+  marks the receipt backed even when the row did not exist yet.
   Review follow-up: weekly caps survive receipt renames, burst detection
   counts distinct diners and leaves cleared flags alone, and backing
   uses server-set `score_backed`.

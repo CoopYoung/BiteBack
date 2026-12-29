@@ -171,6 +171,11 @@ Deno.serve(async (req) => {
       .eq('image_hash', imageHash)
       .maybeSingle();
     if (cached.data?.result) {
+      // Cache rows are keyed by this user. Another diner's hash is not reused.
+      await service.rpc('record_receipt_scan_success', {
+        p_user_id: userId,
+        p_image_hash: imageHash,
+      });
       const receiptId = asString(body.receiptId);
       if (receiptId) {
         await service.rpc('mark_receipt_score_backed', {
@@ -268,6 +273,10 @@ Deno.serve(async (req) => {
       user_id: userId,
       image_hash: imageHash,
       result: receipt,
+    });
+    await service.rpc('record_receipt_scan_success', {
+      p_user_id: userId,
+      p_image_hash: imageHash,
     });
   }
 

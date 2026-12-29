@@ -21,6 +21,10 @@ const backed = readFileSync(
   path.join(__dirname, '../../supabase/migrations/20261230026000_receipt_score_backed.sql'),
   'utf8',
 );
+const scanHash = readFileSync(
+  path.join(__dirname, '../../supabase/migrations/20261230027000_score_backed_from_scan_hash.sql'),
+  'utf8',
+);
 
 describe('score anti-gaming migrations', () => {
   it('adds daily and weekly caps with diner-facing errors', () => {
@@ -61,5 +65,13 @@ describe('score anti-gaming migrations', () => {
     expect(backed).toMatch(/lock_receipt_score_backed/);
     expect(backed).toMatch(/GRANT EXECUTE ON FUNCTION public.mark_receipt_score_backed/);
     expect(backed).toMatch(/TO service_role/);
+  });
+
+  it('backs a later save from this user scan hash', () => {
+    expect(scanHash).toMatch(/receipt_scan_successes/);
+    expect(scanHash).toMatch(/record_receipt_scan_success/);
+    expect(scanHash).toMatch(/set_receipt_score_backed_from_scan/);
+    expect(scanHash).toMatch(/48 hours/);
+    expect(scanHash).toMatch(/ENABLE ROW LEVEL SECURITY/);
   });
 });

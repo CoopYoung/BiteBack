@@ -31,7 +31,7 @@ async function saveScoredReceipt(
   user: TestUser,
   restaurant: string,
   city: string,
-  extras: { receiptDate?: string; image?: boolean } = {},
+  extras: { receiptDate?: string; image?: boolean; imageHash?: string } = {},
 ): Promise<string> {
   await useApiAs(user);
   const receiptId = await createDraftReceipt(
@@ -45,6 +45,7 @@ async function saveScoredReceipt(
     totalCalories: 800,
     locationCity: city,
     receiptDate: extras.receiptDate,
+    imageHash: extras.imageHash,
   });
   return receiptId;
 }
@@ -285,6 +286,50 @@ describe('score anti-gaming', () => {
       p_user_id: ada.id,
     });
     expect(clientRpc.error).not.toBeNull();
+  });
+
+  it('marks a receipt backed after this user scanned that hash, and ignores unscanned or borrowed hashes', async () => {
+    const ada = await createTestUser('Austin');
+    const nia = await createTestUser('Austin');
+    created.push(ada, nia);
+    const scannedHash = `ada${Date.now().toString(16)}hash`;
+    const borrowedHash = `nia${Date.now().toString(16)}hash`;
+
+    const recorded = await service.rpc('record_receipt_scan_success', {
+      p_user_id: ada.id,
+      p_image_hash: scannedHash,
+    });
+    expect(recorded.error).toBeNull();
+    const otherScan = await service.rpc('record_receipt_scan_success', {
+      p_user_id: nia.id,
+      p_image_hash: borrowedHash,
+    });
+    expect(otherScan.error).toBeNull();
+
+    const backedId = await saveScoredReceipt(ada, 'Scan Then Save', 'Austin', {
+      imageHash: scannedHash,
+    });
+    const unscannedId = await saveScoredReceipt(ada, 'Hash Only Grill', 'Austin', {
+      imageHash: `none${Date.now().toString(16)}hash`,
+    });
+    const borrowedId = await saveScoredReceipt(ada, 'Borrowed Hash Grill', 'Austin', {
+      imageHash: borrowedHash,
+    });
+
+    const { data: rows } = await service
+      .from('receipts')
+      .select('id, score_backed')
+      .in('id', [backedId, unscannedId, borrowedId]);
+    const byId = new Map((rows ?? []).map((row) => [row.id as string, row.score_backed === true]));
+    expect(byId.get(backedId)).toBe(true);
+    expect(byId.get(unscannedId)).toBe(false);
+    expect(byId.get(borrowedId)).toBe(false);
+
+    const clientRecord = await ada.client.rpc('record_receipt_scan_success', {
+      p_user_id: ada.id,
+      p_image_hash: scannedHash,
+    });
+    expect(clientRecord.error).not.toBeNull();
   });
 
   it('keeps seed restaurant scores readable after the weighted refresh', async () => {

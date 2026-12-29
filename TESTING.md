@@ -182,7 +182,9 @@ What this suite checks:
   burst. A cleared burst stays cleared when another new diner rates the
   same restaurant. A backed established rating outweighs an unbacked
   new-account rating. A client update cannot set `score_backed`, and a
-  fake `image_url` leaves the receipt unbacked. One diner's fifth receipt at a restaurant does
+  fake `image_url` leaves the receipt unbacked. A recorded scan by the
+  same user marks a later save with that hash backed. An unscanned hash,
+  or another diner's scanned hash, stays unbacked. One diner's fifth receipt at a restaurant does
   not raise the sample count past four of theirs plus a peer. Six
   ratings from new accounts flag the burst, drop those rows from the
   stored score, and a moderator can clear the flag. Anon cannot list

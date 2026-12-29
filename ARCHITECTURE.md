@@ -683,9 +683,12 @@ compare screen show the badge. Migration: `20261229123000_bitter_scale.sql`.
 Anti-gaming weights, applied in `refresh_bitter_scores_compute` and in
 demo `computeBitterScoreTables`:
 - A receipt is backed only when `receipts.score_backed` is true.
-  `scan-receipt` sets that column through `mark_receipt_score_backed()`,
-  which only `service_role` can execute. A trigger ignores a client
-  insert or update of `score_backed`. `image_url`, `image_hash`, and `receipt_date` do not
+  `scan-receipt` records a successful read for that user and image hash
+  in `receipt_scan_successes`. When the diner later saves the receipt
+  with the same hash, a trigger sets `score_backed` if that scan is
+  within 48 hours. A re-scan of an existing row still uses
+  `mark_receipt_score_backed()`. Both RPCs are `service_role` only. A
+  lock trigger ignores a client insert or update of `score_backed`. `image_url`, `image_hash`, and `receipt_date` do not
   raise the weight. Backed rows weigh 1.0. Unbacked receipts weigh 0.5.
 - An account younger than 24 hours, or with fewer than 2 scored
   receipts, multiplies that row by 0.4. Otherwise the account factor
@@ -703,7 +706,8 @@ demo `computeBitterScoreTables`:
   `20261230021000_bitter_score_weighting.sql`,
   `20261230022000_score_burst_moderation.sql`,
   `20261230025000_score_anti_gaming_review_fixes.sql`,
-  `20261230026000_receipt_score_backed.sql`.
+  `20261230026000_receipt_score_backed.sql`,
+  `20261230027000_score_backed_from_scan_hash.sql`.
 
 **restaurant_bitter_score_weeks**
 ```
