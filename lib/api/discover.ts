@@ -340,7 +340,7 @@ export async function fetchRestaurantBitterWeeks(
         .map(asWeek)
         .filter((row): row is BitterWeekSnapshot => row != null);
     },
-    'Failed to fetch Bitter Scale history',
+    'Failed to fetch score history',
     { skipUnreadableCache: true },
   );
 }

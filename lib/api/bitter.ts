@@ -46,7 +46,7 @@ export async function fetchRestaurantBitterScore(
       const row = Array.isArray(data) ? ((data[0] ?? null) as BitterScoreRow | null) : null;
       return bitterScoreFromRow(row);
     },
-    'Failed to fetch Bitter Scale',
+    'Failed to fetch score',
     { skipUnreadableCache: true },
   );
 }
@@ -72,7 +72,7 @@ export async function fetchItemBitterScores(
       if (error) throw error;
       return asScores(data);
     },
-    'Failed to fetch item Bitter Scale',
+    'Failed to fetch item score',
     { skipUnreadableCache: true },
   );
 }
@@ -90,7 +90,7 @@ export async function fetchCityBitterScores(city?: string | null): Promise<Bitte
       if (error) throw error;
       return asScores(data);
     },
-    'Failed to fetch Bitter Scale list',
+    'Failed to fetch score list',
     { skipUnreadableCache: true },
   );
 }

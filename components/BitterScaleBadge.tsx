@@ -4,7 +4,6 @@ import { COLORS, THEME } from '@/constants/colors';
 import {
   bitterAccessibilityLabel,
   bitterBandColor,
-  formatBitterConfidence,
   formatBitterScore,
   type BitterScore,
 } from '@/lib/bitterScale';
@@ -50,17 +49,9 @@ export function BitterScaleBadge({
         {formatBitterScore(score.score)}
       </Text>
       <View style={styles.copy}>
-        <Text testID={`${testID}-name`} style={styles.name}>
-          Bitter Scale
-        </Text>
         <Text testID={`${testID}-band`} style={[styles.band, { color }]}>
           {score.bandLabel}
         </Text>
-        {compact ? null : (
-          <Text testID={`${testID}-confidence`} style={styles.confidence}>
-            {formatBitterConfidence(score.confidence)}
-          </Text>
-        )}
       </View>
     </View>
   );

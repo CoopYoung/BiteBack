@@ -127,6 +127,14 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q25 center score dial and trim Bitter Scale wording** — 2026-12-29
+  Notes: RollingDigits sizes from the visible drum, not a mismatched
+  measure string, so 1-, 2-, and 3-digit scores sit in the ring center.
+  List rows show the band-colored score and band name. The how-it-works
+  copy stays on onboarding, About, and the restaurant info sheet.
+  No migration.
+  Lint 0 errors, tsc clean, unit 837, integration 155, Playwright 41.
+
 - [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
   Notes: Glass tab bar, headers, sheets, and Discover share card.
   Aurora on Home and onboarding. Dial fills once, counts up, and no

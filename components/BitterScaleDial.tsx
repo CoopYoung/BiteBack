@@ -56,7 +56,7 @@ export function BitterScaleDial({
   const progress = useSharedValue(skip || !play ? target / 100 : 0);
   const bandOpacity = useSharedValue(skip || !play ? 1 : 0);
   const [shown, setShown] = useState(skip || !play ? target : 0);
-  const label = `Bitter Scale ${formatBitterScore(score.score)}, ${score.bandLabel}`;
+  const label = `Score ${formatBitterScore(score.score)} out of 100, ${score.bandLabel}`;
   const gradientId = `${testID}-gloss`;
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export function BitterScaleDial({
       accessibilityLabel={label}
       style={styles.wrap}
     >
-      <View style={[styles.ring, { width: size, height: size }]}>
+      <View testID={`${testID}-ring`} style={[styles.ring, { width: size, height: size }]}>
         <Svg width={size} height={size}>
           <Defs>
             <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
@@ -131,7 +131,7 @@ export function BitterScaleDial({
           />
         </Svg>
         <GlossSheen radius={size / 2} />
-        <View style={styles.center} pointerEvents="none">
+        <View testID={`${testID}-center`} style={styles.center} pointerEvents="none">
           <RollingDigits
             testID={`${testID}-score`}
             text={formatBitterScore(shown)}
@@ -167,8 +167,10 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.xxxl,
     fontWeight: THEME.weight.bold,
-    letterSpacing: THEME.tracking.display,
+    letterSpacing: 0,
     fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   scoreCompact: {
     fontSize: THEME.fonts.xxl,
@@ -176,5 +178,7 @@ const styles = StyleSheet.create({
   band: {
     fontSize: THEME.fonts.xl,
     fontWeight: THEME.weight.semibold,
+    textAlign: 'center',
+    alignSelf: 'center',
   },
 });

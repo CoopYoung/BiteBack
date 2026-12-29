@@ -18,7 +18,7 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await expect(page.getByTestId('discover-share-dial')).toBeVisible();
   await expect(page.getByTestId('discover-share-dial')).toHaveAttribute(
     'aria-label',
-    /Bitter Scale \d+, /,
+    /Score \d+ out of 100, /,
   );
   await expect(page.getByTestId('discover-share-dial-band')).toBeVisible();
 

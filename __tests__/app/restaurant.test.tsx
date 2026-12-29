@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
@@ -152,6 +152,10 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('No reviews yet. Be the first.')).toBeTruthy();
     expect(screen.getByText('Not enough crowd scans to predict a price yet.')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-scale')).toBeTruthy();
+    expect(screen.getByTestId('restaurant-score-info')).toBeTruthy();
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
+    fireEvent.press(screen.getByTestId('restaurant-score-info'));
+    expect(screen.getByTestId('score-info-title').props.children).toBe('How the score works');
     expect(screen.getByTestId('restaurant-bitter-sparkline')).toBeTruthy();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();

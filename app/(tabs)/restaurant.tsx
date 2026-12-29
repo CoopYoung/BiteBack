@@ -37,6 +37,7 @@ import {
 } from '@/lib/api';
 import { RatingChips } from '@/components/RatingChips';
 import { BitterScaleBadge, BitterScaleBreakdown } from '@/components/BitterScaleBadge';
+import { ScoreInfoSheet } from '@/components/ScoreInfoSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { VerdictCard } from '@/components/VerdictCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
@@ -102,6 +103,7 @@ export default function RestaurantScreen() {
   const [isLoadingBitter, setIsLoadingBitter] = useState(true);
   const [bitterAttempt, setBitterAttempt] = useState(0);
   const [sparkline, setSparkline] = useState<(number | null)[]>([]);
+  const [isScoreInfoOpen, setIsScoreInfoOpen] = useState(false);
 
   const loadFavorite = useCallback(async () => {
     if (!user?.id || name.length < 2) return;
@@ -244,7 +246,7 @@ export default function RestaurantScreen() {
       setItemBitterScores(items);
       setSparkline(weeks);
     } catch {
-      setBitterError('Could not load the Bitter Scale');
+      setBitterError('Could not load the score');
     } finally {
       setIsLoadingBitter(false);
     }
@@ -384,13 +386,29 @@ export default function RestaurantScreen() {
               </View>
             ) : bitterScore ? (
               <>
-                <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" hero />
+                <View style={styles.scoreHero}>
+                  <View style={styles.scoreInfoSpacer} />
+                  <BitterScaleBadge score={bitterScore} testID="restaurant-bitter-scale" hero />
+                  <TouchableOpacity
+                    testID="restaurant-score-info"
+                    accessibilityRole="button"
+                    accessibilityLabel="How the score works"
+                    onPress={() => setIsScoreInfoOpen(true)}
+                    style={styles.scoreInfoButton}
+                  >
+                    <Icon name="info" size={20} color={COLORS.gray400} />
+                  </TouchableOpacity>
+                </View>
                 <ScoreSparkline points={sparkline} testID="restaurant-bitter-sparkline" />
                 <BitterScaleBreakdown score={bitterScore} testID="restaurant-bitter-breakdown" />
+                <ScoreInfoSheet
+                  visible={isScoreInfoOpen}
+                  onClose={() => setIsScoreInfoOpen(false)}
+                />
               </>
             ) : (
               <Text testID="restaurant-bitter-empty" style={styles.empty}>
-                No Bitter Scale yet.
+                No score yet.
               </Text>
             )}
 
@@ -643,6 +661,21 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.lg,
     alignItems: 'center',
     gap: THEME.spacing.sm,
+  },
+  scoreHero: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  scoreInfoSpacer: {
+    width: THEME.minTouch,
+    height: THEME.minTouch,
+  },
+  scoreInfoButton: {
+    minWidth: THEME.minTouch,
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   score: {
     fontSize: THEME.fonts.xxxl,

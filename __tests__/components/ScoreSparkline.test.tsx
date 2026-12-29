@@ -8,6 +8,6 @@ describe('ScoreSparkline', () => {
       <ScoreSparkline points={[40, 42, 50, null, 60, 70, 72, 80]} testID="spark" />,
     );
     expect(screen.getByTestId('spark')).toBeTruthy();
-    expect(screen.getByLabelText('Eight week Bitter Scale trend')).toBeTruthy();
+    expect(screen.getByLabelText('Eight week score trend')).toBeTruthy();
   });
 });

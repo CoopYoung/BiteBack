@@ -78,8 +78,9 @@ BiteBack/
 │   ├── ReportSheet.tsx
 │   ├── MealRatingCard.tsx
 │   ├── RatingChips.tsx
-│   ├── BitterScaleBadge.tsx     ← Bitter Scale badge and component breakdown
-│   ├── BitterScaleDial.tsx      ← Signature Bitter Scale ring
+│   ├── BitterScaleBadge.tsx     ← Score badge and component breakdown
+│   ├── BitterScaleDial.tsx      ← Signature score ring
+│   ├── ScoreInfoSheet.tsx       ← Short explanation of the 0–100 score
 │   ├── GlassSurface.tsx         ← Frosted glass with web fallback
 │   ├── PressableScale.tsx       ← Press dip with optional haptic
 │   ├── SegmentedControl.tsx     ← Sliding pill for segmented switches

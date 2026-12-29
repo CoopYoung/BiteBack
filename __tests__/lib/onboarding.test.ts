@@ -16,7 +16,7 @@ describe('onboarding flow logic', () => {
     skipFlag: false,
   };
 
-  it('covers scan, Bitter Scale, Discover, and verdicts', () => {
+  it('covers scan, the score explanation, Discover, and verdicts', () => {
     expect(ONBOARDING_STEPS).toHaveLength(4);
     expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual([
       'scan',
