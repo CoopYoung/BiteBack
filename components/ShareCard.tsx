@@ -11,7 +11,7 @@ interface ShareCardProps {
 export function ShareCard({ displayName, meals }: ShareCardProps) {
   return (
     <View testID="share-card" style={styles.card}>
-      <Text style={styles.brand}>Bite Back</Text>
+      <Text style={styles.brand}>BiteBack</Text>
       <Text style={styles.tagline}>More bread for your bread</Text>
       <Text style={styles.name}>{displayName}</Text>
       <Text style={styles.heading}>Best calories per dollar</Text>

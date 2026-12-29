@@ -113,6 +113,16 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Release readiness** — 2026-12-29
+  Notes: `app.json` is the source of truth for version `1.0.0` and
+  build `1`. `app.config.js` spreads that file and injects the git
+  commit. About shows version, build, and commit. Profile opens draft
+  Privacy, Terms, About, and Open-source licenses. Delete Account stays
+  on Profile. Store config uses the BiteBack name, lowercase slug and scheme, splash,
+  placeholder bundle IDs, and camera/photo permission strings. No
+  migration. See RELEASING.md and CHANGELOG.md.
+  Lint 0 errors, tsc clean, unit 690, integration 108, Playwright 28.
+
 - [x] **Monthly budget and insights** — 2026-12-29
   Notes: Optional monthly food budget lives in owner-only `user_budgets`
   with a positive CHECK and a 100000 max. Writes go through

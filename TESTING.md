@@ -257,6 +257,11 @@ The demo verdict suite opens a friend's Go pick, posts a Go verdict,
 and checks the restaurant tally.
 The demo leaderboard defaults to the sample city, then switches Global,
 Country, and the restaurant board.
+Legal screens: Profile opens Privacy, Terms, About, and Open-source
+licenses. About shows version, build, and git commit. Delete Account
+stays on Profile. Demo mode covers the same About and Privacy path.
+`npm run check:store` fails if a camera or photo permission string is
+missing.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, and confirms the home nudge when projected spend exceeds
 that budget.
