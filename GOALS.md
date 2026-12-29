@@ -101,7 +101,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Warn before saving a duplicate receipt** — 2026-12-29
+- [x] **Warn before saving a duplicate receipt** — 2026-12-29, commit 4082b02
   Notes: Before the final save, the results screen asks
   `find_possible_duplicate_receipts`. A match shows the earlier restaurant,
   total, date, and a link to that receipt, with Save anyway and Cancel.
