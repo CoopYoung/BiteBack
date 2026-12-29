@@ -12,7 +12,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { ListRow } from '@/components/ListRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { fetchIsModerator, fetchModerationActions } from '@/lib/api';
-import { MODERATION_ACTION_LABELS } from '@/lib/moderation';
+import { MODERATION_ACTION_LABELS, moderationActorLabel } from '@/lib/moderation';
 import { formatDate } from '@/lib/utils';
 import {
   MODERATION_ACTION_TARGETS,
@@ -200,7 +200,7 @@ export default function ModerationLogScreen() {
             ) : null
           }
           renderItem={({ item }) => {
-            const actor = item.actor_id == null ? 'Deleted account' : item.actor_name || 'Moderator';
+            const actor = moderationActorLabel(item);
             const excerpt = item.target_preview || item.restaurant_name || 'No excerpt';
             const canOpen =
               item.target_available &&

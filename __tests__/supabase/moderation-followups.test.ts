@@ -48,4 +48,11 @@ describe('moderation follow-up migrations', () => {
     expect(details).toMatch(/actor_name TEXT/);
     expect(details).toMatch(/target_preview TEXT/);
   });
+
+  it('records automatic hides apart from a deleted moderator', () => {
+    const automatic = sql('20261229231000_moderation_action_automatic.sql');
+    expect(automatic).toMatch(/automatic BOOLEAN NOT NULL DEFAULT false/);
+    expect(automatic).toMatch(/is_automatic BOOLEAN := p_actor IS NULL/);
+    expect(automatic).toMatch(/GRANT EXECUTE ON FUNCTION public.list_moderation_actions.*authenticated/);
+  });
 });

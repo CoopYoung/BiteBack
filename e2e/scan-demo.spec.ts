@@ -88,7 +88,7 @@ test('falls back to manual entry when a demo scan cannot read the photo', async 
   await page.getByTestId('results-item-quantity').fill('1');
   await page.getByTestId('results-item-calories').fill('700');
   await page.getByTestId('results-add-item').click();
-  await expect(page.getByText('Manual')).toBeVisible();
+  await expect(page.getByTestId('results-calorie-source-item-1')).toHaveText('Manual');
   await page.getByTestId('results-calories').fill('700');
 
   const saved = nextDialogMessage(page);
@@ -103,7 +103,7 @@ test('blocks a demo scan when no scans remain', async ({ page }) => {
   await expect(page.getByTestId('scan-remaining')).toContainText('0 scans left today');
   await expect(page.getByTestId('scan-limit')).toBeVisible();
   await expect(page.getByTestId('scan-premium-link')).toBeVisible();
-  await chooseGalleryPhoto(page);
+  await expect(page.getByTestId('scan-gallery-fallback')).toBeDisabled();
   await expect(page.getByText('Review receipt')).toHaveCount(0);
   await expect(page.getByTestId('scan-limit')).toBeVisible();
 });

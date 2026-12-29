@@ -207,6 +207,15 @@ describe('moderation follow-ups', () => {
     expect(hidden).toHaveLength(1);
     expect(hidden[0]?.body).toBe('Your post was hidden for spam. You can appeal.');
     expect(hidden[0]?.actor_id).toBe(author.id);
+
+    const log = await service
+      .from('moderation_actions')
+      .select('actor_id, automatic, action')
+      .eq('target_id', post?.id as string)
+      .eq('action', 'hide');
+    expect(log.data).toHaveLength(1);
+    expect(log.data?.[0]?.actor_id).toBeNull();
+    expect(log.data?.[0]?.automatic).toBe(true);
   });
 });
 
@@ -235,12 +244,13 @@ describe('moderation log and account deletion', () => {
 
     const log = await service
       .from('moderation_actions')
-      .select('actor_id, action, target_type, target_id')
+      .select('actor_id, automatic, action, target_type, target_id')
       .eq('target_id', moderator.id)
       .eq('action', 'role_revoke');
     expect(log.error).toBeNull();
     expect(log.data).toHaveLength(1);
     expect(log.data?.[0]?.actor_id).toBeNull();
+    expect(log.data?.[0]?.automatic).toBe(false);
     expect(log.data?.[0]?.target_type).toBe('user');
   });
 

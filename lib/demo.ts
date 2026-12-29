@@ -190,6 +190,7 @@ interface DemoModerationAction {
   targetId: string;
   reason: string | null;
   createdAt: string;
+  automatic: boolean;
 }
 
 interface DemoFollow {
@@ -675,6 +676,7 @@ function seed(): DemoState {
         targetId: 'demo-rev-crowd-ada',
         reason: 'spam',
         createdAt: daysAgo(1),
+        automatic: false,
       },
       {
         id: 'demo-action-hide-post',
@@ -684,6 +686,7 @@ function seed(): DemoState {
         targetId: 'demo-p-hidden-sam',
         reason: 'spam',
         createdAt: daysAgo(1),
+        automatic: true,
       },
     ],
     noticeState: {
@@ -2190,6 +2193,7 @@ function demoRecordAction(
     targetId,
     reason,
     createdAt: new Date().toISOString(),
+    automatic: actorId == null,
   });
 }
 
@@ -2586,6 +2590,7 @@ export function demoListModerationActions(
         id: row.id,
         actor_id: row.actorId,
         actor_name: row.actorId ? demoActorName(row.actorId) : null,
+        automatic: row.automatic,
         action: row.action,
         target_type: row.targetType,
         target_id: row.targetId,

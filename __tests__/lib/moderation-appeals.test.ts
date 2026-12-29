@@ -2,6 +2,7 @@ import {
   appealDecisionCopy,
   appealReason,
   hiddenNoticeCopy,
+  moderationActorLabel,
 } from '@/lib/moderation';
 
 describe('moderation notice copy', () => {
@@ -65,5 +66,17 @@ describe('moderation notice copy', () => {
     expect(() => appealReason('   ')).toThrow(/short reason/);
     expect(() => appealReason('x'.repeat(501))).toThrow(/too long/);
     expect(appealReason('  It was a real lunch.  ')).toBe('It was a real lunch.');
+  });
+
+  it('labels automatic hides separately from a deleted moderator', () => {
+    expect(
+      moderationActorLabel({ actor_id: null, actor_name: null, automatic: true }),
+    ).toBe('Automatic (report threshold)');
+    expect(
+      moderationActorLabel({ actor_id: null, actor_name: null, automatic: false }),
+    ).toBe('Deleted account');
+    expect(
+      moderationActorLabel({ actor_id: 'mod-1', actor_name: 'Riley', automatic: false }),
+    ).toBe('Riley');
   });
 });

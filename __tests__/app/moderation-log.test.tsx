@@ -41,6 +41,7 @@ describe('moderation log screen', () => {
         target_available: true,
         reason: 'spam',
         created_at: '2026-12-29T00:00:00.000Z',
+        automatic: false,
       },
       {
         id: 'act2',
@@ -56,6 +57,23 @@ describe('moderation log screen', () => {
         target_available: false,
         reason: 'moderator',
         created_at: '2026-12-29T00:00:00.000Z',
+        automatic: false,
+      },
+      {
+        id: 'act3',
+        actor_id: null,
+        actor_name: null,
+        action: 'hide',
+        target_type: 'post',
+        target_id: 'p-hidden',
+        target_preview: 'Reported score',
+        target_author_id: 'u2',
+        restaurant_name: null,
+        restaurant_city: null,
+        target_available: true,
+        reason: 'spam',
+        created_at: '2026-12-29T00:00:00.000Z',
+        automatic: true,
       },
     ]);
 
@@ -70,5 +88,6 @@ describe('moderation log screen', () => {
       params: { name: 'Crowd Kitchen', city: 'Austin' },
     });
     expect(screen.getByText(/Deleted account · user: No excerpt/)).toBeTruthy();
+    expect(screen.getByText(/Automatic \(report threshold\) · post: Reported score/)).toBeTruthy();
   });
 });

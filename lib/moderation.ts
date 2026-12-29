@@ -135,3 +135,16 @@ export const MODERATION_ACTION_LABELS: Record<ModerationActionKind, string> = {
   appeal_uphold: 'Appeal upheld',
   appeal_restore: 'Appeal restored',
 };
+
+export const AUTOMATIC_HIDE_ACTOR = 'Automatic (report threshold)';
+export const DELETED_ACCOUNT_ACTOR = 'Deleted account';
+
+export function moderationActorLabel(input: {
+  actor_id: string | null;
+  actor_name: string | null;
+  automatic?: boolean;
+}): string {
+  if (input.automatic) return AUTOMATIC_HIDE_ACTOR;
+  if (input.actor_id == null) return DELETED_ACCOUNT_ACTOR;
+  return input.actor_name || 'Moderator';
+}
