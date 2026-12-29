@@ -7,6 +7,9 @@ import {
   demoDinerPosts,
   demoDinerProfile,
   demoFollowCounts,
+  demoMarkNotificationsRead,
+  demoNotifications,
+  demoUnreadNotificationCount,
   demoFollowing,
   demoMyPostLikes,
   demoPostComments,
@@ -17,7 +20,7 @@ import {
 } from '@/lib/demo';
 import { commentBody } from '@/lib/comments';
 import { asNumber } from '@/lib/utils';
-import { DinerProfile, FollowCounts, Post, PostComment } from '@/types';
+import { AppNotification, DinerProfile, FollowCounts, NotificationKind, Post, PostComment } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
 
 type PostRow = Post & {
@@ -351,6 +354,91 @@ export async function fetchDinerPosts(userId: string, limit: number = 20): Promi
   } catch (error) {
     throw new Error(
       `Failed to fetch diner posts: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+type NotificationRow = {
+  id: string;
+  user_id: string;
+  actor_id: string;
+  kind: NotificationKind;
+  post_id: string | null;
+  created_at: string;
+  read_at: string | null;
+  actor?: { display_name?: string | null } | { display_name?: string | null }[] | null;
+};
+
+function attachActor(row: NotificationRow): AppNotification {
+  const joined = Array.isArray(row.actor) ? row.actor[0] : row.actor;
+  const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    actor_id: row.actor_id,
+    kind: row.kind,
+    post_id: row.post_id,
+    created_at: row.created_at,
+    read_at: row.read_at,
+    actor_name: name || 'A diner',
+  };
+}
+
+/** Notifications for the signed-in diner, newest first. */
+export async function fetchNotifications(userId: string, limit: number = 30): Promise<AppNotification[]> {
+  if (isDemoMode()) return demoNotifications(userId, limit);
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select(
+        'id, user_id, actor_id, kind, post_id, created_at, read_at, actor:users!notifications_actor_id_fkey(display_name)'
+      )
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw error;
+    return ((data ?? []) as NotificationRow[]).map(attachActor);
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch notifications: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** How many notifications are still unread. */
+export async function fetchUnreadNotificationCount(userId: string): Promise<number> {
+  if (isDemoMode()) return demoUnreadNotificationCount(userId);
+  try {
+    const { count, error } = await supabase
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .is('read_at', null);
+    if (error) throw error;
+    return count ?? 0;
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch notifications: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Mark the diner's unread notifications as read. */
+export async function markNotificationsRead(userId: string): Promise<void> {
+  if (isDemoMode()) {
+    demoMarkNotificationsRead(userId);
+    return;
+  }
+  try {
+    const { error } = await supabase
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .is('read_at', null);
+    if (error) throw error;
+  } catch (error) {
+    throw new Error(
+      `Failed to update notifications: ${error instanceof Error ? error.message : String(error)}`
     );
   }
 }

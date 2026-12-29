@@ -71,6 +71,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] **Follow diners** — see Completed.
 - [x] **Own posts** — see Completed.
 - [x] **Diner page** — see Completed.
+- [x] **Notifications** — see Completed.
 - [ ] OCR integration — wire Tesseract.js or Google Vision into scan flow. Blocked: that package is not approved.
 - [ ] Nutritionix API — replace manual calorie entry with API lookup. Blocked: that package is not approved. The local catalog is 16 dishes.
 - [x] Advanced food item matching — fuzzy catalog match plus line-item entry and typical-price lookup
@@ -268,6 +269,14 @@ The agent moves finished items here with date, commit hash, and notes.
   bucket row is in that migration; no separate dashboard bucket is required.
   `expo-file-system` reads the captured photo. The camera and gallery
   picker already save at quality 0.8.
+
+- [x] **Notifications** — 2026-12-18, commit f2cb49c
+  Notes: A like, a comment, or a follow writes an in-app alert for the
+  other diner. Your own like does not. Home shows the unread count.
+  Opening the list marks them read. A second like or follow from the
+  same diner does not write another alert. Apply
+  `20261218090000_notifications.sql` on the hosted project.
+  No new packages.
 
 - [x] **Diner page** — 2026-12-18, commit 2c3201f
   Notes: Tapping an author or a leaderboard name opens a public card:

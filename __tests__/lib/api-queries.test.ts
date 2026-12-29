@@ -16,10 +16,13 @@ import {
   deleteOwnPostComment,
   fetchDinerProfile,
   fetchFollowCounts,
+  fetchNotifications,
+  fetchUnreadNotificationCount,
   fetchFollowing,
   fetchMyPostLikes,
   fetchPostComments,
   fetchRecentPosts,
+  markNotificationsRead,
   setFollow,
   setPostLike,
   exportUserData,
@@ -753,6 +756,54 @@ describe('post comments', () => {
   });
 });
 
+describe('notifications', () => {
+  it('loads the actor name and counts unread rows', async () => {
+    const limit = jest.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'n1',
+          user_id: 'u1',
+          actor_id: 'u2',
+          kind: 'like',
+          post_id: 'p1',
+          created_at: '2026-12-18T00:00:00.000Z',
+          read_at: null,
+          actor: { display_name: 'Sam' },
+        },
+      ],
+      error: null,
+    });
+    const order = jest.fn().mockReturnValue({ limit });
+    const eq = jest.fn().mockReturnValue({ order });
+    mockSupabase.from.mockReturnValueOnce({
+      select: jest.fn().mockReturnValue({ eq }),
+    } as any);
+
+    await expect(fetchNotifications('u1')).resolves.toEqual([
+      expect.objectContaining({ id: 'n1', actor_name: 'Sam', kind: 'like' }),
+    ]);
+
+    const unread = jest.fn().mockResolvedValue({ count: 2, error: null });
+    const eqUser = jest.fn().mockReturnValue({ is: unread });
+    mockSupabase.from.mockReturnValueOnce({
+      select: jest.fn().mockReturnValue({ eq: eqUser }),
+    } as any);
+    await expect(fetchUnreadNotificationCount('u1')).resolves.toBe(2);
+    expect(unread).toHaveBeenCalledWith('read_at', null);
+  });
+
+  it('marks only unread rows read', async () => {
+    const unread = jest.fn().mockResolvedValue({ error: null });
+    const eq = jest.fn().mockReturnValue({ is: unread });
+    const update = jest.fn().mockReturnValue({ eq });
+    mockSupabase.from.mockReturnValueOnce({ update } as any);
+
+    await markNotificationsRead('u1');
+    expect(eq).toHaveBeenCalledWith('user_id', 'u1');
+    expect(unread).toHaveBeenCalledWith('read_at', null);
+  });
+});
+
 describe('exportUserData', () => {
   it('bundles the user, receipts, items, badges, and posts', async () => {
     mockSupabase.from.mockImplementation((table: string) => {
@@ -805,6 +856,13 @@ describe('exportUserData', () => {
               data: [{ restaurant_key: 'taco bell', restaurant_name: 'Taco Bell', created_at: '2026-12-17' }],
               error: null,
             }),
+          }),
+        } as any;
+      }
+      if (table === 'notifications') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockResolvedValue({ data: [], error: null }),
           }),
         } as any;
       }

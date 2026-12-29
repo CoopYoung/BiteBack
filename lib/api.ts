@@ -51,8 +51,11 @@ export {
   fetchFollowCounts,
   fetchFollowing,
   fetchMyPostLikes,
+  fetchNotifications,
   fetchPostComments,
   fetchRecentPosts,
+  fetchUnreadNotificationCount,
+  markNotificationsRead,
   setFollow,
   setPostLike,
 } from '@/lib/api/social';

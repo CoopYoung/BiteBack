@@ -20,6 +20,7 @@ import {
   deleteOwnPostComment,
   fetchFollowing,
   fetchMyPostLikes,
+  fetchUnreadNotificationCount,
   fetchPostComments,
   fetchRecentReceipts,
   fetchRecentPosts,
@@ -61,6 +62,7 @@ export default function HomeScreen() {
   const [draft, setDraft] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [unreadNotes, setUnreadNotes] = useState(0);
   const threadRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +83,15 @@ export default function HomeScreen() {
       if (!options?.silent) setError('Failed to load recent scans');
     } finally {
       if (!options?.silent) setIsLoading(false);
+    }
+  }, [user?.id]);
+
+  const loadUnread = useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      setUnreadNotes(await fetchUnreadNotificationCount(user.id));
+    } catch {
+      setUnreadNotes(0);
     }
   }, [user?.id]);
 
@@ -123,7 +134,8 @@ export default function HomeScreen() {
       void loadPosts();
       void loadLikes();
       void loadFollowing();
-    }, [loadFollowing, loadLikes, loadReceipts, loadPosts])
+      void loadUnread();
+    }, [loadFollowing, loadLikes, loadReceipts, loadPosts, loadUnread])
   );
 
   useEffect(() => {
@@ -178,12 +190,13 @@ export default function HomeScreen() {
           loadPosts(),
           loadLikes(),
           loadFollowing(),
+          loadUnread(),
         ]);
       } finally {
         setRefreshing(false);
       }
     })();
-  }, [loadFollowing, loadLikes, loadPosts, loadReceipts]);
+  }, [loadFollowing, loadLikes, loadPosts, loadReceipts, loadUnread]);
 
   const handleDeletePost = useCallback(
     (item: Post) => {
@@ -502,10 +515,24 @@ export default function HomeScreen() {
   const renderListHeader = () => (
     <>
       <View style={styles.header}>
-        <Text style={styles.welcome}>Welcome back,</Text>
-        <Text testID="home-username" style={styles.username}>
-          {user?.display_name || 'Friend'}
-        </Text>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.welcome}>Welcome back,</Text>
+            <Text testID="home-username" style={styles.username}>
+              {user?.display_name || 'Friend'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            testID="home-notifications"
+            onPress={() => router.push('/(tabs)/notifications')}
+            style={styles.noteButton}
+          >
+            <Text style={styles.noteText}>Alerts</Text>
+            <Text testID="home-notification-count" style={styles.noteCount}>
+              {unreadNotes}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <TouchableOpacity
@@ -635,6 +662,28 @@ const styles = StyleSheet.create({
   },
   header: {
     marginBottom: THEME.spacing.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  noteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.sm,
+  },
+  noteText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+  },
+  noteCount: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '700',
   },
   welcome: {
     fontSize: THEME.fonts.lg,

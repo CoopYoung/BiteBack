@@ -1,0 +1,104 @@
+import { createDraftReceipt } from '@/lib/services/receipt';
+import { fetchNotifications, fetchUnreadNotificationCount, markNotificationsRead, saveReceipt } from '@/lib/api';
+import {
+  createTestUser,
+  removeUser,
+  signOutApi,
+  useApiAs,
+  type TestUser,
+} from './helpers';
+
+describe('notifications', () => {
+  const created: TestUser[] = [];
+
+  afterEach(async () => {
+    await signOutApi();
+    await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
+  });
+
+  it('notifies the author and ignores their own like', async () => {
+    const author = await createTestUser('Austin');
+    const diner = await createTestUser('Chicago');
+    created.push(author, diner);
+
+    await useApiAs(author);
+    const receiptId = await createDraftReceipt(author.id, 'file:///private.jpg');
+    await saveReceipt(receiptId, author.id, {
+      restaurantName: 'Alert Grill',
+      subtotal: 8,
+      total: 10,
+      totalCalories: 500,
+      locationCity: 'Austin',
+    });
+    const { data: posted, error } = await author.client
+      .from('posts')
+      .insert({ user_id: author.id, receipt_id: receiptId, caption: 'Alert score' })
+      .select('id')
+      .single();
+    expect(error).toBeNull();
+    const postId = posted?.id as string;
+
+    const { error: ownLike } = await author.client
+      .from('post_likes')
+      .insert({ post_id: postId, user_id: author.id });
+    expect(ownLike).toBeNull();
+
+    const { error: likeError } = await diner.client
+      .from('post_likes')
+      .insert({ post_id: postId, user_id: diner.id });
+    expect(likeError).toBeNull();
+    const { error: commentError } = await diner.client
+      .from('post_comments')
+      .insert({ post_id: postId, user_id: diner.id, body: 'Nice score' });
+    expect(commentError).toBeNull();
+    const { error: followError } = await diner.client.from('user_follows').insert({
+      follower_id: diner.id,
+      following_id: author.id,
+    });
+    expect(followError).toBeNull();
+
+    await useApiAs(author);
+    const notes = await fetchNotifications(author.id);
+    expect(notes.map((note) => note.kind).sort()).toEqual(['comment', 'follow', 'like']);
+    expect(notes.every((note) => note.actor_name === diner.username)).toBe(true);
+    await expect(fetchUnreadNotificationCount(author.id)).resolves.toBe(3);
+
+    const { data: hidden } = await diner.client.from('notifications').select('id').eq('user_id', author.id);
+    expect(hidden).toEqual([]);
+
+    const { error: spoof } = await diner.client.from('notifications').insert({
+      user_id: author.id,
+      actor_id: diner.id,
+      kind: 'follow',
+    });
+    expect(spoof).not.toBeNull();
+
+    await markNotificationsRead(author.id);
+    await expect(fetchUnreadNotificationCount(author.id)).resolves.toBe(0);
+    const after = await fetchNotifications(author.id);
+    expect(after.every((note) => note.read_at != null)).toBe(true);
+
+    const { error: rewrite } = await author.client
+      .from('notifications')
+      .update({ kind: 'follow', read_at: null })
+      .eq('id', after[0]?.id as string);
+    expect(rewrite).toBeNull();
+    const locked = await fetchNotifications(author.id);
+    expect(locked.find((note) => note.id === after[0]?.id)?.kind).toBe(after[0]?.kind);
+    expect(locked.find((note) => note.id === after[0]?.id)?.read_at).not.toBeNull();
+
+    const { error: unlike } = await diner.client
+      .from('post_likes')
+      .delete()
+      .eq('post_id', postId)
+      .eq('user_id', diner.id);
+    expect(unlike).toBeNull();
+    const { error: relike } = await diner.client
+      .from('post_likes')
+      .insert({ post_id: postId, user_id: diner.id });
+    expect(relike).toBeNull();
+    await useApiAs(author);
+    const again = await fetchNotifications(author.id);
+    expect(again.filter((note) => note.kind === 'like')).toHaveLength(1);
+  });
+});
