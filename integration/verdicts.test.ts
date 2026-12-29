@@ -269,6 +269,54 @@ describe('restaurant verdicts', () => {
     expect(insertError).not.toBeNull();
   });
 
+  it('alerts a follower once per verdict even when the author toggles Avoid and Go', async () => {
+    const actor = await createTestUser('Austin');
+    const follower = await createTestUser('Austin');
+    created.push(actor, follower);
+    await useApiAs(follower);
+    await setFollow(follower.id, actor.id, true);
+
+    await useApiAs(actor);
+    const saved = await saveRestaurantVerdict({
+      userId: actor.id,
+      verdict: 'go',
+      restaurantName: 'Toggle Cafe',
+      city: 'Austin',
+    });
+    const goNotes = async () => {
+      const { data, error } = await service
+        .from('notifications')
+        .select('id')
+        .eq('user_id', follower.id)
+        .eq('kind', 'go_verdict')
+        .eq('post_id', saved.id);
+      expect(error).toBeNull();
+      return data ?? [];
+    };
+    const first = await goNotes();
+    expect(first).toHaveLength(1);
+
+    for (let i = 0; i < 3; i += 1) {
+      await saveRestaurantVerdict({
+        userId: actor.id,
+        verdict: 'avoid',
+        restaurantName: 'Toggle Cafe',
+        city: 'Austin',
+      });
+      expect(await goNotes()).toHaveLength(0);
+      await saveRestaurantVerdict({
+        userId: actor.id,
+        verdict: 'go',
+        restaurantName: 'Toggle Cafe',
+        city: 'Austin',
+      });
+      expect(await goNotes()).toHaveLength(0);
+    }
+
+    const { error: logReadError } = await follower.client.from('go_verdict_notices').select('post_id');
+    expect(logReadError).not.toBeNull();
+  });
+
   it('skips a Go notification when the follower blocked the author', async () => {
     const actor = await createTestUser('Austin');
     const follower = await createTestUser('Austin');

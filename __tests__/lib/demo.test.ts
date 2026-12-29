@@ -476,6 +476,36 @@ describe('demo sample session', () => {
     );
   });
 
+  it('alerts the demo follower once per verdict across Avoid and Go toggles', () => {
+    const saved = demoSaveRestaurantVerdict({
+      userId: 'demo-lee',
+      verdict: 'go',
+      restaurantName: 'Toggle Demo Cafe',
+      city: 'Austin',
+    });
+    const goNotes = () =>
+      demoNotifications(DEMO_USER_ID, 50).filter(
+        (note) => note.kind === 'go_verdict' && note.post_id === saved.id,
+      );
+    expect(goNotes()).toHaveLength(1);
+    for (let i = 0; i < 3; i += 1) {
+      demoSaveRestaurantVerdict({
+        userId: 'demo-lee',
+        verdict: 'avoid',
+        restaurantName: 'Toggle Demo Cafe',
+        city: 'Austin',
+      });
+      expect(goNotes()).toHaveLength(0);
+      demoSaveRestaurantVerdict({
+        userId: 'demo-lee',
+        verdict: 'go',
+        restaurantName: 'Toggle Demo Cafe',
+        city: 'Austin',
+      });
+      expect(goNotes()).toHaveLength(0);
+    }
+  });
+
   it('tallies demo verdicts, lists friends picks, and edits one verdict', () => {
     expect(demoFetchRestaurantVerdictTally('Crowd Kitchen (sample)', 'Austin')).toEqual({
       goCount: 1,

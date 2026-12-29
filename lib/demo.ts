@@ -164,6 +164,8 @@ interface DemoState {
   comments: DemoComment[];
   follows: DemoFollow[];
   notifications: DemoNotification[];
+  /** (follower, verdict post) pairs already alerted, so a Go alerts once. */
+  goVerdictNotices: Set<string>;
   favorites: DemoFavorite[];
   reviews: DemoReview[];
   reports: DemoReport[];
@@ -503,6 +505,7 @@ function seed(): DemoState {
       },
     ],
     notifications: [],
+    goVerdictNotices: new Set<string>(),
     favorites: [],
     reports: [],
     blocks: [],
@@ -1457,6 +1460,9 @@ export function demoDeleteOwnPost(userId: string, postId: string): void {
   state.likes = state.likes.filter((like) => like.postId !== postId);
   state.comments = state.comments.filter((comment) => comment.postId !== postId);
   state.notifications = state.notifications.filter((note) => note.postId !== postId);
+  for (const key of [...state.goVerdictNotices]) {
+    if (key.endsWith(`|${postId}`)) state.goVerdictNotices.delete(key);
+  }
 }
 
 export function demoDeletePostComment(userId: string, commentId: string): void {
@@ -2393,6 +2399,11 @@ function demoNotifyGoVerdict(actorId: string, post: Post): void {
           (block.blockerId === actorId && block.blockedId === follow.followerId),
       );
     if (blocked) continue;
+    // One alert per follower per verdict, even if the unread alert was
+    // cleared by switching to Avoid and back to Go.
+    const noticeKey = `${follow.followerId}|${post.id}`;
+    if (state.goVerdictNotices.has(noticeKey)) continue;
+    state.goVerdictNotices.add(noticeKey);
     demoNotify(follow.followerId, actorId, 'go_verdict', post.id);
   }
 }
