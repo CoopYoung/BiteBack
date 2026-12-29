@@ -26,7 +26,7 @@ import {
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
-import { restaurantKey } from '@/lib/reviews';
+import { restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
 import { asNumber, formatCurrency, formatDate, getScoreColor, getScoreLabel } from '@/lib/utils';
 import type { Receipt } from '@/types';
@@ -99,14 +99,14 @@ export default function RestaurantScreen() {
     setIsLoadingCrowd(true);
     setCrowdError(null);
     try {
-      const spots = await fetchRestaurantSpots();
-      setCrowd(matchRestaurantCrowd(spots, name, city));
+      const spots = await fetchRestaurantSpots({ city: city || user?.city });
+      setCrowd(matchRestaurantCrowd(spots, name, city || user?.city));
     } catch {
       setCrowdError('Could not load the crowd score');
     } finally {
       setIsLoadingCrowd(false);
     }
-  }, [name, city]);
+  }, [name, city, user?.city]);
 
   const loadVisits = useCallback(async () => {
     if (!user?.id || name.length < 2) return;

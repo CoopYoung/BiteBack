@@ -45,8 +45,8 @@ describe('fetchPriceOutlookData', () => {
 
     expect(mockSupabase.from).toHaveBeenCalledWith('item_price_history');
     expect(mockSupabase.from).toHaveBeenCalledWith('item_medians');
-    expect(history.eq).toHaveBeenCalledWith('restaurant_name', 'Taco Bell');
-    expect(history.in).toHaveBeenCalledWith('city', ['Austin', '']);
+    expect(history.eq).toHaveBeenCalledWith('restaurant_key', 'taco bell');
+    expect(history.in).toHaveBeenCalledWith('city_key', ['austin', '']);
     expect(history.gte).toHaveBeenCalledWith('week_start', expect.any(String));
     expect(history.order).toHaveBeenCalledWith('week_start', { ascending: false });
     expect(result.history).toEqual([

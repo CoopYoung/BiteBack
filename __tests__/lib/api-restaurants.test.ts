@@ -26,7 +26,11 @@ describe('fetchRestaurantSpots', () => {
     });
 
     const spots = await fetchRestaurantSpots();
-    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_restaurant_spots');
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_restaurant_spots', {
+      p_city: '',
+      p_limit: 100,
+      p_offset: 0,
+    });
     expect(spots[0]?.restaurantName).toBe('Taco Stand');
     expect(spots[0]?.latitude).toBeCloseTo(30.2672);
     expect(AsyncStorage.setItem).toHaveBeenCalled();

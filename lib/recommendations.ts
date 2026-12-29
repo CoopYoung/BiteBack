@@ -1,4 +1,4 @@
-import { restaurantKey } from '@/lib/reviews';
+import { restaurantKey } from '@/lib/restaurantKeys';
 import { nearbyRestaurantSpots, type RestaurantSpot } from '@/lib/restaurants';
 
 /**

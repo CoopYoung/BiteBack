@@ -1,3 +1,7 @@
+import { restaurantKey } from '@/lib/restaurantKeys';
+
+export { restaurantKey };
+
 export const REVIEW_BODY_MAX = 500;
 export const REVIEW_SUMMARY_LIMIT = 500;
 export const REVIEW_LIST_LIMIT = 20;
@@ -6,10 +10,6 @@ export interface ReviewSummary {
   count: number;
   averageRating: number | null;
   capped: boolean;
-}
-
-export function restaurantKey(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 export function parseRating(value: number): number | null {

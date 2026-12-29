@@ -23,6 +23,7 @@ import { currentStreak } from '@/lib/streak';
 import { summarizeWeek, weekStartsAt, type WeekInReview } from '@/lib/week';
 import { withOfflineCache } from '@/lib/api/cache';
 import { batchGetNutrition } from '@/lib/api/nutrition';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 
 /** Distinct restaurant names from this diner's scored receipts. Drafts are skipped. */
 export async function fetchScannedRestaurantNames(userId: string): Promise<string[]> {
@@ -504,10 +505,10 @@ export async function fetchItemMedian(
       .eq('item_name', itemName.toLowerCase().trim());
 
     if (restaurantName?.trim()) {
-      query = query.eq('restaurant_name', restaurantName.trim());
+      query = query.eq('restaurant_key', restaurantKey(restaurantName));
     }
     if (city?.trim()) {
-      query = query.eq('city', city.trim());
+      query = query.eq('city_key', cityKey(city));
     }
 
     const { data, error } = await query.limit(1);

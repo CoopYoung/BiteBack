@@ -1,4 +1,4 @@
-import { restaurantKey } from '@/lib/reviews';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { asNumber } from '@/lib/utils';
 
 export interface RestaurantSpot {
@@ -43,16 +43,16 @@ export function toRestaurantSpot(row: RestaurantSpotRow): RestaurantSpot {
 }
 
 /**
- * Restaurants in the user's city. City matching is exact, same as the
- * leaderboard. An empty city shows every spot.
+ * Restaurants in the user's city. City matching ignores case and extra
+ * spaces. An empty city shows every spot.
  */
 export function nearbyRestaurantSpots(
   spots: RestaurantSpot[],
   city?: string | null
 ): RestaurantSpot[] {
-  const named = city?.trim() ?? '';
+  const named = cityKey(city);
   const filtered =
-    named.length > 0 ? spots.filter((spot) => spot.city === named) : spots;
+    named.length > 0 ? spots.filter((spot) => cityKey(spot.city) === named) : spots;
   return [...filtered].sort(
     (left, right) =>
       right.bestScore - left.bestScore || left.restaurantName.localeCompare(right.restaurantName)
@@ -83,10 +83,10 @@ export function matchRestaurantCrowd(
 ): RestaurantCrowd | null {
   const key = restaurantKey(name);
   if (!key) return null;
-  const namedCity = city?.trim() ?? '';
+  const namedCity = cityKey(city);
   const matches = spots.filter((spot) => {
     if (restaurantKey(spot.restaurantName) !== key) return false;
-    return namedCity.length === 0 || spot.city === namedCity;
+    return namedCity.length === 0 || cityKey(spot.city) === namedCity;
   });
   if (matches.length === 0) return null;
 
@@ -95,7 +95,7 @@ export function matchRestaurantCrowd(
   return {
     bestScore: best.bestScore,
     scanCount: matches.reduce((sum, spot) => sum + spot.scanCount, 0),
-    city: cities.size === 1 ? [...cities][0] : namedCity,
+    city: cities.size === 1 ? [...cities][0] : (city?.trim() ?? ''),
   };
 }
 

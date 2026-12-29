@@ -71,7 +71,12 @@ What this suite checks:
 - `list_restaurant_spots`: authenticated and anonymous clients can read
   aggregate restaurant scores and coordinates. The rows do not include
   receipt photos, OCR text, or user ids. A user still cannot select another
-  user's receipt.
+  user's receipt. Name variants group into one spot. A city argument, including
+  a different case, returns that city only. Limit and offset page the list.
+  A call with no arguments still returns every grouped spot.
+- Restaurant and city keys: SQL `restaurant_key` and `city_key` match the
+  TypeScript helpers. Reviews, favorites, crowd prices, and tag tallies treat
+  "Chipotle" and "CHIPOTLE " as the same restaurant.
 - Restaurant favorites: one normalized name per diner. Another diner
   cannot read or insert that row. A blank name is rejected.
 - Community posts: the score is copied from the author's scored receipt.

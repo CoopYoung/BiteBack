@@ -32,7 +32,7 @@ export default function PicksScreen() {
     setError(null);
     try {
       const [spots, scanned] = await Promise.all([
-        fetchRestaurantSpots(),
+        fetchRestaurantSpots({ city: user.city }),
         fetchScannedRestaurantNames(user.id),
       ]);
       setPicks(crowdPicks(spots, user.city, scanned, limit));

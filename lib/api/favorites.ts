@@ -4,7 +4,7 @@ import {
   demoSetRestaurantFavorite,
   isDemoMode,
 } from '@/lib/demo';
-import { restaurantKey } from '@/lib/reviews';
+import { restaurantKey } from '@/lib/restaurantKeys';
 import type { RestaurantFavorite } from '@/types';
 
 export type { RestaurantFavorite };

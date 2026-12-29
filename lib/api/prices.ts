@@ -7,6 +7,7 @@ import {
   type MedianBaseline,
   type PriceHistoryPoint,
 } from '@/lib/prices';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 
 export interface PriceOutlookData {
   history: PriceHistoryPoint[];
@@ -35,23 +36,24 @@ export async function fetchPriceOutlookData(
   restaurantName: string,
   city?: string
 ): Promise<PriceOutlookData> {
-  const restaurant = restaurantName.trim();
+  const restaurant = restaurantKey(restaurantName);
   if (!restaurant) {
     throw new Error('Failed to fetch price trends: restaurant name is required');
   }
   if (isDemoMode()) return { history: [], medians: [] };
 
-  const cacheKey = `cache:price-outlook:${restaurant}:${city?.trim() ?? ''}`;
+  const cityMatch = cityKey(city);
+  const cacheKey = `cache:price-outlook:${restaurant}:${cityMatch}`;
   return withOfflineCache(
     cacheKey,
     async () => {
       let historyQuery = supabase
         .from('item_price_history')
         .select('item_name, week_start, average_price, sample_count')
-        .eq('restaurant_name', restaurant);
+        .eq('restaurant_key', restaurant);
 
-      if (city?.trim()) {
-        historyQuery = historyQuery.in('city', [city.trim(), '']);
+      if (cityMatch) {
+        historyQuery = historyQuery.in('city_key', [cityMatch, '']);
       }
 
       const { data: historyRows, error: historyError } = await historyQuery
@@ -64,10 +66,10 @@ export async function fetchPriceOutlookData(
       let medianQuery = supabase
         .from('item_medians')
         .select('item_name, average_price, median_price, sample_count')
-        .eq('restaurant_name', restaurant);
+        .eq('restaurant_key', restaurant);
 
-      if (city?.trim()) {
-        medianQuery = medianQuery.in('city', [city.trim(), '']);
+      if (cityMatch) {
+        medianQuery = medianQuery.in('city_key', [cityMatch, '']);
       }
 
       const { data: medianRows, error: medianError } = await medianQuery.limit(200);
