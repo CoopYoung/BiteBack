@@ -105,7 +105,74 @@ describe('receipt line classification', () => {
     if (!parsed.ok) return;
     expect(parsed.receipt.items).toHaveLength(2);
     expect(parsed.receipt.discount).toBe(5);
+    expect(parsed.receipt.items.every((item) => item.price > 0)).toBe(true);
     expect(checkScanConsistency(parsed.receipt).flag).toBe('consistent');
+  });
+
+  it('does not zero every comped item and also return the same discount', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'Olive Garden',
+      items: [
+        { name: 'Tour of Italy', quantity: 1, price: 18.5 },
+        { name: 'Disc COMP ITEM', quantity: 1, price: -18.5 },
+        { name: 'Pasta', quantity: 1, price: 12 },
+        { name: 'Disc COMP ITEM', quantity: 1, price: -12 },
+      ],
+      discount: 30.5,
+      subtotal: 0,
+      total: 0.01,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.receipt.items.map((item) => item.price)).toEqual([18.5, 12]);
+    expect(parsed.receipt.discount).toBe(30.5);
+  });
+
+  it('reads a top-level discount when no discount lines were returned', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'Cafe',
+      items: [{ name: 'Pasta', quantity: 1, price: 16 }],
+      discount: 4,
+      subtotal: 12,
+      total: 12,
+    });
+    expect(parsed.ok && parsed.receipt.discount).toBe(4);
+  });
+
+  it('drops cash, glass deposits, and a LANE Ave line, and keeps a coke with easy ice', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'WHATABURGER',
+      date: '2/4/2023',
+      items: [
+        { name: 'LANE Ave', quantity: 1, price: 7.58 },
+        { name: 'BACON & CHZ TAQUITO', quantity: 2, price: 7.58 },
+        { name: 'SM COKE, EASY ICE', quantity: 1, price: 2.19 },
+        { name: '5 PICANTE PC', quantity: 5, price: 0 },
+        { name: 'Cash', quantity: 1, price: 50 },
+        { name: 'Glas', quantity: 1, price: 0.15 },
+      ],
+      subtotal: 9.77,
+      tax: 0.68,
+      total: 10.45,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.receipt.items.map((item) => item.name)).toEqual([
+      'BACON & CHZ TAQUITO',
+      'SM COKE, EASY ICE',
+      '5 PICANTE PC',
+    ]);
+    expect(parsed.receipt.date).toBe('2023-02-04');
+  });
+
+  it('drops an ISO date that has no printed source', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'Barbagallo',
+      date: '2010-09-27',
+      items: [{ name: 'Pasta', quantity: 1, price: 12 }],
+      total: 12,
+    });
+    expect(parsed.ok && parsed.receipt.date).toBeNull();
   });
 
   it('does not strip a pack size such as 10 pc from an item name', () => {
@@ -280,7 +347,39 @@ describe('faded photo prep', () => {
     const faded = encodeJpeg(fadedReceipt(640, 800), 80);
     const prepared = prepareScanImage(Buffer.from(faded).toString('base64'), 'image/jpeg');
     expect(prepared.quality?.enhanced).toBe(true);
+    expect(prepared.quality?.poor).toBe(true);
     expect(prepared.imageBase64).not.toBe(Buffer.from(faded).toString('base64'));
+  });
+
+  it('does not deskew a readable photo and rotates a sideways receipt', () => {
+    const upright = encodeJpeg(fadedReceipt(640, 800), 85);
+    // Use a high-contrast pattern so the only change would be a deskew.
+    const data = new Uint8Array(640 * 800 * 3);
+    for (let y = 0; y < 800; y += 1) {
+      for (let x = 0; x < 640; x += 1) {
+        const dark = y % 24 < 4;
+        const o = (y * 640 + x) * 3;
+        data[o] = dark ? 20 : 240;
+        data[o + 1] = dark ? 20 : 240;
+        data[o + 2] = dark ? 20 : 240;
+      }
+    }
+    const readable = Buffer.from(encodeJpeg({ width: 640, height: 800, data }, 90)).toString('base64');
+    expect(prepareScanImage(readable, 'image/jpeg').imageBase64).toBe(readable);
+    void upright;
+
+    const side = new Uint8Array(800 * 500 * 3);
+    for (let y = 0; y < 500; y += 1) {
+      for (let x = 0; x < 800; x += 1) {
+        const dark = x % 24 < 4;
+        const o = (y * 800 + x) * 3;
+        side[o] = dark ? 20 : 240;
+        side[o + 1] = dark ? 20 : 240;
+        side[o + 2] = dark ? 20 : 240;
+      }
+    }
+    const sideways = prepareScanImage(Buffer.from(encodeJpeg({ width: 800, height: 500, data: side }, 90)).toString('base64'), 'image/jpeg');
+    expect(sideways.quality?.rotated).toBe(true);
   });
 });
 

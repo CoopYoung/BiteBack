@@ -378,7 +378,9 @@ node --import ./scripts/eval-ts-loader.mjs scripts/eval-receipt.mjs \
 ```
 
 The script prints a field-by-field diff, pass/fail counts, latency, and token
-usage. Do not commit receipt photos. `USDA_API_KEY` defaults to `DEMO_KEY`.
+usage. It also writes the raw model JSON to `eval-runs/` (gitignored) so a
+failed read can be checked offline. Do not commit receipt photos or those
+dumps. `USDA_API_KEY` defaults to `DEMO_KEY`.
 
 ## CI
 

@@ -108,4 +108,27 @@ describe('scan fallbacks', () => {
       }),
     );
   });
+
+  it('drops a LANE Ave line that a live scan response still included', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        receipt: {
+          restaurantName: 'WHATABURGER',
+          city: 'Callaway',
+          date: '2023-02-04',
+          items: [
+            { name: 'LANE Ave', price: 7.58, quantity: 1, calories: null },
+            { name: 'SM COKE, EASY ICE', price: 2.19, quantity: 1, calories: null },
+          ],
+          subtotal: 9.77,
+          tax: 0.68,
+          total: 10.45,
+        },
+      },
+      error: null,
+    });
+    const parsed = await scanReceiptPhoto({ imageUri: 'data:image/jpeg;base64,abc' });
+    expect(parsed.items.map((item) => item.name)).toEqual(['SM COKE, EASY ICE']);
+  });
 });

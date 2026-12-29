@@ -145,7 +145,12 @@ Competitive gaps that stay inside the approved packages, in order:
   asks the diner to check items or retake the photo. USDA rejects Combo
   and sauce-to-wrap misses. No migration. Redeploy `scan-receipt` and
   `nutrition-lookup`. Built on #79, now merged to main as `dd250a4`.
-  Lint 0 errors, tsc clean, unit 889, integration 161, Playwright 21 live + 22 demo.
+  Lint 0 errors, tsc clean, unit 895, integration 161, Playwright 21 live + 22 demo.
+  Review follow-up: deskew is off, faded quality is measured before contrast
+  stretch, comps stay on the item prices and are not also folded, top-level
+  discount is read, cash and glass-deposit lines are dropped, and cached
+  scans are filtered again. The eval script writes raw model JSON to
+  gitignored `eval-runs/`.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
@@ -1202,6 +1207,14 @@ home, the leaderboard, and the open receipt starts one refetch and, if
 more events arrived while it was in flight, one trailing refetch. A
 single event still refetches immediately. Profile badge alerts are
 unchanged.
+
+[2026-12-29] — **Q26 review follow-up.** Deskew rotated readable receipts and
+made the Whataburger read worse, so it is disabled. Faded-photo quality is
+judged before contrast stretch. Cached `scan-receipt` results previously
+skipped item filtering; they now drop lane, cash, and deposit lines. The
+fresh pipeline already ran `validateVisionReceipt`. `LANE Ave` is dropped
+offline; a coke line named `SM COKE, EASY ICE` was also being treated as a
+modifier because the modifier pattern matched `easy ice` anywhere.
 
 [2026-12-29] — **Legacy Test workflow.** `Test / test` failed on Node 20
 because `shareImage.test.ts` called `Object.defineProperty(navigator, ...)`.

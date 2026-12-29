@@ -49,13 +49,13 @@ const INFORMATIONAL_LINE =
   /^(?:\d+\s+)?(?:\*{0,2}\s*)?(?:lane\b(?:\s*[a-z0-9]+)?|order\s*(?:#|number|no\.?)?\s*\d*|cashier|server|guest\s*count|table\s*\d+|thank you|visit us|survey|www\.|http)/i;
 
 const MODIFIER_LINE =
-  /^(?:no|easy|extra|add|without|hold|light|only|sub|substitute)\b|\b(?:easy ice|no ice|light ice|no onion|extra cheese)\b/i;
+  /^(?:no|easy|extra|add|without|hold|light|only|sub|substitute)\b|^(?:easy ice|no ice|light ice|no onion|extra cheese)$/i;
 
 const DISCOUNT_LINE =
   /\b(?:disc(?:ount)?|comp(?:ed|limentary)?|coupon|promo|korting|rabatt|remise|sconto|% ?off|off\d|reward|free modifiers?|scr free)\b/i;
 
 const NON_FOOD_LINE =
-  /\b(?:visa|mastercard|amex|american express|discover card|debit|credit card|sbux card|gift card|apple pay|google pay|contactless|chip read|auth(?:orization)? code|approved|change due|cash tender|amount tendered|tendered|balance due|payment|pfand|deposit|bierkasten|leergut|statiegeld|zws|zwischensumme|running subtotal|subtotal|sub-total|tax|vat|btw|mwst|gst|hst|tip|gratuity|service charge|surcharge|mandate|delivery fee|service fee)\b/i;
+  /\b(?:visa|mastercard|amex|american express|discover card|debit|credit card|sbux card|gift card|apple pay|google pay|contactless|chip read|auth(?:orization)? code|approved|change due|cash tender|amount tendered|tendered|balance due|payment|cash|pfand|deposit|bierkasten|leergut|statiegeld|zws|zwischensumme|running subtotal|subtotal|sub-total|tax|vat|btw|mwst|gst|hst|tip|gratuity|service charge|surcharge|mandate|delivery fee|service fee)\b/i;
 
 const SAUCE_OR_PACKET_MODIFIER =
   /\b(?:sauce|dipping|dip|dressing|packet|pkt)\b/i;
@@ -281,10 +281,11 @@ export function cityNameOnly(city: string, address = ''): string {
   return clip(value, SCAN_CITY_MAX);
 }
 
-function isInformationalName(name: string): boolean {
+export function isInformationalName(name: string): boolean {
   const trimmed = name.trim();
   if (!trimmed) return true;
   if (INFORMATIONAL_LINE.test(trimmed)) return true;
+  if (/\blane\b/i.test(trimmed) && /\b(?:ave|avenue|st|street|rd|road|blvd)\b/i.test(trimmed)) return true;
   if (/^\*+.*\*+$/.test(trimmed) && /lane|order|cashier/i.test(trimmed)) return true;
   return false;
 }
@@ -297,14 +298,17 @@ function isDiscountName(name: string): boolean {
   return DISCOUNT_LINE.test(name.trim());
 }
 
-function isNonFoodName(name: string): boolean {
+export function isNonFoodName(name: string): boolean {
   const trimmed = name.trim();
   if (NON_FOOD_LINE.test(trimmed)) return true;
-  if (/^\(?\s*glas\b/i.test(trimmed) && /\b(?:pfand|deposit|retour|return)?/i.test(trimmed) && /pfand|deposit|retour|return/i.test(trimmed)) {
-    return true;
-  }
-  if (/^(?:glas|glass)\b/i.test(trimmed) && /(?:pfand|deposit|-?\d)/i.test(trimmed)) return true;
+  if (/^(?:\d+\s+)?(?:glas|glass|becher)(?:\s+(?:pfand|deposit|\d[\d.,]*))?$/i.test(trimmed)) return true;
+  if (/^(?:cash|change|tender|bar)\b/i.test(trimmed)) return true;
+  if (/^\$?\d+(?:[.,]\d{2})$/.test(trimmed)) return true;
   return false;
+}
+
+export function isDroppedScanItemName(name: string): boolean {
+  return isInformationalName(name) || isNonFoodName(name) || isDiscountName(name);
 }
 
 function isStandaloneCondimentItem(name: string): boolean {
@@ -372,14 +376,10 @@ function attachModifier(items: ParsedScanItem[], name: string): void {
   }
 }
 
-function applyDiscountToPrevious(items: ParsedScanItem[], amount: number): boolean {
-  const previous = items[items.length - 1];
-  if (!previous || !(amount > 0)) return false;
-  // Fold only a comp that matches the item above. A receipt-level coupon stays separate.
-  if (Math.abs(amount - previous.price) > 0.05) return false;
-  previous.price = 0;
-  previous.unitPrice = 0;
-  return true;
+function readDeclaredDiscount(root: Record<string, unknown>): number {
+  const declared = signedMoney(root.discount ?? root.discountTotal ?? root.discount_total ?? root.comps);
+  if (declared == null || declared === 0) return 0;
+  return Math.abs(declared);
 }
 
 function numericDateParts(value: string): { first: number; second: number; year: number } | null {
@@ -396,7 +396,12 @@ function readPrintedDate(
   const normalized = parseReceiptDate(root.date ?? root.receiptDate ?? root.receipt_date, { dayFirst });
   const hasPrinted = Object.prototype.hasOwnProperty.call(root, 'dateAsPrinted')
     || Object.prototype.hasOwnProperty.call(root, 'date_as_printed');
-  if (!hasPrinted) return normalized;
+  if (!hasPrinted) {
+    const rawDate = root.date ?? root.receiptDate ?? root.receipt_date;
+    // An ISO date with no printed source is treated as a guess.
+    if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) return null;
+    return normalized;
+  }
 
   const printedRaw = root.dateAsPrinted ?? root.date_as_printed;
   if (printedRaw == null) return null;
@@ -487,12 +492,13 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
     const kind = asText(row.kind ?? row.type ?? row.lineType, 24).toLowerCase();
 
     if (kind === 'discount' || kind === 'comp' || isDiscountName(name) || (signed != null && signed < 0)) {
-      const amount = Math.abs(signed ?? 0);
-      if (!applyDiscountToPrevious(items, amount)) discountTotal = roundMoney(discountTotal + amount);
+      // Keep the food item at its printed price and record the comp separately.
+      // Folding a comp into the item and also returning the discount double-counts it.
+      discountTotal = roundMoney(discountTotal + Math.abs(signed ?? 0));
       continue;
     }
 
-    if (kind === 'payment' || kind === 'deposit' || kind === 'subtotal' || kind === 'tax' || kind === 'tip' || kind === 'total' || isNonFoodName(name)) {
+    if (kind === 'payment' || kind === 'deposit' || kind === 'subtotal' || kind === 'tax' || kind === 'tip' || kind === 'total' || isDroppedScanItemName(name)) {
       continue;
     }
 
@@ -518,6 +524,9 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
       price: prices.price,
     });
   }
+
+  const declaredDiscount = readDeclaredDiscount(root);
+  if (declaredDiscount > discountTotal) discountTotal = declaredDiscount;
 
   const looksLikeReceipt =
     restaurantName.length > 0 || items.length > 0 || (total != null && total > 0);

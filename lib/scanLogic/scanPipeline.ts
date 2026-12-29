@@ -37,6 +37,7 @@ export interface SuccessfulScanPipeline {
   model: string;
   provider: 'primary' | 'fallback';
   estimatedCostUsd: number;
+  rawResponses: string[];
 }
 
 export interface FailedScanPipeline {
@@ -112,6 +113,7 @@ export async function runReceiptScanPipeline(
   };
 
   const attempts: ScanAttemptRecord[] = [];
+  const rawResponses: string[] = [];
   let usage = emptyUsage();
 
   const first = await callVisionWithFallback(providers, imageBase64, mimeType, clientOptions);
@@ -119,6 +121,7 @@ export async function runReceiptScanPipeline(
     return { ok: false, reason: first.reason, status: first.status, attempts, usage };
   }
   usage = addUsage(usage, first.usage);
+  rawResponses.push(first.text);
   const firstParsed = parseVision(first);
   if ('reason' in firstParsed) {
     return { ok: false, reason: firstParsed.reason, attempts, usage };
@@ -160,6 +163,7 @@ export async function runReceiptScanPipeline(
       );
       if (second.ok) {
         usage = addUsage(usage, second.usage);
+        rawResponses.push(second.text);
         const secondParsed = parseVision(second);
         if (!('reason' in secondParsed)) {
           attempts.push({
@@ -183,7 +187,7 @@ export async function runReceiptScanPipeline(
     ok: true,
     receipt: winner.receipt,
     consistency: winner.consistency,
-    extraction: assessExtractionConfidence(winner.consistency, prepared.quality),
+    extraction: assessExtractionConfidence(winner.consistency, prepared.quality, winner.receipt),
     imageQuality: prepared.quality,
     winningAttempt: winner.attempt,
     attempts,
@@ -194,5 +198,6 @@ export async function runReceiptScanPipeline(
       (sum, attempt) => sum + estimateScanCostUsd(attempt.model, attempt.usage),
       0,
     ),
+    rawResponses,
   };
 }

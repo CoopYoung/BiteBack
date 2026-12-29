@@ -155,87 +155,21 @@ function edgeEnergy(image: RgbImage): { horizontal: number; vertical: number } {
   return { horizontal, vertical };
 }
 
-function rotateRgb(image: RgbImage, degrees: number): RgbImage {
-  const radians = (degrees * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const width = Math.max(1, Math.round(Math.abs(image.width * cos) + Math.abs(image.height * sin)));
-  const height = Math.max(1, Math.round(Math.abs(image.width * sin) + Math.abs(image.height * cos)));
-  const data = new Uint8Array(width * height * 3);
-  const cx = (image.width - 1) / 2;
-  const cy = (image.height - 1) / 2;
-  const dx = (width - 1) / 2;
-  const dy = (height - 1) / 2;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const srcX = cos * (x - dx) + sin * (y - dy) + cx;
-      const srcY = -sin * (x - dx) + cos * (y - dy) + cy;
-      const x0 = Math.floor(srcX);
-      const y0 = Math.floor(srcY);
-      const x1 = Math.min(image.width - 1, x0 + 1);
-      const y1 = Math.min(image.height - 1, y0 + 1);
-      const tx = srcX - x0;
-      const ty = srcY - y0;
-      const dest = (y * width + x) * 3;
-      if (x0 < 0 || y0 < 0 || x0 >= image.width || y0 >= image.height) {
-        data[dest] = 255;
-        data[dest + 1] = 255;
-        data[dest + 2] = 255;
-        continue;
-      }
-      for (let c = 0; c < 3; c += 1) {
-        const p00 = image.data[(y0 * image.width + x0) * 3 + c] ?? 255;
-        const p10 = image.data[(y0 * image.width + x1) * 3 + c] ?? 255;
-        const p01 = image.data[(y1 * image.width + x0) * 3 + c] ?? 255;
-        const p11 = image.data[(y1 * image.width + x1) * 3 + c] ?? 255;
-        data[dest + c] = Math.round(p00 * (1 - tx) * (1 - ty) + p10 * tx * (1 - ty) + p01 * (1 - tx) * ty + p11 * tx * ty);
-      }
-    }
-  }
-  return { width, height, data };
-}
-
-function projectionScore(image: RgbImage): number {
-  const sample = image.width > 160 ? downscaleRgb(image, 160, Math.max(1, Math.round((160 * image.height) / image.width))) : image;
-  const rows = new Float64Array(sample.height);
-  for (let y = 0; y < sample.height; y += 1) {
-    let dark = 0;
-    for (let x = 0; x < sample.width; x += 1) {
-      if (luminanceAt(sample, x, y) < 140) dark += 1;
-    }
-    rows[y] = dark;
-  }
-  let mean = 0;
-  for (let y = 0; y < rows.length; y += 1) mean += rows[y] ?? 0;
-  mean /= Math.max(1, rows.length);
-  let variance = 0;
-  for (let y = 0; y < rows.length; y += 1) {
-    const delta = (rows[y] ?? 0) - mean;
-    variance += delta * delta;
-  }
-  return variance;
-}
-
-function estimateSkewDegrees(image: RgbImage): number {
-  let bestAngle = 0;
-  let bestScore = projectionScore(image);
-  for (let angle = -12; angle <= 12; angle += 2) {
-    if (angle === 0) continue;
-    const score = projectionScore(rotateRgb(image, angle));
-    if (score > bestScore * 1.4) {
-      bestScore = score;
-      bestAngle = angle;
-    }
-  }
-  return bestAngle;
+function analysisImage(image: RgbImage): RgbImage {
+  const longEdge = Math.max(image.width, image.height);
+  if (longEdge <= 800) return image;
+  const scale = 800 / longEdge;
+  return downscaleRgb(image, Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)));
 }
 
 function qualityOf(
   image: RgbImage,
   flags: { rotated: boolean; deskewed: boolean; enhanced: boolean },
+  measured?: { contrast: number; sharpness: number },
 ): ScanImageQuality {
-  const contrast = measureContrast(image);
-  const sharpness = measureSharpness(image);
+  const sample = analysisImage(image);
+  const contrast = measured?.contrast ?? measureContrast(sample);
+  const sharpness = measured?.sharpness ?? measureSharpness(sample);
   const longEdge = Math.max(image.width, image.height);
   const poor = contrast < LOW_CONTRAST || sharpness < LOW_SHARPNESS || longEdge < 400;
   return { contrast, sharpness, longEdge, ...flags, poor };
@@ -255,19 +189,17 @@ export function prepareScanImage(imageBase64: string, mimeType: string): Prepare
     let enhanced = false;
     let upscaled = false;
 
-    const energy = edgeEnergy(image);
-    if (image.width > image.height * 1.25 && energy.vertical > energy.horizontal * 1.5) {
+    const sample = analysisImage(image);
+    const energy = edgeEnergy(sample);
+    if (image.width > image.height * 1.3 && energy.vertical > energy.horizontal * 1.25) {
       image = applyOrientation(image, 6);
       rotated = true;
     }
 
-    const skew = image.height >= image.width * 0.9 ? estimateSkewDegrees(image) : 0;
-    if (Math.abs(skew) >= 4) {
-      image = rotateRgb(image, skew);
-      deskewed = true;
-    }
-
-    if (measureContrast(image) < LOW_CONTRAST) {
+    // Deskew stays off: on readable receipts it tilted the photo further and the reads got worse.
+    const contrastBeforeEnhance = measureContrast(analysisImage(image));
+    const sharpnessBeforeEnhance = measureSharpness(analysisImage(image));
+    if (contrastBeforeEnhance < LOW_CONTRAST) {
       image = stretchContrast(image);
       enhanced = true;
     }
@@ -278,7 +210,10 @@ export function prepareScanImage(imageBase64: string, mimeType: string): Prepare
       upscaled = true;
     }
 
-    const quality = qualityOf(image, { rotated, deskewed, enhanced });
+    const quality = qualityOf(image, { rotated, deskewed, enhanced }, {
+      contrast: contrastBeforeEnhance,
+      sharpness: sharpnessBeforeEnhance,
+    });
     if (!rotated && !deskewed && !enhanced && !upscaled) {
       return { imageBase64, mimeType, upscaled: false, quality };
     }

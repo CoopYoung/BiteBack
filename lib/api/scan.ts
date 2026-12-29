@@ -9,6 +9,7 @@ import {
   type ScanTier,
 } from '@/lib/scanLogic/scanErrors';
 import { isReceiptImagePath } from '@/lib/receiptImage';
+import { isDroppedScanItemName } from '@/lib/scanLogic/scanSchema';
 
 export interface ScanQuota {
   scansUsed: number;
@@ -52,7 +53,7 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
         if (!entry || typeof entry !== 'object') return null;
         const item = entry as Record<string, unknown>;
         const name = typeof item.name === 'string' ? item.name : '';
-        if (!name) return null;
+        if (!name || isDroppedScanItemName(name)) return null;
         return {
           name,
           price: Number(item.price) || 0,

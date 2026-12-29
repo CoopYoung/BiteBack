@@ -12,8 +12,21 @@ export interface ExtractionAssessment {
 export function assessExtractionConfidence(
   consistency: ScanConsistency,
   quality: ScanImageQuality | null,
+  receipt?: { items: { price: number }[]; discount: number | null },
 ): ExtractionAssessment {
   const poorImage = quality?.poor === true;
+  const allComped =
+    receipt != null &&
+    receipt.items.length > 0 &&
+    receipt.items.every((item) => item.price === 0) &&
+    (receipt.discount ?? 0) > 0;
+  if (allComped) {
+    return {
+      confidence: 'low',
+      warning: 'Every item came back free and a discount was also read. Check each item before saving.',
+      retakeRecommended: false,
+    };
+  }
   if (consistency.flag === 'inconsistent' || consistency.columnShift) {
     return {
       confidence: 'low',

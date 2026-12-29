@@ -4,6 +4,7 @@ import { scanFallbackMessage, type ScanErrorCode, type ScanTier } from '../../..
 import {
   SCAN_MAX_IMAGE_BYTES,
   imageByteLength,
+  isDroppedScanItemName,
   isOwnedReceiptPath,
   type ValidatedScan,
 } from '../../../lib/scanLogic/scanSchema.ts';
@@ -81,6 +82,19 @@ function fail(
     },
     status,
   );
+}
+
+function sanitizeCachedReceipt(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const row = value as Record<string, unknown>;
+  const items = Array.isArray(row.items)
+    ? row.items.filter((entry) => {
+        if (!entry || typeof entry !== 'object') return false;
+        const name = (entry as { name?: unknown }).name;
+        return typeof name === 'string' && name.trim() !== '' && !isDroppedScanItemName(name);
+      })
+    : [];
+  return { ...row, items };
 }
 
 function toClientReceipt(
@@ -204,7 +218,7 @@ Deno.serve(async (req) => {
       return jsonResponse({
         ok: true,
         cached: true,
-        receipt: cached.data.result,
+        receipt: sanitizeCachedReceipt(cached.data.result),
         quota,
         error: null,
         message: null,
