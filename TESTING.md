@@ -188,8 +188,9 @@ What this suite checks:
   premium diner gets 100 and the 101st is rejected. A client cannot
   raise the cap by sending a premium flag or updating `is_premium`.
   `get_my_scan_quota` is owner-only. The global cap returns busy.
-  Local `scan-receipt` requires a JWT, ignores a fake premium flag,
-  and returns unavailable when `VISION_API_KEY` is unset.
+  `refund_receipt_scan` gives a charged scan back and is denied to a
+  diner. Local `scan-receipt` requires a JWT, ignores a fake premium
+  flag, and returns unavailable when `VISION_API_KEY` is unset.
   `nutrition-lookup` returns no match when `USDA_API_KEY` is unset.
 - Security catalog: every public table has RLS, every SECURITY DEFINER
   function pins `search_path` with `pg_temp`, anon cannot execute

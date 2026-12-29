@@ -242,8 +242,10 @@ Deno.serve(async (req) => {
   });
   if (!vision.ok) {
     const code: ScanErrorCode = vision.reason === 'timeout' ? 'timeout' : vision.reason === 'unavailable' ? 'unavailable' : 'provider';
+    const refunded = await service.rpc('refund_receipt_scan', { p_user_id: userId });
+    const refundRow = ((refunded.data as QuotaRow[] | null) ?? [])[0];
     await logFailure(userClient, code);
-    return fail(code, nextQuota.tier, nextQuota);
+    return fail(code, nextQuota.tier, refundRow ?? nextQuota);
   }
 
   const parsed = validateVisionReceipt(extractJsonObject(vision.text));

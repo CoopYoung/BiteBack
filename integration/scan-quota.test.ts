@@ -120,6 +120,29 @@ describe('scan quota tiers', () => {
     expect(anonQuota.error).not.toBeNull();
   });
 
+  it('refunds a charged scan and rejects a client refund', async () => {
+    const diner = await createTestUser('Austin');
+    created.push(diner);
+    const charged = await consume(diner.id);
+    expect(charged.scans_used).toBe(1);
+    expect(charged.scans_remaining).toBe(9);
+
+    const { data, error } = await service.rpc('refund_receipt_scan', { p_user_id: diner.id });
+    expect(error).toBeNull();
+    const row = Array.isArray(data) ? data[0] : data;
+    expect(row.refunded).toBe(true);
+    expect(row.scans_used).toBe(0);
+    expect(row.scans_remaining).toBe(10);
+
+    const again = await service.rpc('refund_receipt_scan', { p_user_id: diner.id });
+    const empty = Array.isArray(again.data) ? again.data[0] : again.data;
+    expect(empty.refunded).toBe(false);
+    expect(empty.scans_used).toBe(0);
+
+    const clientRefund = await diner.client.rpc('refund_receipt_scan', { p_user_id: diner.id });
+    expect(clientRefund.error).not.toBeNull();
+  });
+
   it('returns busy when the global cap is hit', async () => {
     const diner = await createTestUser('Austin');
     created.push(diner);
