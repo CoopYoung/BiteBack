@@ -34,9 +34,30 @@ export interface Receipt {
   calories_per_dollar: number;
   value_score: number;
   image_url?: string;
+  /** MD5 on native, SHA-256 on web. Null on receipts saved before hashing. */
+  image_hash?: string | null;
   raw_ocr_text?: string;
   created_at: string;
   line_items?: LineItem[];
+}
+
+export type DuplicateMatchRule = 'details' | 'photo' | 'both';
+
+export interface PossibleDuplicateReceipt {
+  id: string;
+  created_at: string;
+  total: number;
+  restaurant_name: string;
+  matched_rule: DuplicateMatchRule;
+}
+
+export interface DuplicateReceiptQuery {
+  restaurantName: string;
+  city?: string | null;
+  total: number;
+  createdAt: string;
+  imageHash?: string | null;
+  excludeReceiptId?: string | null;
 }
 
 export interface LineItem {

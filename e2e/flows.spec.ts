@@ -48,6 +48,24 @@ function nextDialogMessage(page: Page): Promise<string> {
   });
 }
 
+/**
+ * Save the open receipt. Later scans reuse the same gallery fixture, so a
+ * photo-hash warning can appear. Those tests keep the extra copy.
+ */
+async function saveAndAccept(page: Page, expected = 'Receipt saved') {
+  const saved = nextDialogMessage(page);
+  await page.getByTestId('results-save').click();
+  const warning = page.getByTestId('results-duplicate-warning');
+  const sawWarning = await warning
+    .waitFor({ state: 'visible', timeout: 2500 })
+    .then(() => true)
+    .catch(() => false);
+  if (sawWarning) {
+    await page.getByTestId('results-duplicate-save-anyway').click();
+  }
+  expect(await saved).toContain(expected);
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe('signed-in diner', () => {
@@ -278,9 +296,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('results-subtotal').fill('9');
     await page.getByTestId('results-total').fill('10');
     await page.getByTestId('results-calories').fill('400');
-    const saved = nextDialogMessage(page);
-    await page.getByTestId('results-save').click();
-    expect(await saved).toContain('Receipt saved');
+    await saveAndAccept(page);
 
     await openTab(page, 'tab-home');
     await page.getByTestId('home-see-history').click();
@@ -330,9 +346,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('results-subtotal').fill('4');
     await page.getByTestId('results-total').fill('4');
     await page.getByTestId('results-calories').fill('200');
-    const saved = nextDialogMessage(page);
-    await page.getByTestId('results-save').click();
-    expect(await saved).toContain('Receipt saved');
+    await saveAndAccept(page);
 
     await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Resumed Grill' })).toBeVisible();
     await expect(page.getByTestId('home-receipt-draft')).toHaveCount(0);
@@ -381,9 +395,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('results-add-item').click();
     await expect(page.getByText(`$3.00 · calories unknown`)).toBeVisible();
 
-    const saved = nextDialogMessage(page);
-    await page.getByTestId('results-save').click();
-    expect(await saved).toContain('Receipt saved!');
+    await saveAndAccept(page, 'Receipt saved!');
 
     await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Edited Grill' })).toBeVisible();
     await page.getByTestId('home-receipt-card').filter({ hasText: 'Edited Grill' }).click();
@@ -397,6 +409,54 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('home-username')).toBeVisible();
     await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Edited Grill' })).toHaveCount(0);
     await expect(page.getByTestId('home-receipt-name').filter({ hasText: 'Resumed Grill' })).toBeVisible();
+  });
+
+  test('warns before saving the same receipt twice', async ({ page }) => {
+    await signIn(page, email, password);
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await page.getByTestId('results-restaurant').fill('Dup Diner');
+    await page.getByTestId('results-subtotal').fill('9');
+    await page.getByTestId('results-total').fill('10');
+    await page.getByTestId('results-calories').fill('900');
+    await saveAndAccept(page);
+
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await expect(page.getByText('Receipt Details')).toBeVisible();
+    await page.getByTestId('results-restaurant').fill('Dup Diner');
+    await page.getByTestId('results-subtotal').fill('9');
+    await page.getByTestId('results-total').fill('10');
+    await page.getByTestId('results-calories').fill('900');
+    await page.getByTestId('results-save').click();
+    await expect(page.getByTestId('results-duplicate-warning')).toBeVisible();
+    await expect(page.getByText('Looks like you already saved this receipt')).toBeVisible();
+    const duplicate = page.getByTestId('results-duplicate-warning');
+    await expect(duplicate.getByTestId('results-duplicate-restaurant').filter({ hasText: 'Dup Diner' })).toBeVisible();
+    await expect(duplicate.getByTestId('results-duplicate-total').filter({ hasText: '$10.00' }).first()).toBeVisible();
+    await expect(duplicate.getByTestId('results-duplicate-date').first()).toBeVisible();
+    await page.getByTestId('results-duplicate-cancel').click();
+    await expect(page.getByTestId('results-duplicate-warning')).toHaveCount(0);
+    await expect(page.getByTestId('results-save')).toBeVisible();
+
+    await page.getByTestId('results-save').click();
+    await expect(page.getByTestId('results-duplicate-warning')).toBeVisible();
+    await page.getByTestId('results-duplicate-view').first().click();
+    await expect(page.getByTestId('results-edit')).toBeVisible();
+    await expect(page.getByTestId('results-restaurant-page')).toBeVisible();
+
+    await openTab(page, 'tab-scan');
+    await chooseGalleryPhoto(page);
+    await page.getByTestId('results-restaurant').fill('Dup Diner');
+    await page.getByTestId('results-subtotal').fill('9');
+    await page.getByTestId('results-total').fill('10');
+    await page.getByTestId('results-calories').fill('900');
+    await page.getByTestId('results-save').click();
+    await expect(page.getByTestId('results-duplicate-warning')).toBeVisible();
+    const savedAnyway = nextDialogMessage(page);
+    await page.getByTestId('results-duplicate-save-anyway').click();
+    expect(await savedAnyway).toContain('Receipt saved');
   });
 
   test('signs out and signs back in', async ({ page }) => {

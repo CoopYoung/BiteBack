@@ -13,13 +13,13 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, type TimeIdCursor, type RestaurantReviewBundle } from '@/lib/api';
+import { saveReceipt, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
-import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, sumKnownCalories, asNumber } from '@/lib/utils';
+import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -66,6 +66,8 @@ export default function ResultsScreen() {
   const [calories, setCalories] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [duplicateMatches, setDuplicateMatches] = useState<PossibleDuplicateReceipt[]>([]);
+  const [pendingImageHash, setPendingImageHash] = useState<string | null>(null);
   const [draftItems, setDraftItems] = useState<DraftLineItem[]>([]);
   const [savedItems, setSavedItems] = useState<LineItem[]>([]);
   const [lineItemError, setLineItemError] = useState<string | null>(null);
@@ -534,7 +536,36 @@ export default function ResultsScreen() {
   );
   const valueScore = isViewMode ? viewScore : editScore;
 
-  const handleSave = async () => {
+  const lookupDuplicates = async (): Promise<{
+    matches: PossibleDuplicateReceipt[];
+    imageHash: string | null;
+  }> => {
+    let createdAt = new Date().toISOString();
+    let storedCity = user?.city ?? '';
+    let imageHash: string | null = pendingImageHash;
+    try {
+      const current = await fetchReceipt(receiptId as string);
+      createdAt = current?.created_at || createdAt;
+      storedCity = current?.location_city || storedCity;
+      if (!imageHash && current?.image_hash) imageHash = current.image_hash;
+    } catch {
+      // The duplicate check can still run from the form values.
+    }
+    if (!imageHash && typeof imageUri === 'string' && imageUri.length > 0) {
+      imageHash = await hashReceiptImage(imageUri);
+    }
+    const matches = await findPossibleDuplicateReceipts({
+      restaurantName,
+      city: user?.city || storedCity,
+      total: parseFloat(total),
+      createdAt,
+      imageHash,
+      excludeReceiptId: receiptId as string,
+    });
+    return { matches, imageHash };
+  };
+
+  const handleSave = async (skipDuplicateCheck = false) => {
     if (!restaurantName.trim() || !total || !calories) {
       showAlert('Error', 'Please fill in all required fields');
       return;
@@ -549,12 +580,30 @@ export default function ResultsScreen() {
 
     setIsLoading(true);
     try {
+      let imageHash = pendingImageHash;
+      if (!skipDuplicateCheck) {
+        try {
+          const lookup = await lookupDuplicates();
+          imageHash = lookup.imageHash;
+          setPendingImageHash(imageHash);
+          if (lookup.matches.length > 0) {
+            setDuplicateMatches(lookup.matches);
+            setIsLoading(false);
+            return;
+          }
+        } catch {
+          // Offline or a failed check must not block saving.
+        }
+      }
+
+      setDuplicateMatches([]);
       await saveReceipt(receiptId as string, user.id, {
         restaurantName,
         subtotal: parseFloat(subtotal) || 0,
         total: parseFloat(total),
         totalCalories: parseInt(calories),
         locationCity: user.city,
+        imageHash,
       });
       await refreshUser();
 
@@ -1025,6 +1074,51 @@ export default function ResultsScreen() {
           />
         ) : null}
 
+        {duplicateMatches.length > 0 && !isViewMode ? (
+          <View testID="results-duplicate-warning" style={styles.duplicateCard}>
+            <Text style={styles.duplicateTitle}>Looks like you already saved this receipt</Text>
+            {duplicateMatches.map((match) => (
+              <View key={match.id} style={styles.duplicateMatch}>
+                <Text testID="results-duplicate-restaurant" style={styles.duplicateMatchText}>
+                  {match.restaurant_name}
+                </Text>
+                <Text testID="results-duplicate-total" style={styles.duplicateMatchText}>
+                  {formatCurrency(match.total)}
+                </Text>
+                <Text testID="results-duplicate-date" style={styles.duplicateMatchMeta}>
+                  {formatDate(match.created_at)}
+                </Text>
+                <TouchableOpacity
+                  testID="results-duplicate-view"
+                  onPress={() =>
+                    router.push({ pathname: '/(tabs)/results', params: { receiptId: match.id } })
+                  }
+                >
+                  <Text style={styles.duplicateViewText}>View existing receipt</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+            <View style={styles.duplicateActions}>
+              <TouchableOpacity
+                testID="results-duplicate-cancel"
+                style={[styles.button, styles.shareButton]}
+                onPress={() => setDuplicateMatches([])}
+              >
+                <Text style={[styles.buttonText, styles.shareButtonText]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                testID="results-duplicate-save-anyway"
+                style={[styles.button, styles.saveButton]}
+                onPress={() => {
+                  void handleSave(true);
+                }}
+              >
+                <Text style={styles.buttonText}>Save anyway</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.buttonContainer}>
           {!isViewMode && editingDraft && typeof receiptId === 'string' ? (
             <TouchableOpacity
@@ -1040,7 +1134,9 @@ export default function ResultsScreen() {
             <TouchableOpacity
               testID="results-save"
               style={[styles.button, styles.saveButton, isLoading && styles.buttonDisabled]}
-              onPress={handleSave}
+              onPress={() => {
+                void handleSave();
+              }}
               disabled={isLoading || isDiscarding}
             >
               {isLoading ? (
@@ -1301,6 +1397,43 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontWeight: 'bold',
     fontSize: THEME.fonts.sm,
+  },
+  duplicateCard: {
+    backgroundColor: COLORS.gray800,
+    borderWidth: 2,
+    borderColor: COLORS.warning,
+    borderRadius: THEME.borderRadius.md,
+    padding: THEME.spacing.md,
+    marginBottom: THEME.spacing.lg,
+    gap: THEME.spacing.sm,
+  },
+  duplicateTitle: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.lg,
+    fontWeight: '700',
+  },
+  duplicateMatch: {
+    gap: THEME.spacing.xs,
+    paddingVertical: THEME.spacing.sm,
+  },
+  duplicateMatchText: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+  },
+  duplicateMatchMeta: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
+  },
+  duplicateViewText: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
+    marginTop: THEME.spacing.xs,
+  },
+  duplicateActions: {
+    gap: THEME.spacing.sm,
+    marginTop: THEME.spacing.sm,
   },
   buttonContainer: {
     gap: THEME.spacing.md,

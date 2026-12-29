@@ -85,6 +85,7 @@ BiteBack/
 │   │   └── storage.ts           ← Private photo upload
 │   ├── alert.ts                 ← Alert.alert on native, window dialogs on web
 │   ├── restaurantKeys.ts        ← Shared restaurant and city keys
+│   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, and follow
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
@@ -260,6 +261,7 @@ total_calories int
 score         float  (calories / total_spent)
 scanned_at    timestamptz
 image_url     text   (private storage key: {userId}/{receiptId}/original.{jpg|png|webp})
+image_hash    text   (nullable photo hash: MD5 on native, SHA-256 on web)
 ```
 
 **line_items**
@@ -480,6 +482,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
 - `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
+- `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and UTC calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. Receipts have no printed-date column, so the day is the UTC date of `created_at`. Old receipts with a null hash match only on the details rule. Migration: `20261229103000_duplicate_receipts.sql`.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---
