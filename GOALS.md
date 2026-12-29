@@ -126,6 +126,7 @@ Competitive gaps that stay inside the approved packages, in order:
   authors are excluded. Filters cover max price, min calories, last 30
   or 90 days, and vegetarian tags when the profile supports that.
   Apply `20261230000000_city_dish_search.sql`.
+  Lint 0 errors, tsc clean, unit 764, integration 130, Playwright 32.
 
 - [x] **Notification preferences and cleanup** — 2026-12-29
   Notes: Diners can turn likes, comments, follows, friends' Go verdicts,

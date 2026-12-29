@@ -78,6 +78,7 @@ describe('city dish search', () => {
   afterEach(async () => {
     await signOutApi();
     await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
+    await service.from('city_dish_scores').delete().in('city_key', ['dishville', 'blockdish', 'indexdish']);
   });
 
   it('searches visible city dishes, pages with a keyset, and hides private rows', async () => {

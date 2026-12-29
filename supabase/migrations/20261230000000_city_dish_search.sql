@@ -303,10 +303,68 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+DECLARE
+  previous jsonb;
+  cities text[];
+  change record;
+  fav record;
 BEGIN
+  PERFORM pg_catalog.pg_advisory_xact_lock(872314, 1);
+
+  IF p_city_keys IS NULL THEN
+    SELECT COALESCE(jsonb_agg(jsonb_build_array(s.restaurant_key, s.city_key, s.band)), '[]'::jsonb)
+    INTO previous
+    FROM public.restaurant_bitter_scores s
+    WHERE EXISTS (
+      SELECT 1 FROM public.restaurant_favorites f
+      WHERE f.restaurant_key = s.restaurant_key
+    );
+  ELSE
+    SELECT COALESCE(array_agg(DISTINCT COALESCE(c, '')), ARRAY[]::text[])
+      INTO cities
+    FROM unnest(p_city_keys) AS c;
+
+    SELECT COALESCE(jsonb_agg(jsonb_build_array(s.restaurant_key, s.city_key, s.band)), '[]'::jsonb)
+    INTO previous
+    FROM public.restaurant_bitter_scores s
+    WHERE s.city_key = ANY (cities)
+      AND EXISTS (
+        SELECT 1 FROM public.restaurant_favorites f
+        WHERE f.restaurant_key = s.restaurant_key
+      );
+  END IF;
+
   PERFORM public.refresh_bitter_scores_compute(p_city_keys);
   PERFORM public.snapshot_bitter_score_weeks(p_city_keys);
   PERFORM public.refresh_city_dish_scores(p_city_keys);
+
+  FOR change IN
+    SELECT s.restaurant_key, s.restaurant_name, s.city
+    FROM jsonb_array_elements(previous) AS old(value)
+    JOIN public.restaurant_bitter_scores s
+      ON s.restaurant_key = old.value ->> 0
+     AND s.city_key = old.value ->> 1
+    WHERE s.band IS DISTINCT FROM old.value ->> 2
+  LOOP
+    FOR fav IN
+      SELECT f.user_id
+      FROM public.restaurant_favorites f
+      WHERE f.restaurant_key = change.restaurant_key
+        AND NOT public.is_user_hidden(f.user_id)
+        AND public.notification_kind_enabled(f.user_id, 'bitter_trend')
+      ORDER BY f.created_at DESC, f.user_id
+      LIMIT 500
+    LOOP
+      PERFORM public.try_insert_notification(
+        fav.user_id,
+        NULL,
+        'bitter_trend',
+        NULL,
+        change.restaurant_name,
+        change.city
+      );
+    END LOOP;
+  END LOOP;
 END;
 $$;
 
