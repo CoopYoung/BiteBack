@@ -8,6 +8,7 @@ import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import {
   AppNotification,
   LineItem,
+  NotificationPreferences,
   Post,
   PostComment,
   Receipt,
@@ -15,6 +16,7 @@ import {
   UserDataExport,
   UserFollow,
 } from '@/types';
+import { defaultNotificationPreferences } from '@/lib/notifications';
 
 /** Full profile for the signed-in diner, including private columns. */
 export async function fetchOwnProfile(): Promise<User | null> {
@@ -199,10 +201,17 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
     const { data: notifications, error: notificationError } = await supabase
       .from('notifications')
       .select(
-        'id, user_id, actor_id, kind, post_id, created_at, read_at, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name)'
+        'id, user_id, actor_id, kind, post_id, created_at, read_at, restaurant_name, city, body, target_type, target_id, reason, actor:users!notifications_actor_id_fkey(display_name)'
       )
       .eq('user_id', userId);
     if (notificationError) throw notificationError;
+
+    const { data: preferenceRow, error: preferenceError } = await supabase
+      .from('notification_preferences')
+      .select('user_id, likes, comments, follows, go_verdicts, bitter_trends, budget_reminders, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (preferenceError) throw preferenceError;
 
     const { data: favorites, error: favoriteError } = await supabase
       .from('restaurant_favorites')
@@ -259,8 +268,12 @@ async function exportUserDataOnce(userId: string): Promise<UserDataExport> {
         const joined = Array.isArray(note.actor) ? note.actor[0] : note.actor;
         const name = typeof joined?.display_name === 'string' ? joined.display_name.trim() : '';
         const { actor: _actor, ...row } = note;
-        return { ...row, actor_name: name || 'A diner' };
+        return { ...row, actor_name: name || (row.actor_id ? 'A diner' : 'BiteBack') };
       }),
+      notification_preferences:
+        preferenceRow && typeof preferenceRow === 'object'
+          ? (preferenceRow as NotificationPreferences)
+          : defaultNotificationPreferences(userId),
       restaurant_favorites: (favorites ?? []) as UserDataExport['restaurant_favorites'],
       content_reports: (reports ?? []) as UserDataExport['content_reports'],
       user_blocks: (blocks ?? []) as UserDataExport['user_blocks'],

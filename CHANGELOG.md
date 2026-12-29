@@ -6,6 +6,7 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Notification settings, unread badge, mark all as read, grouped alerts, 24-hour dedupe, and 90-day cleanup of read notifications.
 - Release readiness: app version and build live in `app.json`, About shows version, build, and git commit, and Profile opens Privacy, Terms, About, and Open-source licenses. Draft legal text is marked for owner review. Store config check covers name, slug, scheme, icons, splash, placeholder bundle IDs, and camera/photo permission strings.
 
 ### Fixed

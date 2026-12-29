@@ -104,10 +104,18 @@ What this suite checks:
 - Notifications: a like, a comment, or a follow writes a row for the
   other diner. A diner's own like does not. The recipient can read the
   row and mark it read. Another diner cannot read it, insert one, or
-  mark it read. Opening the list marks only the rows that were shown.
-  Undoing a like, follow, or comment removes the matching unread alert
-  and leaves a read alert. Deleting the post or the actor's account
-  removes the remaining rows.
+  mark it read. Undoing a like, follow, or comment removes the matching
+  unread alert and leaves a read alert. A second like or follow from
+  the same diner within 24 hours does not write another row. Deleting
+  the post leaves the alert with a null post. Deleting the actor's
+  account removes the remaining rows. Hidden authors and blocks stay
+  out of the list and the unread count.
+- Notification preferences: a missing row means every category is on.
+  Turning likes off skips the like insert and still stores a comment.
+  Another diner cannot read the owner's row. An anonymous client cannot
+  call the preference RPCs. `cleanup_read_notifications` is denied to a
+  diner and deletes read rows older than 90 days for the service role.
+  Account export includes the saved preferences.
 - Premium: a diner update cannot set `is_premium`. The service role can.
   A display name update still saves.
 - Rate limits: the eleventh post in an hour is rejected, including after
@@ -298,6 +306,8 @@ missing.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, and confirms the home nudge when projected spend exceeds
 that budget.
+The demo notifications suite opens sample alerts, groups two likes,
+opens notification settings, toggles likes, and marks all as read.
 The demo scan suite reads a canned receipt, saves estimated calories,
 and also covers the manual fallback when the sample scan cannot read
 the photo.

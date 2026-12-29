@@ -54,7 +54,8 @@ BiteBack/
 │       ├── restaurant.tsx       ← Crowd score, visits, reviews, and price trend
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
-│       ├── notifications.tsx    ← Likes, comments, follows, and hidden-content notices
+│       ├── notifications.tsx    ← Likes, comments, follows, grouped alerts, and hidden-content notices
+│       ├── notification-settings.tsx ← Category toggles for in-app alerts
 │       ├── picks.tsx            ← Crowd picks from city scores
 │       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
 │       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
@@ -188,7 +189,8 @@ app/_layout.tsx  ←  Root layout
     ├── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
     ├── compare          → /compare — Two of your meals, side by side
     ├── diner            → /diner — Public diner card
-    ├── notifications    → /notifications — Likes, comments, follows, and hidden-content notices
+    ├── notifications    → /notifications — Likes, comments, follows, grouped alerts, and hidden-content notices
+    ├── notification-settings → /notification-settings — Category toggles
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
@@ -435,6 +437,8 @@ Signed-in diners are capped at 20 reports an hour. Anonymous inserts
 share a global cap of 100 an hour. Clients cannot select the table.
 `cleanup_app_errors()` deletes rows older than 30 days and is granted
 only to `service_role`. Migration: `20261229121000_app_errors.sql`.
+Schedule it and `cleanup_read_notifications()` on hosted Supabase as
+described in RELEASING.md.
 
 **posts**
 ```
@@ -500,30 +504,59 @@ can delete their post. Pulling the home list reloads it.
 
 **notifications**
 ```
-id          uuid  PK
-user_id     uuid  FK → users.id  recipient
-actor_id    uuid  FK → users.id, nullable for a system notice
-kind        text  like, comment, follow, go_verdict, content_hidden, content_unhidden, appeal_upheld, or appeal_restored
-body        text  nullable notice copy for moderation kinds
-target_type text  nullable post, comment, review, or user
-target_id   uuid  nullable hidden item
-reason      text  nullable report reason category
-post_id     uuid  FK → posts.id, null for a follow
-read_at     timestamptz
+id               uuid  PK
+user_id          uuid  FK → users.id  recipient
+actor_id         uuid  FK → users.id, nullable for a system notice
+kind             text  like, comment, follow, go_verdict, content_hidden,
+                       content_unhidden, appeal_upheld, appeal_restored,
+                       bitter_trend, budget_reminder, moderation, or account_security
+body             text  nullable notice copy for moderation kinds
+target_type      text  nullable post, comment, review, or user
+target_id        uuid  nullable hidden item
+reason           text  nullable report reason category
+post_id          uuid  FK → posts.id ON DELETE SET NULL, null for a follow
+restaurant_name  text
+city             text
+read_at          timestamptz
 ```
 Triggers write a row when someone else likes or comments on a post, or
 follows the diner. A Go verdict also notifies followers in the same
 city, skipping blocks and hidden authors. Each follower is alerted at
 most once per verdict. Fan-out is capped at 500 followers, newest
-follows first. A second like or follow from the same diner does not
-write another row. Each comment writes its own row. The recipient can
-read the row and mark it read. They cannot insert one. Opening the
-screen marks only the alerts that were shown. Undoing a like, follow,
-or comment deletes the matching unread alert and leaves a read alert
-in place. Deleting the post or either account still removes the row.
-Migrations: `20261218090000_notifications.sql`,
-`20261229091000_notification_followups.sql`. Account export includes
-the diner's notifications and the actor name.
+follows first. The same actor, action, and target writes at most one
+row in 24 hours, including after a like or follow is undone. A disabled
+category is never stored. Moderation and account-security notices are
+always stored. A Bitter Scale band change notifies diners who saved
+that restaurant. A scored receipt that puts projected monthly spend
+over the diner's budget writes a budget reminder. The recipient can
+read the row and mark it read. They cannot insert one. The list groups
+similar alerts. Tapping an alert opens the item, or shows that the item
+is gone. Mark all as read is available. Hidden authors and blocks stay
+out of the list and the unread count. Deleting a post leaves the alert
+with a null post. Deleting either account still removes the row.
+`cleanup_read_notifications()` deletes read rows older than 90 days and
+is granted only to `service_role`. Migrations:
+`20261218090000_notifications.sql`,
+`20261229091000_notification_followups.sql`,
+`20261229220000_notification_preferences.sql`,
+`20261229221000_notification_delivery.sql`,
+`20261229222000_notification_retention.sql`,
+`20261229223000_notification_review_fixes.sql`. Account export includes
+the diner's notifications, the actor name, and notification settings.
+
+**notification_preferences**
+```
+user_id            uuid  PK, FK → users.id
+likes              boolean default true
+comments           boolean default true
+follows            boolean default true
+go_verdicts        boolean default true
+bitter_trends      boolean default true
+budget_reminders   boolean default true
+updated_at         timestamptz
+```
+Owner-only SELECT. Writes go through `set_my_notification_preferences()`.
+A missing row means every category is on.
 
 **post_likes**
 ```
@@ -701,6 +734,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.
 - `list_discover_cities()`, `list_discover_restaurants(city, list, limit, offset)`, `search_city_restaurants(city, query, limit, offset)`, and `list_restaurant_bitter_weeks(restaurant, city)` are SECURITY DEFINER reads that return aggregates only. Discover lists: Go now is score 60+ with medium or high confidence and at least 5 samples; Hidden gems are score 60+ with 2–7 samples and at most 4 public reviews; Slipping is the largest drop versus the snapshot from 4 weeks ago, minimum 5 samples and a drop of at least 1; Avoid is the Bitter band with medium or high confidence and at least 5 samples. Search is city-scoped `ILIKE` on `restaurant_name` with literal characters escaped, paged, and can use `restaurant_bitter_scores_city_name_idx` or the trigram index `restaurant_bitter_scores_name_trgm_idx`. Hidden authors stay out of the stored scores. Review counts skip hidden reviews and hidden authors. Blocks remain per-viewer on live rating summaries.
 - `city_dish_scores` stores one public dish aggregate per city, restaurant, and `item_key`: display names, typical price, typical calories, calories per dollar, Bitter Scale score, band, confidence, sample count, last seen time, and vegetarian tag tallies. Hidden authors are excluded. Clients cannot write the table. `refresh_city_dish_scores(city_keys)` rebuilds only the requested cities after `refresh_bitter_scores`. `search_city_dishes` is a SECURITY DEFINER read granted to `authenticated`, not `anon`. It matches `item_key` case-insensitively, bounds query length at 80 and page size at 50, filters max price, min calories, last 30 or 90 days, and vegetarian tags when the signed-in profile is vegetarian or vegan, and pages with a keyset cursor. Dishes with fewer than 2 samples stay off the list. Rows with at least 5 samples rank above sparser dishes. Blocked authors are removed for the viewer. Results never include receipt ids or user ids. Discover has a Restaurants / Dishes switch on the existing search. Migration: `20261230000000_city_dish_search.sql`.
+- `get_my_notification_preferences()` and `set_my_notification_preferences(...)` read and write the signed-in diner's category toggles. `list_my_notifications` and `unread_notification_count` skip hidden authors and blocks. `mark_all_notifications_read` marks the caller's unread rows. `try_insert_notification` is the server insert path and is not a client RPC. `cleanup_read_notifications()` is granted only to `service_role`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
@@ -908,7 +942,8 @@ violates these.
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
-| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, and hidden-content notices |
+| Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, grouped alerts, hidden-content notices, and mark all as read |
+| Notification settings | `app/(tabs)/notification-settings.tsx` | `/notification-settings` | Category toggles for in-app alerts |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |

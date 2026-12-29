@@ -11,6 +11,7 @@ import {
   ModerationActionKind,
   ModerationActionTarget,
   NotificationKind,
+  NotificationPreferences,
   OpenAppealGroup,
   ItemMedian,
   LeaderboardEntry,
@@ -57,6 +58,11 @@ import {
 } from '@/lib/leaderboardScope';
 import { bitterConfidence } from '@/lib/bitterScale';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
+import {
+  defaultNotificationPreferences,
+  notificationKindEnabled,
+  isModerationNotice,
+} from '@/lib/notifications';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { calculateValueScore } from '@/lib/utils';
@@ -167,11 +173,13 @@ interface DemoBlock {
 interface DemoNotification {
   id: string;
   userId: string;
-  actorId: string;
+  actorId: string | null;
   kind: NotificationKind;
   postId: string | null;
   createdAt: string;
   readAt: string | null;
+  restaurantName?: string | null;
+  city?: string | null;
   body?: string | null;
   targetType?: ContentReportTarget | null;
   targetId?: string | null;
@@ -223,6 +231,9 @@ interface DemoState {
   comments: DemoComment[];
   follows: DemoFollow[];
   notifications: DemoNotification[];
+  notificationPreferences: NotificationPreferences;
+  /** actor|kind|target -> last notify time, for the 24-hour dedupe. */
+  notificationDedupe: Map<string, number>;
   /** (follower, verdict post) pairs already alerted, so a Go alerts once. */
   goVerdictNotices: Set<string>;
   favorites: DemoFavorite[];
@@ -645,32 +656,95 @@ function seed(): DemoState {
         actorId: DEMO_USER_ID,
         kind: 'content_hidden',
         postId: null,
-        createdAt: daysAgo(1),
+        createdAt: new Date(Date.now() + 60_000).toISOString(),
         readAt: null,
+        restaurantName: null,
+        city: null,
         body: 'Your review of Crowd Kitchen (sample) was hidden for spam. You can appeal.',
         targetType: 'review',
         targetId: 'demo-rev-crowd-ada',
         reason: 'spam',
       },
       {
-        id: 'demo-n1',
+        id: 'demo-note-like-sam',
         userId: DEMO_USER_ID,
         actorId: 'demo-sam',
-        kind: 'comment',
+        kind: 'like',
         postId: 'demo-p1',
-        createdAt: '2026-12-11T19:05:00.000Z',
-        readAt: '2026-12-11T20:00:00.000Z',
+        createdAt: daysAgo(0),
+        readAt: null,
+        restaurantName: 'Sample Burger (sample)',
+        city: 'Austin',
       },
       {
-        id: 'demo-n2',
+        id: 'demo-note-like-pat',
+        userId: DEMO_USER_ID,
+        actorId: 'demo-pat',
+        kind: 'like',
+        postId: 'demo-p1',
+        createdAt: daysAgo(0),
+        readAt: null,
+        restaurantName: 'Sample Burger (sample)',
+        city: 'Austin',
+      },
+      {
+        id: 'demo-note-comment-lee',
         userId: DEMO_USER_ID,
         actorId: 'demo-lee',
+        kind: 'comment',
+        postId: 'demo-p1',
+        createdAt: daysAgo(1),
+        readAt: null,
+        restaurantName: 'Sample Burger (sample)',
+        city: 'Austin',
+      },
+      {
+        id: 'demo-note-follow-sam',
+        userId: DEMO_USER_ID,
+        actorId: 'demo-sam',
         kind: 'follow',
         postId: null,
-        createdAt: '2026-12-08T12:00:00.000Z',
-        readAt: '2026-12-08T13:00:00.000Z',
+        createdAt: daysAgo(1),
+        readAt: null,
+        restaurantName: null,
+        city: null,
+      },
+      {
+        id: 'demo-note-go-lee',
+        userId: DEMO_USER_ID,
+        actorId: 'demo-lee',
+        kind: 'go_verdict',
+        postId: 'demo-verdict-lee-crowd',
+        createdAt: daysAgo(2),
+        readAt: '2026-12-10T12:00:00.000Z',
+        restaurantName: 'Crowd Kitchen (sample)',
+        city: 'Austin',
+      },
+      {
+        id: 'demo-note-bitter',
+        userId: DEMO_USER_ID,
+        actorId: null,
+        kind: 'bitter_trend',
+        postId: null,
+        createdAt: daysAgo(2),
+        readAt: null,
+        restaurantName: 'Sample Burger (sample)',
+        city: 'Austin',
+      },
+      {
+        id: 'demo-note-budget',
+        userId: DEMO_USER_ID,
+        actorId: null,
+        kind: 'budget_reminder',
+        postId: null,
+        createdAt: daysAgo(3),
+        readAt: '2026-12-09T12:00:00.000Z',
+        restaurantName: null,
+        city: null,
       },
     ],
+    notificationPreferences: defaultNotificationPreferences(DEMO_USER_ID),
+    notificationDedupe: new Map<string, number>(),
     goVerdictNotices: new Set<string>(),
     favorites: [],
     reports: [
@@ -1422,6 +1496,7 @@ export function demoSaveReceipt(
     (best, receipt) => Math.max(best, receipt.value_score),
     0
   );
+  demoMaybeBudgetReminder(userId);
   return { ...saved };
 }
 
@@ -1525,7 +1600,9 @@ function demoActorName(userId: string): string | null {
   return person.display_name || person.username || null;
 }
 
-function demoAuthorName(userId: string): string {
+function demoAuthorName(userId: string | null): string {
+  if (!userId) return 'BiteBack';
+  if (userId === 'demo-mod') return 'Sample moderator';
   if (userId === state.user.id) return state.user.display_name || state.user.username;
   const other = state.others.find((person) => person.id === userId);
   return other?.display_name || other?.username || 'Diner';
@@ -1608,22 +1685,52 @@ export function demoDinerPosts(userId: string, limit: number, cursor?: TimeIdCur
   return demoRecentPosts(limit, [userId], cursor);
 }
 
+function demoBlocksEachOther(userId: string, actorId: string | null): boolean {
+  if (!actorId) return false;
+  return state.blocks.some(
+    (block) =>
+      (block.blockerId === userId && block.blockedId === actorId) ||
+      (block.blockerId === actorId && block.blockedId === userId),
+  );
+}
+
+function demoNotificationVisible(note: DemoNotification): boolean {
+  if (
+    isModerationNotice(note.kind) ||
+    note.kind === 'moderation' ||
+    note.kind === 'account_security'
+  ) return true;
+  if (note.actorId && demoAuthorHidden(note.actorId)) return false;
+  if (demoBlocksEachOther(note.userId, note.actorId)) return false;
+  return true;
+}
+
+function demoTargetKey(kind: NotificationKind, postId: string | null, restaurantName: string | null, city: string | null): string {
+  if (kind === 'follow') return 'follow';
+  if (kind === 'budget_reminder') return 'budget';
+  if (kind === 'bitter_trend') return `${restaurantKey(restaurantName ?? '')}|${cityKey(city ?? '')}`;
+  return postId ?? '';
+}
+
 function demoNotify(
   userId: string,
-  actorId: string,
+  actorId: string | null,
   kind: NotificationKind,
-  postId: string | null
+  postId: string | null,
+  restaurantName: string | null = null,
+  city: string | null = null,
 ): void {
-  const already =
-    kind !== 'comment' &&
-    state.notifications.some(
-      (note) =>
-        note.userId === userId &&
-        note.actorId === actorId &&
-        note.kind === kind &&
-        note.postId === postId
-    );
-  if (already) return;
+  if (actorId && actorId === userId && kind !== 'budget_reminder') return;
+  if (actorId && demoAuthorHidden(actorId)) return;
+  if (demoBlocksEachOther(userId, actorId)) return;
+  if (userId === state.user.id && !notificationKindEnabled(state.notificationPreferences, kind)) return;
+  const post = postId ? state.posts.find((row) => row.id === postId) : undefined;
+  const place = restaurantName ?? post?.restaurant_name ?? null;
+  const placeCity = city ?? post?.city ?? null;
+  const dedupeKey = `${userId}|${actorId ?? 'system'}|${kind}|${demoTargetKey(kind, postId, place, placeCity)}`;
+  const last = state.notificationDedupe.get(dedupeKey);
+  if (last != null && Date.now() - last < 24 * 60 * 60 * 1000) return;
+  state.notificationDedupe.set(dedupeKey, Date.now());
   state.notifications.unshift({
     id: nextId('demo-note'),
     userId,
@@ -1632,7 +1739,17 @@ function demoNotify(
     postId,
     createdAt: new Date().toISOString(),
     readAt: null,
+    restaurantName: place,
+    city: placeCity,
   });
+}
+
+function demoMaybeBudgetReminder(userId: string): void {
+  if (userId !== state.user.id || state.monthlyBudget == null) return;
+  const insights = demoMonthlyInsights(userId);
+  if (insights.projectedSpend > state.monthlyBudget) {
+    demoNotify(userId, null, 'budget_reminder', null);
+  }
 }
 
 export function demoNotifications(
@@ -1641,23 +1758,34 @@ export function demoNotifications(
   cursor?: TimeIdCursor | null,
 ): AppNotification[] {
   const ordered = state.notifications
-    .filter((note) => note.userId === userId)
-    .map((note) => ({
-      id: note.id,
-      user_id: note.userId,
-      actor_id: note.actorId,
-      kind: note.kind,
-      post_id: note.postId,
-      created_at: note.createdAt,
-      read_at: note.readAt,
-      actor_name: demoAuthorName(note.actorId),
-      restaurant_name:
-        state.posts.find((post) => post.id === note.postId)?.restaurant_name ?? null,
-      body: note.body ?? null,
-      target_type: note.targetType ?? null,
-      target_id: note.targetId ?? null,
-      reason: note.reason ?? null,
-    }))
+    .filter((note) => note.userId === userId && demoNotificationVisible(note))
+    .map((note) => {
+      const post = note.postId ? state.posts.find((row) => row.id === note.postId) : undefined;
+      const needsPost = note.kind === 'like' || note.kind === 'comment' || note.kind === 'go_verdict';
+      return {
+        id: note.id,
+        user_id: note.userId,
+        actor_id: note.actorId,
+        kind: note.kind,
+        post_id: note.postId,
+        created_at: note.createdAt,
+        read_at: note.readAt,
+        actor_name:
+          (note.actorId && demoAuthorHidden(note.actorId)) ||
+          demoBlocksEachOther(note.userId, note.actorId)
+            ? 'BiteBack'
+            : demoAuthorName(note.actorId),
+        restaurant_name: note.restaurantName ?? post?.restaurant_name ?? null,
+        city: note.city ?? post?.city ?? null,
+        receipt_id: post?.receipt_id ?? null,
+        post_hidden: Boolean(post?.hidden_at),
+        post_missing: needsPost && (!note.postId || !post),
+        body: note.body ?? null,
+        target_type: note.targetType ?? null,
+        target_id: note.targetId ?? null,
+        reason: note.reason ?? null,
+      };
+    })
     .sort(newestFirst);
   const page = cursor ? ordered.filter((note) => isAfterTimeId(note, cursor)) : ordered;
   return page.slice(0, limit);
@@ -1701,7 +1829,9 @@ export function demoRestaurantReviews(
 }
 
 export function demoUnreadNotificationCount(userId: string): number {
-  return state.notifications.filter((note) => note.userId === userId && note.readAt == null).length;
+  return state.notifications.filter(
+    (note) => note.userId === userId && note.readAt == null && demoNotificationVisible(note),
+  ).length;
 }
 
 export function demoMarkNotificationsRead(userId: string, ids: string[]): void {
@@ -1711,6 +1841,36 @@ export function demoMarkNotificationsRead(userId: string, ids: string[]): void {
   state.notifications = state.notifications.map((note) =>
     note.userId === userId && shown.has(note.id) && note.readAt == null ? { ...note, readAt } : note
   );
+}
+
+export function demoMarkAllNotificationsRead(userId: string): void {
+  const readAt = new Date().toISOString();
+  state.notifications = state.notifications.map((note) =>
+    note.userId === userId && note.readAt == null ? { ...note, readAt } : note
+  );
+}
+
+export function demoGetNotificationPreferences(userId: string): NotificationPreferences {
+  if (userId !== state.user.id) return defaultNotificationPreferences(userId);
+  return { ...state.notificationPreferences };
+}
+
+export function demoSetNotificationPreferences(
+  userId: string,
+  prefs: Omit<NotificationPreferences, 'user_id' | 'updated_at'>,
+): NotificationPreferences {
+  if (userId !== state.user.id) throw new Error('Failed to save notification settings: not signed in');
+  state.notificationPreferences = {
+    user_id: userId,
+    likes: prefs.likes,
+    comments: prefs.comments,
+    follows: prefs.follows,
+    go_verdicts: prefs.go_verdicts,
+    bitter_trends: prefs.bitter_trends,
+    budget_reminders: prefs.budget_reminders,
+    updated_at: new Date().toISOString(),
+  };
+  return { ...state.notificationPreferences };
 }
 
 function demoClearUnread(
@@ -1813,7 +1973,9 @@ export function demoDeleteOwnPost(userId: string, postId: string): void {
   state.posts = state.posts.filter((row) => row.id !== postId);
   state.likes = state.likes.filter((like) => like.postId !== postId);
   state.comments = state.comments.filter((comment) => comment.postId !== postId);
-  state.notifications = state.notifications.filter((note) => note.postId !== postId);
+  state.notifications = state.notifications.map((note) =>
+    note.postId === postId ? { ...note, postId: null } : note
+  );
   for (const key of [...state.goVerdictNotices]) {
     if (key.endsWith(`|${postId}`)) state.goVerdictNotices.delete(key);
   }
@@ -1896,6 +2058,7 @@ export function demoExport(userId: string): UserDataExport {
       .filter((like) => like.userId === userId)
       .map((like) => ({ post_id: like.postId })),
     notifications: demoNotifications(userId, 100),
+    notification_preferences: demoGetNotificationPreferences(userId),
     user_follows: state.follows
       .filter((follow) => follow.followerId === userId)
       .map((follow) => ({ following_id: follow.followingId, created_at: follow.createdAt })),
@@ -1975,6 +2138,8 @@ export function demoDeleteAccount(): void {
   state.notifications = state.notifications.filter(
     (note) => note.userId !== userId && note.actorId !== userId
   );
+  state.notificationPreferences = defaultNotificationPreferences(userId);
+  state.notificationDedupe = new Map<string, number>();
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
   state.reports = state.reports.filter((report) => report.reporterId !== userId);
   state.blocks = state.blocks.filter(
@@ -2281,6 +2446,8 @@ function demoNotifyAuthor(
     postId: targetType === 'post' ? targetId : null,
     createdAt: new Date().toISOString(),
     readAt: null,
+    restaurantName: review?.restaurant_name ?? post?.restaurant_name ?? null,
+    city: review?.city ?? post?.city ?? null,
     body: hiddenNoticeCopy({
       targetType,
       hidden,

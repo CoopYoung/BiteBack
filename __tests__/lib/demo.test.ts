@@ -90,11 +90,12 @@ describe('demo sample session', () => {
 
   it('follows another sample diner and filters their posts', () => {
     expect(() => demoSetFollow(DEMO_USER_ID, DEMO_USER_ID, true)).toThrow(/yourself/);
+    const unreadBeforeFollow = demoUnreadNotificationCount(DEMO_USER_ID);
     demoSetFollow('demo-sam', DEMO_USER_ID, true);
-    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(2);
-    expect(demoNotifications(DEMO_USER_ID, 5)[0]?.kind).toBe('follow');
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(unreadBeforeFollow + 1);
+    expect(demoNotifications(DEMO_USER_ID, 20).some((note) => note.kind === 'follow' && note.actor_id === 'demo-sam' && note.read_at == null)).toBe(true);
     demoSetFollow('demo-sam', DEMO_USER_ID, false);
-    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(unreadBeforeFollow);
 
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });

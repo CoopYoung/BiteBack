@@ -128,6 +128,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="notification-settings"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="picks"
         options={{
           href: null,
