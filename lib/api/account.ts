@@ -12,6 +12,23 @@ import {
   UserFollow,
 } from '@/types';
 
+/** Full profile for the signed-in diner, including private columns. */
+export async function fetchOwnProfile(): Promise<User | null> {
+  if (isDemoMode()) return null;
+  try {
+    const { data, error } = await supabase.rpc('get_own_profile');
+    if (error) throw error;
+    if (!data || typeof data !== 'object' || !('id' in data) || !(data as { id?: unknown }).id) {
+      return null;
+    }
+    return data as User;
+  } catch (error) {
+    throw new Error(
+      `Failed to fetch profile: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
 /**
  * Update a user's profile fields (display_name, city, dietary preferences).
  */
@@ -21,15 +38,11 @@ export async function updateUserProfile(
 ): Promise<User> {
   if (isDemoMode()) return demoUpdateProfile(userId, updates);
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .update(updates)
-      .eq('id', userId)
-      .select()
-      .single();
-
+    const { error } = await supabase.from('users').update(updates).eq('id', userId);
     if (error) throw error;
-    return data as User;
+    const profile = await fetchOwnProfile();
+    if (!profile) throw new Error('profile not found');
+    return profile;
   } catch (error) {
     throw new Error(
       `Failed to update profile: ${error instanceof Error ? error.message : String(error)}`
@@ -43,12 +56,8 @@ export async function updateUserProfile(
 export async function exportUserData(userId: string): Promise<UserDataExport> {
   if (isDemoMode()) return demoExport(userId);
   try {
-    const { data: user, error: userError } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', userId)
-      .single();
-    if (userError) throw userError;
+    const user = await fetchOwnProfile();
+    if (!user || user.id !== userId) throw new Error('profile not found');
 
     const { data: receipts, error: receiptError } = await supabase
       .from('receipts')

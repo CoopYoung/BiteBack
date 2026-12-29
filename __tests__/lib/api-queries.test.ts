@@ -3,6 +3,8 @@ import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   fetchRecentReceipts,
+  fetchScannedRestaurantNames,
+  fetchOwnProfile,
   fetchLeaderboard,
   fetchUserBadges,
   saveReceipt,
@@ -42,6 +44,30 @@ beforeEach(() => {
   resetSupabaseMocks();
   (AsyncStorage.getItem as jest.Mock).mockResolvedValue(null);
   (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
+});
+
+describe('fetchOwnProfile', () => {
+  it('loads the signed-in profile through get_own_profile', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: { id: 'u1', display_name: 'Ada', bio: 'secret', is_premium: false },
+      error: null,
+    });
+
+    await expect(fetchOwnProfile()).resolves.toMatchObject({ id: 'u1', bio: 'secret' });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('get_own_profile');
+  });
+});
+
+describe('fetchScannedRestaurantNames', () => {
+  it('asks the database for distinct scored restaurant names', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [{ restaurant_name: 'Taco Stand' }, { restaurant_name: 'Curry House' }],
+      error: null,
+    });
+
+    await expect(fetchScannedRestaurantNames('u1')).resolves.toEqual(['Taco Stand', 'Curry House']);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_scanned_restaurant_names');
+  });
 });
 
 describe('fetchRecentReceipts', () => {
@@ -314,37 +340,24 @@ describe('saveReceipt', () => {
 describe('updateUserProfile', () => {
   it('updates display_name and city', async () => {
     const mockUser = { id: 'u1', display_name: 'New Name', city: 'NYC' };
-
+    const eq = jest.fn().mockResolvedValue({ error: null });
     mockSupabase.from.mockReturnValue({
-      update: jest.fn().mockReturnValue({
-        eq: jest.fn().mockReturnValue({
-          select: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
-              data: mockUser,
-              error: null,
-            }),
-          }),
-        }),
-      }),
+      update: jest.fn().mockReturnValue({ eq }),
     } as any);
+    mockSupabase.rpc.mockResolvedValue({ data: mockUser, error: null });
 
     const result = await updateUserProfile('u1', { display_name: 'New Name', city: 'NYC' });
 
     expect(result.display_name).toBe('New Name');
     expect(mockSupabase.from).toHaveBeenCalledWith('users');
+    expect(eq).toHaveBeenCalledWith('id', 'u1');
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('get_own_profile');
   });
 
   it('throws on error', async () => {
     mockSupabase.from.mockReturnValue({
       update: jest.fn().mockReturnValue({
-        eq: jest.fn().mockReturnValue({
-          select: jest.fn().mockReturnValue({
-            single: jest.fn().mockResolvedValue({
-              data: null,
-              error: { message: 'forbidden' },
-            }),
-          }),
-        }),
+        eq: jest.fn().mockResolvedValue({ error: { message: 'forbidden' } }),
       }),
     } as any);
 
@@ -792,32 +805,29 @@ describe('notifications', () => {
     expect(unread).toHaveBeenCalledWith('read_at', null);
   });
 
-  it('marks only unread rows read', async () => {
+  it('marks only the shown unread rows read', async () => {
     const unread = jest.fn().mockResolvedValue({ error: null });
-    const eq = jest.fn().mockReturnValue({ is: unread });
+    const inIds = jest.fn().mockReturnValue({ is: unread });
+    const eq = jest.fn().mockReturnValue({ in: inIds });
     const update = jest.fn().mockReturnValue({ eq });
     mockSupabase.from.mockReturnValueOnce({ update } as any);
 
-    await markNotificationsRead('u1');
+    await markNotificationsRead('u1', ['n1', 'n2']);
     expect(eq).toHaveBeenCalledWith('user_id', 'u1');
+    expect(inIds).toHaveBeenCalledWith('id', ['n1', 'n2']);
     expect(unread).toHaveBeenCalledWith('read_at', null);
   });
 });
 
 describe('exportUserData', () => {
   it('bundles the user, receipts, items, badges, and posts', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: { id: 'u1', display_name: 'Ada' },
+      error: null,
+    });
     mockSupabase.from.mockImplementation((table: string) => {
       if (table === 'users') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              single: jest.fn().mockResolvedValue({
-                data: { id: 'u1', display_name: 'Ada' },
-                error: null,
-              }),
-            }),
-          }),
-        } as any;
+        throw new Error('export should load the owner profile through get_own_profile');
       }
       if (table === 'receipts') {
         return {
@@ -920,15 +930,10 @@ describe('exportUserData', () => {
   });
 
   it('skips line items when the user has no receipts', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: { id: 'u1' }, error: null });
     mockSupabase.from.mockImplementation((table: string) => {
       if (table === 'users') {
-        return {
-          select: jest.fn().mockReturnValue({
-            eq: jest.fn().mockReturnValue({
-              single: jest.fn().mockResolvedValue({ data: { id: 'u1' }, error: null }),
-            }),
-          }),
-        } as any;
+        throw new Error('export should load the owner profile through get_own_profile');
       }
       if (table === 'line_items') {
         throw new Error('should not load line items');
@@ -946,13 +951,7 @@ describe('exportUserData', () => {
   });
 
   it('throws on error', async () => {
-    mockSupabase.from.mockReturnValue({
-      select: jest.fn().mockReturnValue({
-        eq: jest.fn().mockReturnValue({
-          single: jest.fn().mockResolvedValue({ data: null, error: { message: 'denied' } }),
-        }),
-      }),
-    } as any);
+    mockSupabase.rpc.mockResolvedValue({ data: null, error: { message: 'denied' } });
 
     await expect(exportUserData('u1')).rejects.toThrow('Failed to export user data');
   });

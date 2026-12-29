@@ -85,12 +85,24 @@ What this suite checks:
   cannot delete it.
 - Notifications: a like, a comment, or a follow writes a row for the
   other diner. A diner's own like does not. The recipient can read the
-  row and mark it read. Another diner cannot read it or insert one.
+  row and mark it read. Another diner cannot read it, insert one, or
+  mark it read. Opening the list marks only the rows that were shown.
+  Undoing a like, follow, or comment removes the matching unread alert
+  and leaves a read alert. Deleting the post or the actor's account
+  removes the remaining rows.
 - Premium: a diner update cannot set `is_premium`. The service role can.
   A display name update still saves.
 - Rate limits: the eleventh post in an hour is rejected, including after
-  one of the ten is deleted. Another diner can still post. A diner
-  cannot read the write record.
+  one of the ten is deleted. Concurrent posts from one diner still stop
+  at ten. Comments, likes, and follows have their own caps. A write
+  prunes that diner's rows older than one hour. Another diner can still
+  post. A diner cannot read the write record.
+- Crowd picks: `list_scanned_restaurant_names` returns distinct names
+  from scored receipts and skips drafts.
+- Private profile columns: another diner cannot select `bio`,
+  `dietary_preferences`, or `is_premium`. The owner can load those
+  fields through `get_own_profile`. The diner page, feed, leaderboard,
+  and notification actor names still load.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account

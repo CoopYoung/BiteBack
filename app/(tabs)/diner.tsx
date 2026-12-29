@@ -19,6 +19,7 @@ import {
   setFollow,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
+import { writeFailureMessage } from '@/lib/writeErrors';
 import { asNumber, formatDate, getScoreColor } from '@/lib/utils';
 import type { DinerProfile, FollowCounts, Post } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -89,8 +90,8 @@ export default function DinerScreen() {
         await setFollow(user.id, userId, next);
         setFollowing(next);
         setCounts(await fetchFollowCounts(userId));
-      } catch {
-        showAlert('Error', 'Could not update this follow');
+      } catch (err) {
+        showAlert('Error', writeFailureMessage(err, 'Could not update this follow'));
       }
     })();
   };

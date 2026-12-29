@@ -344,9 +344,13 @@ export function demoRestaurantSpots(): Array<{
 }
 
 export function demoScannedRestaurantNames(userId: string): string[] {
-  return state.receipts
-    .filter((receipt) => receipt.user_id === userId)
-    .map((receipt) => receipt.restaurant_name);
+  const names = new Set<string>();
+  for (const receipt of state.receipts) {
+    if (receipt.user_id !== userId || !(receipt.total > 0)) continue;
+    const name = receipt.restaurant_name.trim();
+    if (name.length > 0) names.add(name);
+  }
+  return [...names];
 }
 
 export function demoRecentReceipts(userId: string, limit: number): Receipt[] {
@@ -653,11 +657,30 @@ export function demoUnreadNotificationCount(userId: string): number {
   return state.notifications.filter((note) => note.userId === userId && note.readAt == null).length;
 }
 
-export function demoMarkNotificationsRead(userId: string): void {
+export function demoMarkNotificationsRead(userId: string, ids: string[]): void {
+  if (ids.length === 0) return;
+  const shown = new Set(ids);
   const readAt = new Date().toISOString();
   state.notifications = state.notifications.map((note) =>
-    note.userId === userId && note.readAt == null ? { ...note, readAt } : note
+    note.userId === userId && shown.has(note.id) && note.readAt == null ? { ...note, readAt } : note
   );
+}
+
+function demoClearUnread(
+  userId: string,
+  actorId: string,
+  kind: NotificationKind,
+  postId: string | null
+): void {
+  const index = state.notifications.findIndex(
+    (note) =>
+      note.userId === userId &&
+      note.actorId === actorId &&
+      note.kind === kind &&
+      note.postId === postId &&
+      note.readAt == null
+  );
+  if (index !== -1) state.notifications.splice(index, 1);
 }
 
 export function demoFollowing(userId: string): string[] {
@@ -680,6 +703,7 @@ export function demoSetFollow(userId: string, targetId: string, following: boole
     demoNotify(targetId, userId, 'follow', null);
   } else if (!following && index !== -1) {
     state.follows.splice(index, 1);
+    demoClearUnread(targetId, userId, 'follow', null);
   }
 }
 
@@ -738,7 +762,10 @@ export function demoDeletePostComment(userId: string, commentId: string): void {
   if (!comment) throw new Error('Failed to delete comment: comment not found');
   state.comments = state.comments.filter((row) => row.id !== commentId);
   const post = state.posts.find((row) => row.id === comment.postId);
-  if (post) post.comments_count = Math.max(0, post.comments_count - 1);
+  if (post) {
+    post.comments_count = Math.max(0, post.comments_count - 1);
+    demoClearUnread(post.user_id, userId, 'comment', comment.postId);
+  }
 }
 
 export function demoMyPostLikes(userId: string): string[] {
@@ -786,6 +813,7 @@ export function demoSetPostLike(userId: string, postId: string, liked: boolean):
   } else if (!liked && index !== -1) {
     state.likes.splice(index, 1);
     post.likes_count = Math.max(0, post.likes_count - 1);
+    demoClearUnread(post.user_id, userId, 'like', postId);
   }
 }
 

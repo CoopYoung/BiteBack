@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { fetchOwnProfile } from '@/lib/api/account';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import {
   clearAuthHash,
@@ -37,12 +38,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profileEpoch = useRef(0);
 
   const loadProfile = async (userId: string): Promise<User | null> => {
-    const { data } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-    return (data as User) ?? null;
+    try {
+      const profile = await fetchOwnProfile();
+      if (!profile || profile.id !== userId) return null;
+      return profile;
+    } catch {
+      return null;
+    }
   };
 
   /**

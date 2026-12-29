@@ -54,7 +54,7 @@ describe('notifications screen', () => {
     await waitFor(() => {
       expect(screen.getByText('Sam liked your score')).toBeTruthy();
     });
-    expect(markNotificationsRead).toHaveBeenCalledWith('user-1');
+    expect(markNotificationsRead).toHaveBeenCalledWith('user-1', ['n1']);
 
     fireEvent.press(screen.getByTestId('notification-row'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/diner', params: { userId: 'user-2' } });

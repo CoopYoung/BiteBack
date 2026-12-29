@@ -31,6 +31,7 @@ import {
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { commentBody } from '@/lib/comments';
+import { writeFailureMessage } from '@/lib/writeErrors';
 import { coalesceAsync } from '@/lib/coalesce';
 import { isUnfinishedDraft } from '@/lib/drafts';
 import { getScoreColor, formatCurrency, formatDate, asNumber } from '@/lib/utils';
@@ -171,8 +172,8 @@ export default function HomeScreen() {
         try {
           await setPostLike(user.id, item.id, nextLiked);
           await Promise.all([loadPosts(), loadLikes()]);
-        } catch {
-          showAlert('Error', 'Could not update this like');
+        } catch (err) {
+          showAlert('Error', writeFailureMessage(err, 'Could not update this like'));
         } finally {
           pendingLikes.current.delete(item.id);
         }
@@ -231,8 +232,8 @@ export default function HomeScreen() {
         try {
           await setFollow(user.id, item.user_id, next);
           await Promise.all([loadFollowing(), loadPosts()]);
-        } catch {
-          showAlert('Error', 'Could not update this follow');
+        } catch (err) {
+          showAlert('Error', writeFailureMessage(err, 'Could not update this follow'));
         }
       })();
     },
@@ -272,8 +273,8 @@ export default function HomeScreen() {
         setDraft('');
         const [rows] = await Promise.all([fetchPostComments(openPostId), loadPosts()]);
         setThread(rows);
-      } catch {
-        showAlert('Error', 'Could not post this comment');
+      } catch (err) {
+        showAlert('Error', writeFailureMessage(err, 'Could not post this comment'));
       } finally {
         setSendingComment(false);
       }

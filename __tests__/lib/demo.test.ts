@@ -24,6 +24,8 @@ import {
   demoPostComments,
   demoRecentPosts,
   demoSetPostLike,
+  demoScannedRestaurantNames,
+  demoMarkNotificationsRead,
   demoDeleteAccount,
   demoDeleteReceipt,
   demoCreateDraftReceipt,
@@ -71,6 +73,7 @@ describe('demo sample session', () => {
     expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(1);
     expect(demoNotifications(DEMO_USER_ID, 5)[0]?.kind).toBe('follow');
     demoSetFollow('demo-sam', DEMO_USER_ID, false);
+    expect(demoUnreadNotificationCount(DEMO_USER_ID)).toBe(0);
 
     demoSetFollow(DEMO_USER_ID, 'demo-sam', true);
     const samPost = demoCreatePost('demo-sam', { caption: 'Sam score' });
@@ -239,6 +242,21 @@ describe('demo sample session', () => {
     });
     expect(saved.dietary_preferences?.vegetarian).toBe(true);
     expect(demoCurrentUser().dietary_preferences?.allergies).toEqual(['peanuts']);
+  });
+
+  it('lists distinct scored sample restaurants and marks only shown alerts read', () => {
+    demoCreateDraftReceipt(DEMO_USER_ID);
+    const scanned = demoScannedRestaurantNames(DEMO_USER_ID);
+    expect(scanned.every((name) => name.length > 0)).toBe(true);
+    expect(new Set(scanned).size).toBe(scanned.length);
+    expect(scanned).not.toContain('New Receipt');
+
+    demoSetFollow('demo-sam', DEMO_USER_ID, true);
+    demoSetFollow('demo-riley', DEMO_USER_ID, true);
+    const first = demoNotifications(DEMO_USER_ID, 1)[0];
+    expect(first?.read_at).toBeNull();
+    demoMarkNotificationsRead(DEMO_USER_ID, first ? [first.id] : []);
+    expect(demoNotifications(DEMO_USER_ID, 2).filter((note) => note.read_at == null)).toHaveLength(1);
   });
 
   it('returns a typical price for a known sample item', () => {
