@@ -17,12 +17,14 @@ import {
   dismissContentReports,
   fetchIsModerator,
   fetchOpenReportQueue,
+  fetchOpenScoreFlags,
   hideContentTarget,
+  reviewScoreFlag,
   unhideContentTarget,
 } from '@/lib/api';
 import { showAlert } from '@/lib/alert';
 import { REPORT_REASON_LABELS } from '@/lib/moderation';
-import type { OpenReportGroup } from '@/types';
+import type { OpenReportGroup, OpenScoreFlag } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 const PAGE = 20;
@@ -31,6 +33,7 @@ export default function ModerationScreen() {
   const router = useRouter();
   const [allowed, setAllowed] = useState(false);
   const [rows, setRows] = useState<OpenReportGroup[]>([]);
+  const [flags, setFlags] = useState<OpenScoreFlag[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,10 +45,12 @@ export default function ModerationScreen() {
       setAllowed(moderator);
       if (!moderator) {
         setRows([]);
+        setFlags([]);
         setError('Moderator access required');
         return;
       }
       setRows(await fetchOpenReportQueue(PAGE, 0));
+      setFlags(await fetchOpenScoreFlags(PAGE, 0));
     } catch {
       setError('Could not load the review queue');
     } finally {
@@ -169,6 +174,50 @@ export default function ModerationScreen() {
           keyExtractor={(item) => `${item.target_type}:${item.target_id}`}
           contentContainerStyle={styles.list}
           renderItem={renderItem}
+          ListHeaderComponent={
+            flags.length > 0 ? (
+              <View testID="moderation-score-flags">
+                <Text style={styles.flagTitle}>Rating bursts</Text>
+                <FlatList
+                  data={flags}
+                  scrollEnabled={false}
+                  keyExtractor={(item) => item.id}
+                  renderItem={({ item }) => (
+                    <View style={styles.card} testID={`moderation-score-flag-${item.id}`}>
+                      <Text style={styles.kind}>
+                        {item.rating_count} ratings from new accounts
+                      </Text>
+                      <Text style={styles.preview}>
+                        {item.restaurant_name}
+                        {item.city ? `, ${item.city}` : ''}
+                      </Text>
+                      <View style={styles.actions}>
+                        <Button
+                          testID="moderation-score-clear"
+                          title="Clear flag"
+                          accessibilityLabel="Clear rating burst flag"
+                          variant="secondary"
+                          onPress={() =>
+                            run('clear this score flag', () => reviewScoreFlag(item.id, 'cleared'))
+                          }
+                        />
+                        <Button
+                          testID="moderation-score-confirm"
+                          title="Keep excluded"
+                          accessibilityLabel="Confirm rating burst and keep scores excluded"
+                          onPress={() =>
+                            run('confirm this score flag', () =>
+                              reviewScoreFlag(item.id, 'confirmed'),
+                            )
+                          }
+                        />
+                      </View>
+                    </View>
+                  )}
+                />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
             <Text testID="moderation-empty" style={styles.emptyText}>
               No open reports
@@ -209,6 +258,13 @@ const styles = StyleSheet.create({
     borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
+  },
+  flagTitle: {
+    color: COLORS.white,
+    fontSize: THEME.fonts.base,
+    fontWeight: '600',
+    marginHorizontal: THEME.pagePadding,
+    marginBottom: THEME.spacing.sm,
   },
   kind: {
     color: COLORS.gray400,

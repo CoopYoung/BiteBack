@@ -17,7 +17,7 @@ import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetch
 import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
 import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
-import { writeFailureMessage } from '@/lib/writeErrors';
+import { isRateLimitError, writeFailureMessage } from '@/lib/writeErrors';
 import { draftAmountInput, draftRestaurantInput, isUnfinishedDraft } from '@/lib/drafts';
 import {
   computedReceiptTotal,
@@ -475,7 +475,7 @@ export default function ResultsScreen() {
       });
       setReviewAttempt((attempt) => attempt + 1);
     } catch (err) {
-      showAlert('Error', 'Could not save your review');
+      showAlert('Error', writeFailureMessage(err, 'Could not save your review'));
     } finally {
       setIsSavingReview(false);
     }
@@ -1656,7 +1656,9 @@ export default function ResultsScreen() {
               })
                 .then(() => setRatingAttempt((attempt) => attempt + 1))
                 .catch((err) => {
-                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                  const message = writeFailureMessage(err, 'Could not save your rating');
+                  if (isRateLimitError(err)) setRatingError(message);
+                  else showAlert('Error', message);
                 })
                 .finally(() => setIsSavingRating(false));
             }}
@@ -1675,7 +1677,9 @@ export default function ResultsScreen() {
               })
                 .then(() => setRatingAttempt((attempt) => attempt + 1))
                 .catch((err) => {
-                  showAlert('Error', writeFailureMessage(err, 'Could not save your rating'));
+                  const message = writeFailureMessage(err, 'Could not save your rating');
+                  if (isRateLimitError(err)) setRatingError(message);
+                  else showAlert('Error', message);
                 })
                 .finally(() => setIsSavingRating(false));
             }}

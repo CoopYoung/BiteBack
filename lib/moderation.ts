@@ -134,6 +134,9 @@ export const MODERATION_ACTION_LABELS: Record<ModerationActionKind, string> = {
   role_revoke: 'Role removed',
   appeal_uphold: 'Appeal upheld',
   appeal_restore: 'Appeal restored',
+  score_flag: 'Score burst flagged',
+  score_clear: 'Score burst cleared',
+  score_confirm: 'Score burst confirmed',
 };
 
 export const AUTOMATIC_HIDE_ACTOR = 'Automatic (report threshold)';

@@ -421,10 +421,20 @@ export const MODERATION_ACTIONS = [
   'role_revoke',
   'appeal_uphold',
   'appeal_restore',
+  'score_flag',
+  'score_clear',
+  'score_confirm',
 ] as const;
 export type ModerationActionKind = (typeof MODERATION_ACTIONS)[number];
 
-export const MODERATION_ACTION_TARGETS = ['post', 'comment', 'review', 'user', 'appeal'] as const;
+export const MODERATION_ACTION_TARGETS = [
+  'post',
+  'comment',
+  'review',
+  'user',
+  'appeal',
+  'score_flag',
+] as const;
 export type ModerationActionTarget = (typeof MODERATION_ACTION_TARGETS)[number];
 
 export interface ModerationAction {
@@ -443,4 +453,15 @@ export interface ModerationAction {
   created_at: string;
   automatic: boolean;
   actor_deleted: boolean;
+}
+
+export interface OpenScoreFlag {
+  id: string;
+  restaurant_key: string;
+  city_key: string;
+  restaurant_name: string;
+  city: string;
+  rating_count: number;
+  window_started_at: string;
+  created_at: string;
 }

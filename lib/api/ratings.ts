@@ -7,6 +7,7 @@ import {
   demoSaveMealRating,
   isDemoMode,
 } from '@/lib/demo';
+import { scoreLimitMessage } from '@/lib/scoreLimits';
 import {
   emptyRatingSummary,
   hasRatingDimension,
@@ -145,6 +146,8 @@ export async function saveMealRating(input: {
     if (error) throw error;
     return asRating(data);
   } catch (error) {
+    const limit = scoreLimitMessage(error);
+    if (limit) throw new Error(limit);
     throw new Error(
       `Failed to save rating: ${error instanceof Error ? error.message : String(error)}`,
     );
