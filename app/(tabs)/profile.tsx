@@ -36,7 +36,9 @@ import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareIm
 import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
 import { countryName, searchCountries, type CountryOption } from '@/lib/countries';
-import { LogOut, Settings, Check, X } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
+import { ListRow } from '@/components/ListRow';
+import { SettingSwitch } from '@/components/SettingSwitch';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -303,9 +305,7 @@ export default function ProfileScreen() {
             !item.earned && styles.badgeIconLocked,
           ]}
         >
-          <Text style={styles.badgeEmoji}>
-            {item.icon_url || '\uD83C\uDF96\uFE0F'}
-          </Text>
+          <Icon name="trophy" size={24} color={item.earned ? COLORS.dark : COLORS.gray500} />
         </View>
         <Text style={styles.badgeName}>{item.name}</Text>
         {!item.earned && (
@@ -403,22 +403,24 @@ export default function ProfileScreen() {
               </View>
             ) : null}
             <View style={styles.dietRow}>
-              {(
-                [
-                  ['vegan', 'Vegan', editVegan, setEditVegan],
-                  ['vegetarian', 'Vegetarian', editVegetarian, setEditVegetarian],
-                  ['keto', 'Keto', editKeto, setEditKeto],
-                ] as const
-              ).map(([key, label, selected, setSelected]) => (
-                <TouchableOpacity
-                  key={key}
-                  testID={`profile-diet-${key}`}
-                  onPress={() => setSelected(!selected)}
-                  style={[styles.dietButton, selected && styles.dietButtonOn]}
-                >
-                  <Text style={[styles.dietText, selected && styles.dietTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
+              <SettingSwitch
+                testID="profile-diet-vegan"
+                label="Vegan"
+                value={editVegan}
+                onValueChange={setEditVegan}
+              />
+              <SettingSwitch
+                testID="profile-diet-vegetarian"
+                label="Vegetarian"
+                value={editVegetarian}
+                onValueChange={setEditVegetarian}
+              />
+              <SettingSwitch
+                testID="profile-diet-keto"
+                label="Keto"
+                value={editKeto}
+                onValueChange={setEditKeto}
+              />
             </View>
             <TextInput
               testID="profile-allergies"
@@ -440,7 +442,7 @@ export default function ProfileScreen() {
                   <ActivityIndicator size="small" color={COLORS.dark} />
                 ) : (
                   <>
-                    <Check size={16} color={COLORS.dark} />
+                    <Icon name="check" size={16} color={COLORS.dark} />
                     <Text style={styles.editSaveText}>Save</Text>
                   </>
                 )}
@@ -450,7 +452,7 @@ export default function ProfileScreen() {
                 onPress={handleEditToggle}
                 disabled={isSaving}
               >
-                <X size={16} color={COLORS.gray400} />
+                <Icon name="close" size={16} color={COLORS.gray400} />
                 <Text style={styles.editCancelText}>Cancel</Text>
               </TouchableOpacity>
             </View>
@@ -524,28 +526,26 @@ export default function ProfileScreen() {
         </Text>
       ) : (
         favorites.map((favorite) => (
-          <TouchableOpacity
+          <ListRow
             key={favorite.restaurant_key}
             testID="profile-favorite"
+            title={favorite.restaurant_name}
             onPress={() =>
               router.push({
                 pathname: '/(tabs)/restaurant',
                 params: { name: favorite.restaurant_name },
               })
             }
-          >
-            <Text style={styles.weekBest}>{favorite.restaurant_name}</Text>
-          </TouchableOpacity>
+          />
         ))
       )}
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-insights"
+        title="Monthly insights"
+        subtitle="Budget, pace, and best-value meals"
         onPress={() => router.push('/(tabs)/insights')}
-      >
-        <Text style={styles.sectionTitle}>Monthly insights</Text>
-        <Text style={styles.weekBest}>Budget, pace, and best-value meals</Text>
-      </TouchableOpacity>
+      />
 
       <Text style={styles.sectionTitle}>This week</Text>
       {weekError ? (
@@ -573,7 +573,7 @@ export default function ProfileScreen() {
           </View>
           <Text testID="profile-week-best" style={styles.weekBest}>
             {week.bestMeal
-              ? `${week.bestMeal.restaurantName} · ${asNumber(week.bestMeal.caloriesPerDollar).toFixed(0)} cals/$`
+              ? `${week.bestMeal.restaurantName}, ${asNumber(week.bestMeal.caloriesPerDollar).toFixed(0)} cal/$`
               : 'No scored meals this week'}
           </Text>
         </View>
@@ -602,112 +602,89 @@ export default function ProfileScreen() {
         <ShareCard displayName={user?.display_name || 'Friend'} meals={meals} />
       </View>
       {mealError ? <Text style={styles.mealError}>{mealError}</Text> : null}
-      <TouchableOpacity
+      <ListRow
         testID="profile-share-card"
-        style={[styles.settingsButton, meals.length === 0 ? styles.shareDisabled : null]}
+        title="Share card"
         onPress={handleShareCard}
         disabled={meals.length === 0 || isSharingCard}
-      >
-        {isSharingCard ? (
-          <ActivityIndicator color={COLORS.primary} />
-        ) : (
-          <Text style={styles.settingsText}>Share card</Text>
-        )}
-      </TouchableOpacity>
+        showChevron={false}
+        trailing={isSharingCard ? <ActivityIndicator color={COLORS.primary} /> : undefined}
+      />
 
+      <View style={styles.settingsList}>
       {isModerator ? (
         <>
-          <TouchableOpacity
+          <ListRow
             testID="profile-moderation"
-            accessibilityRole="button"
+            title="Review queue"
             accessibilityLabel="Open review queue"
-            style={styles.settingsButton}
             onPress={() => router.push('/(tabs)/moderation')}
-          >
-            <Text style={styles.settingsText}>Review queue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          />
+          <ListRow
             testID="profile-appeals"
-            accessibilityRole="button"
+            title="Appeals"
             accessibilityLabel="Open appeals queue"
-            style={styles.settingsButton}
             onPress={() => router.push('/(tabs)/moderation-appeals')}
-          >
-            <Text style={styles.settingsText}>Appeals</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
+          />
+          <ListRow
             testID="profile-moderation-log"
-            accessibilityRole="button"
+            title="Action log"
             accessibilityLabel="Open moderation action log"
-            style={styles.settingsButton}
             onPress={() => router.push('/(tabs)/moderation-log')}
-          >
-            <Text style={styles.settingsText}>Action log</Text>
-          </TouchableOpacity>
+          />
         </>
       ) : null}
 
-      <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
-        <Settings size={20} color={COLORS.primary} />
-        <Text style={styles.settingsText}>Edit Profile</Text>
-      </TouchableOpacity>
+      <ListRow
+        testID="profile-edit"
+        title="Edit Profile"
+        leading={<Icon name="settings" size={20} color={COLORS.primary} />}
+        onPress={handleEditToggle}
+      />
 
-      <TouchableOpacity
-        testID="profile-export"
-        style={styles.settingsButton}
-        onPress={handleExport}
-      >
-        <Text style={styles.settingsText}>Export My Data</Text>
-      </TouchableOpacity>
+      <ListRow testID="profile-export" title="Export My Data" onPress={handleExport} />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-privacy"
-        style={styles.settingsButton}
+        title="Privacy policy"
         onPress={() => router.push('/(tabs)/privacy')}
-      >
-        <Text style={styles.settingsText}>Privacy policy</Text>
-      </TouchableOpacity>
+      />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-terms"
-        style={styles.settingsButton}
+        title="Terms of use"
         onPress={() => router.push('/(tabs)/terms')}
-      >
-        <Text style={styles.settingsText}>Terms of use</Text>
-      </TouchableOpacity>
+      />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-about"
-        style={styles.settingsButton}
+        title="About"
         onPress={() => router.push('/(tabs)/about')}
-      >
-        <Text style={styles.settingsText}>About</Text>
-      </TouchableOpacity>
+      />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-licenses"
-        style={styles.settingsButton}
+        title="Open-source licenses"
         onPress={() => router.push('/(tabs)/licenses')}
-      >
-        <Text style={styles.settingsText}>Open-source licenses</Text>
-      </TouchableOpacity>
+      />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-delete"
-        style={[styles.settingsButton, styles.signOutButton]}
+        title="Delete Account"
+        tone="danger"
+        showChevron={false}
         onPress={handleDeleteAccount}
-      >
-        <Text style={[styles.settingsText, styles.signOutText]}>Delete Account</Text>
-      </TouchableOpacity>
+      />
 
-      <TouchableOpacity
+      <ListRow
         testID="profile-signout"
-        style={[styles.settingsButton, styles.signOutButton]}
+        title="Sign Out"
+        tone="danger"
+        showChevron={false}
+        leading={<Icon name="logout" size={20} color={COLORS.danger} />}
         onPress={handleSignOut}
-      >
-        <LogOut size={20} color={COLORS.danger} />
-        <Text style={[styles.settingsText, styles.signOutText]}>Sign Out</Text>
-      </TouchableOpacity>
+      />
+      </View>
     </View>
   );
 
@@ -815,10 +792,8 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   dietRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: THEME.spacing.sm,
+    gap: THEME.spacing.xs,
+    marginBottom: THEME.spacing.sm,
   },
   dietButton: {
     paddingVertical: THEME.spacing.sm,
@@ -913,6 +888,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.lg,
     fontWeight: '600',
     color: COLORS.white,
+    marginTop: THEME.spacing.lg,
     marginBottom: THEME.spacing.md,
   },
   badgesRow: {
@@ -985,28 +961,8 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     marginBottom: THEME.spacing.md,
   },
-  shareDisabled: {
-    opacity: 0.5,
-  },
-  settingsButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.gray800,
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: THEME.spacing.md,
-    borderRadius: THEME.borderRadius.md,
-    marginBottom: THEME.spacing.md,
-    gap: THEME.spacing.md,
-  },
-  signOutButton: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-  },
-  settingsText: {
-    fontSize: THEME.fonts.lg,
-    color: COLORS.white,
-    flex: 1,
-  },
-  signOutText: {
-    color: COLORS.danger,
+  settingsList: {
+    gap: THEME.spacing.sm,
+    marginTop: THEME.spacing.sm,
   },
 });

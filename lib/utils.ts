@@ -67,6 +67,18 @@ export function formatDate(dateString: string): string {
   });
 }
 
+/** Compact calories-per-dollar figure used after the metric is named once. */
+export function formatCaloriesPerDollar(score: number | string | null | undefined): string {
+  return `${asNumber(score).toFixed(0)} cal/$`;
+}
+
+export function formatMealStats(
+  calories: number | string | null | undefined,
+  total: number | string | null | undefined,
+): string {
+  return `${asNumber(calories)} cal, ${formatCurrency(total)}`;
+}
+
 export function calculateMacroPercentages(
   protein: number,
   carbs: number,

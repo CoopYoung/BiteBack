@@ -17,6 +17,9 @@ import {
   RestaurantLeaderboardEntry,
   ScopedDinerLeaderboard,
   LineItem,
+  ItemTag,
+  ItemTagTally,
+  ItemTagVote,
   OpenReportGroup,
   Post,
   PostComment,
@@ -221,6 +224,9 @@ interface DemoState {
   moderationActions: DemoModerationAction[];
   noticeState: Record<string, 'content_hidden' | 'content_unhidden'>;
   ratings: MealRating[];
+  itemTags: ItemTag[];
+  itemTagTallies: ItemTagTally[];
+  itemTagVotes: ItemTagVote[];
   isModerator: boolean;
   badges: Badge[];
   medians: ItemMedian[];
@@ -434,10 +440,18 @@ function seed(): DemoState {
     {
       id: 'demo-li1',
       receipt_id: 'demo-r1',
-      item_name: 'Big Mac (sample)',
-      price: 5.99,
+      item_name: 'Burger combo (sample)',
+      price: 7.2,
       quantity: 1,
-      calories: 550,
+      calories: 1440,
+    },
+    {
+      id: 'demo-li2',
+      receipt_id: 'demo-r2',
+      item_name: 'Garden salad (sample)',
+      price: 12,
+      quantity: 1,
+      calories: 390,
     },
   ];
 
@@ -541,7 +555,7 @@ function seed(): DemoState {
     },
     {
       id: 'demo-m2',
-      item_name: 'big mac (sample)',
+      item_name: 'burger combo (sample)',
       restaurant_name: 'Sample Burger (sample)',
       city: 'Austin',
       median_price: 6.49,
@@ -589,6 +603,24 @@ function seed(): DemoState {
         targetType: 'review',
         targetId: 'demo-rev-crowd-ada',
         reason: 'spam',
+      },
+      {
+        id: 'demo-n1',
+        userId: DEMO_USER_ID,
+        actorId: 'demo-sam',
+        kind: 'comment',
+        postId: 'demo-p1',
+        createdAt: '2026-12-11T19:05:00.000Z',
+        readAt: '2026-12-11T20:00:00.000Z',
+      },
+      {
+        id: 'demo-n2',
+        userId: DEMO_USER_ID,
+        actorId: 'demo-lee',
+        kind: 'follow',
+        postId: null,
+        createdAt: '2026-12-08T12:00:00.000Z',
+        readAt: '2026-12-08T13:00:00.000Z',
       },
     ],
     goVerdictNotices: new Set<string>(),
@@ -659,6 +691,27 @@ function seed(): DemoState {
       'demo-sam:post:demo-p-hidden-sam': 'content_hidden',
     },
     monthlyBudget: null,
+    itemTags: [
+      {
+        id: 'demo-tag-1',
+        line_item_id: 'demo-li1',
+        tag: 'filling',
+        up_votes: 2,
+        down_votes: 0,
+        created_at: '2026-12-10T18:20:00.000Z',
+      },
+    ],
+    itemTagTallies: [
+      {
+        id: 'demo-tally-1',
+        item_name: 'burger combo (sample)',
+        restaurant_name: 'sample burger (sample)',
+        tag: 'filling',
+        up_votes: 2,
+        down_votes: 0,
+      },
+    ],
+    itemTagVotes: [],
     ratings: [
       {
         id: 'demo-rate-1',
@@ -683,7 +736,7 @@ function seed(): DemoState {
         line_item_id: 'demo-li1',
         restaurant_key: 'sample burger (sample)',
         city_key: 'austin',
-        item_key: 'big mac (sample)',
+        item_key: 'burger combo (sample)',
         taste: 5,
         quality: 4,
         portion: 4,
@@ -695,7 +748,7 @@ function seed(): DemoState {
       {
         id: 'demo-rate-3',
         user_id: 'demo-sam',
-        receipt_id: 'demo-r-sam',
+        receipt_id: 'demo-r1',
         line_item_id: null,
         restaurant_key: 'sample burger (sample)',
         city_key: 'austin',
@@ -2759,10 +2812,12 @@ function demoBitterWeeks(): BitterWeekSnapshot[] {
   const rows: BitterWeekSnapshot[] = [];
   for (const score of demoBitterTables().restaurants) {
     for (const weekStart of weeks) {
-      let value = score.score;
+      const weekIndex = weeks.indexOf(weekStart);
+      let value = Math.max(0, Math.min(100, score.score + ((weekIndex % 3) - 1) * 4));
       if (score.restaurantKey === 'fading tacos (sample)' && weekStart !== current) {
         value = Math.min(100, score.score + 22);
       }
+      if (weekStart === current) value = score.score;
       rows.push({
         restaurantKey: score.restaurantKey,
         cityKey: score.cityKey,
@@ -3069,6 +3124,80 @@ export function demoFetchFriendsGoPicks(city?: string | null): FriendsGoPick[] {
   return [...grouped.values()].sort((left, right) =>
     left.latestAt < right.latestAt ? 1 : left.latestAt > right.latestAt ? -1 : 0,
   );
+}
+
+export function demoFetchItemTagContext(
+  restaurantName: string,
+  lineItems: Array<{ id: string; itemName: string }>,
+  userId?: string,
+): { tags: ItemTag[]; tallies: ItemTagTally[]; votes: ItemTagVote[] } {
+  const ids = new Set(lineItems.map((item) => item.id));
+  const names = new Set(lineItems.map((item) => item.itemName.trim().toLowerCase()));
+  const restaurant = restaurantKey(restaurantName);
+  return {
+    tags: state.itemTags.filter((tag) => ids.has(tag.line_item_id)),
+    tallies: state.itemTagTallies.filter(
+      (row) => row.restaurant_name === restaurant && names.has(row.item_name),
+    ),
+    votes: userId
+      ? state.itemTagVotes.filter(
+          (row) =>
+            row.user_id === userId &&
+            row.restaurant_name === restaurant &&
+            names.has(row.item_name),
+        )
+      : [],
+  };
+}
+
+export function demoCreateItemTag(lineItemId: string, tag: string): ItemTag {
+  const normalized = tag.trim().toLowerCase();
+  const existing = state.itemTags.find(
+    (row) => row.line_item_id === lineItemId && row.tag === normalized,
+  );
+  if (existing) return existing;
+  state.seq += 1;
+  const created: ItemTag = {
+    id: `demo-tag-${state.seq}`,
+    line_item_id: lineItemId,
+    tag: normalized,
+    up_votes: 0,
+    down_votes: 0,
+    created_at: new Date().toISOString(),
+  };
+  state.itemTags.push(created);
+  return created;
+}
+
+export function demoSetItemTagVote(input: {
+  userId: string;
+  restaurantName: string;
+  itemName: string;
+  tag: string;
+  vote: number;
+}): void {
+  const restaurant = restaurantKey(input.restaurantName);
+  const itemName = input.itemName.trim().toLowerCase();
+  const tag = input.tag.trim().toLowerCase();
+  state.itemTagVotes = state.itemTagVotes.filter(
+    (row) =>
+      !(
+        row.user_id === input.userId &&
+        row.restaurant_name === restaurant &&
+        row.item_name === itemName &&
+        row.tag === tag
+      ),
+  );
+  if (input.vote === 0) return;
+  state.seq += 1;
+  state.itemTagVotes.push({
+    id: `demo-vote-${state.seq}`,
+    user_id: input.userId,
+    item_name: itemName,
+    restaurant_name: restaurant,
+    tag,
+    vote: input.vote,
+  });
 }
 
 const DEMO_SCAN_USED_KEY = 'biteback-demo-scans-used';

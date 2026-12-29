@@ -2,6 +2,7 @@ import '../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchBestMeals } from '@/lib/api';
+import { DEMO_USER_ID, resetDemoState } from '@/lib/demo';
 
 beforeEach(() => {
   resetSupabaseMocks();
@@ -55,5 +56,20 @@ describe('fetchBestMeals', () => {
     mockBestMealQuery({ data: null, error: { message: 'offline' } });
 
     await expect(fetchBestMeals('user-1')).rejects.toThrow('Failed to fetch best meals');
+  });
+
+  it('returns the sample meals in demo mode without calling Supabase', async () => {
+    process.env.EXPO_PUBLIC_DEMO = '1';
+    resetDemoState();
+    try {
+      const meals = await fetchBestMeals(DEMO_USER_ID);
+      expect(meals.map((meal) => meal.restaurantName)).toEqual([
+        'Sample Burger (sample)',
+        'Sample Salad (sample)',
+      ]);
+      expect(meals.map((meal) => meal.score)).toEqual([180, 30]);
+    } finally {
+      delete process.env.EXPO_PUBLIC_DEMO;
+    }
   });
 });

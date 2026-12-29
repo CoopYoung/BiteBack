@@ -60,6 +60,25 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
+jest.mock('@expo/vector-icons', () => {
+  const React = require('react') as typeof import('react');
+  const { Text } = require('react-native') as typeof import('react-native');
+  const Icon = ({ name }: { name?: string }) => React.createElement(Text, null, name ?? 'icon');
+  return { Ionicons: Icon };
+});
+
+jest.mock('react-native-safe-area-context', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  return {
+    SafeAreaProvider: ({ children }: { children?: React.ReactNode }) =>
+      React.createElement(View, null, children),
+    SafeAreaView: ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(View, props, children),
+    useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+  };
+});
+
 // lucide-react-native icons
 jest.mock('lucide-react-native', () => {
   const mockComponent = (name: string) => {

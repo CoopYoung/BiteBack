@@ -1,4 +1,4 @@
-import { TouchableOpacity, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
+import { Pressable, Text, StyleSheet, ViewStyle, TextStyle, ActivityIndicator } from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
 
 interface ButtonProps {
@@ -6,8 +6,11 @@ interface ButtonProps {
   title: string;
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
+  loading?: boolean;
   style?: ViewStyle;
   textStyle?: TextStyle;
+  testID?: string;
+  accessibilityLabel?: string;
 }
 
 export function Button({
@@ -15,8 +18,11 @@ export function Button({
   title,
   variant = 'primary',
   disabled = false,
+  loading = false,
   style,
   textStyle,
+  testID,
+  accessibilityLabel,
 }: ButtonProps) {
   const variantStyle = variant === 'primary'
     ? styles.buttonPrimary
@@ -31,31 +37,41 @@ export function Button({
     : styles.textSecondary;
 
   return (
-    <TouchableOpacity
-      style={[
+    <Pressable
+      testID={testID}
+      style={({ pressed }) => [
         styles.button,
         variantStyle,
-        disabled && styles.buttonDisabled,
+        (disabled || loading) && styles.buttonDisabled,
+        pressed && !disabled ? styles.pressed : null,
         style,
       ]}
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      accessibilityState={{ disabled: disabled || loading }}
     >
-      <Text
-        style={[
-          styles.text,
-          textVariantStyle,
-          textStyle,
-        ]}
-      >
-        {title}
-      </Text>
-    </TouchableOpacity>
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' ? COLORS.dark : COLORS.white} />
+      ) : (
+        <Text
+          style={[
+            styles.text,
+            textVariantStyle,
+            textStyle,
+          ]}
+        >
+          {title}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
+    minHeight: THEME.minTouch,
     paddingVertical: THEME.spacing.md,
     paddingHorizontal: THEME.spacing.lg,
     borderRadius: THEME.borderRadius.md,
@@ -66,9 +82,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   buttonSecondary: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.gray500,
   },
   buttonDanger: {
     backgroundColor: COLORS.danger,
@@ -76,9 +92,12 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     opacity: 0.5,
   },
+  pressed: {
+    opacity: 0.85,
+  },
   text: {
     fontWeight: '600',
-    fontSize: THEME.fonts.lg,
+    fontSize: THEME.fonts.base,
   },
   textPrimary: {
     color: COLORS.dark,

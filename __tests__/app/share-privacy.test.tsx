@@ -146,7 +146,7 @@ describe('share posts and privacy', () => {
       expect(screen.getByText('I scored 150 cal/$')).toBeTruthy();
     });
     const score = screen.getByTestId('home-post-score');
-    expect(score.props.children).toEqual(['150', ' cals/$']);
+    expect(score.props.children).toEqual(['150', ' cal/$']);
     expect(StyleSheet.flatten(score.props.style).color).toBe(COLORS.excellent);
   });
 

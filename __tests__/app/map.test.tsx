@@ -88,7 +88,7 @@ describe('MapScreen', () => {
     expect(screen.getByTestId('map-city').props.children).toBe('Austin');
     expect(screen.getByTestId('restaurant-map')).toBeTruthy();
     expect(screen.getByTestId('map-bitter-scale')).toBeTruthy();
-    expect(screen.getByText('Sweet deal')).toBeTruthy();
+    expect(screen.getByText('82 Bitter Scale, Sweet deal')).toBeTruthy();
     fireEvent.press(screen.getByTestId('restaurant-spot'));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: '/(tabs)/restaurant',
@@ -103,7 +103,7 @@ describe('MapScreen', () => {
     const screen = render(<MapScreen />);
 
     await waitFor(() => {
-      expect(screen.getByText('Could not load restaurants')).toBeTruthy();
+      expect(screen.getByText('Could not load restaurants. Check your connection and try again.')).toBeTruthy();
     });
     fireEvent.press(screen.getByTestId('map-retry'));
     await waitFor(() => {

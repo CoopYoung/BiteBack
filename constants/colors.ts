@@ -33,31 +33,64 @@ export const COLORS = {
   bitterAvoid: '#EF4444',
 };
 
+/** 4/8/16/24/32/48/80 spacing scale. */
+export const SPACING = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  xxl: 48,
+  xxxl: 80,
+} as const;
+
+/**
+ * Five type sizes. Aliases keep existing THEME.fonts keys working
+ * while collapsing one-off sizes onto the scale.
+ */
+export const TYPE = {
+  caption: 12,
+  body: 16,
+  title: 20,
+  display: 24,
+  hero: 32,
+} as const;
+
+export const RADIUS = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  full: 9999,
+} as const;
+
+export const MIN_TOUCH = 44;
+export const PAGE_PADDING = SPACING.md;
+export const LABEL_TO_INPUT = SPACING.sm;
+export const FIELD_GAP = SPACING.lg;
+export const SECTION_GAP = SPACING.xxl;
+
+export function nestedRadius(outer: number, padding: number): number {
+  return Math.max(0, outer - padding);
+}
+
 export const THEME = {
   colors: COLORS,
-  spacing: {
-    xs: 4,
-    sm: 8,
-    md: 16,
-    lg: 24,
-    xl: 32,
-    xxl: 48,
-  },
-  borderRadius: {
-    sm: 4,
-    md: 8,
-    lg: 12,
-    xl: 16,
-    full: 9999,
-  },
+  spacing: SPACING,
+  borderRadius: RADIUS,
   fonts: {
-    xs: 10,
-    small: 12,
-    sm: 13,
-    base: 14,
-    lg: 16,
-    xl: 20,
-    xxl: 24,
-    xxxl: 32,
+    xs: TYPE.caption,
+    small: TYPE.caption,
+    sm: TYPE.caption,
+    base: TYPE.body,
+    lg: TYPE.body,
+    xl: TYPE.title,
+    xxl: TYPE.display,
+    xxxl: TYPE.hero,
   },
+  minTouch: MIN_TOUCH,
+  pagePadding: PAGE_PADDING,
+  labelToInput: LABEL_TO_INPUT,
+  fieldGap: FIELD_GAP,
+  sectionGap: SECTION_GAP,
 };

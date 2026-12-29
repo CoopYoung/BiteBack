@@ -61,7 +61,14 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 import ResultsScreen from '@/app/(tabs)/results';
-import { deleteOwnReceipt, fetchLineItems, fetchReceipt, replaceReceiptLineItems, saveReceipt } from '@/lib/api';
+import {
+  deleteOwnReceipt,
+  fetchLineItems,
+  fetchReceipt,
+  fetchRestaurantBitterScore,
+  replaceReceiptLineItems,
+  saveReceipt,
+} from '@/lib/api';
 
 const savedReceipt = {
   id: 'saved-1',
@@ -165,6 +172,39 @@ describe('ResultsScreen saved receipt', () => {
     });
     expect(mockReplace).not.toHaveBeenCalled();
     expect(screen.getByTestId('results-save')).toBeTruthy();
+  });
+
+  it('shows the Bitter Scale as the main figure and calories per dollar underneath', async () => {
+    (fetchRestaurantBitterScore as jest.Mock).mockResolvedValueOnce({
+      restaurantKey: 'gallery grill',
+      cityKey: 'austin',
+      restaurantName: 'Gallery Grill',
+      city: 'Austin',
+      itemKey: null,
+      score: 42,
+      rawScore: 44,
+      band: 'meh',
+      bandLabel: 'Meh',
+      confidence: 'low',
+      sampleCount: 2,
+      components: {
+        value: 90,
+        taste: 40,
+        quality: 40,
+        portion: 40,
+        wouldOrderAgain: 40,
+        consistency: 40,
+      },
+    });
+    const screen = render(<ResultsScreen />);
+
+    expect(await screen.findByTestId('results-bitter-scale-score')).toBeTruthy();
+    expect(screen.getByTestId('results-bitter-scale-score').props.children).toBe('42');
+    expect(screen.getByTestId('results-bitter-scale-band').props.children).toBe('Meh');
+    expect(screen.getByTestId('results-cal-per-dollar').props.children).toBe('200');
+    expect(screen.getByText('calories per dollar')).toBeTruthy();
+    expect(screen.queryByText('Excellent Deal')).toBeNull();
+    expect(screen.queryByText('Value Score')).toBeNull();
   });
 
   it('deletes a saved receipt after confirmation', async () => {

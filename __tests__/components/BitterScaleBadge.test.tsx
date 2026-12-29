@@ -32,6 +32,7 @@ describe('BitterScaleBadge', () => {
       'Bitter Scale 82, Sweet deal, Medium confidence',
     );
     expect(screen.getByText('82')).toBeTruthy();
+    expect(screen.getByText('Bitter Scale')).toBeTruthy();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByText('Medium confidence')).toBeTruthy();
   });
@@ -39,6 +40,13 @@ describe('BitterScaleBadge', () => {
   it('renders nothing when there is no score', () => {
     const screen = render(<BitterScaleBadge score={null} />);
     expect(screen.queryByTestId('bitter-scale-badge')).toBeNull();
+  });
+
+  it('shows the hero score and band as the primary verdict', () => {
+    const screen = render(<BitterScaleBadge score={score} hero testID="hero-bitter" />);
+    expect(screen.getByTestId('hero-bitter-score').props.children).toBe('82');
+    expect(screen.getByTestId('hero-bitter-band').props.children).toBe('Sweet deal');
+    expect(screen.getByText('Bitter Scale')).toBeTruthy();
   });
 
   it('lists each component on the breakdown', () => {

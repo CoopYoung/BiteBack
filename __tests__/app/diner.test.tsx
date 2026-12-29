@@ -75,8 +75,8 @@ describe('diner page', () => {
     });
     expect(screen.getByTestId('diner-city').props.children).toBe('Austin');
     expect(screen.getByTestId('diner-score').props.children).toBe('120');
-    expect(screen.getByTestId('diner-follows').props.children).toEqual([1, ' followers · ', 2, ' following']);
-    expect(screen.getByTestId('diner-post-score').props.children).toEqual(['120', ' cals/$']);
+    expect(screen.getByTestId('diner-follows').props.children).toEqual([1, ' followers, ', 2, ' following']);
+    expect(screen.getByTestId('diner-post-score').props.children).toEqual(['120', ' cal/$']);
 
     (fetchFollowCounts as jest.Mock).mockResolvedValue({ followers: 2, following: 2 });
     fireEvent.press(screen.getByTestId('diner-follow'));

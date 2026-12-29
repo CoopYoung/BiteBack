@@ -252,6 +252,6 @@ describe('Discover weeks and lists', () => {
           sparkline: [],
         },
       ]),
-    ).toContain('1. Crowd Kitchen — 88');
+    ).toContain('1. Crowd Kitchen, 88');
   });
 });

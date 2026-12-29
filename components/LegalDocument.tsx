@@ -1,14 +1,7 @@
 import { ReactNode, useCallback } from 'react';
-import {
-  FlatList,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { FlatList, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { DRAFT_NOTICE, type LegalSection } from '@/constants/legal';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -44,16 +37,11 @@ export function LegalDocument({
   return (
     <SafeAreaView style={styles.container} testID={testID}>
       <View style={styles.top}>
-        <TouchableOpacity
-          testID={backTestID}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.push('/(tabs)/profile')}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>{title}</Text>
+        <ScreenHeader
+          title={title}
+          onBack={() => router.push('/(tabs)/profile')}
+          backTestID={backTestID}
+        />
       </View>
       <Text testID="legal-draft-notice" style={styles.draft}>
         {DRAFT_NOTICE}
@@ -77,20 +65,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark,
   },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: THEME.spacing.md,
-    paddingTop: THEME.spacing.md,
-    gap: THEME.spacing.sm,
-  },
-  back: {
-    padding: THEME.spacing.sm,
-  },
-  title: {
-    flex: 1,
-    color: COLORS.white,
-    fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    paddingTop: THEME.spacing.sm,
   },
   draft: {
     marginHorizontal: THEME.spacing.md,

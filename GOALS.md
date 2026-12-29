@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q13 accessibility, performance, and UI polish** — see Completed.
+
 - [x] **Onboarding and empty states** — see Completed.
 
 - [x] **Security audit and CI hardening** — see Completed.
@@ -124,6 +126,17 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261229192000_content_appeals.sql`,
   `20261229193000_moderation_log_account_delete.sql`,
   `20261229194000_moderation_notice_and_log_details.sql`.
+
+- [x] **Q13 accessibility, performance, and UI polish** — 2026-12-29
+  Notes: Shared spacing, type, and radius tokens; Ionicons; Bitter Scale
+  as the primary verdict; calories per dollar as a plain metric; tab
+  labels; safe-area padding; Discover and Leaderboard filters in the URL;
+  demo receipt totals, tags, notifications, and sparklines. Review
+  follow-up: receipt and restaurant pages lead with the Bitter Scale
+  score and band; ListRow and ScreenHeader are used on settings, lists,
+  and screen titles; review breakdown stays on one line. Merged
+  release-readiness main and kept the BiteBack name. No migration.
+  Lint 0 errors, tsc clean, unit 702, integration 108, Playwright 28.
 
 - [x] **Vision receipt scan and USDA calorie lookup** — 2026-12-29
   Notes: `scan-receipt` reads a photo through an OpenAI-compatible

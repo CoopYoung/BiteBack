@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { COLORS, THEME } from '@/constants/colors';
-import { bitterBandColor } from '@/lib/bitterScale';
+import { bitterBand, isStandoutBitterBand } from '@/lib/bitterScale';
 import { DISCOVER_SPARKLINE_WEEKS } from '@/lib/discover';
 
 interface ScoreSparklineProps {
@@ -40,7 +40,15 @@ export function ScoreSparkline({ points, testID = 'score-sparkline' }: ScoreSpar
               width={barWidth}
               height={barHeight}
               rx={1}
-              fill={value == null ? COLORS.gray700 : bitterBandColor(score)}
+              fill={
+                value == null
+                  ? COLORS.gray700
+                  : isStandoutBitterBand(bitterBand(score))
+                    ? score >= 80
+                      ? COLORS.bitterSweet
+                      : COLORS.bitterAvoid
+                    : COLORS.gray400
+              }
             />
           );
         })}

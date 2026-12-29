@@ -9,8 +9,10 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft, Bell } from 'lucide-react-native';
 import { EmptyState } from '@/components/EmptyState';
+import { Icon } from '@/components/Icon';
+import { ListRow } from '@/components/ListRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
 import { isModerationNotice, notificationText } from '@/lib/notifications';
@@ -94,10 +96,11 @@ export default function NotificationsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity testID="notifications-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Notifications</Text>
+        <ScreenHeader
+          title="Notifications"
+          onBack={() => router.back()}
+          backTestID="notifications-back"
+        />
       </View>
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
@@ -118,7 +121,7 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <EmptyState
               testID="notifications-empty"
-              icon={<Bell size={32} color={COLORS.primary} />}
+              icon={<Icon name="bell" size={32} color={COLORS.primary} />}
               title="No notifications yet"
               body="Likes, comments, follows, Go verdicts, and notices about your hidden posts show up here."
               ctaLabel="See the leaderboard"
@@ -139,9 +142,11 @@ export default function NotificationsScreen() {
             ) : null
           }
           renderItem={({ item }) => (
-            <TouchableOpacity
+            <ListRow
               testID="notification-row"
-              style={[styles.row, item.read_at == null && styles.rowUnread]}
+              title={notificationText(item.kind, item.actor_name, item.restaurant_name, item.body)}
+              subtitle={formatDate(item.created_at)}
+              selected={item.read_at == null}
               onPress={() => {
                 if (
                   item.kind === 'content_hidden' &&
@@ -158,12 +163,7 @@ export default function NotificationsScreen() {
                 if (isModerationNotice(item.kind) || !item.actor_id) return;
                 router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } });
               }}
-            >
-              <Text style={styles.body}>
-                {notificationText(item.kind, item.actor_name, item.restaurant_name, item.body)}
-              </Text>
-              <Text style={styles.date}>{formatDate(item.created_at)}</Text>
-            </TouchableOpacity>
+            />
           )}
         />
       )}
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
     gap: THEME.spacing.xs,
   },
-  rowUnread: { borderLeftWidth: 4, borderLeftColor: COLORS.primary },
+  rowUnread: { borderWidth: 1, borderColor: COLORS.primary },
   body: { color: COLORS.white, fontSize: THEME.fonts.base },
   date: { color: COLORS.gray500, fontSize: THEME.fonts.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },

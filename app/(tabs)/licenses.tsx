@@ -1,14 +1,8 @@
 import { useCallback } from 'react';
-import {
-  FlatList,
-  SafeAreaView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { FlatList, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ListRow } from '@/components/ListRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { DRAFT_NOTICE } from '@/constants/legal';
 import { OPEN_SOURCE_LICENSES, type OpenSourceLicense } from '@/constants/licenses';
 import { COLORS, THEME } from '@/constants/colors';
@@ -18,12 +12,12 @@ export default function LicensesScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: OpenSourceLicense }) => (
-      <View style={styles.row} testID="license-row">
-        <Text style={styles.name}>{item.name}</Text>
-        <Text style={styles.meta}>
-          {item.version} · {item.license}
-        </Text>
-      </View>
+      <ListRow
+        testID="license-row"
+        title={item.name}
+        subtitle={`${item.version}, ${item.license}`}
+        showChevron={false}
+      />
     ),
     [],
   );
@@ -31,16 +25,11 @@ export default function LicensesScreen() {
   return (
     <SafeAreaView style={styles.container} testID="licenses-screen">
       <View style={styles.top}>
-        <TouchableOpacity
-          testID="licenses-back"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={() => router.push('/(tabs)/profile')}
-          style={styles.back}
-        >
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Open-source licenses</Text>
+        <ScreenHeader
+          title="Open-source licenses"
+          onBack={() => router.push('/(tabs)/profile')}
+          backTestID="licenses-back"
+        />
       </View>
       <Text testID="legal-draft-notice" style={styles.draft}>
         {DRAFT_NOTICE}
@@ -61,20 +50,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dark,
   },
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: THEME.spacing.md,
-    paddingTop: THEME.spacing.md,
-    gap: THEME.spacing.sm,
-  },
-  back: {
-    padding: THEME.spacing.sm,
-  },
-  title: {
-    flex: 1,
-    color: COLORS.white,
-    fontSize: THEME.fonts.xl,
-    fontWeight: '700',
+    paddingTop: THEME.spacing.sm,
   },
   draft: {
     marginHorizontal: THEME.spacing.md,
@@ -87,21 +64,6 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: THEME.spacing.md,
     paddingBottom: THEME.spacing.xl,
-  },
-  row: {
-    backgroundColor: COLORS.gray800,
-    borderRadius: THEME.borderRadius.md,
-    padding: THEME.spacing.md,
-    marginBottom: THEME.spacing.sm,
-  },
-  name: {
-    color: COLORS.white,
-    fontSize: THEME.fonts.base,
-    fontWeight: '600',
-  },
-  meta: {
-    color: COLORS.gray400,
-    fontSize: THEME.fonts.sm,
-    marginTop: THEME.spacing.xs,
+    gap: THEME.spacing.sm,
   },
 });

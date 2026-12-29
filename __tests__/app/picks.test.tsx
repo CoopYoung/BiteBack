@@ -49,7 +49,7 @@ describe('crowd picks screen', () => {
     });
     expect(screen.queryByText('Taco Bell')).toBeNull();
     expect(screen.getByText('Free plan shows up to 3.')).toBeTruthy();
-    expect(screen.getAllByTestId('picks-score')[0]?.props.children).toEqual(['200', ' cals/$']);
+    expect(screen.getAllByTestId('picks-score')[0]?.props.children).toEqual(['200', ' cal/$']);
 
     fireEvent.press(screen.getAllByTestId('picks-row')[0]);
     expect(mockPush).toHaveBeenCalledWith({

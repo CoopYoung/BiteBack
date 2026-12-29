@@ -53,7 +53,7 @@ import { COLORS, THEME } from '@/constants/colors';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { shouldShowBudgetNudge } from '@/lib/insights';
-import { Camera } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
   return { id: row.id, createdAt: row.created_at };
@@ -465,7 +465,7 @@ export default function HomeScreen() {
           <View style={styles.receiptHeader}>
             <Text style={styles.postCaption}>
               {item.verdict
-                ? `${item.verdict === 'go' ? 'Go' : 'Avoid'}${item.restaurant_name ? ` · ${item.restaurant_name}` : ''}${item.caption ? ` — ${item.caption}` : ''}`
+                ? `${item.verdict === 'go' ? 'Go' : 'Avoid'}${item.restaurant_name ? `, ${item.restaurant_name}` : ''}${item.caption ? `, ${item.caption}` : ''}`
                 : item.caption || 'Shared a score'}
             </Text>
             {score == null ? null : (
@@ -473,7 +473,7 @@ export default function HomeScreen() {
                 testID="home-post-score"
                 style={[styles.value, { color: getScoreColor(score) }]}
               >
-                {score.toFixed(0)} cals/$
+                {score.toFixed(0)} cal/$
               </Text>
             )}
           </View>
@@ -649,7 +649,7 @@ export default function HomeScreen() {
                     { color: getScoreColor(item.calories_per_dollar ?? 0) },
                   ]}
                 >
-                  {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
+                  {asNumber(item.calories_per_dollar).toFixed(0)} cal/$
                 </Text>
               )}
             </View>
@@ -657,7 +657,7 @@ export default function HomeScreen() {
               <Text style={styles.stats}>
                 {unfinished
                   ? 'Finish or discard this scan'
-                  : `${item.total_calories} cal · ${formatCurrency(item.total)}`}
+                  : `${item.total_calories} cal, ${formatCurrency(item.total)}`}
               </Text>
               {unfinished ? null : (
                 <Text style={styles.date}>{formatDate(item.created_at)}</Text>
@@ -686,17 +686,21 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.welcome}>Welcome back,</Text>
             <Text testID="home-username" style={styles.username}>
               {user?.display_name || 'Friend'}
+            </Text>
+            <Text testID="home-week-summary" style={styles.welcome}>
+              {receipts.filter((row) => row.total > 0).length} meals saved, {formatCurrency(receipts.reduce((sum, row) => sum + (row.total > 0 ? row.total : 0), 0))} spent
             </Text>
           </View>
           <TouchableOpacity
             testID="home-notifications"
             onPress={() => router.push('/(tabs)/notifications')}
             style={styles.noteButton}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
           >
-            <Text style={styles.noteText}>Alerts</Text>
+            <Text style={styles.noteText}>Notifications</Text>
             <Text testID="home-notification-count" style={styles.noteCount}>
               {unreadNotes}
             </Text>
@@ -707,9 +711,11 @@ export default function HomeScreen() {
       <TouchableOpacity
         style={styles.scanButton}
         onPress={() => router.push('/(tabs)/scan')}
+        accessibilityRole="button"
+        accessibilityLabel="Scan receipt"
       >
-        <Camera size={24} color={COLORS.dark} />
-        <Text style={styles.scanButtonText}>Start Scanning</Text>
+        <Icon name="camera" size={24} color={COLORS.dark} />
+        <Text style={styles.scanButtonText}>Scan receipt</Text>
       </TouchableOpacity>
 
       {shouldShowBudgetNudge(insights) ? (
@@ -789,7 +795,7 @@ export default function HomeScreen() {
     return (
       <EmptyState
         testID="home-empty"
-        icon={<Camera size={32} color={COLORS.primary} />}
+        icon={<Icon name="camera" size={32} color={COLORS.primary} />}
         title="No scans yet"
         body="Scan a receipt to see calories per dollar for your first meal."
         ctaLabel="Scan a receipt"
@@ -902,6 +908,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.sm,
   },
@@ -916,9 +923,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   welcome: {
-    fontSize: THEME.fonts.lg,
+    fontSize: THEME.fonts.base,
     color: COLORS.gray400,
-    marginBottom: THEME.spacing.sm,
+    marginBottom: THEME.spacing.xs,
   },
   username: {
     fontSize: THEME.fonts.xxxl,
@@ -1104,13 +1111,13 @@ const styles = StyleSheet.create({
   },
   receiptCard: {
     backgroundColor: COLORS.gray800,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
   },
   draftCard: {
-    borderLeftColor: COLORS.warning,
+    borderColor: COLORS.warning,
   },
   draftBadge: {
     color: COLORS.warning,

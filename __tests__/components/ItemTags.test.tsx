@@ -26,7 +26,7 @@ describe('ItemTags', () => {
       />
     );
 
-    expect(screen.getByText('4 up · 1 down')).toBeTruthy();
+    expect(screen.getByText('4 up, 1 down')).toBeTruthy();
     fireEvent.press(screen.getByTestId('tag-up-li-1-spicy'));
     expect(onVote).toHaveBeenCalledWith('Taco', spicy, 1);
 

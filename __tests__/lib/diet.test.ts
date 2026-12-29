@@ -22,7 +22,7 @@ describe('dietary preferences', () => {
       keto: false,
       allergies: ['peanuts', 'shellfish'],
     });
-    expect(formatDiet(diet)).toBe('Vegetarian · No peanuts · No shellfish');
+    expect(formatDiet(diet)).toBe('Vegetarian, No peanuts, No shellfish');
   });
 
   it('drops allergies that are not text', () => {

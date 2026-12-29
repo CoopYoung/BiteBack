@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   deleteOwnReceipt,
@@ -34,7 +35,7 @@ import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils
 import { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { EmptyState } from '@/components/EmptyState';
-import { Receipt as ReceiptIcon } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 
 const PAGE_SIZE = 20;
 
@@ -261,7 +262,7 @@ export default function HistoryScreen() {
           </View>
           <View style={styles.receiptFooter}>
             <Text style={styles.stats}>
-              {entry.totalCalories} cal · {formatCurrency(entry.total)}
+              {entry.totalCalories} cal, {formatCurrency(entry.total)}
             </Text>
             {entry.needsManualRetry ? (
               <Text testID="history-pending-manual" style={styles.date}>
@@ -351,7 +352,7 @@ export default function HistoryScreen() {
                 </Text>
               ) : (
                 <Text style={[styles.value, { color: getScoreColor(item.calories_per_dollar ?? 0) }]}>
-                  {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
+                  {asNumber(item.calories_per_dollar).toFixed(0)} cal/$
                 </Text>
               )}
             </View>
@@ -359,7 +360,7 @@ export default function HistoryScreen() {
               <Text style={styles.stats}>
                 {unfinished
                   ? 'Finish or discard this scan'
-                  : `${item.total_calories} cal · ${formatCurrency(item.total)}`}
+                  : `${item.total_calories} cal, ${formatCurrency(item.total)}`}
               </Text>
               {unfinished ? null : <Text style={styles.date}>{formatDate(item.created_at)}</Text>}
             </View>
@@ -401,7 +402,7 @@ export default function HistoryScreen() {
       return (
         <EmptyState
           testID="history-empty"
-          icon={<ReceiptIcon size={32} color={COLORS.primary} />}
+          icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
           title="No matching receipts"
           body="Try another restaurant name, or scan a new receipt."
           ctaLabel="Scan a receipt"
@@ -412,7 +413,7 @@ export default function HistoryScreen() {
     return (
       <EmptyState
         testID="history-empty"
-        icon={<ReceiptIcon size={32} color={COLORS.primary} />}
+        icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
         title="No receipts yet"
         body="Scan a receipt to see calories per dollar for that meal."
         ctaLabel="Scan a receipt"
@@ -424,12 +425,14 @@ export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.toolbar}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title}>All scans</Text>
-          <TouchableOpacity testID="history-compare" onPress={() => router.push('/(tabs)/compare')}>
-            <Text style={styles.compareLink}>Compare</Text>
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader
+          title="All scans"
+          trailing={
+            <TouchableOpacity testID="history-compare" onPress={() => router.push('/(tabs)/compare')}>
+              <Text style={styles.compareLink}>Compare</Text>
+            </TouchableOpacity>
+          }
+        />
         <View style={styles.searchRow}>
           <TextInput
             testID="history-search"
@@ -573,16 +576,16 @@ const styles = StyleSheet.create({
   },
   receiptCard: {
     backgroundColor: COLORS.gray800,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,
   },
   draftCard: {
-    borderLeftColor: COLORS.warning,
+    borderColor: COLORS.warning,
   },
   pendingCard: {
-    borderLeftColor: COLORS.warning,
+    borderColor: COLORS.warning,
     marginBottom: THEME.spacing.md,
   },
   pendingBadge: {

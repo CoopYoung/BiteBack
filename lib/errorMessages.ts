@@ -4,8 +4,8 @@ const RATE_LIMIT_MESSAGE = 'Too many requests. Try again later.';
 const AUTH_MESSAGE = 'Please sign in again.';
 const PERMISSION_MESSAGE = 'You do not have permission to do that.';
 const NOT_FOUND_MESSAGE = 'That item could not be found.';
-const SERVER_MESSAGE = 'Something went wrong on our side. Try again.';
-const GENERIC_MESSAGE = 'Something went wrong. Try again.';
+const SERVER_MESSAGE = 'The server could not complete that request. Try again.';
+const GENERIC_MESSAGE = 'That request failed. Check your connection and try again.';
 
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;

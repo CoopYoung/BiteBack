@@ -36,7 +36,8 @@ jest.mock('@/contexts/AuthContext', () => ({
 }));
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: jest.fn() }),
+  useRouter: () => ({ replace: jest.fn(), push: jest.fn(), setParams: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('lucide-react-native', () => ({

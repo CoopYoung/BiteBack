@@ -19,7 +19,7 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('discover-share-card-button').click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('bite-back-go-now.png');
+  expect(download.suggestedFilename()).toBe('biteback-go-now.png');
 
   await page.getByTestId('discover-search').fill('Quiet');
   await expect(page.getByText('Quiet Gem (sample)')).toBeVisible();

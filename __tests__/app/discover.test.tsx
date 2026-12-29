@@ -4,7 +4,8 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), push: mockPush }),
+  useRouter: () => ({ back: jest.fn(), push: mockPush, setParams: jest.fn() }),
+  useLocalSearchParams: () => ({}),
   useFocusEffect: (effect: () => void | (() => void)) => {
     const ReactLib = require('react') as typeof import('react');
     ReactLib.useEffect(() => effect(), [effect]);
@@ -30,7 +31,7 @@ jest.mock('@/lib/shareImage', () => ({
   sharePng: jest.fn(),
   copyShareText: jest.fn(),
   DISCOVER_SHARE_CARD_ELEMENT_ID: 'discover-share-card-root',
-  DISCOVER_SHARE_CARD_FILENAME: 'bite-back-go-now.png',
+  DISCOVER_SHARE_CARD_FILENAME: 'biteback-go-now.png',
 }));
 
 jest.mock('lucide-react-native', () => ({

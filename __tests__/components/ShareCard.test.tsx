@@ -1,7 +1,6 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
 import { ShareCard } from '@/components/ShareCard';
-import { COLORS } from '@/constants/colors';
 
 describe('ShareCard', () => {
   it('shows the brand and the best meals', () => {
@@ -19,11 +18,8 @@ describe('ShareCard', () => {
     expect(screen.getByText('More bread for your bread')).toBeTruthy();
     expect(screen.getByText('Ada')).toBeTruthy();
     expect(screen.getByText('Taco Stand')).toBeTruthy();
-    expect(screen.getByText('Excellent Deal')).toBeTruthy();
-    expect(screen.getByText('Poor Value')).toBeTruthy();
-    expect(screen.getByText('200').props.style).toEqual(
-      expect.arrayContaining([expect.objectContaining({ color: COLORS.excellent })])
-    );
+    expect(screen.getByText('200 cal/$')).toBeTruthy();
+    expect(screen.getByText('30 cal/$')).toBeTruthy();
   });
 
   it('explains an empty card', () => {

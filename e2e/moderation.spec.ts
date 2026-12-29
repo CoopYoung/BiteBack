@@ -89,7 +89,14 @@ test.describe('content moderation', () => {
         value: async () => undefined,
       });
     });
-    await page.getByText('Share', { exact: true }).click();
+    const posted = page.waitForResponse(
+      (response) =>
+        response.url().includes('/rest/v1/posts') &&
+        response.request().method() === 'POST' &&
+        response.ok(),
+    );
+    await page.getByTestId('results-share').click();
+    await posted;
     await page.getByTestId('tab-home').click();
     await expect(page.getByTestId('home-post-author').filter({ hasText: author.username })).toBeVisible();
     await signOut(page);

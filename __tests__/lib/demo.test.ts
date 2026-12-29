@@ -35,6 +35,7 @@ import {
   demoCreateDraftReceipt,
   demoUpdateDraftReceipt,
   demoFetchReceipt,
+  demoFetchLineItems,
   demoFindPossibleDuplicateReceipts,
   demoSetReceiptImageHash,
   demoReplaceLineItems,
@@ -50,7 +51,6 @@ import {
   demoSaveRestaurantVerdict,
   demoFetchOwnRestaurantVerdict,
   demoHideTarget,
-  demoFetchLineItems,
   demoCurrentUser,
   demoSignIn,
   demoUpdateProfile,
@@ -470,6 +470,11 @@ describe('demo sample session', () => {
   it('classifies demo Discover lists for Austin', () => {
     const lists = demoFetchDiscoverLists('Austin');
     expect(lists.go_now.some((row) => row.restaurantName.includes('Crowd Kitchen'))).toBe(true);
+    const goKeys = new Set(lists.go_now.map((row) => row.restaurantKey));
+    expect(lists.hidden_gems.some((row) => goKeys.has(row.restaurantKey))).toBe(false);
+    expect(demoFetchReceipt('demo-r1').total).toBe(8);
+    expect(demoFetchLineItems('demo-r1')[0]?.price).toBe(7.2);
+    expect(demoNotifications(DEMO_USER_ID, 10).length).toBeGreaterThan(0);
     expect(lists.hidden_gems.some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(true);
     expect(lists.slipping.some((row) => row.restaurantName.includes('Fading Tacos'))).toBe(true);
     expect(lists.avoid.some((row) => row.restaurantName.includes('Grease Trap'))).toBe(true);

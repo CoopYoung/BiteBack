@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
-  SafeAreaView,
-  ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
-import { BitterScaleBadge } from '@/components/BitterScaleBadge';
+import { EmptyState } from '@/components/EmptyState';
+import { Icon } from '@/components/Icon';
+import { ListSkeleton } from '@/components/ListSkeleton';
+import { Screen } from '@/components/Screen';
 import { restaurantKey, cityKey } from '@/lib/restaurantKeys';
 import type { BitterScore } from '@/lib/bitterScale';
 import {
@@ -20,7 +21,7 @@ import {
   type RestaurantSpot,
 } from '@/lib/restaurants';
 import { RestaurantMap } from '@/components/RestaurantMap';
-import { getScoreColor, getScoreLabel } from '@/lib/utils';
+import { formatCaloriesPerDollar } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 
 export default function MapScreen() {
@@ -42,7 +43,7 @@ export default function MapScreen() {
       setSpots(nextSpots);
       setBitterScores(nextScores);
     } catch {
-      setError('Could not load restaurants');
+      setError('Could not load restaurants. Check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -52,7 +53,7 @@ export default function MapScreen() {
     void loadSpots();
   }, [loadSpots]);
 
-  const nearby = nearbyRestaurantSpots(spots, user?.city);
+  const nearby = useMemo(() => nearbyRestaurantSpots(spots, user?.city), [spots, user?.city]);
   const cityLabel = user?.city?.trim() ? user.city : 'All cities';
 
   const openRestaurant = useCallback(
@@ -66,7 +67,6 @@ export default function MapScreen() {
   );
 
   const renderSpot = useCallback(({ item }: { item: RestaurantSpot }) => {
-    const scoreColor = getScoreColor(item.bestScore);
     const bitter =
       bitterScores.find(
         (row) =>
@@ -78,58 +78,73 @@ export default function MapScreen() {
         testID="restaurant-spot"
         style={styles.card}
         onPress={() => openRestaurant(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.restaurantName}, ${formatCaloriesPerDollar(item.bestScore)}`}
       >
-        <View style={[styles.bar, { backgroundColor: scoreColor }]} />
         <View style={styles.copy}>
           <Text testID="restaurant-spot-name" style={styles.name}>
             {item.restaurantName}
           </Text>
           <Text style={styles.meta}>
-            {item.city || 'City not set'} · {getScoreLabel(item.bestScore)}
+            {item.city || 'City not set'}
           </Text>
-          <BitterScaleBadge score={bitter} testID="map-bitter-scale" compact />
+          <Text style={styles.metric}>{formatCaloriesPerDollar(item.bestScore)}</Text>
+          {bitter ? (
+            <Text testID="map-bitter-scale" style={styles.metric}>
+              {Math.round(bitter.score)} Bitter Scale
+              {bitter.band === 'sweet' || bitter.band === 'bitter' ? `, ${bitter.bandLabel}` : ''}
+            </Text>
+          ) : null}
         </View>
-        <Text style={[styles.score, { color: scoreColor }]}>{item.bestScore.toFixed(0)}</Text>
+        <Icon name="chevron" size={20} color={COLORS.gray400} />
       </TouchableOpacity>
     );
   }, [bitterScores, openRestaurant]);
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.centered} />
-      </SafeAreaView>
+      <Screen>
+        <ListSkeleton testID="map-skeleton" accessibilityLabel="Loading restaurants" />
+      </Screen>
     );
   }
 
   if (error) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.centered}>
-          <Text style={styles.error}>{error}</Text>
-          <TouchableOpacity testID="map-retry" onPress={loadSpots} style={styles.retry}>
-            <Text style={styles.retryText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      <Screen>
+        <EmptyState
+          testID="map-error"
+          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          title="Restaurants did not load"
+          body={error}
+          ctaLabel="Retry"
+          ctaTestID="map-retry"
+          onCtaPress={() => { void loadSpots(); }}
+        />
+      </Screen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <Screen>
       <View style={styles.header}>
-        <Text style={styles.title}>Nearby value</Text>
+        <Text style={styles.title}>Nearby restaurants</Text>
         <Text testID="map-city" style={styles.subtitle}>
           {cityLabel}
         </Text>
       </View>
       <RestaurantMap spots={nearby} />
       {nearby.length === 0 ? (
-        <Text testID="map-empty" style={styles.empty}>
-          {user?.city?.trim()
-            ? `No restaurants in ${user.city} yet.`
-            : 'No restaurant scores yet.'}
-        </Text>
+        <EmptyState
+          testID="map-empty"
+          icon={<Icon name="map" size={32} color={COLORS.primary} />}
+          title="No restaurants yet"
+          body={
+            user?.city?.trim()
+              ? `Save a scored receipt in ${user.city} to see restaurants here.`
+              : 'Save a scored receipt to see restaurants here.'
+          }
+        />
       ) : (
         <FlatList
           data={nearby}
@@ -138,23 +153,13 @@ export default function MapScreen() {
           contentContainerStyle={styles.list}
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.dark,
-    paddingHorizontal: THEME.spacing.md,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   header: {
-    paddingTop: THEME.spacing.lg,
+    paddingTop: THEME.spacing.md,
     marginBottom: THEME.spacing.md,
   },
   title: {
@@ -169,20 +174,18 @@ const styles = StyleSheet.create({
   },
   list: {
     paddingBottom: THEME.spacing.xl,
-    gap: THEME.spacing.sm,
+    gap: THEME.spacing.md,
   },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.gray800,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.md,
     gap: THEME.spacing.sm,
-  },
-  bar: {
-    width: THEME.spacing.sm,
-    height: THEME.spacing.xl,
-    borderRadius: THEME.borderRadius.sm,
+    minHeight: THEME.minTouch,
   },
   copy: {
     flex: 1,
@@ -197,30 +200,9 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
   },
-  score: {
-    fontSize: THEME.fonts.xl,
-    fontWeight: '700',
-  },
-  empty: {
-    color: COLORS.gray400,
-    fontSize: THEME.fonts.base,
-    marginTop: THEME.spacing.lg,
-  },
-  error: {
-    color: COLORS.gray400,
-    fontSize: THEME.fonts.base,
-    marginBottom: THEME.spacing.md,
-  },
-  retry: {
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: THEME.borderRadius.md,
-    paddingHorizontal: THEME.spacing.md,
-    paddingVertical: THEME.spacing.sm,
-  },
-  retryText: {
-    color: COLORS.primary,
+  metric: {
+    color: COLORS.gray300,
     fontSize: THEME.fonts.sm,
-    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -9,8 +9,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft, MapPin, Users } from 'lucide-react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Icon } from '@/components/Icon';
+import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -62,10 +63,13 @@ interface DiscoverSection {
 
 export default function DiscoverScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ city?: string; q?: string; global?: string }>();
   const { user } = useAuth();
   const cardRef = useRef<View | null>(null);
   const [cities, setCities] = useState<DiscoverCity[]>([]);
-  const [selectedCity, setSelectedCity] = useState(user?.city?.trim() || '');
+  const [selectedCity, setSelectedCity] = useState(
+    (typeof params.city === 'string' && params.city) || user?.city?.trim() || '',
+  );
   const [lists, setLists] = useState<Record<DiscoverListKind, DiscoverRestaurant[]>>({
     go_now: [],
     hidden_gems: [],
@@ -74,8 +78,8 @@ export default function DiscoverScreen() {
   });
   const [friendsPicks, setFriendsPicks] = useState<FriendsGoPick[]>([]);
   const [followingCount, setFollowingCount] = useState(0);
-  const [showingGlobal, setShowingGlobal] = useState(false);
-  const [query, setQuery] = useState('');
+  const [showingGlobal, setShowingGlobal] = useState(params.global === '1');
+  const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
   const [searchRows, setSearchRows] = useState<DiscoverRestaurant[]>([]);
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +92,14 @@ export default function DiscoverScreen() {
   const searchPending = useRef(false);
 
   const cityLabel = selectedCity.trim() || 'every city';
+
+  useEffect(() => {
+    router.setParams({
+      city: showingGlobal ? '' : selectedCity,
+      q: query,
+      global: showingGlobal ? '1' : '',
+    });
+  }, [query, router, selectedCity, showingGlobal]);
 
   const load = useCallback(async (city: string) => {
     const request = ++loadRequest.current;
@@ -209,10 +221,7 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
-        <TouchableOpacity testID="discover-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={22} color={COLORS.white} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Discover</Text>
+        <ScreenHeader title="Discover" onBack={() => router.back()} backTestID="discover-back" />
       </View>
       <Text testID="discover-city-label" style={styles.note}>
         Nearby Go and Avoid lists for {cityLabel}. No live GPS.
@@ -220,7 +229,7 @@ export default function DiscoverScreen() {
       {!user?.city?.trim() ? (
         <EmptyState
           testID="discover-empty-city"
-          icon={<MapPin size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.primary} />}
           title="Set your city"
           body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
           ctaLabel="Open Profile"
@@ -229,7 +238,7 @@ export default function DiscoverScreen() {
       ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
         <EmptyState
           testID="discover-empty-data"
-          icon={<MapPin size={32} color={COLORS.primary} />}
+          icon={<Icon name="map" size={32} color={COLORS.primary} />}
           title="No Discover data for this city"
           body="Scan a receipt here, or view global top picks while this city fills in."
           ctaLabel="Show global picks"
@@ -309,7 +318,7 @@ export default function DiscoverScreen() {
                   {followingCount === 0 && friendsPicks.length === 0 ? (
                     <EmptyState
                       testID="discover-empty-friends"
-                      icon={<Users size={32} color={COLORS.primary} />}
+                      icon={<Icon name="users" size={32} color={COLORS.primary} />}
                       title="No follows yet"
                       body="Follow diners to see their recent Go picks here."
                       ctaLabel="Find diners"
@@ -344,7 +353,7 @@ export default function DiscoverScreen() {
                         <View style={styles.rowCopy}>
                           <Text style={styles.name}>{row.restaurantName}</Text>
                           <Text style={styles.meta}>
-                            {row.city || 'City unknown'} · {row.goCount} Go
+                            {row.city || 'City unknown'}, {row.goCount} Go
                             {row.goCount === 1 ? '' : 's'} from friends
                           </Text>
                         </View>
@@ -390,9 +399,9 @@ export default function DiscoverScreen() {
                     <View style={styles.rowCopy}>
                       <Text style={styles.name}>{row.restaurantName}</Text>
                       <Text style={styles.meta}>
-                        {row.city || 'City unknown'} · {row.sampleCount} samples
+                        {row.city || 'City unknown'}, {row.sampleCount} samples
                         {item.kind === 'slipping' && row.scoreDelta != null
-                          ? ` · down ${Math.round(row.scoreDelta)}`
+                          ? `, down ${Math.round(row.scoreDelta)}`
                           : ''}
                       </Text>
                     </View>
@@ -495,10 +504,12 @@ const styles = StyleSheet.create({
   shareButton: {
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,
+    marginTop: THEME.spacing.md,
+    marginBottom: THEME.spacing.lg,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.sm,
     alignItems: 'center',
-    marginTop: THEME.spacing.sm,
-    marginBottom: THEME.spacing.md,
   },
   shareDisabled: { opacity: 0.5 },
   shareText: { color: COLORS.dark, fontWeight: '700' },

@@ -64,8 +64,10 @@ describe('ScanScreen camera permission', () => {
   it('offers a gallery upload when camera permission is denied', async () => {
     const screen = render(<ScanScreen />);
 
-    expect(screen.getByText('Upload from Gallery')).toBeTruthy();
+    expect(screen.getByText('Upload from gallery')).toBeTruthy();
     expect(screen.getByTestId('scan-grant-permission')).toBeTruthy();
+    expect(await screen.findByText('8 scans left today')).toBeTruthy();
+    expect(screen.getByTestId('scan-privacy')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
 

@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet } from 'react-native';
-import { getScoreColor, getScoreLabel } from '@/lib/utils';
+import { formatCaloriesPerDollar } from '@/lib/utils';
 import type { ShareMeal } from '@/lib/shareCard';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -18,21 +18,17 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
       {meals.length === 0 ? (
         <Text style={styles.empty}>Save a scored receipt to share a card.</Text>
       ) : (
-        meals.map((meal) => {
-          const scoreColor = getScoreColor(meal.score);
-          return (
-            <View key={meal.id} style={styles.meal}>
-              <View style={[styles.bar, { backgroundColor: scoreColor }]} />
-              <View style={styles.mealCopy}>
-                <Text testID="share-card-restaurant" style={styles.restaurant}>
-                  {meal.restaurantName}
-                </Text>
-                <Text style={styles.label}>{getScoreLabel(meal.score)}</Text>
-              </View>
-              <Text style={[styles.score, { color: scoreColor }]}>{meal.score.toFixed(0)}</Text>
+        meals.map((meal) => (
+          <View key={meal.id} style={styles.meal}>
+            <View style={styles.mealCopy}>
+              <Text testID="share-card-restaurant" style={styles.restaurant}>
+                {meal.restaurantName}
+              </Text>
+              <Text style={styles.label}>{formatCaloriesPerDollar(meal.score)}</Text>
             </View>
-          );
-        })
+            <Text style={styles.score}>{meal.score.toFixed(0)}</Text>
+          </View>
+        ))
       )}
     </View>
   );
@@ -40,16 +36,16 @@ export function ShareCard({ displayName, meals }: ShareCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.gray900,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.lg,
     marginBottom: THEME.spacing.lg,
     gap: THEME.spacing.sm,
   },
   brand: {
-    color: COLORS.primary,
+    color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
   },
@@ -59,7 +55,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: COLORS.white,
-    fontSize: THEME.fonts.lg,
+    fontSize: THEME.fonts.base,
     fontWeight: '600',
     marginTop: THEME.spacing.sm,
   },
@@ -79,11 +75,6 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.sm,
     marginTop: THEME.spacing.sm,
   },
-  bar: {
-    width: THEME.spacing.sm,
-    height: THEME.spacing.xl,
-    borderRadius: THEME.borderRadius.sm,
-  },
   mealCopy: {
     flex: 1,
     gap: THEME.spacing.xs,
@@ -98,7 +89,10 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   score: {
+    color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
   },
 });
