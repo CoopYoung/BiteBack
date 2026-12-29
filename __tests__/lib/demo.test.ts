@@ -155,9 +155,12 @@ describe('demo sample session', () => {
     demoSetRestaurantFavorite(DEMO_USER_ID, 'taco bell', true);
     expect(demoRestaurantFavorites(DEMO_USER_ID).map((favorite) => favorite.restaurant_key)).toEqual([
       'taco bell',
+      'sample burger (sample)',
     ]);
     demoSetRestaurantFavorite(DEMO_USER_ID, 'Taco Bell', false);
-    expect(demoRestaurantFavorites(DEMO_USER_ID)).toEqual([]);
+    expect(demoRestaurantFavorites(DEMO_USER_ID).map((favorite) => favorite.restaurant_key)).toEqual([
+      'sample burger (sample)',
+    ]);
     const week = demoWeekInReview(DEMO_USER_ID, new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString());
     expect(week.spent).toBe(21);
     expect(week.bestMeal?.restaurantName).toContain('Burger');

@@ -144,6 +144,40 @@ describe('notifications screen', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/notification-settings', params: { from: 'notifications' } });
   });
 
+  it('opens a saved dish from a dish score alert', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: 'n-dish',
+        user_id: 'user-1',
+        actor_id: null,
+        kind: 'dish_trend',
+        post_id: null,
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: null,
+        actor_name: 'BiteBack',
+        restaurant_name: 'Crowd Kitchen',
+        city: 'Austin',
+        item_name: 'Chicken burrito',
+        body: 'Chicken burrito at Crowd Kitchen moved to Sweet deal',
+      },
+    ]);
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(screen.getByText('Chicken burrito at Crowd Kitchen moved to Sweet deal')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('notification-row'));
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/dish',
+        params: {
+          city_key: 'Austin',
+          restaurant_key: 'Crowd Kitchen',
+          item_key: 'Chicken burrito',
+        },
+      });
+    });
+  });
+
   it('opens the appeal from a hidden-content notice', async () => {
     (fetchNotifications as jest.Mock).mockResolvedValue([
       {

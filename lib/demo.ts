@@ -30,6 +30,7 @@ import {
   DuplicateReceiptQuery,
   PossibleDuplicateReceipt,
   Receipt,
+  DishFavorite,
   RestaurantFavorite,
   RestaurantReview,
   User,
@@ -205,6 +206,7 @@ interface DemoNotification {
   readAt: string | null;
   restaurantName?: string | null;
   city?: string | null;
+  itemName?: string | null;
   body?: string | null;
   targetType?: ContentReportTarget | null;
   targetId?: string | null;
@@ -246,6 +248,10 @@ interface DemoFavorite extends RestaurantFavorite {
   userId: string;
 }
 
+interface DemoDishFavorite extends DishFavorite {
+  userId: string;
+}
+
 interface DemoReview extends RestaurantReview {}
 
 interface DemoState {
@@ -264,6 +270,7 @@ interface DemoState {
   /** (follower, verdict post) pairs already alerted, so a Go alerts once. */
   goVerdictNotices: Set<string>;
   favorites: DemoFavorite[];
+  dishFavorites: DemoDishFavorite[];
   reviews: DemoReview[];
   reports: DemoReport[];
   blocks: DemoBlock[];
@@ -787,6 +794,32 @@ function seed(): DemoState {
         readAt: null,
         restaurantName: 'Sample Burger (sample)',
         city: 'Austin',
+        body: 'Sample Burger (sample) moved to Solid',
+      },
+      {
+        id: 'demo-note-dish',
+        userId: DEMO_USER_ID,
+        actorId: null,
+        kind: 'dish_trend',
+        postId: null,
+        createdAt: daysAgo(1),
+        readAt: null,
+        restaurantName: 'Crowd Kitchen (sample)',
+        city: 'Austin',
+        itemName: 'Chicken burrito (sample)',
+        body: 'Chicken burrito (sample) at Crowd Kitchen (sample) moved to Sweet deal',
+      },
+      {
+        id: 'demo-note-price',
+        userId: DEMO_USER_ID,
+        actorId: null,
+        kind: 'saved_price_change',
+        postId: null,
+        createdAt: daysAgo(1),
+        readAt: null,
+        restaurantName: 'Sample Burger (sample)',
+        city: 'Austin',
+        body: 'Sample Burger (sample) typical price rose to $12.40',
       },
       {
         id: 'demo-note-budget',
@@ -803,7 +836,26 @@ function seed(): DemoState {
     notificationPreferences: defaultNotificationPreferences(DEMO_USER_ID),
     notificationDedupe: new Map<string, number>(),
     goVerdictNotices: new Set<string>(),
-    favorites: [],
+    favorites: [
+      {
+        userId: DEMO_USER_ID,
+        restaurant_key: 'sample burger (sample)',
+        restaurant_name: 'Sample Burger (sample)',
+        created_at: daysAgo(4),
+      },
+    ],
+    dishFavorites: [
+      {
+        userId: DEMO_USER_ID,
+        city_key: 'austin',
+        restaurant_key: 'crowd kitchen (sample)',
+        item_key: 'chicken burrito (sample)',
+        item_name: 'Chicken burrito (sample)',
+        restaurant_name: 'Crowd Kitchen (sample)',
+        city: 'Austin',
+        created_at: daysAgo(3),
+      },
+    ],
     reports: [
       {
         id: 'demo-report-crowd-ada',
@@ -1823,6 +1875,9 @@ function demoTargetKey(kind: NotificationKind, postId: string | null, restaurant
   if (kind === 'follow') return 'follow';
   if (kind === 'budget_reminder') return 'budget';
   if (kind === 'bitter_trend') return `${restaurantKey(restaurantName ?? '')}|${cityKey(city ?? '')}`;
+  if (kind === 'dish_trend' || kind === 'saved_price_change') {
+    return `${restaurantKey(restaurantName ?? '')}|${cityKey(city ?? '')}`;
+  }
   return postId ?? '';
 }
 
@@ -1891,6 +1946,7 @@ export function demoNotifications(
             : demoAuthorName(note.actorId),
         restaurant_name: note.restaurantName ?? post?.restaurant_name ?? null,
         city: note.city ?? post?.city ?? null,
+        item_name: note.itemName ?? null,
         receipt_id: post?.receipt_id ?? null,
         post_hidden: Boolean(post?.hidden_at),
         post_missing: needsPost && (!note.postId || !post),
@@ -1982,6 +2038,7 @@ export function demoSetNotificationPreferences(
     go_verdicts: prefs.go_verdicts,
     bitter_trends: prefs.bitter_trends,
     budget_reminders: prefs.budget_reminders,
+    saved_changes: prefs.saved_changes,
     updated_at: new Date().toISOString(),
   };
   return { ...state.notificationPreferences };
@@ -2120,6 +2177,54 @@ export function demoRestaurantFavorites(userId: string): RestaurantFavorite[] {
     }));
 }
 
+export function demoDishFavorites(userId: string): DishFavorite[] {
+  return state.dishFavorites
+    .filter((favorite) => favorite.userId === userId)
+    .map((favorite) => ({
+      city_key: favorite.city_key,
+      restaurant_key: favorite.restaurant_key,
+      item_key: favorite.item_key,
+      item_name: favorite.item_name,
+      restaurant_name: favorite.restaurant_name,
+      city: favorite.city,
+      created_at: favorite.created_at,
+    }));
+}
+
+export function demoSetDishFavorite(
+  userId: string,
+  dish: { itemName: string; restaurantName: string; city: string },
+  saved: boolean,
+): void {
+  const item = dish.itemName.trim().toLowerCase();
+  const restaurant = restaurantKey(dish.restaurantName);
+  const city = cityKey(dish.city);
+  if (!item || !restaurant || !city) {
+    throw new Error('Failed to update saved dish: Dish, restaurant, and city are required');
+  }
+  const index = state.dishFavorites.findIndex(
+    (favorite) =>
+      favorite.userId === userId &&
+      favorite.item_key === item &&
+      favorite.restaurant_key === restaurant &&
+      favorite.city_key === city,
+  );
+  if (saved && index === -1) {
+    state.dishFavorites.unshift({
+      userId,
+      city_key: city,
+      restaurant_key: restaurant,
+      item_key: item,
+      item_name: clipText(dish.itemName.replace(/\s+/g, ' '), ITEM_NAME_MAX),
+      restaurant_name: clipText(dish.restaurantName.replace(/\s+/g, ' '), RESTAURANT_NAME_MAX),
+      city: clipText(dish.city.replace(/\s+/g, ' '), CITY_MAX),
+      created_at: new Date().toISOString(),
+    });
+  } else if (!saved && index !== -1) {
+    state.dishFavorites.splice(index, 1);
+  }
+}
+
 export function demoSetRestaurantFavorite(userId: string, restaurantName: string, saved: boolean): void {
   const key = restaurantKey(restaurantName);
   if (key.length === 0) {
@@ -2212,6 +2317,17 @@ export function demoExport(userId: string): UserDataExport {
         display_name: comment.displayName,
         created_at: comment.createdAt,
         hidden_at: comment.hiddenAt,
+      })),
+    dish_favorites: state.dishFavorites
+      .filter((favorite) => favorite.userId === userId)
+      .map((favorite) => ({
+        city_key: favorite.city_key,
+        restaurant_key: favorite.restaurant_key,
+        item_key: favorite.item_key,
+        item_name: favorite.item_name,
+        restaurant_name: favorite.restaurant_name,
+        city: favorite.city,
+        created_at: favorite.created_at,
       })),
     restaurant_favorites: state.favorites
       .filter((favorite) => favorite.userId === userId)
@@ -2313,6 +2429,7 @@ export function demoDeleteAccount(): void {
   state.notificationPreferences = defaultNotificationPreferences(userId);
   state.notificationDedupe = new Map<string, number>();
   state.favorites = state.favorites.filter((favorite) => favorite.userId !== userId);
+  state.dishFavorites = state.dishFavorites.filter((favorite) => favorite.userId !== userId);
   state.reports = state.reports.filter((report) => report.reporterId !== userId);
   state.blocks = state.blocks.filter(
     (block) => block.blockerId !== userId && block.blockedId !== userId,

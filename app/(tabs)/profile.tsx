@@ -22,6 +22,7 @@ import {
   isExportRateLimitError,
   deleteOwnAccount,
   fetchBestMeals,
+  fetchDishFavorites,
   fetchRestaurantFavorites,
   fetchScanStreak,
   fetchWeekInReview,
@@ -29,7 +30,7 @@ import {
   subscribeToBadges,
   subscribeToOwnProfile,
 } from '@/lib/api';
-import type { RestaurantFavorite, WeekInReview } from '@/lib/api';
+import type { DishFavorite, RestaurantFavorite, WeekInReview } from '@/lib/api';
 import type { Badge as BadgeAward } from '@/types';
 import { dietFromText, formatDiet, parseDiet } from '@/lib/diet';
 import { planLabel } from '@/lib/premium';
@@ -70,6 +71,7 @@ export default function ProfileScreen() {
   const [streak, setStreak] = useState<number | null>(null);
   const [streakError, setStreakError] = useState<string | null>(null);
   const [favorites, setFavorites] = useState<RestaurantFavorite[]>([]);
+  const [dishFavorites, setDishFavorites] = useState<DishFavorite[]>([]);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
@@ -181,7 +183,12 @@ export default function ProfileScreen() {
   const loadFavorites = useCallback(async () => {
     if (!user?.id) return;
     try {
-      setFavorites(await fetchRestaurantFavorites(user.id));
+      const [restaurants, dishes] = await Promise.all([
+        fetchRestaurantFavorites(user.id),
+        fetchDishFavorites(user.id),
+      ]);
+      setFavorites(restaurants);
+      setDishFavorites(dishes);
       setFavoriteError(null);
     } catch {
       setFavoriteError('Could not load saved restaurants');
@@ -565,6 +572,36 @@ export default function ProfileScreen() {
               router.push({
                 pathname: '/(tabs)/restaurant',
                 params: { name: favorite.restaurant_name },
+              })
+            }
+          />
+        ))
+      )}
+
+      <Text style={styles.sectionTitle}>Saved dishes</Text>
+      {dishFavorites.length === 0 ? (
+        <ListRow
+          testID="profile-dish-favorites-empty"
+          title="No saved dishes"
+          subtitle="Save a dish from its page."
+          leading={<Icon name="star" size={20} color={COLORS.gray400} />}
+          onPress={() => router.push('/(tabs)/discover')}
+        />
+      ) : (
+        dishFavorites.map((favorite) => (
+          <ListRow
+            key={`${favorite.city_key}:${favorite.restaurant_key}:${favorite.item_key}`}
+            testID="profile-dish-favorite"
+            title={favorite.item_name}
+            subtitle={favorite.restaurant_name}
+            onPress={() =>
+              router.push({
+                pathname: '/(tabs)/dish',
+                params: {
+                  city_key: favorite.city,
+                  restaurant_key: favorite.restaurant_name,
+                  item_key: favorite.item_name,
+                },
               })
             }
           />

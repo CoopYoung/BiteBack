@@ -23,8 +23,8 @@ jest.mock('@/contexts/AuthContext', () => ({
 
 jest.mock('@/lib/api', () => ({
   fetchDishDetail: jest.fn(),
-  fetchRestaurantFavorites: jest.fn().mockResolvedValue([]),
-  setRestaurantFavorite: jest.fn().mockResolvedValue(undefined),
+  fetchDishFavorites: jest.fn().mockResolvedValue([]),
+  setDishFavorite: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('lucide-react-native', () => ({

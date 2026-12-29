@@ -57,7 +57,23 @@ function openTarget(router: ReturnType<typeof useRouter>, group: NotificationGro
     router.push({ pathname: '/(tabs)', params: { postId: group.post_id } });
     return;
   }
-  if (group.kind === 'go_verdict' || group.kind === 'bitter_trend') {
+  if (group.kind === 'dish_trend' || (group.kind === 'saved_price_change' && group.item_name?.trim())) {
+    const restaurant = group.restaurant_name?.trim();
+    const item = group.item_name?.trim();
+    const city = group.city?.trim();
+    if (restaurant && item && city) {
+      router.push({
+        pathname: '/(tabs)/dish',
+        params: {
+          city_key: city,
+          restaurant_key: restaurant,
+          item_key: item,
+        },
+      });
+    }
+    return;
+  }
+  if (group.kind === 'go_verdict' || group.kind === 'bitter_trend' || group.kind === 'saved_price_change') {
     const name = group.restaurant_name?.trim();
     if (name) {
       router.push({
@@ -253,7 +269,7 @@ export default function NotificationsScreen() {
               testID="notifications-empty"
               icon={<Icon name="bell" size={32} color={COLORS.gray300} />}
               title="No notifications yet"
-              body="Likes, comments, follows, Go verdicts, and notices about your hidden posts show up here."
+              body="Likes, comments, follows, saved-item changes, and notices about your hidden posts show up here."
               ctaLabel="See the leaderboard"
               onCtaPress={() => router.push('/(tabs)/leaderboard')}
             />
@@ -282,7 +298,12 @@ export default function NotificationsScreen() {
               item.kind,
               item.actor_name,
               item.restaurant_name,
-              isModerationNotice(item.kind) ? item.body : item.actor_count,
+              isModerationNotice(item.kind) ||
+                item.kind === 'bitter_trend' ||
+                item.kind === 'dish_trend' ||
+                item.kind === 'saved_price_change'
+                ? item.body
+                : item.actor_count,
             );
             const subtitle = `${formatDate(item.created_at)} · ${item.read_at == null ? 'Unread' : 'Read'}`;
             return (
