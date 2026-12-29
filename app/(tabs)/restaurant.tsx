@@ -9,7 +9,8 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Star } from 'lucide-react-native';
+import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { PriceOutlook } from '@/components/PriceOutlook';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
@@ -438,6 +439,15 @@ export default function RestaurantScreen() {
                 <Text style={styles.retry}>Retry</Text>
               </TouchableOpacity>
             </View>
+          ) : ratingSummary.count === 0 ? (
+            <EmptyState
+              testID="restaurant-ratings-empty"
+              icon={<Star size={32} color={COLORS.primary} />}
+              title="No ratings or verdicts yet"
+              body="Scan a meal here, then rate it and mark Go or Avoid so the next diner can decide."
+              ctaLabel="Scan a receipt"
+              onCtaPress={() => router.push('/(tabs)/scan')}
+            />
           ) : (
             <RatingChips summary={ratingSummary} testID="restaurant-rating-chips" />
           )}

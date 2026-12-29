@@ -57,6 +57,6 @@ describe('VerdictCard', () => {
     const screen = render(<VerdictCard userId="u1" restaurantName="Taco Stand" city="Austin" />);
     expect(await screen.findByText('Could not load Go / Avoid')).toBeTruthy();
     fireEvent.press(screen.getByTestId('verdict-retry'));
-    expect(await screen.findByText('No verdicts yet.')).toBeTruthy();
+    expect(await screen.findByText('No Go or Avoid verdicts yet. Be the first to mark this restaurant.')).toBeTruthy();
   });
 });

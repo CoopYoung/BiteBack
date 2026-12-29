@@ -28,6 +28,7 @@ if (tested.status !== 0) {
 const demoEnv = {
   ...env,
   EXPO_PUBLIC_DEMO: '1',
+  EXPO_PUBLIC_SKIP_ONBOARDING: '1',
   E2E_PORT: process.env.E2E_DEMO_PORT ?? '8090',
 };
 

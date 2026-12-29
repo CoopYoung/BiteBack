@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, GitCompare } from 'lucide-react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchCityBitterScores,
@@ -20,6 +20,7 @@ import {
   type HistoryCursor,
 } from '@/lib/api';
 import { BitterScaleBadge } from '@/components/BitterScaleBadge';
+import { EmptyState } from '@/components/EmptyState';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { showAlert } from '@/lib/alert';
 import { compareMeals, type MealComparison } from '@/lib/compare';
@@ -163,16 +164,33 @@ export default function CompareScreen() {
         renderItem={renderMeal}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={
-          comparison ? <Comparison comparison={comparison} bitterScores={bitterScores} chosen={chosen} /> : null
+          <>
+            {!isLoading && !error && scored.length < 2 ? (
+              <CompareEmpty
+                isLoading={false}
+                error={null}
+                mealCount={scored.length}
+                onRetry={() => {
+                  void loadPage(null);
+                }}
+                onScan={() => router.push('/(tabs)/scan')}
+              />
+            ) : null}
+            {comparison ? <Comparison comparison={comparison} bitterScores={bitterScores} chosen={chosen} /> : null}
+          </>
         }
         ListEmptyComponent={
-          <CompareEmpty
-            isLoading={isLoading}
-            error={error}
-            onRetry={() => {
-              void loadPage(null);
-            }}
-          />
+          isLoading || error ? (
+            <CompareEmpty
+              isLoading={isLoading}
+              error={error}
+              mealCount={scored.length}
+              onRetry={() => {
+                void loadPage(null);
+              }}
+              onScan={() => router.push('/(tabs)/scan')}
+            />
+          ) : null
         }
         onEndReached={() => {
           if (!hasMore || isLoading || isLoadingMore) return;
@@ -292,11 +310,15 @@ function MealColumn({
 function CompareEmpty({
   isLoading,
   error,
+  mealCount,
   onRetry,
+  onScan,
 }: {
   isLoading: boolean;
   error: string | null;
+  mealCount: number;
   onRetry: () => void;
+  onScan: () => void;
 }) {
   if (isLoading) {
     return <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />;
@@ -312,9 +334,14 @@ function CompareEmpty({
     );
   }
   return (
-    <Text testID="compare-empty" style={styles.emptyText}>
-      Save two scored meals to compare them.
-    </Text>
+    <EmptyState
+      testID="compare-empty"
+      icon={<GitCompare size={32} color={COLORS.primary} />}
+      title={mealCount === 1 ? 'One more meal to compare' : 'Need two meals'}
+      body="Save two scored meals, then pick them here to see which is the better deal."
+      ctaLabel="Scan a receipt"
+      onCtaPress={onScan}
+    />
   );
 }
 

@@ -290,6 +290,7 @@ is_premium    boolean default false
 bio           text
 dietary_preferences jsonb
 time_zone     text   (nullable IANA name)
+onboarded_at  timestamptz  (nullable; private to the owner)
 created_at    timestamptz
 ```
 A signed-in diner cannot set `is_premium`. Every role except
@@ -299,8 +300,8 @@ is not in the app. Migrations: `20261218100000_lock_premium.sql`,
 Signed-in diners and anon can select public columns (`id`, `username`,
 `display_name`, `avatar_url`, `city`, `country`, `total_scans`, `best_value_score`,
 `leaderboard_rank`, `created_at`, `updated_at`, `hidden_at`). `bio`,
-`dietary_preferences`, `is_premium`, and `time_zone` are private. The owner loads the
-full row through `get_own_profile()`. Migrations:
+`dietary_preferences`, `is_premium`, `time_zone`, and `onboarded_at` are private. The owner loads the
+full row through `get_own_profile()`. `mark_onboarded()` stamps `onboarded_at`. Migrations:
 `20261229094000_private_profile_columns.sql`,
 `20261229110000_content_hidden.sql`,
 `20261229120000_local_calendar_day.sql`.

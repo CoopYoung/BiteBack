@@ -21,6 +21,7 @@ jest.mock('@/lib/api', () => ({
   fetchDiscoverCities: jest.fn(),
   fetchDiscoverLists: jest.fn(),
   fetchFriendsGoPicks: jest.fn(),
+  fetchFollowing: jest.fn(),
   searchCityRestaurants: jest.fn(),
 }));
 
@@ -34,6 +35,8 @@ jest.mock('@/lib/shareImage', () => ({
 
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
+  MapPin: () => null,
+  Users: () => null,
 }));
 
 jest.mock('react-native-svg', () => {
@@ -50,7 +53,7 @@ jest.mock('react-native-svg', () => {
 });
 
 import DiscoverScreen from '@/app/(tabs)/discover';
-import { fetchDiscoverCities, fetchDiscoverLists, fetchFriendsGoPicks, searchCityRestaurants } from '@/lib/api';
+import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, searchCityRestaurants } from '@/lib/api';
 
 const crowd = {
   restaurantKey: 'crowd kitchen (sample)',
@@ -80,6 +83,7 @@ describe('Discover screen', () => {
       avoid: [],
     });
     (searchCityRestaurants as jest.Mock).mockResolvedValue([crowd]);
+    (fetchFollowing as jest.Mock).mockResolvedValue(['friend-1']);
     (fetchFriendsGoPicks as jest.Mock).mockImplementation(async (city: string) => {
       if (city !== 'Austin') return [];
       return [

@@ -10,7 +10,9 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, MapPin, Users } from 'lucide-react-native';
+import { EmptyState } from '@/components/EmptyState';
+import { ListSkeleton } from '@/components/ListSkeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { DiscoverShareCard } from '@/components/DiscoverShareCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
@@ -18,6 +20,7 @@ import {
   fetchDiscoverCities,
   fetchDiscoverLists,
   fetchFriendsGoPicks,
+  fetchFollowing,
   searchCityRestaurants,
   type DiscoverCity,
   type DiscoverListKind,
@@ -70,6 +73,7 @@ export default function DiscoverScreen() {
     avoid: [],
   });
   const [friendsPicks, setFriendsPicks] = useState<FriendsGoPick[]>([]);
+  const [followingCount, setFollowingCount] = useState(0);
   const [query, setQuery] = useState('');
   const [searchRows, setSearchRows] = useState<DiscoverRestaurant[]>([]);
   const [searchHasMore, setSearchHasMore] = useState(false);
@@ -89,24 +93,23 @@ export default function DiscoverScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [nextCities, nextLists, nextFriends] = await Promise.all([
+      const [nextCities, nextLists, nextFriends, following] = await Promise.all([
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
         fetchFriendsGoPicks(city),
+        user?.id ? fetchFollowing(user.id).catch(() => [] as string[]) : Promise.resolve([] as string[]),
       ]);
       if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
       setFriendsPicks(nextFriends);
-      if (!city.trim() && nextCities[0]) {
-        setSelectedCity(nextCities[0].city);
-      }
+      setFollowingCount(following.length);
     } catch {
       if (request === loadRequest.current) setError('Could not load Discover');
     } finally {
       if (request === loadRequest.current) setIsLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -178,6 +181,7 @@ export default function DiscoverScreen() {
   }, [isSharing, lists.go_now, selectedCity]);
 
   const searching = normalizeDiscoverSearch(query).length > 0;
+  const hasDiscoverRows = LIST_ORDER.some((kind) => lists[kind].length > 0);
 
   const sections = useMemo((): DiscoverSection[] => {
     if (searching) {
@@ -212,6 +216,28 @@ export default function DiscoverScreen() {
       <Text testID="discover-city-label" style={styles.note}>
         Nearby Go and Avoid lists for {cityLabel}. No live GPS.
       </Text>
+      {!user?.city?.trim() ? (
+        <EmptyState
+          testID="discover-empty-city"
+          icon={<MapPin size={32} color={COLORS.primary} />}
+          title="Set your city"
+          body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
+          ctaLabel="Open Profile"
+          onCtaPress={() => router.push('/(tabs)/profile')}
+        />
+      ) : !isLoading && !error && !searching && !hasDiscoverRows ? (
+        <EmptyState
+          testID="discover-empty-data"
+          icon={<MapPin size={32} color={COLORS.primary} />}
+          title="No Discover data for this city"
+          body="Scan a receipt here, or view global top picks while this city fills in."
+          ctaLabel="Show global picks"
+          onCtaPress={() => {
+            setSelectedCity('');
+            void load('');
+          }}
+        />
+      ) : null}
       <View style={styles.cityRow}>
         {cities.map((city) => {
           const active = cityKey(city.city) === cityKey(selectedCity);
@@ -251,7 +277,7 @@ export default function DiscoverScreen() {
         style={styles.search}
       />
       {isLoading ? (
-        <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+        <ListSkeleton testID="discover-skeleton" accessibilityLabel="Loading Discover lists" />
       ) : error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
@@ -278,7 +304,16 @@ export default function DiscoverScreen() {
                   <Text testID="discover-section-friends" style={styles.sectionTitle}>
                     Friends&apos; picks
                   </Text>
-                  {friendsPicks.length === 0 ? (
+                  {followingCount === 0 ? (
+                    <EmptyState
+                      testID="discover-empty-friends"
+                      icon={<Users size={32} color={COLORS.primary} />}
+                      title="No follows yet"
+                      body="Follow diners to see their recent Go picks here."
+                      ctaLabel="Find diners"
+                      onCtaPress={() => router.push('/(tabs)/leaderboard')}
+                    />
+                  ) : friendsPicks.length === 0 ? (
                     <Text testID="discover-empty-friends" style={styles.emptyText}>
                       No recent Go verdicts from people you follow.
                     </Text>

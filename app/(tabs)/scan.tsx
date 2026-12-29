@@ -10,6 +10,8 @@ import {
 import { useRouter } from 'expo-router';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
+import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
 import { createClientRequestId, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
@@ -105,11 +107,18 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.container}>
+        <EmptyState
+          testID="scan-permission-denied"
+          icon={<Camera size={32} color={COLORS.primary} />}
+          title="Camera access is off"
+          body="BiteBack needs the camera to scan a receipt. You can turn it on in Settings, or upload a photo from your gallery."
+          ctaLabel="Open Settings"
+          ctaTestID="scan-open-settings"
+          onCtaPress={() => {
+            void Linking.openSettings();
+          }}
+        />
         <View style={styles.permissionContainer}>
-          <Text style={styles.permissionText}>We need camera access to scan receipts</Text>
-          <Text style={styles.permissionHint}>
-            You can still upload a photo from your gallery.
-          </Text>
           <TouchableOpacity
             testID="scan-grant-permission"
             style={styles.permissionButton}

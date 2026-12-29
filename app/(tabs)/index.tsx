@@ -48,6 +48,8 @@ import {
   Receipt,
 } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
+import { ListSkeleton } from '@/components/ListSkeleton';
+import { EmptyState } from '@/components/EmptyState';
 import { Camera } from 'lucide-react-native';
 
 function cursorFrom(row: { id: string; created_at: string }): TimeIdCursor {
@@ -706,7 +708,7 @@ export default function HomeScreen() {
 
   const renderEmpty = () => {
     if (isLoading) {
-      return <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />;
+      return <ListSkeleton testID="home-skeleton" accessibilityLabel="Loading recent scans" />;
     }
     if (error) {
       return (
@@ -719,9 +721,14 @@ export default function HomeScreen() {
       );
     }
     return (
-      <View style={styles.emptyState}>
-        <Text style={styles.emptyText}>No scans yet. Start with your first meal!</Text>
-      </View>
+      <EmptyState
+        testID="home-empty"
+        icon={<Camera size={32} color={COLORS.primary} />}
+        title="No scans yet"
+        body="Scan a receipt to see calories per dollar for your first meal."
+        ctaLabel="Scan a receipt"
+        onCtaPress={() => router.push('/(tabs)/scan')}
+      />
     );
   };
 

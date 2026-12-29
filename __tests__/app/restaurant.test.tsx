@@ -39,6 +39,7 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
+  Star: () => null,
 }));
 
 import RestaurantScreen from '@/app/(tabs)/restaurant';

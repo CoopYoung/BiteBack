@@ -33,6 +33,8 @@ import { normalizeReceiptSearch } from '@/lib/receiptSearch';
 import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import { Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
+import { EmptyState } from '@/components/EmptyState';
+import { Receipt as ReceiptIcon } from 'lucide-react-native';
 
 const PAGE_SIZE = 20;
 
@@ -395,12 +397,27 @@ export default function HistoryScreen() {
         </View>
       );
     }
+    if (activeQuery) {
+      return (
+        <EmptyState
+          testID="history-empty"
+          icon={<ReceiptIcon size={32} color={COLORS.primary} />}
+          title="No matching receipts"
+          body="Try another restaurant name, or scan a new receipt."
+          ctaLabel="Scan a receipt"
+          onCtaPress={() => router.push('/(tabs)/scan')}
+        />
+      );
+    }
     return (
-      <View style={styles.emptyState}>
-        <Text testID="history-empty" style={styles.emptyText}>
-          {activeQuery ? 'No scans match that search' : 'No scans yet. Start with your first meal!'}
-        </Text>
-      </View>
+      <EmptyState
+        testID="history-empty"
+        icon={<ReceiptIcon size={32} color={COLORS.primary} />}
+        title="No receipts yet"
+        body="Scan a receipt to see calories per dollar for that meal."
+        ctaLabel="Scan a receipt"
+        onCtaPress={() => router.push('/(tabs)/scan')}
+      />
     );
   };
 

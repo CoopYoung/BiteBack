@@ -22,6 +22,8 @@ export interface User {
   hidden_at?: string | null;
   /** IANA time zone for the diner's local calendar day. Private to the owner. */
   time_zone?: string | null;
+  /** When the diner finished or skipped first-run onboarding. Private to the owner. */
+  onboarded_at?: string | null;
   created_at: string;
 }
 

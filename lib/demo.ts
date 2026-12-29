@@ -190,6 +190,7 @@ function sampleUser(): User {
     leaderboard_rank: 1,
     is_premium: false,
     time_zone: deviceTimeZone(),
+    onboarded_at: null,
     created_at: SEEDED_AT,
   };
 }
@@ -1090,6 +1091,12 @@ export function demoSaveReceipt(
     0
   );
   return { ...saved };
+}
+
+export function demoMarkOnboarded(): string {
+  const stamped = state.user.onboarded_at ?? new Date().toISOString();
+  state.user.onboarded_at = stamped;
+  return stamped;
 }
 
 export function demoUpdateProfile(

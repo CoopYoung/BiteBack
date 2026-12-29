@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { skipOnboardingIfShown } from './skip-onboarding';
 
 async function signUp(page: Page, username: string, email: string, password: string) {
   await page.goto('/');
@@ -9,6 +10,7 @@ async function signUp(page: Page, username: string, email: string, password: str
   await page.getByTestId('signup-password').fill(password);
   await page.getByTestId('signup-confirm').fill(password);
   await page.getByTestId('signup-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
 }
 
@@ -17,6 +19,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.getByTestId('login-email').fill(email);
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
+  await skipOnboardingIfShown(page);
   await expect(page.getByTestId('home-username')).toBeVisible();
 }
 

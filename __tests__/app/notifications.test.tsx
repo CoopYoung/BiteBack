@@ -25,6 +25,7 @@ jest.mock('@/lib/api', () => ({
 
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
+  Bell: () => null,
 }));
 
 import NotificationsScreen from '@/app/(tabs)/notifications';
