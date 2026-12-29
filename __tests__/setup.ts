@@ -1,4 +1,5 @@
 // Global test setup
+import 'react-native-gesture-handler/jestSetup';
 
 // Silence console.warn in tests unless debugging
 const originalWarn = console.warn;

@@ -17,6 +17,7 @@ import {
   previousOnboardingStep,
 } from '@/lib/onboarding';
 import { COLORS, THEME } from '@/constants/colors';
+import { AuroraBackdrop } from '@/components/AuroraBackdrop';
 
 interface OnboardingFlowProps {
   initialCity?: string;
@@ -49,6 +50,7 @@ export function OnboardingFlow({
       testID="onboarding-flow"
       accessibilityViewIsModal
     >
+      <AuroraBackdrop testID="onboarding-aurora" />
       <View style={styles.top}>
         <Text testID="onboarding-progress" style={styles.progress}>
           {step + 1} of {ONBOARDING_STEPS.length}

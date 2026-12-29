@@ -8,6 +8,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+} from 'react-native-reanimated';
+import { PressableScale } from '@/components/PressableScale';
+import { SuccessMark } from '@/components/SuccessMark';
+import { SPRING_TOGGLE, hapticSelection, useReduceMotion } from '@/lib/motion';
 import { COLORS, THEME } from '@/constants/colors';
 import {
   MEAL_RATING_NOTE_MAX,
@@ -68,6 +78,7 @@ function ScoreRow({
   disabled: boolean;
   onChange: (score: number) => void;
 }) {
+  const reduceMotion = useReduceMotion();
   return (
     <View style={styles.scoreRow}>
       <Text style={styles.scoreLabel}>{label}</Text>
@@ -79,23 +90,84 @@ function ScoreRow({
         renderItem={({ item: score }) => {
           const selected = value != null && score <= value;
           return (
-            <TouchableOpacity
-              testID={`${prefix}-${score}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${label} ${score} of 5`}
-              accessibilityState={{ selected: value === score, disabled }}
+            <RatingScoreButton
+              score={score}
+              selected={selected}
+              active={value === score}
               disabled={disabled}
-              onPress={() => onChange(score)}
-              style={styles.scoreButton}
-            >
-              <Text style={[styles.scoreMark, selected ? styles.scoreOn : styles.scoreOff]}>
-                {score}
-              </Text>
-            </TouchableOpacity>
+              reduceMotion={reduceMotion}
+              goingUp={value == null || score > (value ?? 0)}
+              testID={`${prefix}-${score}`}
+              accessibilityLabel={`${label} ${score} of 5`}
+              onPress={() => {
+                hapticSelection();
+                onChange(score);
+              }}
+            />
           );
         }}
       />
     </View>
+  );
+}
+
+function RatingScoreButton({
+  score,
+  selected,
+  active,
+  disabled,
+  reduceMotion,
+  goingUp,
+  testID,
+  accessibilityLabel,
+  onPress,
+}: {
+  score: number;
+  selected: boolean;
+  active: boolean;
+  disabled: boolean;
+  reduceMotion: boolean;
+  goingUp: boolean;
+  testID: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const scale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!selected || reduceMotion || !goingUp) {
+      scale.set(1);
+      return;
+    }
+    scale.set(0.86);
+    scale.set(
+      withDelay(
+        (score - 1) * 40,
+        withSpring(1, { ...SPRING_TOGGLE, reduceMotion: ReduceMotion.System }),
+      ),
+    );
+  }, [goingUp, reduceMotion, scale, score, selected]);
+
+  const animated = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.get() }],
+  }));
+
+  return (
+    <Animated.View style={animated}>
+      <PressableScale
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: active, disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={styles.scoreButton}
+      >
+        <Text style={[styles.scoreMark, selected ? styles.scoreOn : styles.scoreOff]}>
+          {score}
+        </Text>
+      </PressableScale>
+    </Animated.View>
   );
 }
 
@@ -160,8 +232,9 @@ function RatingEditor({
         editable={!disabled}
         onChangeText={(note) => onChange({ ...draft, note })}
       />
-      <TouchableOpacity
+      <PressableScale
         testID={`${prefix}-save`}
+        haptic="light"
         accessibilityRole="button"
         accessibilityLabel={saveLabel}
         disabled={disabled || !canSave}
@@ -169,7 +242,7 @@ function RatingEditor({
         style={[styles.save, disabled || !canSave ? styles.saveDisabled : null]}
       >
         <Text style={styles.saveText}>{saveLabel}</Text>
-      </TouchableOpacity>
+      </PressableScale>
     </View>
   );
 }
@@ -189,6 +262,7 @@ export function MealRatingCard({
   const [mealDraft, setMealDraft] = useState<DraftRating>(draftFrom(meal));
   const [itemsOpen, setItemsOpen] = useState(false);
   const [itemDrafts, setItemDrafts] = useState<Record<string, DraftRating>>({});
+  const [showSavedMark, setShowSavedMark] = useState(false);
 
   // Saving an item rating refetches the whole-meal rating as well. Only
   // reset the editor when the whole-meal rating itself has changed.
@@ -230,6 +304,7 @@ export function MealRatingCard({
 
   return (
     <View style={styles.card} testID="meal-rating-card">
+      <SuccessMark visible={showSavedMark && meal != null} testID="meal-rating-success" />
       <Text style={styles.title}>Rate this meal</Text>
       {error ? (
         <View style={styles.errorBlock}>
@@ -271,6 +346,7 @@ export function MealRatingCard({
           saveLabel={meal ? 'Save changes' : 'Save rating'}
           onChange={setMealDraft}
           onSave={() => {
+            setShowSavedMark(true);
             onSaveMeal({
               taste: mealDraft.taste,
               quality: mealDraft.quality,

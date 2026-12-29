@@ -19,6 +19,7 @@ import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { DiscoverShareCard } from '@/components/DiscoverShareCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import {
   fetchDiscoverCities,
   fetchDiscoverLists,
@@ -370,41 +371,35 @@ export default function DiscoverScreen() {
           );
         })}
       </View>
-      <View style={styles.segment} accessibilityRole="tablist">
-        <TouchableOpacity
-          testID="discover-search-mode-restaurants"
-          accessibilityRole="button"
-          accessibilityLabel="Search restaurants"
-          accessibilityState={{ selected: searchMode === 'restaurants' }}
-          style={[styles.segmentItem, searchMode === 'restaurants' ? styles.segmentItemOn : null]}
-          onPress={() => {
-            setSearchMode('restaurants');
+      <SegmentedControl
+        testID="discover-search-mode"
+        value={searchMode}
+        onChange={(mode) => {
+          setSearchMode(mode);
+          if (mode === 'restaurants') {
             setDishRows([]);
             setDishCursor(null);
             if (normalizeDiscoverSearch(query)) void runSearch(query, 0, false);
-          }}
-        >
-          <Text style={[styles.segmentText, searchMode === 'restaurants' ? styles.segmentTextOn : null]}>
-            Restaurants
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          testID="discover-search-mode-dishes"
-          accessibilityRole="button"
-          accessibilityLabel="Search dishes"
-          accessibilityState={{ selected: searchMode === 'dishes' }}
-          style={[styles.segmentItem, searchMode === 'dishes' ? styles.segmentItemOn : null]}
-          onPress={() => {
-            setSearchMode('dishes');
+          } else {
             setSearchRows([]);
             if (normalizeDishSearch(query)) void runDishSearch(query, null, false);
-          }}
-        >
-          <Text style={[styles.segmentText, searchMode === 'dishes' ? styles.segmentTextOn : null]}>
-            Dishes
-          </Text>
-        </TouchableOpacity>
-      </View>
+          }
+        }}
+        options={[
+          {
+            id: 'restaurants',
+            label: 'Restaurants',
+            testID: 'discover-search-mode-restaurants',
+            accessibilityLabel: 'Search restaurants',
+          },
+          {
+            id: 'dishes',
+            label: 'Dishes',
+            testID: 'discover-search-mode-dishes',
+            accessibilityLabel: 'Search dishes',
+          },
+        ]}
+      />
       <TextInput
         testID="discover-search"
         value={query}
@@ -423,23 +418,31 @@ export default function DiscoverScreen() {
       />
       {searchMode === 'dishes' ? (
         <View style={styles.filterBlock}>
-          <View style={styles.modeRow}>
-            {(['bitter', 'price', 'value'] as DishSearchSort[]).map((sort) => (
-              <TouchableOpacity
-                key={sort}
-                testID={`discover-dish-sort-${sort}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Sort by ${sort === 'bitter' ? 'Bitter Scale' : sort === 'price' ? 'price' : 'calories per dollar'}`}
-                accessibilityState={{ selected: dishSort === sort }}
-                style={[styles.modeChip, dishSort === sort ? styles.cityChipActive : null]}
-                onPress={() => setDishSort(sort)}
-              >
-                <Text style={[styles.cityChipText, dishSort === sort ? styles.cityChipTextActive : null]}>
-                  {sort === 'bitter' ? 'Bitter Scale' : sort === 'price' ? 'Price' : 'Calories per dollar'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          <SegmentedControl
+            testID="discover-dish-sort"
+            value={dishSort}
+            onChange={setDishSort}
+            options={[
+              {
+                id: 'bitter',
+                label: 'Bitter Scale',
+                testID: 'discover-dish-sort-bitter',
+                accessibilityLabel: 'Sort by Bitter Scale',
+              },
+              {
+                id: 'price',
+                label: 'Price',
+                testID: 'discover-dish-sort-price',
+                accessibilityLabel: 'Sort by price',
+              },
+              {
+                id: 'value',
+                label: 'Calories per dollar',
+                testID: 'discover-dish-sort-value',
+                accessibilityLabel: 'Sort by calories per dollar',
+              },
+            ]}
+          />
           <View style={styles.modeRow}>
             <TextInput
               testID="discover-dish-max-price"

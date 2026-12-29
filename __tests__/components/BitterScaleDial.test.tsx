@@ -26,14 +26,14 @@ const score: BitterScore = {
 };
 
 describe('BitterScaleDial', () => {
-  it('shows the score, Bitter Scale label, band, and confidence', () => {
+  it('shows the score and band, and keeps Bitter Scale in the accessibility label', () => {
     const screen = render(<BitterScaleDial score={score} />);
     expect(screen.getByTestId('bitter-scale-dial').props.accessibilityLabel).toBe(
-      'Bitter Scale 82, Sweet deal, Medium confidence',
+      'Bitter Scale 82, Sweet deal',
     );
-    expect(screen.getByTestId('bitter-scale-dial-score').props.children).toBe('82');
-    expect(screen.getByText('Bitter Scale')).toBeTruthy();
+    expect(screen.getByTestId('bitter-scale-dial-score').props.accessibilityLabel).toBe('82');
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
-    expect(screen.getByText('Medium confidence')).toBeTruthy();
+    expect(screen.queryByText('Medium confidence')).toBeNull();
   });
 });

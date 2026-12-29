@@ -22,7 +22,11 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await page.getByTestId('home-receipt-card').first().click();
   await expect(page.getByTestId('results-bitter-scale')).toBeVisible();
   await expect(page.getByTestId('results-bitter-scale-score')).toBeVisible();
-  await expect(page.getByText('Bitter Scale').first()).toBeVisible();
+  await expect(page.getByTestId('results-bitter-scale-band')).toBeVisible();
+  await expect(page.getByTestId('results-bitter-scale')).toHaveAttribute(
+    'aria-label',
+    /Bitter Scale \d+, /,
+  );
 
   await page.getByTestId('tab-profile').click();
   await expect(page.getByTestId('profile-display-name')).toBeVisible();

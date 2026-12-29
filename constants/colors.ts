@@ -98,6 +98,56 @@ export function nestedRadius(outer: number, padding: number): number {
   return Math.max(0, outer - padding);
 }
 
+/** Frosted glass: blur, translucent fill, 1px hairline, soft diffuse shadow. */
+export const GLASS = {
+  blurIntensity: 42,
+  tint: 'dark' as const,
+  fill: 'rgba(20, 20, 22, 0.72)',
+  fillStrong: 'rgba(20, 20, 22, 0.88)',
+  hairline: 'rgba(255, 255, 255, 0.10)',
+  sheenStart: 'rgba(255, 255, 255, 0.16)',
+  sheenEnd: 'rgba(255, 255, 255, 0)',
+  shadow: 'rgba(0, 0, 0, 0.38)',
+} as const;
+
+/** Very low-contrast aurora blobs for Home hero and onboarding only. */
+export const AURORA = {
+  teal: 'rgba(46, 230, 176, 0.11)',
+  sky: 'rgba(56, 189, 248, 0.09)',
+  amber: 'rgba(232, 184, 74, 0.07)',
+  fade: 'rgba(9, 9, 11, 0)',
+} as const;
+
+export const TAB_BAR_BASE_HEIGHT = 72;
+
+/** Motion tokens. Durations stay under 300ms except first-view count-up. */
+export const MOTION = {
+  pressInMs: 100,
+  pressOutMs: 160,
+  pressScale: 0.97,
+  segmentMs: 220,
+  countUpMs: 800,
+  dialFillMs: 400,
+  staggerMs: 40,
+  staggerCap: 5,
+  sheetMs: 300,
+  successMs: 420,
+  shakeMs: 280,
+  digitMs: 220,
+  skeletonMs: 700,
+  revealMs: 180,
+  toastMs: 220,
+  easeOut: [0.23, 1, 0.32, 1] as const,
+  easeInOut: [0.77, 0, 0.175, 1] as const,
+  easeSheet: [0.32, 0.72, 0, 1] as const,
+  springSettle: { duration: 400, dampingRatio: 1 },
+  springSnap: { duration: 400, dampingRatio: 0.8 },
+  springSheet: { duration: 300, dampingRatio: 1 },
+  springSegment: { duration: 280, dampingRatio: 0.86 },
+  springSuccess: { duration: 420, dampingRatio: 0.62 },
+  springToggle: { duration: 320, dampingRatio: 0.68 },
+} as const;
+
 export const THEME = {
   colors: COLORS,
   spacing: SPACING,

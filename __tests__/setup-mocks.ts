@@ -29,12 +29,48 @@ jest.mock('react-native-svg', () => {
     __esModule: true,
     default: Stub,
     Svg: Stub,
-    Circle: () => null,
-    Rect: () => null,
-    Path: () => null,
+    Circle: Stub,
+    Rect: Stub,
+    Path: Stub,
     G: Stub,
+    Defs: Stub,
+    LinearGradient: Stub,
+    Stop: () => null,
   };
 });
+
+jest.mock('expo-blur', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  return {
+    BlurView: ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(View, props, children),
+  };
+});
+
+jest.mock('expo-linear-gradient', () => {
+  const React = require('react') as typeof import('react');
+  const { View } = require('react-native') as typeof import('react-native');
+  return {
+    LinearGradient: ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement(View, props, children),
+  };
+});
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(),
+  selectionAsync: jest.fn(),
+  notificationAsync: jest.fn(),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Error: 'error', Warning: 'warning' },
+}));
+
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn: (...args: unknown[]) => unknown, ...args: unknown[]) => fn(...args),
+  createSerializable: (value: unknown) => value,
+}));
+
+jest.mock('react-native-reanimated', () => require('./reanimated-mock'));
 
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');

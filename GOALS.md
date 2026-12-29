@@ -127,6 +127,12 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
+  Notes: Glass tab bar, headers, sheets, and Discover share card.
+  Aurora on Home and onboarding. Dial fills once, counts up, and no
+  longer shows a visible Bitter Scale label. Reduced motion ships with
+  every animation. No migration.
+
 - [x] **Q21 operations health dashboard** — 2026-12-29
   Notes: Moderators and admins open App health from the review queue.
   `get_ops_health(p_days)` returns aggregate counts only. Apply
