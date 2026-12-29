@@ -220,6 +220,13 @@ What this suite checks:
   Toggling Avoid and Go does not send a second alert. A hidden verdict
   cannot be deleted and replaced. Client `created_at` and counter
   values are ignored. Fan-out is capped at 500.
+- Ops health: anon and a regular diner cannot call `get_ops_health` or
+  read `ops_job_runs` or `receipt_scan_refunds`. A moderator and an
+  admin receive aggregate counts. The payload does not include another
+  diner's id, email, stack, or cache payload. Cleanup jobs record the
+  last run. A refunded scan increments the refunded count once.
+  Diners and moderators cannot grant themselves admin. Actual cache hits and
+  retained export history are counted, and error messages redact tokens.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
@@ -335,6 +342,9 @@ filters the action log.
 The demo score-flag suite opens a sample receipt, checks the Bitter Scale
 badge, then signs in as the sample moderator, clears the seeded rating
 burst, and confirms the flag leaves the review queue.
+The demo app-health suite signs in as the sample moderator, opens App
+health from the review queue, switches the period, and follows a queue
+count to appeals. A regular demo diner does not see the review queue.
 Legal screens: Profile opens Privacy, Terms, About, and Open-source
 licenses. About shows version, build, and git commit. Delete Account
 stays on Profile. Demo mode covers the same About and Privacy path.

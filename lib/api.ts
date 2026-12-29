@@ -175,6 +175,7 @@ export {
   submitContentReport,
   unhideContentTarget,
 } from '@/lib/api/moderation';
+export { fetchOpsHealth } from '@/lib/api/opsHealth';
 
 export { logAppError, reportAppError, installUnhandledRejectionHandler } from '@/lib/api/errors';
 export type { AppErrorReport } from '@/lib/api/errors';

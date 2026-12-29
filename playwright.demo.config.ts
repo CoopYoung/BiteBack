@@ -17,6 +17,7 @@ export default defineConfig({
     '**/legal-demo.spec.ts',
     '**/export-demo.spec.ts',
     '**/score-flags-demo.spec.ts',
+    '**/ops-health-demo.spec.ts',
     '**/notifications-demo.spec.ts',
     '**/redesign-demo.spec.ts',
   ],

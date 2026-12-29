@@ -493,3 +493,40 @@ export interface OpenScoreFlag {
   window_started_at: string;
   created_at: string;
 }
+
+export type OpsHealthPeriod = 1 | 7 | 30;
+
+export interface OpsHealthDayCount {
+  day: string;
+  count: number;
+}
+
+export interface OpsHealthErrorFingerprint {
+  fingerprint: string;
+  message: string;
+  count: number;
+}
+
+export interface OpsHealthScanDay {
+  day: string;
+  fresh_scans: number;
+  cached_scans: number;
+  refunded_scans: number;
+  users_at_limit: number;
+}
+
+export interface OpsHealth {
+  days: OpsHealthPeriod;
+  errors_by_day: OpsHealthDayCount[];
+  top_errors: OpsHealthErrorFingerprint[];
+  scans_by_day: OpsHealthScanDay[];
+  global_scans_today: number;
+  global_scan_cap: number;
+  open_reports: number;
+  pending_appeals: number;
+  pending_score_flags: number;
+  auto_hidden_items: number;
+  exports_by_day: OpsHealthDayCount[];
+  last_cleanup_app_errors: string | null;
+  last_cleanup_read_notifications: string | null;
+}
