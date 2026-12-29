@@ -11,6 +11,8 @@ jest.mock('@/lib/services/realtime', () => ({
 
 jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchLeaderboard: jest.fn().mockResolvedValue([]),
+  fetchScopedDinerLeaderboard: jest.fn().mockResolvedValue({ entries: [], viewerRank: null }),
+  fetchScopedRestaurantLeaderboard: jest.fn().mockResolvedValue([]),
   fetchUserBadges: jest.fn().mockResolvedValue([]),
   updateUserProfile: jest.fn(),
   fetchBestMeals: jest.fn().mockResolvedValue([]),
@@ -48,7 +50,7 @@ jest.mock('lucide-react-native', () => ({
 
 import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import ProfileScreen from '@/app/(tabs)/profile';
-import { fetchLeaderboard } from '@/lib/api';
+import { fetchScopedDinerLeaderboard } from '@/lib/api';
 import { subscribeToBadges, subscribeToLeaderboard, subscribeToOwnProfile } from '@/lib/services/realtime';
 
 describe('realtime screen wiring', () => {
@@ -57,7 +59,7 @@ describe('realtime screen wiring', () => {
     (subscribeToLeaderboard as jest.Mock).mockClear();
     (subscribeToBadges as jest.Mock).mockClear();
     (subscribeToOwnProfile as jest.Mock).mockClear();
-    (fetchLeaderboard as jest.Mock).mockClear();
+    (fetchScopedDinerLeaderboard as jest.Mock).mockClear();
   });
 
   it('subscribes to leaderboard updates and unsubscribes on unmount', () => {
@@ -80,11 +82,11 @@ describe('realtime screen wiring', () => {
   it('coalesces a burst of leaderboard updates into one reload', async () => {
     const screen = render(<LeaderboardScreen />);
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledTimes(1);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledTimes(1);
     });
 
-    const pending: Array<(rows: []) => void> = [];
-    (fetchLeaderboard as jest.Mock).mockImplementation(
+    const pending: Array<(rows: { entries: []; viewerRank: null }) => void> = [];
+    (fetchScopedDinerLeaderboard as jest.Mock).mockImplementation(
       () =>
         new Promise((resolve) => {
           pending.push(resolve);
@@ -98,37 +100,48 @@ describe('realtime screen wiring', () => {
     onChange();
 
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledTimes(2);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledTimes(2);
     });
 
     await act(async () => {
-      pending[0]?.([]);
+      pending[0]?.({ entries: [], viewerRank: null });
     });
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledTimes(3);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledTimes(3);
     });
     await act(async () => {
-      pending[1]?.([]);
+      pending[1]?.({ entries: [], viewerRank: null });
     });
-    expect(fetchLeaderboard).toHaveBeenCalledTimes(3);
+    expect(fetchScopedDinerLeaderboard).toHaveBeenCalledTimes(3);
 
     screen.unmount();
   });
 
-  it('loads the top 50 and switches weekly and city filters', async () => {
+  it('loads the city board by default and switches scope, board, and week', async () => {
     const screen = render(<LeaderboardScreen />);
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledWith('alltime', 50, undefined, 0);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledWith(
+        expect.objectContaining({ period: 'alltime', scope: 'city', city: 'Austin', limit: 50, offset: 0 }),
+      );
     });
 
     fireEvent.press(screen.getByText('Weekly'));
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledWith('weekly', 50, undefined, 0);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledWith(
+        expect.objectContaining({ period: 'weekly', scope: 'city' }),
+      );
     });
 
-    fireEvent.press(screen.getByText('My City'));
+    fireEvent.press(screen.getByText('Global'));
     await waitFor(() => {
-      expect(fetchLeaderboard).toHaveBeenCalledWith('alltime', 50, 'Austin', 0);
+      expect(fetchScopedDinerLeaderboard).toHaveBeenCalledWith(
+        expect.objectContaining({ period: 'weekly', scope: 'global' }),
+      );
+    });
+
+    fireEvent.press(screen.getByText('Restaurants'));
+    await waitFor(() => {
+      expect(screen.getByTestId('leaderboard-board-restaurants')).toBeTruthy();
     });
 
     screen.unmount();

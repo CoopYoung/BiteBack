@@ -8,6 +8,8 @@ import {
   NotificationKind,
   ItemMedian,
   LeaderboardEntry,
+  RestaurantLeaderboardEntry,
+  ScopedDinerLeaderboard,
   LineItem,
   OpenReportGroup,
   Post,
@@ -23,6 +25,17 @@ import {
 import { commentBody } from '@/lib/comments';
 import { CAPTION_MAX, CITY_MAX, DISPLAY_NAME_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX, USERNAME_MAX, clipText } from '@/lib/textLimits';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { normalizeCountryCode } from '@/lib/countries';
+import {
+  dinerMatchesScope,
+  inUtcWeek,
+  rankByScoreThenId,
+  restaurantMatchesScope,
+  restaurantQualifies,
+  type LeaderboardPeriod,
+  type LeaderboardScope,
+} from '@/lib/leaderboardScope';
+import { bitterConfidence } from '@/lib/bitterScale';
 import { DRAFT_RESTAURANT_NAME } from '@/lib/drafts';
 import { historySort, sortHistoryReceipts } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
@@ -158,6 +171,7 @@ function sampleUser(): User {
     username: 'ada',
     display_name: 'Ada (sample)',
     city: 'Austin',
+    country: 'US',
     total_scans: 2,
     best_value_score: 180,
     leaderboard_rank: 1,
@@ -199,6 +213,7 @@ function discoverDiners(): User[] {
     username: id.replace('demo-', ''),
     display_name: `${id.replace('demo-', '')} (sample)`,
     city: index < 4 ? 'Austin' : 'Chicago',
+    country: 'US',
     total_scans: 6,
     best_value_score: 10,
     leaderboard_rank: 10 + index,
@@ -218,6 +233,7 @@ function discoverReceipts(): Receipt[] {
         user_id: userId,
         restaurant_name: spot.restaurant,
         location_city: spot.city,
+        country: 'US',
         subtotal: 9,
         tax: 1,
         total,
@@ -296,6 +312,7 @@ function seed(): DemoState {
       username: 'sam',
       display_name: 'Sam (sample)',
       city: 'Austin',
+      country: 'US',
       total_scans: 4,
       best_value_score: 120,
       leaderboard_rank: 2,
@@ -307,6 +324,7 @@ function seed(): DemoState {
       username: 'riley',
       display_name: 'Riley (sample)',
       city: 'Chicago',
+      country: 'US',
       total_scans: 3,
       best_value_score: 40,
       leaderboard_rank: 3,
@@ -322,6 +340,7 @@ function seed(): DemoState {
       user_id: DEMO_USER_ID,
       restaurant_name: 'Sample Burger (sample)',
       location_city: 'Austin',
+      country: 'US',
       subtotal: 7.2,
       tax: 0.8,
       total: 8,
@@ -335,6 +354,7 @@ function seed(): DemoState {
       user_id: DEMO_USER_ID,
       restaurant_name: 'Sample Salad (sample)',
       location_city: 'Austin',
+      country: 'US',
       subtotal: 12,
       tax: 1,
       total: 13,
@@ -702,6 +722,7 @@ function publicLeaderboardUser(person: User): LeaderboardEntry['user'] {
     id: person.id,
     display_name: person.display_name,
     ...(person.city ? { city: person.city } : {}),
+    ...(person.country ? { country: person.country } : {}),
   };
 }
 
@@ -761,6 +782,160 @@ export function demoLeaderboard(
   }));
 }
 
+function demoViewerScope(country?: string, city?: string): { country: string | null; city: string | null } {
+  return {
+    country: normalizeCountryCode(country) ?? normalizeCountryCode(state.user.country),
+    city: (city?.trim() || state.user.city || '').trim() || null,
+  };
+}
+
+function demoBlockedIds(): Set<string> {
+  return new Set(demoMyBlocks(DEMO_USER_ID));
+}
+
+export function demoScopedDinerLeaderboard(options: {
+  period: LeaderboardPeriod;
+  scope: LeaderboardScope;
+  limit: number;
+  offset: number;
+  country?: string;
+  city?: string;
+}): ScopedDinerLeaderboard {
+  const viewer = demoViewerScope(options.country, options.city);
+  const blocked = demoBlockedIds();
+  const people = [state.user, ...state.others];
+  let rows: Array<{ id: string; score: number; user: LeaderboardEntry['user']; total_scans: number }>;
+
+  if (options.period === 'weekly') {
+    const byUser = new Map<string, { score: number; scans: number }>();
+    for (const receipt of state.receipts) {
+      if (!(receipt.total > 0)) continue;
+      if (!inUtcWeek(receipt.created_at)) continue;
+      const current = byUser.get(receipt.user_id) ?? { score: 0, scans: 0 };
+      current.scans += 1;
+      current.score = Math.max(current.score, receipt.calories_per_dollar);
+      byUser.set(receipt.user_id, current);
+    }
+    rows = [];
+    for (const [userId, stats] of byUser) {
+      const person = people.find((row) => row.id === userId);
+      if (!person || isHidden(person.hidden_at) || blocked.has(person.id)) continue;
+      if (!dinerMatchesScope(person, options.scope, viewer)) continue;
+      rows.push({
+        id: person.id,
+        score: stats.score,
+        user: publicLeaderboardUser(person),
+        total_scans: stats.scans,
+      });
+    }
+  } else {
+    rows = people
+      .filter(
+        (person) =>
+          person.total_scans > 0 &&
+          !isHidden(person.hidden_at) &&
+          !blocked.has(person.id) &&
+          dinerMatchesScope(person, options.scope, viewer),
+      )
+      .map((person) => ({
+        id: person.id,
+        score: person.best_value_score,
+        user: publicLeaderboardUser(person),
+        total_scans: person.total_scans,
+      }));
+  }
+
+  const ranked = rankByScoreThenId(rows);
+  const viewerRank = ranked.find((row) => row.id === DEMO_USER_ID)?.rank ?? null;
+  return {
+    entries: ranked.slice(options.offset, options.offset + options.limit).map((row) => ({
+      rank: row.rank,
+      user: row.user,
+      best_score: row.score,
+      total_scans: row.total_scans,
+    })),
+    viewerRank,
+  };
+}
+
+function demoRestaurantCountry(restaurantKeyValue: string, cityKeyValue: string): string | null {
+  const counts = new Map<string, number>();
+  for (const receipt of state.receipts) {
+    if (!(receipt.total > 0)) continue;
+    if (restaurantKey(receipt.restaurant_name) !== restaurantKeyValue) continue;
+    if (cityKey(receipt.location_city) !== cityKeyValue) continue;
+    const code = normalizeCountryCode(receipt.country);
+    if (!code) continue;
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))[0]?.[0] ?? null;
+}
+
+export function demoScopedRestaurantLeaderboard(options: {
+  period: LeaderboardPeriod;
+  scope: LeaderboardScope;
+  limit: number;
+  offset: number;
+  country?: string;
+  city?: string;
+}): RestaurantLeaderboardEntry[] {
+  const viewer = demoViewerScope(options.country, options.city);
+  const currentWeek = utcWeekStart();
+  const source =
+    options.period === 'weekly'
+      ? demoBitterWeeks()
+          .filter((row) => row.weekStart === currentWeek)
+          .map((row) => {
+            const live = demoBitterTables().restaurants.find(
+              (score) => score.restaurantKey === row.restaurantKey && score.cityKey === row.cityKey,
+            );
+            return {
+              restaurantKey: row.restaurantKey,
+              cityKey: row.cityKey,
+              restaurantName: live?.restaurantName ?? row.restaurantKey,
+              city: live?.city ?? row.cityKey,
+              score: row.score,
+              band: row.band,
+              sampleCount: row.sampleCount,
+              confidence: bitterConfidence(row.sampleCount),
+            };
+          })
+      : demoBitterTables().restaurants.map((row) => ({
+          restaurantKey: row.restaurantKey,
+          cityKey: row.cityKey,
+          restaurantName: row.restaurantName,
+          city: row.city,
+          score: row.score,
+          band: row.band,
+          sampleCount: row.sampleCount,
+          confidence: row.confidence,
+        }));
+
+  const qualified = source
+    .filter((row) => restaurantQualifies(row.sampleCount, row.confidence))
+    .map((row) => ({
+      ...row,
+      country: demoRestaurantCountry(row.restaurantKey, row.cityKey),
+      id: `${row.restaurantKey}|${row.cityKey}`,
+    }))
+    .filter((row) => restaurantMatchesScope(row, options.scope, viewer));
+
+  return rankByScoreThenId(qualified)
+    .slice(options.offset, options.offset + options.limit)
+    .map((row) => ({
+      rank: row.rank,
+      restaurantKey: row.restaurantKey,
+      cityKey: row.cityKey,
+      restaurantName: row.restaurantName,
+      city: row.city,
+      country: row.country,
+      score: row.score,
+      band: row.band,
+      confidence: row.confidence,
+      sampleCount: row.sampleCount,
+    }));
+}
+
 export function demoUserBadges(): Badge[] {
   return state.badges.map((badge) => ({ ...badge }));
 }
@@ -810,6 +985,7 @@ export function demoSaveReceipt(
     user_id: userId,
     restaurant_name: clipText(params.restaurantName, RESTAURANT_NAME_MAX),
     location_city: params.locationCity ? clipText(params.locationCity, CITY_MAX) : params.locationCity,
+    country: existing?.country ?? normalizeCountryCode(state.user.country),
     subtotal: params.subtotal,
     tax,
     total: params.total,
@@ -849,13 +1025,19 @@ export function demoSaveReceipt(
 
 export function demoUpdateProfile(
   userId: string,
-  updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
+  updates: {
+    display_name?: string;
+    city?: string;
+    country?: string | null;
+    dietary_preferences?: User['dietary_preferences'];
+  }
 ): User {
   if (userId === state.user.id) {
     if (updates.display_name !== undefined) {
       state.user.display_name = clipText(updates.display_name, DISPLAY_NAME_MAX);
     }
     if (updates.city !== undefined) state.user.city = clipText(updates.city, CITY_MAX);
+    if (updates.country !== undefined) state.user.country = normalizeCountryCode(updates.country);
     if (updates.dietary_preferences !== undefined) {
       state.user.dietary_preferences = updates.dietary_preferences;
     }
@@ -867,6 +1049,7 @@ export function demoUpdateProfile(
   }
   if (updates.display_name !== undefined) other.display_name = updates.display_name;
   if (updates.city !== undefined) other.city = updates.city;
+  if (updates.country !== undefined) other.country = normalizeCountryCode(updates.country);
   if (updates.dietary_preferences !== undefined) other.dietary_preferences = updates.dietary_preferences;
   return copyUser(other);
 }

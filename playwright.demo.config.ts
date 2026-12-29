@@ -8,6 +8,7 @@ export default defineConfig({
     '**/bitter-scale-demo.spec.ts',
     '**/offline-queue-demo.spec.ts',
     '**/discover-demo.spec.ts',
+    '**/leaderboard-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

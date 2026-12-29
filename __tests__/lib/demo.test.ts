@@ -9,6 +9,10 @@ import {
   demoWeekInReview,
   demoRestaurantSpots,
   demoLeaderboard,
+  demoScopedDinerLeaderboard,
+  demoScopedRestaurantLeaderboard,
+  demoSetBlock,
+  DEMO_USER_ID,
   demoSaveReceipt,
   demoCreatePost,
   demoCreatePostComment,
@@ -46,7 +50,6 @@ import {
   demoUpdateProfile,
   demoFetchItemMedian,
   demoExport,
-  DEMO_USER_ID,
   isDemoMode,
 } from '@/lib/demo';
 
@@ -164,6 +167,7 @@ describe('demo sample session', () => {
       id: DEMO_USER_ID,
       display_name: 'Ada (sample)',
       city: 'Austin',
+      country: 'US',
     });
     expect(week[0].best_score).toBe(180);
     expect(week[0].total_scans).toBe(2);
@@ -173,13 +177,59 @@ describe('demo sample session', () => {
     expect(page).toEqual([
       {
         rank: 2,
-        user: { id: 'demo-sam', display_name: 'Sam (sample)', city: 'Austin' },
+        user: { id: 'demo-sam', display_name: 'Sam (sample)', city: 'Austin', country: 'US' },
         best_score: 120,
         total_scans: 4,
       },
     ]);
     expect(demoLeaderboard('Chicago', { period: 'weekly' })).toEqual([]);
     expect(demoLeaderboard(undefined, { period: 'weekly', limit: 0, offset: -1 })).toHaveLength(1);
+  });
+
+  it('scopes sample diners and restaurants and keeps the viewer rank', () => {
+    const city = demoScopedDinerLeaderboard({
+      period: 'alltime',
+      scope: 'city',
+      limit: 50,
+      offset: 0,
+    });
+    expect(city.entries.every((entry) => entry.user.city === 'Austin')).toBe(true);
+    expect(city.viewerRank).toBe(1);
+
+    const country = demoScopedDinerLeaderboard({
+      period: 'alltime',
+      scope: 'country',
+      limit: 2,
+      offset: 0,
+    });
+    expect(country.entries).toHaveLength(2);
+    expect(country.viewerRank).toBe(1);
+
+    demoSetBlock(DEMO_USER_ID, 'demo-sam', true);
+    const blocked = demoScopedDinerLeaderboard({
+      period: 'alltime',
+      scope: 'city',
+      limit: 50,
+      offset: 0,
+    });
+    expect(blocked.entries.some((entry) => entry.user.id === 'demo-sam')).toBe(false);
+
+    const restaurants = demoScopedRestaurantLeaderboard({
+      period: 'alltime',
+      scope: 'city',
+      limit: 20,
+      offset: 0,
+    });
+    expect(restaurants.length).toBeGreaterThan(0);
+    expect(restaurants.every((row) => row.sampleCount >= 5)).toBe(true);
+    expect(restaurants.every((row) => row.confidence === 'med' || row.confidence === 'high')).toBe(true);
+    const page = demoScopedRestaurantLeaderboard({
+      period: 'alltime',
+      scope: 'global',
+      limit: 1,
+      offset: 1,
+    });
+    expect(page[0]?.rank).toBe(2);
   });
 
   it('saves a score, posts it, then delete clears the sample account', () => {

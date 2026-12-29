@@ -286,7 +286,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('profile-diet')).toHaveText('Vegetarian · No peanuts');
 
     await openTab(page, 'tab-leaderboard');
-    await page.getByText('My City', { exact: true }).click();
+    await page.getByTestId('leaderboard-scope-city').click();
     await expect(page.getByTestId('leaderboard-name').filter({ hasText: `${username} eats` })).toBeVisible();
     await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Ada Austin' })).toBeVisible();
     await expect(page.getByTestId('leaderboard-name').filter({ hasText: 'Nia New York' })).toHaveCount(0);

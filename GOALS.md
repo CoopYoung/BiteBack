@@ -62,6 +62,7 @@ When writing goals, be specific about:
 - [x] **Bitter Scale** — see Completed.
 - [x] **Offline scan queue** — see Completed.
 - [x] **Weekly Bitter Scale trends and Discover Go/Avoid** — see Completed.
+- [x] **City and country leaderboards** — see Completed.
 
 ---
 
@@ -109,6 +110,18 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **City and country leaderboards** — 2026-12-29
+  Notes: `users.country` and `receipts.country` store a nullable ISO
+  3166-1 alpha-2 code. Receipt country is copied at save time from the
+  receipt or the diner. Existing rows stay null. The leaderboard switches
+  Global / Country / City, Diners / Restaurants, and Weekly / All Time.
+  Weekly diner rank uses the UTC Monday. Restaurant boards keep Bitter
+  Scale rows with at least 5 samples and med or high confidence. Read
+  RPCs page with a bound, skip hidden diners, drop blocked diners, and
+  return the viewer's rank. Apply
+  `20261229140000_city_country_leaderboards.sql`.
+  Lint 0 errors, tsc clean, unit 620, integration 91, Playwright 23.
 
 - [x] **Security audit and CI hardening** — 2026-12-29
   Notes: Least-privilege grants, locked profile stats, text CHECK

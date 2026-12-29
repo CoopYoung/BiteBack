@@ -12,6 +12,8 @@ export interface User {
   avatar_url?: string;
   bio?: string;
   city?: string;
+  /** ISO 3166-1 alpha-2. Public-safe, same as city. */
+  country?: string | null;
   dietary_preferences?: DietaryPreferences | null;
   total_scans: number;
   best_value_score: number;
@@ -28,6 +30,8 @@ export interface Receipt {
   user_id: string;
   restaurant_name: string;
   location_city?: string;
+  /** ISO 3166-1 alpha-2 copied at save time from the receipt or the diner. */
+  country?: string | null;
   location_lat?: number;
   location_lng?: number;
   subtotal: number;
@@ -156,17 +160,36 @@ export interface PostComment {
 }
 
 /** Fields the leaderboard is allowed to show. Profile fields stay off this type. */
-export interface LeaderboardUser {
-  id: string;
-  display_name: string;
-  city?: string;
-}
-
 export interface LeaderboardEntry {
   rank: number;
   user: LeaderboardUser;
   best_score: number;
   total_scans: number;
+}
+
+export interface LeaderboardUser {
+  id: string;
+  display_name: string;
+  city?: string;
+  country?: string;
+}
+
+export interface ScopedDinerLeaderboard {
+  entries: LeaderboardEntry[];
+  viewerRank: number | null;
+}
+
+export interface RestaurantLeaderboardEntry {
+  rank: number;
+  restaurantKey: string;
+  cityKey: string;
+  restaurantName: string;
+  city: string;
+  country: string | null;
+  score: number;
+  band: string;
+  confidence: string;
+  sampleCount: number;
 }
 
 export interface RestaurantReview {

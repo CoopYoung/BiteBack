@@ -47,7 +47,7 @@ BiteBack/
 │       ├── _layout.tsx          ← Tab bar configuration
 │       ├── index.tsx            ← Home dashboard
 │       ├── scan.tsx             ← Receipt camera / capture
-│       ├── leaderboard.tsx      ← City + global rankings
+│       ├── leaderboard.tsx      ← Global, country, and city diner and restaurant rankings
 │       ├── profile.tsx          ← User profile, badges, and this week's meals
 │       ├── results.tsx          ← Receipt details + score
 │       ├── history.tsx          ← Searchable scan history, sorted by newest, best deal, or spend
@@ -282,6 +282,7 @@ id            uuid  PK (matches Supabase auth.users.id)
 email         text
 username      text
 city          text
+country       text   (nullable ISO 3166-1 alpha-2)
 total_scans   int   default 0
 best_score    float
 is_premium    boolean default false
@@ -295,7 +296,7 @@ A signed-in diner cannot set `is_premium`. Every role except
 is not in the app. Migrations: `20261218100000_lock_premium.sql`,
 `20261229092000_lock_premium_roles.sql`.
 Signed-in diners and anon can select public columns (`id`, `username`,
-`display_name`, `avatar_url`, `city`, `total_scans`, `best_value_score`,
+`display_name`, `avatar_url`, `city`, `country`, `total_scans`, `best_value_score`,
 `leaderboard_rank`, `created_at`, `updated_at`, `hidden_at`). `bio`,
 `dietary_preferences`, `is_premium`, and `time_zone` are private. The owner loads the
 full row through `get_own_profile()`. Migrations:
@@ -317,6 +318,7 @@ restaurant    text   (the name the diner typed)
 restaurant_key text  (generated from restaurant_name)
 location_city text
 city_key      text   (generated from location_city)
+country       text   (nullable ISO 3166-1 alpha-2, copied at save time)
 total_spent   numeric
 total_calories int
 score         float  (calories / total_spent)
@@ -637,6 +639,7 @@ POOR:      score < 50     →  #E74C3C (red)
 Defined in `supabase/migrations` and covered by `integration/`:
 
 - `recalculate_user_stats` sets `total_scans` to the count of that user's receipts with `total > 0`, and `best_value_score` to the max calories per dollar. A draft does not count. Saving the same receipt again does not add a scan. Deleting the last scored receipt clears both. The stored `leaderboard_rank` is always cleared. A receipt change updates that diner only. `refresh_leaderboard_ranks` does not rewrite other users. A per-user advisory lock runs before the recount. `saveReceipt` does not write these columns.
+- `list_scoped_diner_leaderboard(period, scope, limit, offset, country, city)` returns rank, user id, display name, city, country, score, scan count, and the viewer's rank. Scope is `global`, `country`, or `city`. Weekly uses scored receipts since the UTC Monday `week_start`. All-time uses `best_value_score`. Hidden diners are excluded. The diner board also drops users the viewer blocked. Limit is clamped to 1–100 and offset to 0–10000. `list_scoped_restaurant_leaderboard` ranks Bitter Scale scores with at least 5 samples and med or high confidence. Weekly restaurant rank uses the current UTC week snapshot. Migration: `20261229140000_city_country_leaderboards.sql`.
 - `list_leaderboard(period, city, limit, offset)` returns rank, user id, display name, city, score, and scan count for one page. It does not return bio, dietary preferences, premium status, or other profile fields. Rank is computed over the filtered board before the page is applied. `alltime` uses `best_value_score` for users with scans. `weekly` uses the max calories per dollar and the count of receipts with `total > 0` and `created_at` in the last 7 days. An empty city means every city. Limit is clamped to 1–100. The leaderboard screen still asks for the top 50. Migration: `20261218030000_leaderboard_read_ranks.sql`. Direct `select` of public `users` columns is still allowed so the feed, diner page, and notification actor names can load. Private columns are not granted. The owner reads the full row through `get_own_profile()`. Realtime can still deliver a change. The published `users` columns are only `id`.
 - `get_own_profile()` returns the signed-in diner's full `users` row, including bio, dietary preferences, and premium. Migration: `20261229094000_private_profile_columns.sql`.
 - `list_scanned_restaurant_names()` returns distinct restaurant names from the caller's receipts with `total > 0`. Crowd picks use that list. Drafts are skipped. Migration: `20261229093000_scanned_restaurant_names.sql`.
@@ -821,7 +824,7 @@ violates these.
 | New password | `app/(auth)/new-password.tsx` | `/new-password` | Set a password from the recovery link |
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |
 | Scan | `app/(tabs)/scan.tsx` | `/scan` | Camera capture, gallery upload |
-| Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | City + global rankings |
+| Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | Global, country, and city diner and restaurant rankings |
 | Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, side by side |

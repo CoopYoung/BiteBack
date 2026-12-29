@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,39 +10,90 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchLeaderboard, subscribeToLeaderboard } from '@/lib/api';
+import {
+  fetchScopedDinerLeaderboard,
+  fetchScopedRestaurantLeaderboard,
+  subscribeToLeaderboard,
+} from '@/lib/api';
 import { coalesceAsync } from '@/lib/coalesce';
-import { LeaderboardEntry } from '@/types';
+import { LeaderboardEntry, RestaurantLeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 import { Trophy, Medal } from 'lucide-react-native';
+import {
+  LEADERBOARD_PAGE_SIZE,
+  defaultLeaderboardScope,
+  type LeaderboardBoard,
+  type LeaderboardPeriod,
+  type LeaderboardScope,
+} from '@/lib/leaderboardScope';
+import { formatBitterScore } from '@/lib/bitterScale';
 
-type FilterType = 'weekly' | 'alltime' | 'city';
+const SCOPES: { id: LeaderboardScope; label: string }[] = [
+  { id: 'global', label: 'Global' },
+  { id: 'country', label: 'Country' },
+  { id: 'city', label: 'City' },
+];
 
 export default function LeaderboardScreen() {
   const { user } = useAuth();
   const router = useRouter();
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [dinerEntries, setDinerEntries] = useState<LeaderboardEntry[]>([]);
+  const [restaurantEntries, setRestaurantEntries] = useState<RestaurantLeaderboardEntry[]>([]);
+  const [viewerRank, setViewerRank] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<FilterType>('alltime');
+  const [period, setPeriod] = useState<LeaderboardPeriod>('alltime');
+  const [board, setBoard] = useState<LeaderboardBoard>('diners');
+  const [scope, setScope] = useState<LeaderboardScope>(() => defaultLeaderboardScope(user));
+  const dinerCount = useRef(0);
+  const restaurantCount = useRef(0);
+  dinerCount.current = dinerEntries.length;
+  restaurantCount.current = restaurantEntries.length;
 
-  const hasCity = !!user?.city;
-
-  const loadLeaderboard = useCallback(async (options?: { silent?: boolean }) => {
-    if (!options?.silent) setIsLoading(true);
+  const loadLeaderboard = useCallback(async (options?: { silent?: boolean; more?: boolean }) => {
+    const more = options?.more === true;
+    if (more) setIsLoadingMore(true);
+    else if (!options?.silent) setIsLoading(true);
     setError(null);
     try {
-      const apiFilter = filter === 'city' ? 'alltime' : filter;
-      const city = filter === 'city' ? user?.city : undefined;
-      const data = await fetchLeaderboard(apiFilter, 50, city, 0);
-      setEntries(data);
+      const offset = more
+        ? (board === 'diners' ? dinerCount.current : restaurantCount.current)
+        : 0;
+      if (board === 'diners') {
+        const data = await fetchScopedDinerLeaderboard({
+          period,
+          scope,
+          limit: LEADERBOARD_PAGE_SIZE,
+          offset,
+          country: user?.country,
+          city: user?.city,
+        });
+        setViewerRank(data.viewerRank);
+        setDinerEntries((current) => (more ? [...current, ...data.entries] : data.entries));
+        setHasMore(data.entries.length === LEADERBOARD_PAGE_SIZE);
+      } else {
+        const data = await fetchScopedRestaurantLeaderboard({
+          period,
+          scope,
+          limit: LEADERBOARD_PAGE_SIZE,
+          offset,
+          country: user?.country,
+          city: user?.city,
+        });
+        setViewerRank(null);
+        setRestaurantEntries((current) => (more ? [...current, ...data] : data));
+        setHasMore(data.length === LEADERBOARD_PAGE_SIZE);
+      }
     } catch {
-      setError('Failed to load leaderboard');
+      setError(board === 'diners' ? 'Failed to load leaderboard' : 'Failed to load restaurant leaderboard');
     } finally {
       if (!options?.silent) setIsLoading(false);
+      setIsLoadingMore(false);
     }
-  }, [filter, user?.city]);
+  }, [board, period, scope, user?.city, user?.country]);
 
   useEffect(() => {
     loadLeaderboard();
@@ -70,7 +121,7 @@ export default function LeaderboardScreen() {
     return null;
   };
 
-  const renderEntry = useCallback(
+  const renderDiner = useCallback(
     ({ item }: { item: LeaderboardEntry }) => (
       <TouchableOpacity
         testID="leaderboard-entry"
@@ -92,6 +143,7 @@ export default function LeaderboardScreen() {
           </Text>
           <Text style={styles.stat}>
             {item.total_scans} scans
+            {item.user.city ? ` · ${item.user.city}` : ''}
           </Text>
         </View>
 
@@ -104,10 +156,49 @@ export default function LeaderboardScreen() {
     [router, user?.id]
   );
 
-  const keyExtractor = useCallback(
-    (item: LeaderboardEntry) => item.user.id,
-    []
+  const renderRestaurant = useCallback(
+    ({ item }: { item: RestaurantLeaderboardEntry }) => (
+      <TouchableOpacity
+        testID="leaderboard-restaurant"
+        onPress={() =>
+          router.push({
+            pathname: '/(tabs)/restaurant',
+            params: { name: item.restaurantName, city: item.city },
+          })
+        }
+        style={styles.entry}
+      >
+        <View style={styles.rankContainer}>
+          {getRankIcon(item.rank) || (
+            <Text style={styles.rankNumber}>{item.rank}</Text>
+          )}
+        </View>
+        <View style={styles.userInfo}>
+          <Text testID="leaderboard-restaurant-name" style={styles.username}>
+            {item.restaurantName}
+          </Text>
+          <Text style={styles.stat}>
+            {item.city}
+            {item.sampleCount ? ` · ${item.sampleCount} samples` : ''}
+          </Text>
+        </View>
+        <View style={styles.scoreContainer}>
+          <Text style={styles.score}>{formatBitterScore(item.score)}</Text>
+          <Text style={styles.scoreLabel}>Bitter</Text>
+        </View>
+      </TouchableOpacity>
+    ),
+    [router]
   );
+
+  const emptyCopy = () => {
+    if (scope === 'city' && !user?.city) return 'Set your city on Profile to see this board';
+    if (scope === 'country' && !user?.country) return 'Set your country on Profile to see this board';
+    if (board === 'restaurants') return 'No restaurants on this board yet';
+    if (scope === 'city') return 'No users in your city yet';
+    if (scope === 'country') return 'No users in your country yet';
+    return 'No leaderboard data yet';
+  };
 
   const renderEmpty = () => {
     if (isLoading) {
@@ -125,9 +216,7 @@ export default function LeaderboardScreen() {
     }
     return (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyText}>
-          {filter === 'city' ? 'No users in your city yet' : 'No leaderboard data yet'}
-        </Text>
+        <Text style={styles.emptyText}>{emptyCopy()}</Text>
       </View>
     );
   };
@@ -137,58 +226,93 @@ export default function LeaderboardScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Leaderboard</Text>
         <View style={styles.filterContainer}>
-          <TouchableOpacity
-            style={[styles.filterButton, filter === 'weekly' && styles.filterActive]}
-            onPress={() => setFilter('weekly')}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                filter === 'weekly' && styles.filterTextActive,
-              ]}
-            >
-              Weekly
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, filter === 'alltime' && styles.filterActive]}
-            onPress={() => setFilter('alltime')}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                filter === 'alltime' && styles.filterTextActive,
-              ]}
-            >
-              All Time
-            </Text>
-          </TouchableOpacity>
-          {hasCity && (
+          {SCOPES.map((item) => (
             <TouchableOpacity
-              style={[styles.filterButton, filter === 'city' && styles.filterActive]}
-              onPress={() => setFilter('city')}
+              key={item.id}
+              testID={`leaderboard-scope-${item.id}`}
+              style={[styles.filterButton, scope === item.id && styles.filterActive]}
+              onPress={() => setScope(item.id)}
             >
-              <Text
-                style={[
-                  styles.filterText,
-                  filter === 'city' && styles.filterTextActive,
-                ]}
-              >
-                My City
+              <Text style={[styles.filterText, scope === item.id && styles.filterTextActive]}>
+                {item.label}
               </Text>
             </TouchableOpacity>
-          )}
+          ))}
         </View>
+        <View style={styles.filterContainer}>
+          <TouchableOpacity
+            testID="leaderboard-board-diners"
+            style={[styles.filterButton, board === 'diners' && styles.filterActive]}
+            onPress={() => setBoard('diners')}
+          >
+            <Text style={[styles.filterText, board === 'diners' && styles.filterTextActive]}>Diners</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="leaderboard-board-restaurants"
+            style={[styles.filterButton, board === 'restaurants' && styles.filterActive]}
+            onPress={() => setBoard('restaurants')}
+          >
+            <Text style={[styles.filterText, board === 'restaurants' && styles.filterTextActive]}>
+              Restaurants
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.filterContainer}>
+          <TouchableOpacity
+            testID="leaderboard-period-weekly"
+            style={[styles.filterButton, period === 'weekly' && styles.filterActive]}
+            onPress={() => setPeriod('weekly')}
+          >
+            <Text style={[styles.filterText, period === 'weekly' && styles.filterTextActive]}>Weekly</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="leaderboard-period-alltime"
+            style={[styles.filterButton, period === 'alltime' && styles.filterActive]}
+            onPress={() => setPeriod('alltime')}
+          >
+            <Text style={[styles.filterText, period === 'alltime' && styles.filterTextActive]}>All Time</Text>
+          </TouchableOpacity>
+        </View>
+        {board === 'diners' && viewerRank != null ? (
+          <Text testID="leaderboard-own-rank" style={styles.ownRank}>
+            Your rank: {viewerRank}
+          </Text>
+        ) : null}
       </View>
 
-      <FlatList
-        data={entries}
-        renderItem={renderEntry}
-        keyExtractor={keyExtractor}
-        ListEmptyComponent={renderEmpty}
-        contentContainerStyle={styles.listContent}
-        style={styles.list}
-      />
+      {board === 'diners' ? (
+        <FlatList
+          data={dinerEntries}
+          renderItem={renderDiner}
+          keyExtractor={(item) => item.user.id}
+          ListEmptyComponent={renderEmpty}
+          contentContainerStyle={styles.listContent}
+          style={styles.list}
+          onEndReached={() => {
+            if (!isLoading && !isLoadingMore && hasMore) void loadLeaderboard({ more: true, silent: true });
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isLoadingMore ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null
+          }
+        />
+      ) : (
+        <FlatList
+          data={restaurantEntries}
+          renderItem={renderRestaurant}
+          keyExtractor={(item) => `${item.restaurantKey}|${item.cityKey}`}
+          ListEmptyComponent={renderEmpty}
+          contentContainerStyle={styles.listContent}
+          style={styles.list}
+          onEndReached={() => {
+            if (!isLoading && !isLoadingMore && hasMore) void loadLeaderboard({ more: true, silent: true });
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isLoadingMore ? <ActivityIndicator color={COLORS.primary} style={styles.loader} /> : null
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -203,15 +327,17 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.gray800,
+    gap: THEME.spacing.sm,
   },
   title: {
     fontSize: THEME.fonts.xxl,
     fontWeight: 'bold',
     color: COLORS.white,
-    marginBottom: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
   },
   filterContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: THEME.spacing.sm,
   },
   filterButton: {
@@ -232,6 +358,11 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: COLORS.dark,
+  },
+  ownRank: {
+    color: COLORS.primary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: '600',
   },
   list: {
     flex: 1,

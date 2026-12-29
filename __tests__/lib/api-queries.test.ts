@@ -6,6 +6,8 @@ import {
   fetchScannedRestaurantNames,
   fetchOwnProfile,
   fetchLeaderboard,
+  fetchScopedDinerLeaderboard,
+  fetchScopedRestaurantLeaderboard,
   fetchUserBadges,
   saveReceipt,
   updateDraftReceipt,
@@ -180,6 +182,81 @@ describe('fetchLeaderboard', () => {
     });
 
     await expect(fetchLeaderboard()).rejects.toThrow('Failed to fetch leaderboard');
+  });
+});
+
+describe('scoped leaderboards', () => {
+  it('maps diner rows, drops private fields, and keeps the viewer rank', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          rank: 2,
+          user_id: 'u2',
+          display_name: 'Sam',
+          city: 'Austin',
+          country: 'US',
+          best_score: '90',
+          total_scans: 3,
+          viewer_rank: 12,
+          bio: 'secret',
+        },
+      ],
+      error: null,
+    });
+
+    const result = await fetchScopedDinerLeaderboard({
+      period: 'weekly',
+      scope: 'country',
+      country: 'us',
+      city: 'Austin',
+      limit: 10,
+      offset: 0,
+    });
+
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_scoped_diner_leaderboard', {
+      p_period: 'weekly',
+      p_scope: 'country',
+      p_limit: 10,
+      p_offset: 0,
+      p_country: 'US',
+      p_city: 'Austin',
+    });
+    expect(result.viewerRank).toBe(12);
+    expect(result.entries[0].user).toEqual({
+      id: 'u2',
+      display_name: 'Sam',
+      city: 'Austin',
+      country: 'US',
+    });
+    expect(result.entries[0].user).not.toHaveProperty('bio');
+  });
+
+  it('maps restaurant leaderboard rows', async () => {
+    mockSupabase.rpc.mockResolvedValue({
+      data: [
+        {
+          rank: 1,
+          restaurant_key: 'taco stand',
+          city_key: 'austin',
+          restaurant_name: 'Taco Stand',
+          city: 'Austin',
+          country: 'US',
+          score: '81.2',
+          band: 'sweet',
+          confidence: 'med',
+          sample_count: 6,
+        },
+      ],
+      error: null,
+    });
+
+    const rows = await fetchScopedRestaurantLeaderboard({ scope: 'city', city: 'Austin' });
+    expect(rows[0]).toMatchObject({
+      rank: 1,
+      restaurantName: 'Taco Stand',
+      score: 81.2,
+      sampleCount: 6,
+    });
   });
 });
 

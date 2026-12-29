@@ -3,6 +3,7 @@ import { runRead } from '@/lib/api/read';
 import { demoDeleteAccount, demoExport, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
 import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
+import { normalizeCountryCode } from '@/lib/countries';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import {
   AppNotification,
@@ -58,8 +59,18 @@ export async function syncOwnTimeZone(profile: User): Promise<User> {
  */
 export async function updateUserProfile(
   userId: string,
-  updates: { display_name?: string; city?: string; dietary_preferences?: User['dietary_preferences'] }
+  updates: {
+    display_name?: string;
+    city?: string;
+    country?: string | null;
+    dietary_preferences?: User['dietary_preferences'];
+  }
 ): Promise<User> {
+  if (updates.country !== undefined && updates.country != null && updates.country !== '') {
+    if (!normalizeCountryCode(updates.country)) {
+      throw new Error('Failed to update profile: country must be a two-letter code');
+    }
+  }
   const bounded = {
     ...updates,
     ...(updates.display_name !== undefined
@@ -74,6 +85,9 @@ export async function updateUserProfile(
       : {}),
     ...(updates.city !== undefined
       ? { city: updates.city.trim().slice(0, CITY_MAX) }
+      : {}),
+    ...(updates.country !== undefined
+      ? { country: normalizeCountryCode(updates.country) }
       : {}),
   };
   if (isDemoMode()) return demoUpdateProfile(userId, bounded);
