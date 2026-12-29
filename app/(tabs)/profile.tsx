@@ -515,11 +515,15 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      <View style={styles.statsGrid}>
-        <StatTile value={String(user?.total_scans || 0)} label="Scans" />
-        <StatTile value={asNumber(user?.best_value_score).toFixed(0)} label="Best cal/$" />
-        <StatTile value={String(badges.filter((b) => b.earned).length)} label="Badges" />
-      </View>
+      <Card padded={false} style={styles.statsCard}>
+        <View style={styles.statsGrid}>
+          <StatTile grouped value={String(user?.total_scans || 0)} label="Scans" />
+          <View style={styles.statsDivider} />
+          <StatTile grouped value={asNumber(user?.best_value_score).toFixed(0)} label="Best cal/$" />
+          <View style={styles.statsDivider} />
+          <StatTile grouped value={String(badges.filter((b) => b.earned).length)} label="Badges" />
+        </View>
+      </Card>
 
       <Text style={styles.sectionTitle}>Streak</Text>
       {streakError ? (
@@ -958,10 +962,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: THEME.fonts.sm,
   },
+  statsCard: {
+    marginBottom: 0,
+    overflow: 'hidden',
+  },
   statsGrid: {
     flexDirection: 'row',
-    gap: THEME.spacing.sm,
-    marginBottom: THEME.spacing.xl,
+    alignItems: 'stretch',
+  },
+  statsDivider: {
+    width: 1,
+    backgroundColor: COLORS.hairline,
+    marginVertical: THEME.spacing.sm,
   },
   statBox: {
     flex: 1,

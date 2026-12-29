@@ -66,16 +66,16 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
                 </Text>
                 <Text style={styles.meta}>{row.city || 'City unknown'}</Text>
               </View>
-              <View style={styles.scoreBlock}>
-                {index === 0 ? null : (
+              {index === 0 ? null : (
+                <View style={styles.scoreBlock}>
                   <Text style={[styles.score, { color: bitterBandColor(row.score) }]}>
                     {formatBitterScore(row.score)}
                   </Text>
-                )}
-                <Text testID="discover-share-score-label" style={styles.scoreLabel}>
-                  Bitter Scale
-                </Text>
-              </View>
+                  <Text testID="discover-share-score-label" style={styles.scoreLabel}>
+                    Bitter Scale
+                  </Text>
+                </View>
+              )}
             </View>
           ))}
         </>

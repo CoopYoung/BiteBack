@@ -28,7 +28,7 @@ export const COLORS = {
 
   // Bitter Scale bands, tuned for WCAG AA on near-black
   bitterSweet: '#34D399',
-  bitterSolid: '#D4D4D8',
+  bitterSolid: '#38BDF8',
   bitterMeh: '#E8B84A',
   bitterAvoid: '#F07167',
 

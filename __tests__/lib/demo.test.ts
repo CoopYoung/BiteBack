@@ -45,6 +45,7 @@ import {
   demoFetchRestaurantBitterScore,
   demoFetchCityBitterScores,
   demoFetchDiscoverLists,
+  demoSearchCityDishes,
   demoSearchCityRestaurants,
   demoFetchScanQuota,
   demoScanReceipt,
@@ -486,6 +487,10 @@ describe('demo sample session', () => {
     expect(demoSearchCityRestaurants('Austin', 'Quiet').some((row) => row.restaurantName.includes('Quiet Gem'))).toBe(
       true,
     );
+    const dishes = demoSearchCityDishes('Austin', 'burrito');
+    expect(dishes.some((row) => row.itemName.includes('Chicken burrito'))).toBe(true);
+    expect(dishes.every((row) => row.city === 'Austin')).toBe(true);
+    expect(dishes[0]?.sampleCount).toBeGreaterThanOrEqual(5);
     const spark = lists.go_now.find((row) => row.restaurantName.includes('Crowd Kitchen'))?.sparkline ?? [];
     const unique = new Set(spark.filter((value) => value != null));
     expect(unique.size).toBeGreaterThan(1);

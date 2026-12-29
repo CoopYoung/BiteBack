@@ -121,6 +121,15 @@ import {
   type DiscoverListKind,
   type DiscoverRestaurant,
 } from '@/lib/discover';
+import {
+  aggregateDishSearchHits,
+  dietUsesVegetarianTags,
+  pageDishSearchHits,
+  type DishSearchCursor,
+  type DishSearchFilters,
+  type DishSearchHit,
+  type DishSearchSample,
+} from '@/lib/dishSearch';
 
 /**
  * Local sample session for the MVP.
@@ -320,6 +329,44 @@ function discoverDiners(): User[] {
   }));
 }
 
+interface DemoDishSeed {
+  restaurant: string;
+  city: string;
+  item: string;
+  price: number;
+  calories: number;
+  copies: number;
+  daysAgoStart: number;
+  caloriesPerDollar: number;
+}
+
+const DEMO_DISH_SEEDS: DemoDishSeed[] = [
+  { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', item: 'Chicken burrito (sample)', price: 8.5, calories: 920, copies: 6, daysAgoStart: 40, caloriesPerDollar: 190 },
+  { restaurant: 'Quiet Gem (sample)', city: 'Austin', item: 'Chicken burrito (sample)', price: 7.25, calories: 880, copies: 3, daysAgoStart: 40, caloriesPerDollar: 175 },
+  { restaurant: 'Fading Tacos (sample)', city: 'Austin', item: 'Chicken burrito (sample)', price: 9.75, calories: 640, copies: 6, daysAgoStart: 40, caloriesPerDollar: 55 },
+  { restaurant: 'Grease Trap (sample)', city: 'Austin', item: 'Chicken burrito (sample)', price: 11.5, calories: 510, copies: 6, daysAgoStart: 40, caloriesPerDollar: 18 },
+  { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', item: 'Veggie bowl (sample)', price: 9.0, calories: 710, copies: 6, daysAgoStart: 40, caloriesPerDollar: 190 },
+  { restaurant: 'Quiet Gem (sample)', city: 'Austin', item: 'One-off taco (sample)', price: 4.0, calories: 300, copies: 1, daysAgoStart: 40, caloriesPerDollar: 175 },
+  { restaurant: 'Windy Tacos (sample)', city: 'Chicago', item: 'Chicken burrito (sample)', price: 8.0, calories: 860, copies: 6, daysAgoStart: 40, caloriesPerDollar: 160 },
+];
+
+function discoverDishItems(): LineItem[] {
+  const rows: LineItem[] = [];
+  for (const dish of DEMO_DISH_SEEDS) {
+    for (let index = 0; index < dish.copies; index += 1) {
+      rows.push({
+        id: `demo-dish-${restaurantKey(dish.restaurant)}-${itemKey(dish.item)}-${index}`,
+        receipt_id: `demo-discover-${restaurantKey(dish.restaurant)}-${index}`,
+        item_name: dish.item,
+        price: dish.price,
+        quantity: 1,
+        calories: dish.calories,
+      });
+    }
+  }
+  return rows;
+}
+
 function discoverReceipts(): Receipt[] {
   const rows: Receipt[] = [];
   for (const spot of DISCOVER_SEED_SPOTS) {
@@ -481,6 +528,7 @@ function seed(): DemoState {
       quantity: 1,
       calories: 390,
     },
+    ...discoverDishItems(),
   ];
 
   const posts: Post[] = [
@@ -817,9 +865,30 @@ function seed(): DemoState {
         up_votes: 2,
         down_votes: 0,
       },
+      {
+        id: 'demo-tally-veggie',
+        item_name: 'veggie bowl (sample)',
+        restaurant_name: 'crowd kitchen (sample)',
+        tag: 'vegetarian',
+        up_votes: 4,
+        down_votes: 0,
+      },
+      {
+        id: 'demo-tally-salad',
+        item_name: 'garden salad (sample)',
+        restaurant_name: 'sample salad (sample)',
+        tag: 'vegetarian',
+        up_votes: 3,
+        down_votes: 0,
+      },
     ],
     itemTagVotes: [],
-    scoreWrites: [],
+    scoreWrites: Array.from({ length: 8 }, (_, index) => ({
+      userId: DEMO_USER_ID,
+      kind: 'rating' as const,
+      restaurantKey: 'sample salad (sample)',
+      createdAt: new Date(Date.now() - index * 60_000).toISOString(),
+    })),
     scoreFlags: [
       {
         id: 'demo-score-flag-1',
@@ -3299,6 +3368,57 @@ export function demoSearchCityRestaurants(
   const limit = options.limit ?? DISCOVER_SEARCH_PAGE_SIZE;
   const offset = options.offset ?? 0;
   return rows.slice(offset, offset + limit);
+}
+
+export function demoSearchCityDishes(
+  city: string | null | undefined,
+  query: string,
+  options: DishSearchFilters & { limit?: number; cursor?: DishSearchCursor | null } = {},
+): DishSearchHit[] {
+  const scores = new Map(
+    demoBitterTables().items.map((row) => [
+      `${row.cityKey}|${row.restaurantKey}|${row.itemKey ?? ''}`,
+      row.score,
+    ]),
+  );
+  const tallies = new Map(
+    state.itemTagTallies
+      .filter((row) => row.tag === 'vegetarian')
+      .map((row) => [`${row.restaurant_name}|${itemKey(row.item_name)}`, row]),
+  );
+  const samples: DishSearchSample[] = [];
+  for (const item of state.lineItems) {
+    const receipt = state.receipts.find((row) => row.id === item.receipt_id);
+    if (!receipt || Number(receipt.total) <= 0) continue;
+    const restaurant = restaurantKey(receipt.restaurant_name);
+    const dish = itemKey(item.item_name);
+    const tally = tallies.get(`${restaurant}|${dish}`);
+    samples.push({
+      itemName: item.item_name,
+      restaurantName: receipt.restaurant_name,
+      city: receipt.location_city ?? '',
+      price: Number(item.price) || 0,
+      calories: item.calories ?? null,
+      seenAt: receipt.created_at,
+      userId: receipt.user_id,
+      vegetarianUp: tally?.up_votes ?? 0,
+      vegetarianDown: tally?.down_votes ?? 0,
+      score: scores.get(`${cityKey(receipt.location_city)}|${restaurant}|${dish}`),
+      hidden: demoAuthorHidden(receipt.user_id),
+      blocked: demoBlocked(receipt.user_id),
+    });
+  }
+  const matchDiet = options.matchDiet === true && dietUsesVegetarianTags(state.user.dietary_preferences);
+  const hits = aggregateDishSearchHits(samples, {
+    city: city ?? '',
+    query,
+    filters: { ...options, matchDiet },
+  });
+  return pageDishSearchHits(hits, {
+    limit: options.limit,
+    cursor: options.cursor,
+    sort: options.sort,
+  });
 }
 
 export function demoFetchRestaurantBitterWeeks(

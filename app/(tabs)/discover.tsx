@@ -13,7 +13,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { ListRow } from '@/components/ListRow';
 import { ListSkeleton } from '@/components/ListSkeleton';
+import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { DiscoverShareCard } from '@/components/DiscoverShareCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
@@ -22,12 +24,25 @@ import {
   fetchDiscoverLists,
   fetchFriendsGoPicks,
   fetchFollowing,
+  searchCityDishes,
   searchCityRestaurants,
   type DiscoverCity,
   type DiscoverListKind,
   type DiscoverRestaurant,
+  type DishSearchCursor,
+  type DishSearchHit,
+  type DishSearchSort,
   type FriendsGoPick,
 } from '@/lib/api';
+import {
+  DISH_SEARCH_PAGE_SIZE,
+  dietUsesVegetarianTags,
+  dishCursorFrom,
+  normalizeDishSearch,
+  type DishSearchSeenDays,
+} from '@/lib/dishSearch';
+import { parseDiet } from '@/lib/diet';
+import { formatCaloriesPerDollar, formatCurrency } from '@/lib/utils';
 import {
   DISCOVER_SEARCH_PAGE_SIZE,
   discoverShareText,
@@ -42,7 +57,12 @@ import {
 } from '@/lib/shareImage';
 import { showAlert } from '@/lib/alert';
 import { cityKey } from '@/lib/restaurantKeys';
-import { bitterBandColor, formatBitterScore } from '@/lib/bitterScale';
+import {
+  bitterBandColor,
+  bitterBandLabel,
+  emptyBitterComponents,
+  formatBitterScore,
+} from '@/lib/bitterScale';
 import { COLORS, THEME } from '@/constants/colors';
 
 const LIST_COPY: Record<DiscoverListKind, { title: string; empty: string }> = {
@@ -63,7 +83,7 @@ interface DiscoverSection {
 
 export default function DiscoverScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ city?: string; q?: string; global?: string }>();
+  const params = useLocalSearchParams<{ city?: string; q?: string; global?: string; mode?: string }>();
   const { user } = useAuth();
   const cardRef = useRef<View | null>(null);
   const [cities, setCities] = useState<DiscoverCity[]>([]);
@@ -80,7 +100,17 @@ export default function DiscoverScreen() {
   const [followingCount, setFollowingCount] = useState(0);
   const [showingGlobal, setShowingGlobal] = useState(params.global === '1');
   const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
+  const [searchMode, setSearchMode] = useState<'restaurants' | 'dishes'>(
+    params.mode === 'dishes' ? 'dishes' : 'restaurants',
+  );
   const [searchRows, setSearchRows] = useState<DiscoverRestaurant[]>([]);
+  const [dishRows, setDishRows] = useState<DishSearchHit[]>([]);
+  const [dishCursor, setDishCursor] = useState<DishSearchCursor | null>(null);
+  const [dishSort, setDishSort] = useState<DishSearchSort>('bitter');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [minCalories, setMinCalories] = useState('');
+  const [matchDiet, setMatchDiet] = useState(false);
+  const [seenDays, setSeenDays] = useState<DishSearchSeenDays | null>(null);
   const [searchHasMore, setSearchHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
@@ -98,8 +128,9 @@ export default function DiscoverScreen() {
       city: showingGlobal ? '' : selectedCity,
       q: query,
       global: showingGlobal ? '1' : '',
+      mode: searchMode === 'dishes' ? 'dishes' : '',
     });
-  }, [query, router, selectedCity, showingGlobal]);
+  }, [query, router, searchMode, selectedCity, showingGlobal]);
 
   const load = useCallback(async (city: string) => {
     const request = ++loadRequest.current;
@@ -138,6 +169,7 @@ export default function DiscoverScreen() {
       if (append && searchPending.current) return;
       const request = ++searchRequest.current;
       searchPending.current = false;
+      setError(null);
       if (!trimmed) {
         setSearchRows([]);
         setSearchHasMore(false);
@@ -193,7 +225,67 @@ export default function DiscoverScreen() {
     }
   }, [isSharing, lists.go_now, selectedCity]);
 
-  const searching = normalizeDiscoverSearch(query).length > 0;
+  const runDishSearch = useCallback(
+    async (nextQuery: string, cursor: DishSearchCursor | null, append: boolean) => {
+      const trimmed = normalizeDishSearch(nextQuery);
+      if (append && searchPending.current) return;
+      const request = ++searchRequest.current;
+      searchPending.current = false;
+      setError(null);
+      if (!trimmed) {
+        setDishRows([]);
+        setDishCursor(null);
+        setSearchHasMore(false);
+        setIsSearching(false);
+        return;
+      }
+      searchPending.current = true;
+      setIsSearching(true);
+      if (!append) {
+        setDishRows([]);
+        setDishCursor(null);
+        setSearchHasMore(false);
+      }
+      const parsedPrice = Number(maxPrice);
+      const parsedCals = Number(minCalories);
+      try {
+        const page = await searchCityDishes(selectedCity, trimmed, {
+          limit: DISH_SEARCH_PAGE_SIZE,
+          cursor,
+          sort: dishSort,
+          maxPrice: maxPrice.trim() && Number.isFinite(parsedPrice) ? parsedPrice : null,
+          minCalories: minCalories.trim() && Number.isFinite(parsedCals) ? parsedCals : null,
+          matchDiet,
+          seenDays,
+        });
+        if (request !== searchRequest.current) return;
+        setDishRows((current) => (append ? [...current, ...page] : page));
+        const last = page[page.length - 1];
+        setDishCursor(last ? dishCursorFrom(last) : cursor);
+        setSearchHasMore(page.length === DISH_SEARCH_PAGE_SIZE);
+      } catch {
+        if (request === searchRequest.current) setError('Could not search dishes');
+      } finally {
+        if (request === searchRequest.current) {
+          searchPending.current = false;
+          setIsSearching(false);
+        }
+      }
+    },
+    [dishSort, matchDiet, maxPrice, minCalories, seenDays, selectedCity],
+  );
+
+  useEffect(() => {
+    if (searchMode !== 'dishes') return;
+    if (!normalizeDishSearch(query)) return;
+    void runDishSearch(query, null, false);
+  }, [dishSort, matchDiet, maxPrice, minCalories, query, runDishSearch, searchMode, seenDays]);
+
+  const searching =
+    searchMode === 'dishes'
+      ? normalizeDishSearch(query).length > 0
+      : normalizeDiscoverSearch(query).length > 0;
+  const canMatchDiet = dietUsesVegetarianTags(parseDiet(user?.dietary_preferences));
   const hasDiscoverRows = LIST_ORDER.some((kind) => lists[kind].length > 0);
 
   const sections = useMemo((): DiscoverSection[] => {
@@ -266,6 +358,8 @@ export default function DiscoverScreen() {
                 setSelectedCity(city.city);
                 setQuery('');
                 setSearchRows([]);
+                setDishRows([]);
+                setDishCursor(null);
                 void load(city.city);
               }}
             >
@@ -276,26 +370,247 @@ export default function DiscoverScreen() {
           );
         })}
       </View>
+      <View style={styles.segment} accessibilityRole="tablist">
+        <TouchableOpacity
+          testID="discover-search-mode-restaurants"
+          accessibilityRole="button"
+          accessibilityLabel="Search restaurants"
+          accessibilityState={{ selected: searchMode === 'restaurants' }}
+          style={[styles.segmentItem, searchMode === 'restaurants' ? styles.segmentItemOn : null]}
+          onPress={() => {
+            setSearchMode('restaurants');
+            setDishRows([]);
+            setDishCursor(null);
+            if (normalizeDiscoverSearch(query)) void runSearch(query, 0, false);
+          }}
+        >
+          <Text style={[styles.segmentText, searchMode === 'restaurants' ? styles.segmentTextOn : null]}>
+            Restaurants
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          testID="discover-search-mode-dishes"
+          accessibilityRole="button"
+          accessibilityLabel="Search dishes"
+          accessibilityState={{ selected: searchMode === 'dishes' }}
+          style={[styles.segmentItem, searchMode === 'dishes' ? styles.segmentItemOn : null]}
+          onPress={() => {
+            setSearchMode('dishes');
+            setSearchRows([]);
+            if (normalizeDishSearch(query)) void runDishSearch(query, null, false);
+          }}
+        >
+          <Text style={[styles.segmentText, searchMode === 'dishes' ? styles.segmentTextOn : null]}>
+            Dishes
+          </Text>
+        </TouchableOpacity>
+      </View>
       <TextInput
         testID="discover-search"
         value={query}
         onChangeText={(value) => {
           setQuery(value);
-          void runSearch(value, 0, false);
+          if (searchMode !== 'dishes') void runSearch(value, 0, false);
         }}
-        placeholder="Search restaurants in this city"
+        placeholder={
+          searchMode === 'dishes' ? 'Search dishes in this city' : 'Search restaurants in this city'
+        }
+        accessibilityLabel={
+          searchMode === 'dishes' ? 'Search dishes in this city' : 'Search restaurants in this city'
+        }
         placeholderTextColor={COLORS.gray500}
         style={styles.search}
       />
+      {searchMode === 'dishes' ? (
+        <View style={styles.filterBlock}>
+          <View style={styles.modeRow}>
+            {(['bitter', 'price', 'value'] as DishSearchSort[]).map((sort) => (
+              <TouchableOpacity
+                key={sort}
+                testID={`discover-dish-sort-${sort}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Sort by ${sort === 'bitter' ? 'Bitter Scale' : sort === 'price' ? 'price' : 'calories per dollar'}`}
+                accessibilityState={{ selected: dishSort === sort }}
+                style={[styles.modeChip, dishSort === sort ? styles.cityChipActive : null]}
+                onPress={() => setDishSort(sort)}
+              >
+                <Text style={[styles.cityChipText, dishSort === sort ? styles.cityChipTextActive : null]}>
+                  {sort === 'bitter' ? 'Bitter Scale' : sort === 'price' ? 'Price' : 'Calories per dollar'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.modeRow}>
+            <TextInput
+              testID="discover-dish-max-price"
+              accessibilityLabel="Maximum price"
+              value={maxPrice}
+              onChangeText={setMaxPrice}
+              placeholder="Max price"
+              placeholderTextColor={COLORS.gray500}
+              keyboardType="decimal-pad"
+              style={styles.filterInput}
+            />
+            <TextInput
+              testID="discover-dish-min-cals"
+              accessibilityLabel="Minimum calories"
+              value={minCalories}
+              onChangeText={setMinCalories}
+              placeholder="Min calories"
+              placeholderTextColor={COLORS.gray500}
+              keyboardType="number-pad"
+              style={styles.filterInput}
+            />
+          </View>
+          <View style={styles.modeRow}>
+            <TouchableOpacity
+              testID="discover-dish-seen-any"
+              accessibilityRole="button"
+              accessibilityLabel="Any time"
+              accessibilityState={{ selected: seenDays == null }}
+              style={[styles.modeChip, seenDays == null ? styles.cityChipActive : null]}
+              onPress={() => setSeenDays(null)}
+            >
+              <Text style={[styles.cityChipText, seenDays == null ? styles.cityChipTextActive : null]}>
+                Any time
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="discover-dish-seen-30"
+              accessibilityRole="button"
+              accessibilityLabel="Last 30 days"
+              accessibilityState={{ selected: seenDays === 30 }}
+              style={[styles.modeChip, seenDays === 30 ? styles.cityChipActive : null]}
+              onPress={() => setSeenDays(30)}
+            >
+              <Text style={[styles.cityChipText, seenDays === 30 ? styles.cityChipTextActive : null]}>
+                Last 30 days
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="discover-dish-seen-90"
+              accessibilityRole="button"
+              accessibilityLabel="Last 90 days"
+              accessibilityState={{ selected: seenDays === 90 }}
+              style={[styles.modeChip, seenDays === 90 ? styles.cityChipActive : null]}
+              onPress={() => setSeenDays(90)}
+            >
+              <Text style={[styles.cityChipText, seenDays === 90 ? styles.cityChipTextActive : null]}>
+                Last 90 days
+              </Text>
+            </TouchableOpacity>
+            {canMatchDiet ? (
+              <TouchableOpacity
+                testID="discover-dish-diet"
+                accessibilityRole="button"
+                accessibilityLabel="Match my diet"
+                accessibilityState={{ selected: matchDiet }}
+                style={[styles.modeChip, matchDiet ? styles.cityChipActive : null]}
+                onPress={() => setMatchDiet((current) => !current)}
+              >
+                <Text style={[styles.cityChipText, matchDiet ? styles.cityChipTextActive : null]}>
+                  Match my diet
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
       {isLoading ? (
         <ListSkeleton testID="discover-skeleton" accessibilityLabel="Loading Discover lists" />
       ) : error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity testID="discover-retry" onPress={() => void load(selectedCity)}>
+          <TouchableOpacity
+            testID="discover-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry"
+            style={styles.retryButton}
+            onPress={() => {
+              if (searchMode === 'dishes' && normalizeDishSearch(query)) {
+                void runDishSearch(query, null, false);
+                return;
+              }
+              if (searchMode !== 'dishes' && normalizeDiscoverSearch(query)) {
+                void runSearch(query, 0, false);
+                return;
+              }
+              void load(selectedCity);
+            }}
+          >
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
+      ) : searchMode === 'dishes' && searching ? (
+        <FlatList
+          data={dishRows}
+          keyExtractor={(item) => `${item.cityKey}-${item.restaurantKey}-${item.itemKey}`}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <Text testID="discover-empty-dishes" style={styles.emptyText}>
+              {isSearching ? 'Searching…' : 'No dishes match that search.'}
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <ListRow
+              testID="discover-dish-row"
+              title={item.itemName}
+              subtitle={`${item.restaurantName} · ${
+                item.typicalPrice == null ? 'Price unknown' : formatCurrency(item.typicalPrice)
+              } · ${item.typicalCalories == null ? 'Calories unknown' : `${item.typicalCalories} cal`}${
+                item.caloriesPerDollar == null ? '' : ` · ${formatCaloriesPerDollar(item.caloriesPerDollar)}`
+              } · ${item.sampleCount} samples`}
+              trailing={
+                <BitterScaleBadge
+                  compact
+                  testID="discover-dish-score"
+                  score={{
+                    restaurantKey: item.restaurantKey,
+                    cityKey: item.cityKey,
+                    restaurantName: item.restaurantName,
+                    city: item.city,
+                    itemKey: item.itemKey,
+                    score: item.score,
+                    rawScore: item.score,
+                    band: item.band,
+                    bandLabel: item.bandLabel || bitterBandLabel(item.score),
+                    confidence: item.confidence,
+                    sampleCount: item.sampleCount,
+                    components: emptyBitterComponents(),
+                  }}
+                />
+              }
+              onPress={() =>
+                openRestaurant({
+                  restaurantKey: item.restaurantKey,
+                  cityKey: item.cityKey,
+                  restaurantName: item.restaurantName,
+                  city: item.city,
+                  score: item.score,
+                  band: item.band,
+                  confidence: item.confidence,
+                  sampleCount: item.sampleCount,
+                  reviewCount: 0,
+                  scoreDelta: null,
+                  sparkline: [],
+                })
+              }
+            />
+          )}
+          ListFooterComponent={
+            searchHasMore ? (
+              <TouchableOpacity
+                testID="discover-dish-more"
+                accessibilityRole="button"
+                accessibilityLabel="More dish results"
+                style={styles.moreButton}
+                onPress={() => void runDishSearch(query, dishCursor, true)}
+              >
+                <Text style={styles.retry}>More results</Text>
+              </TouchableOpacity>
+            ) : null
+          }
+        />
       ) : (
         <FlatList
           data={sections}
@@ -471,8 +786,11 @@ const styles = StyleSheet.create({
   },
   cityChip: {
     borderWidth: 1,
-    borderColor: COLORS.gray700,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.full,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
   },
@@ -480,24 +798,92 @@ const styles = StyleSheet.create({
     borderColor: COLORS.gray500,
     backgroundColor: COLORS.surfaceOverlay,
   },
-  cityChipText: { color: COLORS.gray300, fontSize: THEME.fonts.sm },
-  cityChipTextActive: { color: COLORS.white, fontWeight: '600' },
+  cityChipText: { color: COLORS.textSecondary, fontSize: THEME.fonts.sm },
+  cityChipTextActive: { color: COLORS.white, fontWeight: THEME.weight.semibold },
   search: {
     marginHorizontal: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     color: COLORS.white,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    minHeight: THEME.minTouch,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+  },
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+    padding: THEME.spacing.xs,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
+    gap: THEME.spacing.xs,
+  },
+  segmentItem: {
+    flex: 1,
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: THEME.borderRadius.sm,
+  },
+  segmentItemOn: {
+    backgroundColor: COLORS.surfaceOverlay,
+  },
+  segmentText: {
+    color: COLORS.textSecondary,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.medium,
+  },
+  segmentTextOn: {
+    color: COLORS.white,
+    fontWeight: THEME.weight.semibold,
+  },
+  modeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: THEME.spacing.sm,
+    paddingHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+  },
+  modeChip: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    backgroundColor: COLORS.surface,
+    borderRadius: THEME.borderRadius.full,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  filterBlock: { gap: THEME.spacing.xs },
+  filterInput: {
+    flex: 1,
+    minHeight: THEME.minTouch,
+    backgroundColor: COLORS.surface,
+    color: COLORS.white,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.sm,
+  },
+  moreButton: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
   },
   loader: { marginTop: THEME.spacing.xl },
   list: { padding: THEME.spacing.md, gap: THEME.spacing.md },
   section: { gap: THEME.spacing.sm, marginBottom: THEME.spacing.md },
   sectionTitle: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   row: {
-    backgroundColor: COLORS.gray800,
+    backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
     padding: THEME.spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -511,7 +897,14 @@ const styles = StyleSheet.create({
   scoreLabel: { color: COLORS.gray300, fontSize: THEME.fonts.xs, textAlign: 'right' },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retry: { color: COLORS.link, fontWeight: '600' },
+  retry: { color: COLORS.link, fontWeight: THEME.weight.semibold },
+  retryButton: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.md,
+  },
   shareButton: {
     backgroundColor: COLORS.primary,
     borderRadius: THEME.borderRadius.md,

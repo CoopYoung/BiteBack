@@ -15,7 +15,8 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await expect(page.getByTestId('discover-share-restaurant').first()).toHaveText('Crowd Kitchen (sample)');
   await expect(page.getByTestId('discover-sparkline-crowd kitchen (sample)').first()).toBeVisible();
   await expect(page.getByTestId('discover-share-card')).toBeVisible();
-  await expect(page.getByTestId('discover-share-score-label').first()).toHaveText('Bitter Scale');
+  await expect(page.getByTestId('discover-share-dial')).toBeVisible();
+  await expect(page.getByTestId('discover-share-card').getByText('Bitter Scale').first()).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
   await page.getByTestId('discover-share-card-button').click();
@@ -25,7 +26,11 @@ test('opens Discover in demo mode and shows Go now, search, and a sparkline', as
   await page.getByTestId('discover-search').fill('Quiet');
   await expect(page.getByText('Quiet Gem (sample)')).toBeVisible();
 
-  await page.getByTestId('discover-search').fill('');
-  await page.getByTestId('discover-row').first().click();
+  await page.getByTestId('discover-search-mode-dishes').click();
+  await page.getByTestId('discover-search').fill('burrito');
+  await expect(page.getByTestId('discover-dish-row').first()).toBeVisible();
+  await expect(page.getByText('Chicken burrito (sample)').first()).toBeVisible();
+  await expect(page.getByTestId('discover-dish-score').first()).toBeVisible();
+  await page.getByTestId('discover-dish-row').first().click();
   await expect(page.getByTestId('restaurant-bitter-sparkline')).toBeVisible();
 });

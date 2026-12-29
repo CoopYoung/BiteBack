@@ -6,12 +6,13 @@ interface StatTileProps {
   label: string;
   testID?: string;
   valueTestID?: string;
+  grouped?: boolean;
 }
 
 /** Compact metric tile. Numbers use tabular figures and sit above a muted label. */
-export function StatTile({ value, label, testID, valueTestID }: StatTileProps) {
+export function StatTile({ value, label, testID, valueTestID, grouped = false }: StatTileProps) {
   return (
-    <View testID={testID} style={styles.tile}>
+    <View testID={testID} style={[styles.tile, grouped ? styles.grouped : null]}>
       <Text testID={valueTestID} style={styles.value}>
         {value}
       </Text>
@@ -33,6 +34,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.sm,
     alignItems: 'flex-start',
     gap: THEME.spacing.xs,
+  },
+  grouped: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingHorizontal: THEME.spacing.md,
   },
   value: {
     color: COLORS.white,

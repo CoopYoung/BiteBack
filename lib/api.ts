@@ -94,6 +94,7 @@ export {
   fetchDiscoverLists,
   fetchRestaurantBitterWeeks,
   fetchRestaurantSparkline,
+  searchCityDishes,
   searchCityRestaurants,
 } from '@/lib/api/discover';
 export {
@@ -114,6 +115,7 @@ export type {
   DiscoverListKind,
   DiscoverRestaurant,
 } from '@/lib/api/discover';
+export type { DishSearchCursor, DishSearchFilters, DishSearchHit, DishSearchSort } from '@/lib/api/discover';
 
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
