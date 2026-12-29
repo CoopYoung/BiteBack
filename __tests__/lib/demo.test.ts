@@ -271,6 +271,8 @@ describe('demo sample session', () => {
     const exported = demoExport(DEMO_USER_ID);
     expect(exported.receipts.length).toBeGreaterThan(0);
     expect(exported.posts.some((row) => row.id === post.id)).toBe(true);
+    expect(exported.reviews.length).toBeGreaterThan(0);
+    expect(exported.notification_preferences.user_id).toBe(DEMO_USER_ID);
 
     demoDeleteAccount();
     expect(demoRecentReceipts(DEMO_USER_ID, 5)).toEqual([]);
@@ -594,5 +596,12 @@ describe('demo sample session', () => {
     });
     expect(edited.id).toBe(saved.id);
     expect(edited.verdict).toBe('avoid');
+  });
+
+  it('rate-limits a fourth sample export in a day', () => {
+    demoExport(DEMO_USER_ID);
+    demoExport(DEMO_USER_ID);
+    demoExport(DEMO_USER_ID);
+    expect(() => demoExport(DEMO_USER_ID)).toThrow(/Too many exports/);
   });
 });

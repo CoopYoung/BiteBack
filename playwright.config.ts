@@ -15,6 +15,7 @@ export default defineConfig({
     '**/moderation-demo.spec.ts',
     '**/scan-demo.spec.ts',
     '**/legal-demo.spec.ts',
+    '**/export-demo.spec.ts',
     '**/notifications-demo.spec.ts',
     '**/score-flags-demo.spec.ts',
   ],
