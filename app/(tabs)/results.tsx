@@ -23,6 +23,7 @@ import {
   computedReceiptTotal,
   impliedTip,
   receiptDateInput,
+  receiptDateWarning,
   receiptDisplayDate,
   resolveReviewValues,
   totalsMismatch,
@@ -31,7 +32,7 @@ import {
 } from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
-import { calculateValueScore, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
+import { calculateValueScore, formatCurrency, formatDate, hasUnknownCalories, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -58,6 +59,9 @@ interface DraftLineItem {
   quantity: number;
   calories: number | null;
   calorieSource?: CalorieSource | null;
+  matchedFood?: string | null;
+  nutritionConfidence?: string | null;
+  pendingCalories?: number | null;
 }
 
 export default function ResultsScreen() {
@@ -108,6 +112,8 @@ export default function ResultsScreen() {
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
   const [scanNeedsPremium, setScanNeedsPremium] = useState(false);
+  const [mismatchConfirmed, setMismatchConfirmed] = useState(false);
+  const [scanConsistency, setScanConsistency] = useState<string | null>(null);
   const scanAppliedRef = useRef(false);
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -224,6 +230,7 @@ export default function ResultsScreen() {
         if (parsed.tax != null) setTax((current) => current || String(parsed.tax));
         if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
         if (parsed.total != null) setTotal((current) => current || String(parsed.total));
+        if (parsed.consistency) setScanConsistency(parsed.consistency);
         if (parsed.items.length > 0) {
           scanAppliedRef.current = true;
           setDraftItems((current) =>
@@ -243,18 +250,27 @@ export default function ResultsScreen() {
             quantity: number;
             calories: number | null;
             calorieSource: CalorieSource | null;
+            matchedFood?: string | null;
+            nutritionConfidence?: string | null;
+            pendingCalories?: number | null;
           }> = await Promise.all(
             parsed.items.map(async (item) => {
               try {
                 const nutrition = await getNutritionData(item.name);
                 const calorieSource =
                   calorieSourceFromLookup(nutrition, false) ?? (item.calories != null ? 'manual' : null);
+                const lowConfidence = nutrition?.confidence === 'low';
                 return {
                   name: item.name,
                   price: item.price,
                   quantity: item.quantity,
-                  calories: item.calories ?? (nutrition ? nutrition.calories * item.quantity : null),
-                  calorieSource,
+                  calories:
+                    item.calories ??
+                    (nutrition && !lowConfidence ? nutrition.calories * item.quantity : null),
+                  calorieSource: lowConfidence ? null : calorieSource,
+                  matchedFood: nutrition?.description ?? null,
+                  nutritionConfidence: nutrition?.confidence ?? null,
+                  pendingCalories: lowConfidence && nutrition ? nutrition.calories * item.quantity : null,
                 };
               } catch {
                 return {
@@ -274,6 +290,9 @@ export default function ResultsScreen() {
                     ...row,
                     calories: row.calories ?? filled[index]?.calories ?? null,
                     calorieSource: filled[index]?.calorieSource ?? row.calorieSource ?? null,
+                    matchedFood: filled[index]?.matchedFood ?? row.matchedFood ?? null,
+                    nutritionConfidence: filled[index]?.nutritionConfidence ?? row.nutritionConfidence ?? null,
+                    pendingCalories: filled[index]?.pendingCalories ?? row.pendingCalories ?? null,
                   }))
                 : current,
             );
@@ -361,6 +380,8 @@ export default function ResultsScreen() {
     const summed = sumKnownCalories(draftItems);
     if (summed > 0) setCalories(String(summed));
   }, [draftItems, caloriesEdited, isViewMode]);
+
+  const unknownCalories = !isViewMode && hasUnknownCalories(draftItems);
 
   const reviewRestaurant = (isViewMode ? receipt?.restaurant_name : restaurantName)?.trim() ?? '';
 
@@ -719,10 +740,11 @@ export default function ResultsScreen() {
     }
 
     const nutrition = await getNutritionData(name);
-    const catalogCalories = nutrition ? nutrition.calories * quantity : null;
+    const lowConfidence = nutrition?.confidence === 'low';
+    const catalogCalories = nutrition && !lowConfidence ? nutrition.calories * quantity : null;
     const typed = typedCalories != null && !Number.isNaN(typedCalories);
     const resolvedCalories = typed ? typedCalories : catalogCalories;
-    const calorieSource = calorieSourceFromLookup(nutrition, typed);
+    const calorieSource = calorieSourceFromLookup(typed ? nutrition : lowConfidence ? null : nutrition, typed);
     if (editingItemKey) {
       setDraftItems((current) =>
         current.map((item) =>
@@ -734,6 +756,9 @@ export default function ResultsScreen() {
                 quantity,
                 calories: resolvedCalories ?? item.calories,
                 calorieSource: calorieSource ?? item.calorieSource ?? null,
+                matchedFood: nutrition?.description ?? item.matchedFood ?? null,
+                nutritionConfidence: nutrition?.confidence ?? item.nutritionConfidence ?? null,
+                pendingCalories: !typed && lowConfidence && nutrition ? nutrition.calories * quantity : null,
               }
             : item
         )
@@ -756,6 +781,9 @@ export default function ResultsScreen() {
         quantity,
         calories: resolvedCalories,
         calorieSource,
+        matchedFood: nutrition?.description ?? null,
+        nutritionConfidence: nutrition?.confidence ?? null,
+        pendingCalories: !typed && lowConfidence && nutrition ? nutrition.calories * quantity : null,
       },
     ]);
 
@@ -813,6 +841,52 @@ export default function ResultsScreen() {
               accessibilityLabel={calorieSourceLabel(item.calorieSource).full}
             >
               {calorieSourceLabel(item.calorieSource).short}
+            </Text>
+          ) : null}
+          {item.pendingCalories != null && item.matchedFood ? (
+            <View testID={`results-low-confidence-${item.key}`} style={styles.lowConfidenceBox}>
+              <Text style={styles.itemSource}>
+                Low-confidence match: {item.matchedFood} ({item.pendingCalories} cal)
+              </Text>
+              <View style={styles.lowConfidenceActions}>
+                <TouchableOpacity
+                  testID={`results-accept-match-${item.key}`}
+                  onPress={() =>
+                    setDraftItems((current) =>
+                      current.map((row) =>
+                        row.key === item.key
+                          ? {
+                              ...row,
+                              calories: row.pendingCalories ?? row.calories,
+                              calorieSource: 'estimated',
+                              pendingCalories: null,
+                            }
+                          : row,
+                      ),
+                    )
+                  }
+                >
+                  <Text style={styles.useComputedText}>Accept match</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  testID={`results-clear-match-${item.key}`}
+                  onPress={() =>
+                    setDraftItems((current) =>
+                      current.map((row) =>
+                        row.key === item.key
+                          ? { ...row, pendingCalories: null, matchedFood: null, nutritionConfidence: null }
+                          : row,
+                      ),
+                    )
+                  }
+                >
+                  <Text style={styles.removeText}>Clear match</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : item.matchedFood && item.nutritionConfidence ? (
+            <Text testID={`results-matched-food-${item.key}`} style={styles.itemSource}>
+              USDA: {item.matchedFood}
             </Text>
           ) : null}
         </View>
@@ -920,6 +994,7 @@ export default function ResultsScreen() {
     Number.isFinite(enteredTotal) &&
     totalsMismatch(draftItems, taxAmount, tipAmount, enteredTotal);
   const dateError = !isViewMode ? validateReceiptDate(receiptDate) : null;
+  const dateWarning = !isViewMode ? receiptDateWarning(receiptDate) : null;
 
   const persistDraftCorrections = async () => {
     if (!receiptId || !user?.id || editingSaved || isViewMode) return;
@@ -942,6 +1017,10 @@ export default function ResultsScreen() {
     if (validationError) {
       setSaveShake((value) => value + 1);
       showAlert('Error', validationError);
+      return;
+    }
+    if (showMismatch && !mismatchConfirmed) {
+      showAlert('Error', 'Items do not add up to the printed total. Confirm the printed total before saving.');
       return;
     }
 
@@ -1420,6 +1499,10 @@ export default function ResultsScreen() {
                   <Text testID="results-date-error" style={styles.dateError}>
                     {dateError}
                   </Text>
+                ) : dateWarning ? (
+                  <Text testID="results-date-warning" style={styles.dateWarning}>
+                    {dateWarning}
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -1486,11 +1569,17 @@ export default function ResultsScreen() {
               </View>
             </View>
 
+            {scanConsistency === 'inconsistent' ? (
+              <Text testID="results-scan-consistency" style={styles.dateWarning}>
+                The scan totals did not add up. Check each item before saving. The printed total is kept.
+              </Text>
+            ) : null}
+
             {showMismatch ? (
               <View testID="results-mismatch-hint" style={styles.mismatchCard}>
                 <Text style={styles.mismatchText}>
                   Items, tax, and tip add up to {formatCurrency(totals.computedTotal)}, not{' '}
-                  {formatCurrency(enteredTotal)}.
+                  {formatCurrency(enteredTotal)}. The printed total stays unless you change it.
                 </Text>
                 <TouchableOpacity
                   testID="results-use-computed-total"
@@ -1498,6 +1587,15 @@ export default function ResultsScreen() {
                   onPress={() => setTotal(String(totals.computedTotal))}
                 >
                   <Text style={styles.useComputedText}>Use computed total</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  testID="results-confirm-mismatch"
+                  accessibilityLabel="Confirm printed total"
+                  onPress={() => setMismatchConfirmed(true)}
+                >
+                  <Text style={styles.useComputedText}>
+                    {mismatchConfirmed ? 'Printed total confirmed' : 'Confirm printed total'}
+                  </Text>
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -1583,6 +1681,11 @@ export default function ResultsScreen() {
                 keyboardType="number-pad"
                 editable={!isLoading}
               />
+              {unknownCalories ? (
+                <Text testID="results-unknown-calories" style={styles.dateWarning}>
+                  Some items have unknown calories. They are not counted as 0. Enter calories or accept a match.
+                </Text>
+              ) : null}
             </View>
           </View>
         )}
@@ -2002,6 +2105,19 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: THEME.fonts.sm,
     marginTop: THEME.spacing.xs,
+  },
+  dateWarning: {
+    color: COLORS.warning,
+    fontSize: THEME.fonts.sm,
+    marginTop: THEME.spacing.xs,
+  },
+  lowConfidenceBox: {
+    marginTop: THEME.spacing.xs,
+    gap: THEME.spacing.xs,
+  },
+  lowConfidenceActions: {
+    flexDirection: 'row',
+    gap: THEME.spacing.md,
   },
   itemRow: {
     flexDirection: 'row',

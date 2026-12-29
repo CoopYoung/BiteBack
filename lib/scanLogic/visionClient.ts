@@ -4,10 +4,18 @@ export interface VisionProvider {
   apiKey: string;
 }
 
+export interface VisionUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
 export interface VisionCallResult {
   ok: true;
   text: string;
   provider: 'primary' | 'fallback';
+  model: string;
+  usage: VisionUsage;
 }
 
 export interface VisionCallFailure {
@@ -21,12 +29,16 @@ export type VisionOutcome = VisionCallResult | VisionCallFailure;
 export interface VisionClientOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  totalBudgetMs?: number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   retries?: number;
+  startedAt?: number;
+  now?: () => number;
 }
 
 const DEFAULT_BASE_URL = 'https://api.x.ai/v1';
+const EMPTY_USAGE: VisionUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 
 export function readVisionProviders(env: Record<string, string | undefined>): {
   primary: VisionProvider | null;
@@ -37,9 +49,9 @@ export function readVisionProviders(env: Record<string, string | undefined>): {
   const baseUrl = (env.VISION_API_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(/\/$/, '');
   const primary = apiKey && model ? { apiKey, model, baseUrl } : null;
 
-  const fallbackKey = env.VISION_FALLBACK_API_KEY?.trim() ?? '';
   const fallbackModel = env.VISION_FALLBACK_MODEL?.trim() ?? '';
-  const fallbackBase = env.VISION_FALLBACK_BASE_URL?.trim().replace(/\/$/, '') ?? '';
+  const fallbackKey = env.VISION_FALLBACK_API_KEY?.trim() || apiKey;
+  const fallbackBase = (env.VISION_FALLBACK_BASE_URL?.trim() || baseUrl).replace(/\/$/, '');
   const fallback =
     fallbackKey && fallbackModel && fallbackBase
       ? { apiKey: fallbackKey, model: fallbackModel, baseUrl: fallbackBase }
@@ -48,14 +60,30 @@ export function readVisionProviders(env: Record<string, string | undefined>): {
   return { primary, fallback };
 }
 
+export function visionSystemPrompt(): string {
+  return [
+    'You extract restaurant receipts into strict JSON.',
+    'Copy the restaurant name exactly as printed. Correct an obvious OCR typo of a well-known chain only when you are confident.',
+    'Read the printed date and convert it to YYYY-MM-DD.',
+    'city is the city name only, with no state or ZIP. Put state and postal code in optional state and postalCode fields.',
+    'Ignore informational lines such as lane, order number, cashier, table, survey, or thank-you lines.',
+    'Indented lines and modifiers such as EASY ICE or NO ONION belong to the previous item. Do not emit them as separate items.',
+    'Strip a leading quantity from item names. quantity is the count. price is the LINE total. unitPrice is the per-unit price.',
+    'Keep free items with price 0.',
+    'If the image is not a receipt, return {"isReceipt":false}.',
+    'Use numbers for money and quantity. Do not include markdown.',
+  ].join(' ');
+}
+
 export function visionPrompt(): string {
   return [
     'Read this restaurant receipt photo.',
     'Return only strict JSON with keys:',
-    'isReceipt (boolean), restaurantName, address, city, date (YYYY-MM-DD or null),',
-    'items (array of {name, quantity, unitPrice}), subtotal, tax, tip, total, currency.',
-    'If the image is not a receipt, return {"isReceipt":false}.',
-    'Use numbers for money and quantity. Do not include markdown.',
+    'isReceipt (boolean), restaurantName, address, city, state, postalCode,',
+    'date (YYYY-MM-DD or null),',
+    'items (array of {name, quantity, unitPrice, price}),',
+    'subtotal, tax, tip, total, currency.',
+    'price is the line total. unitPrice is the price of one unit.',
   ].join(' ');
 }
 
@@ -73,6 +101,43 @@ function backoffMs(attempt: number, random: () => number): number {
 
 function shouldRetry(status: number): boolean {
   return status === 429 || status >= 500;
+}
+
+function asTokenCount(value: unknown): number {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return 0;
+  return Math.round(parsed);
+}
+
+export function usageFromChatResponse(raw: string): VisionUsage {
+  try {
+    const parsed = JSON.parse(raw) as {
+      usage?: {
+        prompt_tokens?: unknown;
+        completion_tokens?: unknown;
+        total_tokens?: unknown;
+        input_tokens?: unknown;
+        output_tokens?: unknown;
+      };
+    };
+    const usage = parsed.usage;
+    if (!usage) return EMPTY_USAGE;
+    const promptTokens = asTokenCount(usage.prompt_tokens ?? usage.input_tokens);
+    const completionTokens = asTokenCount(usage.completion_tokens ?? usage.output_tokens);
+    const totalTokens = asTokenCount(usage.total_tokens) || promptTokens + completionTokens;
+    return { promptTokens, completionTokens, totalTokens };
+  } catch {
+    return EMPTY_USAGE;
+  }
+}
+
+/** Documented typical cost for the recommended vision model is about $0.0006 per scan. */
+export function estimateScanCostUsd(model: string, usage: VisionUsage): number {
+  if (usage.totalTokens > 0) {
+    const blendedPerMillion = model.includes('grok-4.5') ? 1.25 : 0.3;
+    return Math.round((usage.totalTokens / 1_000_000) * blendedPerMillion * 1_000_000) / 1_000_000;
+  }
+  return 0.0006;
 }
 
 async function callOnce(
@@ -96,13 +161,14 @@ async function callOnce(
         temperature: 0,
         response_format: { type: 'json_object' },
         messages: [
+          { role: 'system', content: visionSystemPrompt() },
           {
             role: 'user',
             content: [
               { type: 'text', text: visionPrompt() },
               {
                 type: 'image_url',
-                image_url: { url: `data:${mimeType};base64,${imageBase64}` },
+                image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: 'high' },
               },
             ],
           },
@@ -138,11 +204,19 @@ function contentFromChatResponse(raw: string): string | null {
   }
 }
 
+function remainingBudgetMs(options: VisionClientOptions): number | null {
+  if (options.totalBudgetMs == null) return null;
+  const now = options.now ?? Date.now;
+  const startedAt = options.startedAt ?? now();
+  return options.totalBudgetMs - (now() - startedAt);
+}
+
 async function callProvider(
   provider: VisionProvider,
   imageBase64: string,
   mimeType: string,
   options: VisionClientOptions,
+  providerLabel: 'primary' | 'fallback',
 ): Promise<VisionOutcome> {
   const timeoutMs = options.timeoutMs ?? 20_000;
   const retries = options.retries ?? 2;
@@ -150,7 +224,10 @@ async function callProvider(
   const random = options.random ?? Math.random;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const result = await callOnce(provider, imageBase64, mimeType, { ...options, timeoutMs });
+    const remaining = remainingBudgetMs(options);
+    if (remaining != null && remaining <= 0) return { ok: false, reason: 'timeout' };
+    const attemptTimeout = remaining != null ? Math.max(1, Math.min(timeoutMs, remaining)) : timeoutMs;
+    const result = await callOnce(provider, imageBase64, mimeType, { ...options, timeoutMs: attemptTimeout });
     if ('timeout' in result) {
       if (attempt === retries) return { ok: false, reason: 'timeout' };
       await sleep(backoffMs(attempt, random));
@@ -164,7 +241,13 @@ async function callProvider(
     if (result.status >= 200 && result.status < 300) {
       const text = contentFromChatResponse(result.text);
       if (!text) return { ok: false, reason: 'provider', status: result.status };
-      return { ok: true, text, provider: 'primary' };
+      return {
+        ok: true,
+        text,
+        provider: providerLabel,
+        model: provider.model,
+        usage: usageFromChatResponse(result.text),
+      };
     }
     if (shouldRetry(result.status) && attempt < retries) {
       await sleep(backoffMs(attempt, random));
@@ -183,13 +266,29 @@ export async function callVisionWithFallback(
 ): Promise<VisionOutcome> {
   if (!providers.primary) return { ok: false, reason: 'unavailable' };
 
-  const primary = await callProvider(providers.primary, imageBase64, mimeType, options);
+  const startedAt = options.startedAt ?? (options.now ?? Date.now)();
+  const timed = { ...options, startedAt };
+
+  const primary = await callProvider(providers.primary, imageBase64, mimeType, timed, 'primary');
   if (primary.ok) return primary;
 
   const retryable = primary.reason === 'timeout' || primary.status === 429 || (primary.status != null && primary.status >= 500);
   if (!retryable || !providers.fallback) return primary;
 
-  const fallback = await callProvider(providers.fallback, imageBase64, mimeType, options);
-  if (fallback.ok) return { ...fallback, provider: 'fallback' };
+  const remaining = remainingBudgetMs(timed);
+  if (remaining != null && remaining <= 0) return primary;
+
+  const fallback = await callProvider(providers.fallback, imageBase64, mimeType, timed, 'fallback');
+  if (fallback.ok) return fallback;
   return fallback;
+}
+
+export async function callVisionOnce(
+  provider: VisionProvider,
+  imageBase64: string,
+  mimeType: string,
+  options: VisionClientOptions = {},
+  providerLabel: 'primary' | 'fallback' = 'primary',
+): Promise<VisionOutcome> {
+  return callProvider(provider, imageBase64, mimeType, options, providerLabel);
 }

@@ -3,7 +3,7 @@ import { corsHeaders, envMap, jsonResponse } from '../_shared/cors.ts';
 import {
   caloriesForQuantity,
   normalizeItemName,
-  searchUsdaFood,
+  searchUsdaFoodDetailed,
   type NutritionConfidence,
 } from '../../../lib/scanLogic/usdaLookup.ts';
 
@@ -14,11 +14,13 @@ interface LookupItem {
 
 interface CacheRow {
   normalized_name: string;
-  food_description: string;
+  food_description: string | null;
   fdc_id: number | null;
-  kcal_per_serving: number;
-  confidence: NutritionConfidence;
+  kcal_per_serving: number | null;
+  confidence: NutritionConfidence | null;
   data_type: string | null;
+  found: boolean | null;
+  cached_until: string | null;
 }
 
 function asName(value: unknown): string {
@@ -29,6 +31,12 @@ function asQuantity(value: unknown): number {
   const parsed = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(parsed) || parsed <= 0) return 1;
   return parsed;
+}
+
+function cacheFresh(row: CacheRow | null): boolean {
+  if (!row) return false;
+  if (!row.cached_until) return row.found !== false;
+  return Date.parse(row.cached_until) > Date.now();
 }
 
 Deno.serve(async (req) => {
@@ -87,34 +95,20 @@ Deno.serve(async (req) => {
         description: null,
         fdcId: null,
         confidence: null,
+        error: null,
       });
       continue;
     }
 
     const cached = await service
       .from('nutrition_lookup_cache')
-      .select('normalized_name, food_description, fdc_id, kcal_per_serving, confidence, data_type')
+      .select('normalized_name, food_description, fdc_id, kcal_per_serving, confidence, data_type, found, cached_until')
       .eq('normalized_name', normalized)
       .maybeSingle();
     let match = cached.data as CacheRow | null;
+    if (match && !cacheFresh(match)) match = null;
 
-    if (!match && apiKey) {
-      const usda = await searchUsdaFood(normalized, apiKey);
-      if (usda) {
-        const row = {
-          normalized_name: normalized,
-          food_description: usda.description.slice(0, 200),
-          fdc_id: usda.fdcId,
-          kcal_per_serving: usda.kcalPerServing,
-          confidence: usda.confidence,
-          data_type: usda.dataType,
-        };
-        await service.from('nutrition_lookup_cache').upsert(row);
-        match = row;
-      }
-    }
-
-    if (!match) {
+    if (match?.found === false) {
       results.push({
         name,
         quantity,
@@ -124,6 +118,66 @@ Deno.serve(async (req) => {
         description: null,
         fdcId: null,
         confidence: null,
+        error: null,
+      });
+      continue;
+    }
+
+    if (!match && apiKey) {
+      const usda = await searchUsdaFoodDetailed(normalized, apiKey);
+      if (!usda.ok) {
+        results.push({
+          name,
+          quantity,
+          found: false,
+          calories: null,
+          kcalPerServing: null,
+          description: null,
+          fdcId: null,
+          confidence: null,
+          error: usda.reason,
+        });
+        continue;
+      }
+      if (usda.match) {
+        const row = {
+          normalized_name: normalized,
+          food_description: usda.match.description.slice(0, 200),
+          fdc_id: usda.match.fdcId,
+          kcal_per_serving: usda.match.kcalPerServing,
+          confidence: usda.match.confidence,
+          data_type: usda.match.dataType,
+          found: true,
+          cached_until: null,
+        };
+        await service.from('nutrition_lookup_cache').upsert(row);
+        match = row;
+      } else {
+        const missUntil = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await service.from('nutrition_lookup_cache').upsert({
+          normalized_name: normalized,
+          food_description: '',
+          fdc_id: null,
+          kcal_per_serving: 0,
+          confidence: 'low',
+          data_type: null,
+          found: false,
+          cached_until: missUntil,
+        });
+      }
+    }
+
+    if (!match || match.found === false || match.kcal_per_serving == null) {
+      results.push({
+        name,
+        quantity,
+        found: false,
+        calories: null,
+        kcalPerServing: null,
+        description: null,
+        fdcId: null,
+        confidence: null,
+        error: apiKey ? null : 'unavailable',
       });
       continue;
     }
@@ -138,6 +192,7 @@ Deno.serve(async (req) => {
       fdcId: match.fdc_id,
       confidence: match.confidence,
       estimated: true,
+      error: null,
     });
   }
 

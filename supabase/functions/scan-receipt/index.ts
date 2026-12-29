@@ -3,15 +3,13 @@ import { corsHeaders, envMap, jsonResponse } from '../_shared/cors.ts';
 import { scanFallbackMessage, type ScanErrorCode, type ScanTier } from '../../../lib/scanLogic/scanErrors.ts';
 import {
   SCAN_MAX_IMAGE_BYTES,
-  SCAN_TIMEOUT_MS,
-  extractJsonObject,
   imageByteLength,
   isOwnedReceiptPath,
-  validateVisionReceipt,
   type ValidatedScan,
 } from '../../../lib/scanLogic/scanSchema.ts';
 import { readQuotaCaps } from '../../../lib/scanLogic/quotaCaps.ts';
-import { callVisionWithFallback, readVisionProviders } from '../../../lib/scanLogic/visionClient.ts';
+import { readVisionProviders } from '../../../lib/scanLogic/visionClient.ts';
+import { runReceiptScanPipeline } from '../../../lib/scanLogic/scanPipeline.ts';
 
 interface ScanBody {
   imageBase64?: unknown;
@@ -85,15 +83,18 @@ function fail(
   );
 }
 
-function toClientReceipt(receipt: ValidatedScan) {
+function toClientReceipt(receipt: ValidatedScan, consistency: string, winningAttempt: number) {
   return {
     restaurantName: receipt.restaurantName,
     city: receipt.city,
+    state: receipt.state,
+    postalCode: receipt.postalCode,
     date: receipt.date,
     items: receipt.items.map((item) => ({
       name: item.name,
       price: item.unitPrice,
       quantity: item.quantity,
+      lineTotal: item.price,
       calories: null,
     })),
     subtotal: receipt.subtotal,
@@ -103,6 +104,8 @@ function toClientReceipt(receipt: ValidatedScan) {
     rawText: '',
     currency: receipt.currency,
     address: receipt.address,
+    consistency,
+    winningAttempt,
   };
 }
 
@@ -172,11 +175,6 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (cached.data?.result) {
       // Cache rows are keyed by this user. Another diner's hash is not reused.
-      try {
-        await service.rpc('record_receipt_scan_cache_hit');
-      } catch {
-        // Metrics must not prevent a cached receipt from being returned.
-      }
       await service.rpc('record_receipt_scan_success', {
         p_user_id: userId,
         p_image_hash: imageHash,
@@ -255,24 +253,44 @@ Deno.serve(async (req) => {
     return fail(code, nextQuota.tier, nextQuota);
   }
 
-  const vision = await callVisionWithFallback(providers, imageBase64, mimeType, {
-    timeoutMs: SCAN_TIMEOUT_MS,
-  });
-  if (!vision.ok) {
-    const code: ScanErrorCode = vision.reason === 'timeout' ? 'timeout' : vision.reason === 'unavailable' ? 'unavailable' : 'provider';
-    const refunded = await service.rpc('refund_receipt_scan', { p_user_id: userId });
-    const refundRow = ((refunded.data as QuotaRow[] | null) ?? [])[0];
+  const pipeline = await runReceiptScanPipeline(env, imageBase64, mimeType);
+  if (!pipeline.ok) {
+    const code: ScanErrorCode =
+      pipeline.reason === 'timeout'
+        ? 'timeout'
+        : pipeline.reason === 'unavailable'
+          ? 'unavailable'
+          : pipeline.reason === 'not_receipt' || pipeline.reason === 'unreadable'
+            ? pipeline.reason
+            : 'provider';
+    if (code === 'timeout' || code === 'provider' || code === 'unavailable') {
+      const refunded = await service.rpc('refund_receipt_scan', { p_user_id: userId });
+      const refundRow = ((refunded.data as QuotaRow[] | null) ?? [])[0];
+      await logFailure(userClient, code);
+      return fail(code, nextQuota.tier, refundRow ?? nextQuota);
+    }
     await logFailure(userClient, code);
-    return fail(code, nextQuota.tier, refundRow ?? nextQuota);
+    return fail(code, nextQuota.tier, nextQuota);
   }
 
-  const parsed = validateVisionReceipt(extractJsonObject(vision.text));
-  if (!parsed.ok) {
-    await logFailure(userClient, parsed.reason);
-    return fail(parsed.reason, nextQuota.tier, nextQuota);
+  try {
+    await service.from('receipt_scan_usage').insert({
+      user_id: userId,
+      model: pipeline.model,
+      provider: pipeline.provider,
+      prompt_tokens: pipeline.usage.promptTokens,
+      completion_tokens: pipeline.usage.completionTokens,
+      total_tokens: pipeline.usage.totalTokens,
+      estimated_cost_usd: pipeline.estimatedCostUsd,
+      winning_attempt: pipeline.winningAttempt,
+      consistency: pipeline.consistency.flag,
+      attempt_count: pipeline.attempts.length,
+    });
+  } catch {
+    // Telemetry must not change the scan result.
   }
 
-  const receipt = toClientReceipt(parsed.receipt);
+  const receipt = toClientReceipt(pipeline.receipt, pipeline.consistency.flag, pipeline.winningAttempt);
   if (imageHash) {
     await service.from('receipt_scan_cache').upsert({
       user_id: userId,

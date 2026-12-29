@@ -351,6 +351,23 @@ The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 and blocks a scan when the demo quota is used up.
 
+## Receipt eval harness
+
+The unit suite mocks the vision provider. To score a real photo on a machine
+that has a vision key, run the shared `lib/scanLogic` pipeline:
+
+```bash
+export VISION_API_KEY=...
+export VISION_MODEL=grok-4.20-0309-non-reasoning
+# optional: VISION_API_BASE_URL VISION_FALLBACK_MODEL USDA_API_KEY
+node --import ./scripts/eval-ts-loader.mjs scripts/eval-receipt.mjs \
+  /path/to/receipt.jpg \
+  scripts/fixtures/receipts/whataburger-2023-02-04.expected.json
+```
+
+The script prints a field-by-field diff, pass/fail counts, latency, and token
+usage. Do not commit receipt photos. `USDA_API_KEY` defaults to `DEMO_KEY`.
+
 ## CI
 
 `.github/workflows/ci.yml` runs, on every pull request and on pushes to `main`:

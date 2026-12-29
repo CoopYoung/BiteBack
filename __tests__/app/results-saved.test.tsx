@@ -132,6 +132,7 @@ describe('ResultsScreen saved receipt', () => {
       expect(screen.getByText(/\$3\.00/)).toBeTruthy();
     });
 
+    fireEvent.press(screen.getByTestId('results-confirm-mismatch'));
     fireEvent.press(screen.getByTestId('results-save'));
 
     await waitFor(() => {
@@ -162,6 +163,7 @@ describe('ResultsScreen saved receipt', () => {
     const screen = render(<ResultsScreen />);
     await screen.findByTestId('results-edit');
     fireEvent.press(screen.getByTestId('results-edit'));
+    fireEvent.press(screen.getByTestId('results-confirm-mismatch'));
     fireEvent.press(screen.getByTestId('results-save'));
 
     await waitFor(() => {

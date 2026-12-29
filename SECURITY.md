@@ -78,7 +78,8 @@ rating summaries, not to the stored aggregates.
 - Vision and USDA keys stay in Supabase secrets: `VISION_API_KEY`,
   `VISION_API_BASE_URL`, `VISION_MODEL`, optional
   `VISION_FALLBACK_BASE_URL`, `VISION_FALLBACK_MODEL`,
-  `VISION_FALLBACK_API_KEY`, `VISION_FREE_DAILY_CAP`,
+  `VISION_FALLBACK_API_KEY`, `VISION_TIMEOUT_MS`,
+  `VISION_TOTAL_BUDGET_MS`, `VISION_FREE_DAILY_CAP`,
   `VISION_PREMIUM_DAILY_CAP`, `VISION_DAILY_GLOBAL_CAP`, and
   `USDA_API_KEY`. Do not commit them, log them, or put them in
   `EXPO_PUBLIC_*`. Receipt images are sent to the configured AI

@@ -1,0 +1,176 @@
+import { checkScanConsistency, pickBetterScan, type ScanConsistency } from './scanConsistency.ts';
+import {
+  extractJsonObject,
+  validateVisionReceipt,
+  type ValidatedScan,
+} from './scanSchema.ts';
+import { readScanTimeouts } from './scanTimeouts.ts';
+import {
+  callVisionOnce,
+  callVisionWithFallback,
+  estimateScanCostUsd,
+  readVisionProviders,
+  type VisionOutcome,
+  type VisionProvider,
+  type VisionUsage,
+} from './visionClient.ts';
+
+export interface ScanAttemptRecord {
+  attempt: 1 | 2;
+  provider: 'primary' | 'fallback';
+  model: string;
+  usage: VisionUsage;
+  consistency: ScanConsistency['flag'];
+}
+
+export interface SuccessfulScanPipeline {
+  ok: true;
+  receipt: ValidatedScan;
+  consistency: ScanConsistency;
+  winningAttempt: 1 | 2;
+  attempts: ScanAttemptRecord[];
+  usage: VisionUsage;
+  model: string;
+  provider: 'primary' | 'fallback';
+  estimatedCostUsd: number;
+}
+
+export interface FailedScanPipeline {
+  ok: false;
+  reason: 'timeout' | 'provider' | 'unavailable' | 'not_receipt' | 'unreadable';
+  status?: number;
+  attempts: ScanAttemptRecord[];
+  usage: VisionUsage;
+}
+
+export type ScanPipelineResult = SuccessfulScanPipeline | FailedScanPipeline;
+
+export interface ScanPipelineOptions {
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  totalBudgetMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  retries?: number;
+  now?: () => number;
+}
+
+function addUsage(left: VisionUsage, right: VisionUsage): VisionUsage {
+  return {
+    promptTokens: left.promptTokens + right.promptTokens,
+    completionTokens: left.completionTokens + right.completionTokens,
+    totalTokens: left.totalTokens + right.totalTokens,
+  };
+}
+
+function emptyUsage(): VisionUsage {
+  return { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+}
+
+function parseVision(outcome: Extract<VisionOutcome, { ok: true }>): {
+  receipt: ValidatedScan;
+  consistency: ScanConsistency;
+} | { reason: 'not_receipt' | 'unreadable' } {
+  const parsed = validateVisionReceipt(extractJsonObject(outcome.text));
+  if (!parsed.ok) return { reason: parsed.reason };
+  return { receipt: parsed.receipt, consistency: checkScanConsistency(parsed.receipt) };
+}
+
+export async function runReceiptScanPipeline(
+  env: Record<string, string | undefined>,
+  imageBase64: string,
+  mimeType: string,
+  options: ScanPipelineOptions = {},
+): Promise<ScanPipelineResult> {
+  const providers = readVisionProviders(env);
+  if (!providers.primary) {
+    return { ok: false, reason: 'unavailable', attempts: [], usage: emptyUsage() };
+  }
+
+  const timeouts = readScanTimeouts(env);
+  const timeoutMs = options.timeoutMs ?? timeouts.timeoutMs;
+  const totalBudgetMs = options.totalBudgetMs ?? timeouts.totalBudgetMs;
+  const now = options.now ?? Date.now;
+  const startedAt = now();
+  const clientOptions = {
+    fetchImpl: options.fetchImpl,
+    timeoutMs,
+    totalBudgetMs,
+    sleep: options.sleep,
+    retries: options.retries,
+    startedAt,
+    now,
+  };
+
+  const attempts: ScanAttemptRecord[] = [];
+  let usage = emptyUsage();
+
+  const first = await callVisionWithFallback(providers, imageBase64, mimeType, clientOptions);
+  if (!first.ok) {
+    return { ok: false, reason: first.reason, status: first.status, attempts, usage };
+  }
+  usage = addUsage(usage, first.usage);
+  const firstParsed = parseVision(first);
+  if ('reason' in firstParsed) {
+    return { ok: false, reason: firstParsed.reason, attempts, usage };
+  }
+  attempts.push({
+    attempt: 1,
+    provider: first.provider,
+    model: first.model,
+    usage: first.usage,
+    consistency: firstParsed.consistency.flag,
+  });
+
+  let winner = {
+    receipt: firstParsed.receipt,
+    consistency: firstParsed.consistency,
+    attempt: 1 as 1 | 2,
+    model: first.model,
+    provider: first.provider,
+  };
+
+  if (firstParsed.consistency.flag === 'inconsistent') {
+    const remaining = totalBudgetMs - (now() - startedAt);
+    if (remaining > 0) {
+      const retryProvider: VisionProvider = providers.fallback ?? providers.primary;
+      const retryLabel: 'primary' | 'fallback' = providers.fallback ? 'fallback' : 'primary';
+      const second = await callVisionOnce(
+        retryProvider,
+        imageBase64,
+        mimeType,
+        { ...clientOptions, retries: 0, totalBudgetMs: remaining, startedAt: now() },
+        retryLabel,
+      );
+      if (second.ok) {
+        usage = addUsage(usage, second.usage);
+        const secondParsed = parseVision(second);
+        if (!('reason' in secondParsed)) {
+          attempts.push({
+            attempt: 2,
+            provider: second.provider,
+            model: second.model,
+            usage: second.usage,
+            consistency: secondParsed.consistency.flag,
+          });
+          const chosen = pickBetterScan(
+            { consistency: firstParsed.consistency, receipt: firstParsed.receipt, attempt: 1 as const, model: first.model, provider: first.provider },
+            { consistency: secondParsed.consistency, receipt: secondParsed.receipt, attempt: 2 as const, model: second.model, provider: second.provider },
+          );
+          winner = chosen;
+        }
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    receipt: winner.receipt,
+    consistency: winner.consistency,
+    winningAttempt: winner.attempt,
+    attempts,
+    usage,
+    model: winner.model,
+    provider: winner.provider,
+    estimatedCostUsd: estimateScanCostUsd(winner.model, usage),
+  };
+}

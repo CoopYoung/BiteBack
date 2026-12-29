@@ -265,6 +265,15 @@ export default function ModerationHealthScreen() {
                   <View style={styles.statsDivider} />
                   <StatTile grouped value={String(health.pending_appeals)} label="Appeals" />
                 </View>
+                <View style={styles.statsGrid}>
+                  <StatTile
+                    grouped
+                    value={`$${health.estimated_scan_cost_usd.toFixed(4)}`}
+                    label="Scan cost"
+                  />
+                  <View style={styles.statsDivider} />
+                  <StatTile grouped value={String(health.scan_total_tokens)} label="Scan tokens" />
+                </View>
               </Card>
               <Card>
                 <Text style={styles.cleanupLabel}>Error cleanup</Text>

@@ -69,6 +69,10 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
     scanError: null,
     scanMessage: null,
     scanTier: null,
+    consistency:
+      row.consistency === 'consistent' || row.consistency === 'inconsistent' || row.consistency === 'unknown'
+        ? row.consistency
+        : null,
   };
 }
 
@@ -87,6 +91,7 @@ function emptyScanReceipt(): ParsedReceipt {
     scanMessage: null,
     scanTier: null,
     scanQuota: null,
+    consistency: null,
   };
 }
 

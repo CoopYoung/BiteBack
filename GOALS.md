@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q24 receipt scan accuracy hardening** — see Completed.
+
 - [x] **Q21 operations health dashboard** — see Completed.
 
 - [x] **Q20 modern visual redesign** — see Completed.
@@ -126,6 +128,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
+  Notes: Vision extraction asks for printed restaurant names, ISO dates,
+  city-only, line totals, and modifiers. Inconsistent arithmetic retries
+  once without a second quota charge. USDA matching ignores size tokens,
+  converts per-100 g values, and rejects condiment-to-candy misses. Free
+  items save and stay out of price medians. Receipts older than a year
+  save with a warning. Apply, in order:
+  `20261230070000_keep_free_line_items.sql`,
+  `20261230071000_scan_usage_and_nutrition_misses.sql`,
+  `20261230072000_ops_health_scan_cost.sql`. Redeploy `scan-receipt` and
+  `nutrition-lookup`. Eval harness: `scripts/eval-receipt.mjs`.
+  Lint 0 errors, tsc clean, unit 829.
 
 - [x] **Q23 glass, gloss, and motion polish** — 2026-12-29
   Notes: Glass tab bar, headers, sheets, and Discover share card.

@@ -1,0 +1,18 @@
+{
+  "isReceipt": true,
+  "restaurantName": "WHATBURGER",
+  "address": "Callaway FL",
+  "city": "Callaway FL",
+  "date": "2024-04-23",
+  "items": [
+    { "name": "WHALENE #4", "quantity": 1, "unitPrice": 2.19, "price": 2.19 },
+    { "name": "2 CHICKEN OR BEEF TAQUITO", "quantity": 2, "unitPrice": 0.99, "price": 1.98 },
+    { "name": "LARGE ICE", "quantity": 1, "unitPrice": 0, "price": 0 },
+    { "name": "5 PICANTE PC", "quantity": 5, "unitPrice": 0, "price": 0 }
+  ],
+  "subtotal": 9.77,
+  "tax": 0.68,
+  "tip": 0,
+  "total": 10.45,
+  "currency": "USD"
+}
