@@ -54,7 +54,15 @@ function nextDialogMessage(page: Page): Promise<string> {
  * Save the open receipt. Later scans reuse the same gallery fixture, so a
  * photo-hash warning can appear. Those tests keep the extra copy.
  */
+async function confirmPrintedTotalIfNeeded(page: Page) {
+  const confirm = page.getByTestId('results-confirm-mismatch');
+  if (await confirm.isVisible().catch(() => false)) {
+    await confirm.click();
+  }
+}
+
 async function saveAndAccept(page: Page, expected = 'Receipt saved') {
+  await confirmPrintedTotalIfNeeded(page);
   const saved = nextDialogMessage(page);
   await page.getByTestId('results-save').click();
   const warning = page.getByTestId('results-duplicate-warning');

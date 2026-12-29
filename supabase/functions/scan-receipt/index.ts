@@ -175,6 +175,11 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (cached.data?.result) {
       // Cache rows are keyed by this user. Another diner's hash is not reused.
+      try {
+        await service.rpc('record_receipt_scan_cache_hit');
+      } catch {
+        // Metrics must not prevent a cached receipt from being returned.
+      }
       await service.rpc('record_receipt_scan_success', {
         p_user_id: userId,
         p_image_hash: imageHash,
