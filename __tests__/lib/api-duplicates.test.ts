@@ -1,6 +1,7 @@
 import '../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
 import { findPossibleDuplicateReceipts, hashReceiptImage, saveReceipt } from '@/lib/api';
+import { localDay } from '@/lib/localDay';
 
 jest.mock('@/lib/receiptHash', () => ({
   hashReceiptImage: jest.fn(),
@@ -14,7 +15,7 @@ beforeEach(() => {
 });
 
 describe('findPossibleDuplicateReceipts', () => {
-  it('calls the invoker function with the UTC day and hash', async () => {
+  it('calls the invoker function with the local day and hash', async () => {
     mockSupabase.rpc.mockResolvedValue({
       data: [
         {
@@ -51,10 +52,24 @@ describe('findPossibleDuplicateReceipts', () => {
       p_restaurant: 'Gallery Grill',
       p_city: 'Austin',
       p_total: 8,
-      p_day: '2026-12-29',
+      p_day: localDay('2026-12-29T23:30:00.000Z'),
       p_image_hash: 'abc123',
       p_exclude_id: 'draft-1',
     });
+  });
+
+  it('passes the helper local day for the scan timestamp', async () => {
+    mockSupabase.rpc.mockResolvedValue({ data: [], error: null });
+    await findPossibleDuplicateReceipts({
+      restaurantName: 'Gallery Grill',
+      city: 'Austin',
+      total: 8,
+      createdAt: '2026-12-30T00:30:00.000Z',
+    });
+    expect(mockSupabase.rpc).toHaveBeenCalledWith(
+      'find_possible_duplicate_receipts',
+      expect.objectContaining({ p_day: localDay('2026-12-30T00:30:00.000Z') }),
+    );
   });
 
   it('uses the reviewed receipt date as the duplicate day', async () => {

@@ -92,6 +92,7 @@ BiteBack/
 │   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
 │   ├── receiptParser.ts         ← Pluggable receipt parser; default is manual entry
 │   ├── receiptReview.ts         ← Review totals, mismatch, and validation
+│   ├── localDay.ts              ← Device-local calendar day and IANA zone
 │   ├── moderation.ts            ← Report reasons, note cap, hidden badge copy
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, follow, and report
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
@@ -246,6 +247,7 @@ best_score    float
 is_premium    boolean default false
 bio           text
 dietary_preferences jsonb
+time_zone     text   (nullable IANA name)
 created_at    timestamptz
 ```
 A signed-in diner cannot set `is_premium`. Every role except
@@ -254,10 +256,15 @@ is not in the app. Migrations: `20261218100000_lock_premium.sql`,
 `20261229092000_lock_premium_roles.sql`.
 Signed-in diners and anon can select public columns (`id`, `username`,
 `display_name`, `avatar_url`, `city`, `total_scans`, `best_value_score`,
-`leaderboard_rank`, `created_at`, `updated_at`). `bio`,
-`dietary_preferences`, and `is_premium` are private. The owner loads the
-full row through `get_own_profile()`. Migration:
-`20261229094000_private_profile_columns.sql`.
+`leaderboard_rank`, `created_at`, `updated_at`, `hidden_at`). `bio`,
+`dietary_preferences`, `is_premium`, and `time_zone` are private. The owner loads the
+full row through `get_own_profile()`. Migrations:
+`20261229094000_private_profile_columns.sql`,
+`20261229110000_content_hidden.sql`,
+`20261229120000_local_calendar_day.sql`.
+The app writes `time_zone` from `Intl.DateTimeFormat().resolvedOptions().timeZone`
+on sign-in or profile load, and only when the value changed. A trigger
+rejects a name that is not in `pg_timezone_names`.
 
 **receipts**
 ```
@@ -511,7 +518,9 @@ ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
 
   Migration: `20261229112000_moderator_roles.sql`. The sample session treats a sign-in whose email local part starts with `moderator` as a moderator.
 - A diner can block another diner in `user_blocks`. The blocker no longer sees that diner's posts or comments. Migration: `20261229113000_user_blocks.sql`.
-- `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE 'UTC')::date)`. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`. Streaks, week in review, and leaderboards still use `created_at`.
+- `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE own_time_zone())::date)`, where `own_time_zone()` is the caller's `users.time_zone` or `UTC` when that column is null. The client passes the device's local day. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`, `20261229120000_local_calendar_day.sql`.
+- Diner-facing day buckets use the local calendar: current scan streak, consecutive-day badges, duplicate same-day matching, and week in review (today plus the previous six local days). Client math goes through `lib/localDay.ts`. Demo mode uses the same helper.
+- These windows stay global and are not converted to each diner's zone: `list_leaderboard` weekly rank is scored receipts in the last 7×24 hours from `now()`; `item_price_history.week_start` is the crowd Monday from `created_at`; `priceHistorySince` is a rolling 26-week crowd lookup.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
 ---

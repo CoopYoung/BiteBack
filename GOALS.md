@@ -55,6 +55,7 @@ When writing goals, be specific about:
 - [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — see Completed.
 - [x] **Warn before saving a duplicate receipt** — see Completed.
 - [x] **Content moderation for posts, comments, reviews, and profiles** — see Completed.
+- [x] **Local calendar day instead of the UTC day** — see Completed.
 
 ---
 
@@ -102,6 +103,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Local calendar day instead of the UTC day** — 2026-12-29
+  Notes: Diner-facing days use the device local calendar. `users.time_zone`
+  stores the IANA name, stays private, and is rejected when it is not in
+  `pg_timezone_names`. Duplicate matching, streaks, consecutive-day badges,
+  and week in review follow that local day. `receipt_date` still wins when
+  set. The weekly leaderboard, crowd price weeks, and `priceHistorySince`
+  stay global. Apply `20261229120000_local_calendar_day.sql`.
+  Lint 0 errors, tsc clean, unit 488, integration 63, Playwright 16.
 
 - [x] **Content moderation for posts, comments, reviews, and profiles** — 2026-12-29, commit aeabc19
   Notes: Diners can report a post, comment, review, or profile. Three

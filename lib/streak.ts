@@ -1,35 +1,28 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** UTC calendar day, matching the badge streak's scan_day. */
-export function utcDay(value: string): string | null {
-  const time = Date.parse(value);
-  if (!Number.isFinite(time)) return null;
-  return new Date(time).toISOString().slice(0, 10);
-}
-
-function previousDay(day: string): string {
-  const date = new Date(`${day}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
+import { localDay, previousLocalDay } from '@/lib/localDay';
 
 /**
  * Consecutive scored days ending today, or yesterday if today has no scan.
- * A gap before that ends the streak. Days are UTC.
+ * A gap before that ends the streak. Days are the device's local calendar.
  */
-export function currentStreak(createdAt: string[], now: Date = new Date()): number {
+export function currentStreak(
+  createdAt: string[],
+  now: Date = new Date(),
+  timeZone?: string,
+): number {
   const days = new Set<string>();
   for (const value of createdAt) {
-    const day = utcDay(value);
+    const day = localDay(value, timeZone);
     if (day) days.add(day);
   }
-  const today = now.toISOString().slice(0, 10);
-  const yesterday = previousDay(today);
-  let cursor: string | null = days.has(today) ? today : days.has(yesterday) ? yesterday : null;
+  const today = localDay(now, timeZone);
+  if (!today) return 0;
+  const yesterday = previousLocalDay(today);
+  let cursor: string | null =
+    days.has(today) ? today : yesterday && days.has(yesterday) ? yesterday : null;
   let count = 0;
   while (cursor && days.has(cursor)) {
     count += 1;
-    cursor = previousDay(cursor);
+    cursor = previousLocalDay(cursor);
   }
   return count;
 }

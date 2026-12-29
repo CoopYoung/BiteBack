@@ -1,3 +1,4 @@
+import { localDay } from '@/lib/localDay';
 import { asNumber } from '@/lib/utils';
 
 export const TOTAL_MISMATCH_TOLERANCE = 0.01;
@@ -98,10 +99,7 @@ export function receiptDateInput(value: string | null | undefined): string {
 }
 
 export function localCalendarDay(now: Date = new Date()): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return localDay(now) ?? '';
 }
 
 export function isRealCalendarDate(value: string): boolean {

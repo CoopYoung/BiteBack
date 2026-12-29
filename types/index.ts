@@ -18,6 +18,8 @@ export interface User {
   leaderboard_rank?: number;
   is_premium: boolean;
   hidden_at?: string | null;
+  /** IANA time zone for the diner's local calendar day. Private to the owner. */
+  time_zone?: string | null;
   created_at: string;
 }
 

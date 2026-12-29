@@ -1,3 +1,4 @@
+import { localDay } from '@/lib/localDay';
 import { summarizeWeek, weekStartsAt } from '@/lib/week';
 
 describe('summarizeWeek', () => {
@@ -73,8 +74,17 @@ describe('summarizeWeek', () => {
 });
 
 describe('weekStartsAt', () => {
-  it('is seven days before the given instant', () => {
+  it('is local midnight six days before the given instant', () => {
     const now = new Date('2026-12-17T20:00:00.000Z');
-    expect(weekStartsAt(now)).toBe('2026-12-10T20:00:00.000Z');
+    expect(weekStartsAt(now, 'UTC')).toBe('2026-12-11T00:00:00.000Z');
+  });
+
+  it('uses the Chicago local calendar, including a late evening that is already tomorrow in UTC', () => {
+    // 6:30 PM Chicago on Dec 29 is 00:30 UTC on Dec 30.
+    const now = new Date('2026-12-30T00:30:00.000Z');
+    const start = new Date(weekStartsAt(now, 'America/Chicago'));
+    expect(localDay(now, 'America/Chicago')).toBe('2026-12-29');
+    expect(localDay(start, 'America/Chicago')).toBe('2026-12-23');
+    expect(localDay(new Date(start.getTime() - 1000), 'America/Chicago')).toBe('2026-12-22');
   });
 });

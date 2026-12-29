@@ -26,7 +26,7 @@ import {
   Receipt,
 } from '@/types';
 import { asNumber, calculateValueScore } from '@/lib/utils';
-import { utcDay } from '@/lib/streak';
+import { localDay } from '@/lib/localDay';
 import { isRealCalendarDate } from '@/lib/receiptReview';
 import { historySort } from '@/lib/historySort';
 import { normalizeReceiptSearch } from '@/lib/receiptSearch';
@@ -141,7 +141,7 @@ export async function fetchReceiptHistory(
 export { historyCursorFrom };
 
 /**
- * Consecutive UTC days with a scored receipt, ending today or yesterday.
+ * Consecutive local calendar days with a scored receipt, ending today or yesterday.
  * Drafts are skipped. The same day rule the streak badge uses.
  */
 export async function fetchScanStreak(userId: string): Promise<number> {
@@ -166,7 +166,8 @@ export async function fetchScanStreak(userId: string): Promise<number> {
 
 /**
  * This week's scored receipts for the signed-in user.
- * The window matches the weekly leaderboard: total > 0 and created in the last 7 days.
+ * The window is the last 7 local calendar days, including today.
+ * The weekly leaderboard stays a rolling 7×24h window shared by every diner.
  * Calories per dollar is total calories divided by total spend.
  */
 export async function fetchWeekInReview(userId: string): Promise<WeekInReview> {
@@ -571,7 +572,7 @@ function asDuplicateRule(value: unknown): PossibleDuplicateReceipt['matched_rule
 
 /**
  * Receipts this diner already saved that look like the one about to be saved.
- * Same restaurant key, city key, total, and UTC calendar day, or the same
+ * Same restaurant key, city key, total, and local calendar day, or the same
  * photo hash. Drafts are skipped. Other diners' receipts never match.
  */
 export async function findPossibleDuplicateReceipts(
@@ -580,7 +581,7 @@ export async function findPossibleDuplicateReceipts(
   if (isDemoMode()) return demoFindPossibleDuplicateReceipts(query);
   try {
     const reviewed = query.receiptDate?.trim() ?? '';
-    const day = reviewed && isRealCalendarDate(reviewed) ? reviewed : utcDay(query.createdAt);
+    const day = reviewed && isRealCalendarDate(reviewed) ? reviewed : localDay(query.createdAt);
     if (!day) return [];
     const { data, error } = await supabase.rpc('find_possible_duplicate_receipts', {
       p_restaurant: query.restaurantName,

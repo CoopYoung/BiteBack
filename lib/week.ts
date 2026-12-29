@@ -1,6 +1,5 @@
+import { localDayStart } from '@/lib/localDay';
 import { asNumber } from '@/lib/utils';
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface WeekMeal {
   id: string;
@@ -24,9 +23,13 @@ export interface WeekReceiptInput {
   createdAt: string;
 }
 
-/** Start of the rolling week used by the weekly leaderboard. */
-export function weekStartsAt(now: Date = new Date()): string {
-  return new Date(now.getTime() - WEEK_MS).toISOString();
+/**
+ * Start of the diner-facing week: local midnight six days ago, so the
+ * window is today plus the previous six local calendar days.
+ * The weekly leaderboard stays a rolling 7×24h window shared by every diner.
+ */
+export function weekStartsAt(now: Date = new Date(), timeZone?: string): string {
+  return localDayStart(now, 6, timeZone).toISOString();
 }
 
 /**

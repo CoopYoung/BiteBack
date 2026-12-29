@@ -45,9 +45,12 @@ describe('fetchWeekInReview', () => {
     expect(builder.eq).toHaveBeenCalledWith('user_id', 'user-1');
     expect(builder.gt).toHaveBeenCalledWith('total', 0);
     const since = builder.gte.mock.calls.find((call) => call[0] === 'created_at')?.[1] as string;
-    const age = Date.now() - new Date(since).getTime();
-    expect(age).toBeGreaterThan(7 * 24 * 60 * 60 * 1000 - 5000);
-    expect(age).toBeLessThan(7 * 24 * 60 * 60 * 1000 + 5000);
+    const start = new Date(since);
+    expect(start.getHours()).toBe(0);
+    expect(start.getMinutes()).toBe(0);
+    const today = new Date();
+    const expected = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+    expect(start.getTime()).toBe(expected.getTime());
   });
 
   it('returns the cached summary when the read fails', async () => {

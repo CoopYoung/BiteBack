@@ -105,18 +105,19 @@ What this suite checks:
 - Crowd picks: `list_scanned_restaurant_names` returns distinct names
   from scored receipts and skips drafts.
 - Private profile columns: another diner cannot select `bio`,
-  `dietary_preferences`, or `is_premium`. The owner can load those
+  `dietary_preferences`, `is_premium`, or `time_zone`. The owner can load those
   fields through `get_own_profile`. The diner page, feed, leaderboard,
-  and notification actor names still load.
+  and notification actor names still load. An invalid `time_zone` is rejected.
 - Keyset paging: receipt history, the community feed, restaurant
   reviews, and notifications return the next page after a cursor
   without repeating the boundary row. History score sort still pages.
 - `get_restaurant_review_summary`: count, average, and 1–5 distribution
   for a restaurant key. A city argument keeps that city only.
 - `find_possible_duplicate_receipts`: same restaurant key, city key, total,
-  and UTC day matches; the same photo hash matches on another day; another
-  diner's receipt never matches; drafts are skipped; a receipt at
-  00:00 UTC does not match the previous UTC day.
+  and local day matches; the same photo hash matches on another day; another
+  diner's receipt never matches; drafts are skipped; a receipt on the next
+  local day does not match. Two Chicago receipts at 5:30 PM and 6:30 PM on
+  the same local day match even though they fall on different UTC dates.
 - Content moderation: a diner cannot report their own content. A second
   open report of the same target is rejected. Three distinct open reports
   hide the target. Other diners cannot read the hidden row. The author
