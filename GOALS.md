@@ -54,6 +54,7 @@ When writing goals, be specific about:
 - [x] **Paging and server-side review summaries** — see Completed.
 - [x] **Drop the redundant Node 20 Test workflow and stub navigator in share-image tests** — see Completed.
 - [x] **Warn before saving a duplicate receipt** — see Completed.
+- [x] **Content moderation for posts, comments, reviews, and profiles** — see Completed.
 
 ---
 
@@ -101,6 +102,16 @@ Competitive gaps that stay inside the approved packages, in order:
 ## Completed ✓
 
 The agent moves finished items here with date, commit hash, and notes.
+
+- [x] **Content moderation for posts, comments, reviews, and profiles** — 2026-12-29
+  Notes: Diners can report a post, comment, review, or profile. Three
+  distinct open reports hide the target. The author still sees it.
+  Moderators use `user_roles` and SECURITY DEFINER RPCs. Blocking hides
+  that diner's posts and comments. Apply, in order:
+  `20261229110000_content_hidden.sql`,
+  `20261229111000_content_reports.sql`,
+  `20261229112000_moderator_roles.sql`,
+  `20261229113000_user_blocks.sql`.
 
 - [x] **Pre-save receipt review** — 2026-12-29, commit 0782863
   Notes: After a scan, results is an editable review. The diner can fix
@@ -866,3 +877,8 @@ because `shareImage.test.ts` called `Object.defineProperty(navigator, ...)`.
 CI on Node 22 already covers lint, typecheck, unit, integration, and e2e,
 so the Node 20 workflow was removed. The share-image tests now run on
 Node 20 and Node 22.
+
+[2026-12-29] — **Content moderation.** Reports, auto-hide, moderator
+RPCs, and blocking are in. Apply the four migrations after
+`20261229104000_receipt_date.sql`. Assign a moderator with the SQL in
+ARCHITECTURE.md. Do not commit a real user id.

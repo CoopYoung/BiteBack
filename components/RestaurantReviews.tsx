@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
 import { REVIEW_BODY_MAX, formatReviewSummary, type ReviewSummary } from '@/lib/reviews';
+import { HiddenBadge } from '@/components/HiddenBadge';
+import { isHidden } from '@/lib/moderation';
 import { formatDate } from '@/lib/utils';
 import type { RestaurantReview } from '@/types';
 
@@ -26,6 +28,8 @@ interface RestaurantReviewsProps {
   onLoadMore?: () => void;
   onSubmit: (rating: number, body: string) => void;
   onDelete: () => void;
+  currentUserId?: string;
+  onReport?: (review: RestaurantReview) => void;
 }
 
 const STARS = [1, 2, 3, 4, 5];
@@ -43,6 +47,8 @@ export function RestaurantReviews({
   onLoadMore,
   onSubmit,
   onDelete,
+  currentUserId,
+  onReport,
 }: RestaurantReviewsProps) {
   const [rating, setRating] = useState(mine?.rating ?? 0);
   const [body, setBody] = useState(mine?.body ?? '');
@@ -59,6 +65,17 @@ export function RestaurantReviews({
       </Text>
       {item.body ? <Text style={styles.reviewBody}>{item.body}</Text> : null}
       <Text style={styles.reviewDate}>{formatDate(item.created_at)}</Text>
+      {isHidden(item.hidden_at) ? <HiddenBadge testID={`review-hidden-${item.id}`} /> : null}
+      {onReport && item.user_id !== currentUserId ? (
+        <TouchableOpacity
+          testID={`review-report-${item.id}`}
+          accessibilityRole="button"
+          accessibilityLabel="Report review"
+          onPress={() => onReport(item)}
+        >
+          <Text style={styles.deleteText}>Report</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 

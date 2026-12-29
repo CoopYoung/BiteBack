@@ -21,7 +21,10 @@ jest.mock('@/lib/api', () => ({
   fetchFollowCounts: jest.fn(),
   fetchDinerPosts: jest.fn(),
   fetchFollowing: jest.fn(),
+  fetchMyBlocks: jest.fn().mockResolvedValue([]),
   setFollow: jest.fn().mockResolvedValue(undefined),
+  setUserBlock: jest.fn().mockResolvedValue(undefined),
+  submitContentReport: jest.fn().mockResolvedValue({}),
   timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
@@ -35,6 +38,7 @@ import {
   fetchDinerProfile,
   fetchFollowCounts,
   fetchFollowing,
+  fetchMyBlocks,
   setFollow,
 } from '@/lib/api';
 
@@ -60,6 +64,7 @@ describe('diner page', () => {
       },
     ]);
     (fetchFollowing as jest.Mock).mockResolvedValue([]);
+    (fetchMyBlocks as jest.Mock).mockResolvedValue([]);
     (setFollow as jest.Mock).mockClear();
   });
 

@@ -225,7 +225,7 @@ export async function fetchPostComments(postId: string): Promise<PostComment[]> 
   try {
     const { data, error } = await supabase
       .from('post_comments')
-      .select('id, post_id, user_id, body, display_name, created_at')
+      .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
       .eq('post_id', postId)
       .order('created_at', { ascending: true })
       .limit(30);
@@ -254,7 +254,7 @@ export async function createPostComment(
     const { data, error } = await supabase
       .from('post_comments')
       .insert({ user_id: userId, post_id: postId, body: text })
-      .select('id, post_id, user_id, body, display_name, created_at')
+      .select('id, post_id, user_id, body, display_name, created_at, hidden_at')
       .single();
     if (error) throw error;
     return data as PostComment;
@@ -286,7 +286,7 @@ export async function deleteOwnPostComment(userId: string, commentId: string): P
 }
 
 const POST_SELECT =
-  'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, author:users!posts_user_id_fkey(display_name)';
+  'id, user_id, receipt_id, caption, image_url, calories_per_dollar, likes_count, comments_count, created_at, hidden_at, author:users!posts_user_id_fkey(display_name)';
 
 /** Public diner card. Does not load diet, bio, or premium. */
 export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
@@ -294,7 +294,7 @@ export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
   try {
     const { data, error } = await supabase
       .from('users')
-      .select('id, display_name, city, best_value_score, total_scans')
+      .select('id, display_name, city, best_value_score, total_scans, hidden_at')
       .eq('id', userId)
       .maybeSingle();
     if (error) throw error;
@@ -305,6 +305,7 @@ export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
       city: string | null;
       best_value_score: number | string | null;
       total_scans: number | string | null;
+      hidden_at: string | null;
     };
     return {
       id: row.id,
@@ -312,6 +313,7 @@ export async function fetchDinerProfile(userId: string): Promise<DinerProfile> {
       city: row.city,
       best_value_score: asNumber(row.best_value_score),
       total_scans: asNumber(row.total_scans),
+      hidden_at: row.hidden_at,
     };
   } catch (error) {
     throw new Error(

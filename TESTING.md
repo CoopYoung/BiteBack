@@ -117,6 +117,14 @@ What this suite checks:
   and UTC day matches; the same photo hash matches on another day; another
   diner's receipt never matches; drafts are skipped; a receipt at
   00:00 UTC does not match the previous UTC day.
+- Content moderation: a diner cannot report their own content. A second
+  open report of the same target is rejected. Three distinct open reports
+  hide the target. Other diners cannot read the hidden row. The author
+  can. Hidden reviews drop out of the public list, the feed page, and
+  `get_restaurant_review_summary`. A regular diner is denied on moderator
+  RPCs and cannot insert `user_roles`. A moderator can hide, unhide, and
+  dismiss. The twenty-first report in an hour is rejected. A blocked
+  diner's posts stay hidden from the blocker.
 - Receipt photos: the `receipt-images` bucket is private. The owner can upload
   and open a signed URL. Another user and the anonymous key cannot. Deleting
   one receipt removes that object and leaves the owner's other photos. Account
@@ -163,6 +171,10 @@ Profile export uses the browser share sheet. The e2e test stubs
 `navigator.share` and checks that the JSON includes the username. Account
 deletion confirms with `window.confirm`, then a later sign-in fails. The same
 deletion is also covered by the integration suite.
+
+A second diner reports a shared post. A moderator account is granted
+`user_roles` through the service role, opens the review queue from
+Profile, and dismisses the report.
 
 ## CI
 

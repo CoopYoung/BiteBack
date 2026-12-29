@@ -22,6 +22,7 @@ import {
   fetchRestaurantFavorites,
   fetchScanStreak,
   fetchWeekInReview,
+  fetchIsModerator,
   subscribeToBadges,
   subscribeToOwnProfile,
 } from '@/lib/api';
@@ -59,6 +60,7 @@ export default function ProfileScreen() {
   const [favorites, setFavorites] = useState<RestaurantFavorite[]>([]);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
   const cardRef = useRef<View>(null);
   const isEditingRef = useRef(isEditing);
   isEditingRef.current = isEditing;
@@ -81,6 +83,16 @@ export default function ProfileScreen() {
   useEffect(() => {
     loadBadges();
   }, [loadBadges]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setIsModerator(false);
+      return;
+    }
+    void fetchIsModerator()
+      .then(setIsModerator)
+      .catch(() => setIsModerator(false));
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -524,6 +536,18 @@ export default function ProfileScreen() {
           <Text style={styles.settingsText}>Share card</Text>
         )}
       </TouchableOpacity>
+
+      {isModerator ? (
+        <TouchableOpacity
+          testID="profile-moderation"
+          accessibilityRole="button"
+          accessibilityLabel="Open review queue"
+          style={styles.settingsButton}
+          onPress={() => router.push('/(tabs)/moderation')}
+        >
+          <Text style={styles.settingsText}>Review queue</Text>
+        </TouchableOpacity>
+      ) : null}
 
       <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
         <Settings size={20} color={COLORS.primary} />

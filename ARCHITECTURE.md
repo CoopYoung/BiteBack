@@ -55,10 +55,13 @@ BiteBack/
 │       ├── compare.tsx          ← Two of your meals, side by side, hidden from the tab bar
 │       ├── diner.tsx            ← Public diner card and their shared scores
 │       ├── notifications.tsx    ← Likes, comments, and follows
-│       └── picks.tsx            ← Crowd picks from city scores
+│       ├── picks.tsx            ← Crowd picks from city scores
+│       └── moderation.tsx       ← Moderator review queue, hidden from the tab bar
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
+│   ├── HiddenBadge.tsx
+│   ├── ReportSheet.tsx
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
@@ -78,6 +81,7 @@ BiteBack/
 │   │   ├── prices.ts
 │   │   ├── social.ts            ← Posts
 │   │   ├── account.ts           ← Profile, export, account deletion
+│   │   ├── moderation.ts        ← Reports, blocks, moderator queue
 │   │   └── nutrition.ts         ← Local calorie catalog
 │   ├── services/
 │   │   ├── realtime.ts          ← Subscription implementation
@@ -88,7 +92,8 @@ BiteBack/
 │   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
 │   ├── receiptParser.ts         ← Pluggable receipt parser; default is manual entry
 │   ├── receiptReview.ts         ← Review totals, mismatch, and validation
-│   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, and follow
+│   ├── moderation.ts            ← Report reasons, note cap, hidden badge copy
+│   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, follow, and report
 │   ├── coalesce.ts              ← Collapse a burst of async calls into one run
 │   ├── drafts.ts                ← Unfinished receipt = total is not greater than 0
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
@@ -142,7 +147,11 @@ app/_layout.tsx  ←  Root layout
     ├── results          → /results — Receipt score details
     ├── history          → /history — All scans, hidden from the tab bar
     ├── restaurant       → /restaurant — Crowd score, visits, reviews, price trend
-    └── compare          → /compare — Two of your meals, side by side
+    ├── compare          → /compare — Two of your meals, side by side
+    ├── diner            → /diner — Public diner card
+    ├── notifications    → /notifications — Likes, comments, and follows
+    ├── picks            → /picks — Crowd picks
+    └── moderation       → /moderation — Moderator review queue, hidden from the tab bar
 ```
 
 **Auth gate:** `app/_layout.tsx` checks `AuthContext.user`. If null,
@@ -340,6 +349,9 @@ The community feed reads this column. It does not read the receipt.
 `comments_count` starts at 0 on insert. A client-supplied count is ignored.
 The feed reads `author.display_name` from the post's user. It does not
 read the receipt.
+`hidden_at` is set by auto-hide or a moderator. Public reads skip a
+hidden post. The author still sees it with a "Hidden pending review"
+badge. Clients cannot write `hidden_at`.
 
 **post_comments**
 ```
@@ -350,11 +362,13 @@ body          text  trimmed, 1–280 characters
 display_name  text  copied from the author, client value ignored
 created_at    timestamptz
 ```
-Signed-in diners can read every comment. They can insert and delete
+Signed-in diners can read comments that are not hidden. The author
+still reads their own hidden comment. They can insert and delete
 only their own. There is no update. The database recounts
 `posts.comments_count`. Migration: `20261218070000_post_comments.sql`.
 Account export includes the diner's comments. Deleting the post or the
-account removes them.
+account removes them. A blocked diner's comments stay hidden from the
+blocker.
 
 **user_follows**
 ```
@@ -412,11 +426,12 @@ body            text      max 500
 display_name    text      snapshot at post time
 receipt_id      uuid      nullable
 ```
-One review per user per restaurant key. Readable by anyone.
-Insert, update, and delete are limited to the author. Deleting the
-user cascades these rows. The list pages newest first with a
-created_at + id cursor. The average, count, and 1–5 distribution come
-from `get_restaurant_review_summary`.
+One review per user per restaurant key. Public reads skip a hidden
+review. The author still sees their own hidden review. Insert, update,
+and delete are limited to the author. Deleting the user cascades these
+rows. The list pages newest first with a created_at + id cursor. The
+average, count, and 1–5 distribution come from
+`get_restaurant_review_summary`, which skips hidden reviews.
 
 **item_tags**
 ```
@@ -484,7 +499,18 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
-- `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
+- `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Hidden reviews are excluded. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
+- Content reports live in `content_reports`. A diner can insert and read only their own rows. One open report per reporter per target. A diner cannot report their own post, comment, review, or profile. Report inserts are capped at 20 per hour with the same write-rate lock as posts. Three distinct open reports hide the target (`content_hide_threshold()`). Migrations: `20261229110000_content_hidden.sql`, `20261229111000_content_reports.sql`.
+- Moderators are rows in `user_roles`. A diner cannot grant that role. `is_moderator()` gates the review-queue screen. `list_open_content_reports`, `hide_content_target`, `unhide_content_target`, and `review_content_reports` raise permission denied for anyone else. Assign a moderator on hosted Supabase with the service role. Replace the uuid; do not commit a real user id:
+
+```sql
+INSERT INTO public.user_roles (user_id, role)
+VALUES ('00000000-0000-0000-0000-000000000000', 'moderator')
+ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role;
+```
+
+  Migration: `20261229112000_moderator_roles.sql`. The sample session treats a sign-in whose email local part starts with `moderator` as a moderator.
+- A diner can block another diner in `user_blocks`. The blocker no longer sees that diner's posts or comments. Migration: `20261229113000_user_blocks.sql`.
 - `find_possible_duplicate_receipts(restaurant, city, total, day, image_hash, exclude_id)` returns up to five of the caller's scored receipts that match the same restaurant key, city key, total, and calendar day, or the same `image_hash`. Drafts are skipped. The function is SECURITY INVOKER. The day is `COALESCE(receipt_date, (created_at AT TIME ZONE 'UTC')::date)`. Old receipts with a null hash match only on the details rule. Migrations: `20261229103000_duplicate_receipts.sql`, `20261229104000_receipt_date.sql`. Streaks, week in review, and leaderboards still use `created_at`.
 - `receipts.image_url` stores the private object key `{userId}/{receiptId}/original.{ext}` so a later OCR step can download it with the owner's session. The results screen shows a signed URL. The app deletes that object through the Storage API before deleting the receipt or the account. SQL deletes of `storage.objects` are rejected. Migration: `20261212200000_private_receipt_images.sql`.
 
@@ -641,6 +667,7 @@ violates these.
 | Diner | `app/(tabs)/diner.tsx` | `/diner` | Public name, city, score, follow, and shared posts |
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, and follows |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
+| Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
@@ -668,10 +695,12 @@ Intentional shortcuts — do not "fix" without being told to.
   restaurant, city, total, and date immediately before that save.
 
 - **Write rate limits:** a signed-in diner can insert 10 posts, 30
-  comments, 60 likes, and 30 follows in an hour. Each accepted write is
-  recorded, and deleting the row does not reset the count. The database
-  rejects the next write. Clients cannot read the record. The service
-  role is not capped. Migration: `20261218110000_write_rate_limits.sql`.
+  comments, 60 likes, 30 follows, and 20 reports in an hour. Each
+  accepted write is recorded, and deleting the row does not reset the
+  count. The database rejects the next write. Clients cannot read the
+  record. The service role is not capped. Migrations:
+  `20261218110000_write_rate_limits.sql`,
+  `20261229111000_content_reports.sql`.
 
 - **City is a free-text field:** users.city is a plain string with
   no validation. Leaderboard city grouping still uses exact string
