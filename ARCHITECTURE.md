@@ -58,7 +58,11 @@ BiteBack/
 │       ├── picks.tsx            ← Crowd picks from city scores
 │       ├── discover.tsx         ← City Go now, hidden gems, slipping, and Avoid
 │       ├── moderation.tsx       ← Moderator review queue, hidden from the tab bar
-│       └── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
+│       ├── insights.tsx         ← Monthly budget, pace, and value insights, hidden from the tab bar
+│       ├── about.tsx            ← Version, build, and git commit
+│       ├── privacy.tsx          ← Draft privacy policy
+│       ├── terms.tsx            ← Draft terms of use
+│       └── licenses.tsx         ← Open-source licenses
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -184,7 +188,11 @@ app/_layout.tsx  ←  Root layout
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
-    └── insights         → /insights — Monthly budget, pace, and value insights
+    ├── insights         → /insights — Monthly budget, pace, and value insights
+    ├── about            → /about — Version, build, and git commit
+    ├── privacy          → /privacy — Draft privacy policy
+    ├── terms            → /terms — Draft terms of use
+    └── licenses         → /licenses — Open-source licenses
 ```
 
 **Crash isolation:** `app/_layout.tsx` wraps the tree in `ErrorBoundary`.
@@ -867,6 +875,10 @@ violates these.
 | Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Insights | `app/(tabs)/insights.tsx` | `/insights` | Monthly budget, pace, savings, and best-value meals |
+| About | `app/(tabs)/about.tsx` | `/about` | App version, build number, and git commit |
+| Privacy | `app/(tabs)/privacy.tsx` | `/privacy` | Draft privacy policy |
+| Terms | `app/(tabs)/terms.tsx` | `/terms` | Draft terms of use |
+| Licenses | `app/(tabs)/licenses.tsx` | `/licenses` | Open-source licenses |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |
