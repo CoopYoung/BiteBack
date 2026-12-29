@@ -111,7 +111,8 @@ The agent moves finished items here with date, commit hash, and notes.
   `20261229110000_content_hidden.sql`,
   `20261229111000_content_reports.sql`,
   `20261229112000_moderator_roles.sql`,
-  `20261229113000_user_blocks.sql`.
+  `20261229113000_user_blocks.sql`,
+  `20261229114000_hidden_author_visibility.sql`.
 
 - [x] **Pre-save receipt review** — 2026-12-29, commit 0782863
   Notes: After a scan, results is an editable review. The diner can fix

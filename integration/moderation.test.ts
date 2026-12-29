@@ -5,6 +5,7 @@ import {
   fetchRestaurantReviews,
   unhideContentTarget,
 } from '@/lib/api';
+import { createClient } from '@supabase/supabase-js';
 import {
   createTestUser,
   removeUser,
@@ -13,6 +14,14 @@ import {
   useApiAs,
   type TestUser,
 } from './helpers';
+
+function anonClient() {
+  return createClient(
+    process.env.EXPO_PUBLIC_SUPABASE_URL as string,
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY as string,
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  );
+}
 
 async function makeModerator(user: TestUser): Promise<void> {
   const { error } = await service.from('user_roles').insert({ user_id: user.id, role: 'moderator' });
@@ -284,5 +293,147 @@ describe('content moderation', () => {
 
     const own = await author.client.from('posts').select('id').eq('id', post?.id as string);
     expect(own.data).toHaveLength(1);
+  });
+
+  it('hides a reported user\'s posts, comments, and reviews until a moderator unhides them', async () => {
+    const author = await createTestUser('Austin');
+    const other = await createTestUser('Dallas');
+    const moderator = await createTestUser('Chicago');
+    const reporters = await Promise.all([
+      createTestUser('Austin'),
+      createTestUser('Dallas'),
+      createTestUser('Chicago'),
+    ]);
+    created.push(author, other, moderator, ...reporters);
+    await makeModerator(moderator);
+    const anon = anonClient();
+
+    const { data: post, error: postError } = await author.client
+      .from('posts')
+      .insert({ user_id: author.id, caption: 'Hidden author score' })
+      .select('id')
+      .single();
+    expect(postError).toBeNull();
+
+    const { data: comment, error: commentError } = await author.client
+      .from('post_comments')
+      .insert({ user_id: author.id, post_id: post?.id, body: 'Hidden author comment' })
+      .select('id')
+      .single();
+    expect(commentError).toBeNull();
+
+    const { data: review, error: reviewError } = await author.client
+      .from('restaurant_reviews')
+      .insert({
+        user_id: author.id,
+        restaurant_name: 'Hidden Author Cafe',
+        restaurant_key: 'hidden author cafe',
+        rating: 4,
+        body: 'Still mine',
+      })
+      .select('id')
+      .single();
+    expect(reviewError).toBeNull();
+
+    for (const reporter of reporters) {
+      const inserted = await reporter.client.from('content_reports').insert({
+        reporter_id: reporter.id,
+        target_type: 'user',
+        target_id: author.id,
+        reason: 'spam',
+      });
+      expect(inserted.error).toBeNull();
+    }
+
+    const hiddenProfile = await service.from('users').select('hidden_at').eq('id', author.id).single();
+    expect(hiddenProfile.data?.hidden_at).toBeTruthy();
+
+    expect((await other.client.from('posts').select('id').eq('id', post?.id as string)).data ?? []).toHaveLength(0);
+    expect((await anon.from('posts').select('id').eq('id', post?.id as string)).data ?? []).toHaveLength(0);
+    expect(
+      (await other.client.from('post_comments').select('id').eq('id', comment?.id as string)).data ?? [],
+    ).toHaveLength(0);
+    expect(
+      (await other.client.from('restaurant_reviews').select('id').eq('id', review?.id as string)).data ?? [],
+    ).toHaveLength(0);
+    expect(
+      (await anon.from('restaurant_reviews').select('id').eq('id', review?.id as string)).data ?? [],
+    ).toHaveLength(0);
+
+    const hiddenSummary = await other.client.rpc('get_restaurant_review_summary', {
+      p_restaurant: 'Hidden Author Cafe',
+      p_city: '',
+    });
+    const hiddenRow = Array.isArray(hiddenSummary.data) ? hiddenSummary.data[0] : hiddenSummary.data;
+    expect(hiddenRow?.review_count).toBe(0);
+
+    const authorPost = await author.client.from('posts').select('id, hidden_at').eq('id', post?.id as string);
+    expect(authorPost.data).toHaveLength(1);
+    const authorComment = await author.client
+      .from('post_comments')
+      .select('id, hidden_at')
+      .eq('id', comment?.id as string);
+    expect(authorComment.data).toHaveLength(1);
+    const authorReview = await author.client
+      .from('restaurant_reviews')
+      .select('id, hidden_at')
+      .eq('id', review?.id as string);
+    expect(authorReview.data).toHaveLength(1);
+    const authorProfile = await author.client.rpc('get_own_profile');
+    expect((authorProfile.data as { hidden_at?: string | null } | null)?.hidden_at).toBeTruthy();
+
+    const unhidden = await moderator.client.rpc('unhide_content_target', {
+      p_target_type: 'user',
+      p_target_id: author.id,
+    });
+    expect(unhidden.error).toBeNull();
+
+    expect((await other.client.from('posts').select('id').eq('id', post?.id as string)).data).toHaveLength(1);
+    expect((await anon.from('posts').select('id').eq('id', post?.id as string)).data).toHaveLength(1);
+    expect(
+      (await other.client.from('post_comments').select('id').eq('id', comment?.id as string)).data,
+    ).toHaveLength(1);
+    expect(
+      (await other.client.from('restaurant_reviews').select('id').eq('id', review?.id as string)).data,
+    ).toHaveLength(1);
+    expect(
+      (await anon.from('restaurant_reviews').select('id').eq('id', review?.id as string)).data,
+    ).toHaveLength(1);
+
+    const visibleSummary = await other.client.rpc('get_restaurant_review_summary', {
+      p_restaurant: 'Hidden Author Cafe',
+      p_city: '',
+    });
+    const visibleRow = Array.isArray(visibleSummary.data) ? visibleSummary.data[0] : visibleSummary.data;
+    expect(visibleRow?.review_count).toBe(1);
+  });
+
+  it('does not let an author clear hidden_at on their own hidden post', async () => {
+    const author = await createTestUser('Austin');
+    const moderator = await createTestUser('Chicago');
+    created.push(author, moderator);
+    await makeModerator(moderator);
+
+    const { data: post } = await author.client
+      .from('posts')
+      .insert({ user_id: author.id, caption: 'Locked hide' })
+      .select('id')
+      .single();
+    const postId = post?.id as string;
+
+    const hidden = await moderator.client.rpc('hide_content_target', {
+      p_target_type: 'post',
+      p_target_id: postId,
+    });
+    expect(hidden.error).toBeNull();
+
+    await author.client.from('posts').update({ hidden_at: null }).eq('id', postId);
+
+    const stillHidden = await author.client.from('posts').select('id, hidden_at').eq('id', postId).single();
+    expect(stillHidden.data?.hidden_at).toBeTruthy();
+
+    const other = await createTestUser('Dallas');
+    created.push(other);
+    expect((await other.client.from('posts').select('id').eq('id', postId)).data ?? []).toHaveLength(0);
   });
 });

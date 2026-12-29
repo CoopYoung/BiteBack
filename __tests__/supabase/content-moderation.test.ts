@@ -30,4 +30,13 @@ describe('content moderation migrations', () => {
     expect(roles).toMatch(/list_open_content_reports/);
     expect(roles).toMatch(/SET search_path = public, pg_temp/);
   });
+
+  it('checks hidden authors through a definer helper and resets the moderation flag', () => {
+    const visibility = sql('20261229114000_hidden_author_visibility.sql');
+    expect(visibility).toMatch(/CREATE OR REPLACE FUNCTION public\.is_user_hidden/);
+    expect(visibility).toMatch(/SECURITY DEFINER/);
+    expect(visibility).toMatch(/NOT public\.is_user_hidden/);
+    expect(visibility).toMatch(/set_config\('app\.moderation_write', 'off', true\)/);
+    expect(visibility).toMatch(/REVOKE UPDATE \(hidden_at\)/);
+  });
 });
