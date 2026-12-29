@@ -1697,8 +1697,8 @@ export default function ResultsScreen() {
                 <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" hero />
               ) : (
                 <View testID="results-bitter-empty" style={styles.bitterEmpty}>
-                  <Text style={styles.scoreLabel}>Bitter Scale</Text>
-                  <Text style={styles.bitterEmptyText}>No Bitter Scale yet</Text>
+                  <Text style={styles.scoreLabel}>Score</Text>
+                  <Text style={styles.bitterEmptyText}>No score yet</Text>
                 </View>
               )}
               <Text testID="results-cal-per-dollar" style={styles.scoreValueSecondary}>

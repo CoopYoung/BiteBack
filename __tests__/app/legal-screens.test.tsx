@@ -70,6 +70,7 @@ describe('legal and info screens', () => {
     expect(screen.getByTestId('about-version').props.children).toBe('Version 1.0.0 (1)');
     expect(screen.getByTestId('about-build').props.children).toEqual(['Build ', '1']);
     expect(screen.getByTestId('about-commit').props.children).toEqual(['Commit ', 'deadbee']);
+    expect(screen.getByText('How the score works')).toBeTruthy();
     expect(screen.getByTestId('legal-draft-notice').props.children).toBe(DRAFT_NOTICE);
   });
 

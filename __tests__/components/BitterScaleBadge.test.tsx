@@ -26,15 +26,15 @@ const score: BitterScore = {
 };
 
 describe('BitterScaleBadge', () => {
-  it('shows the score, band, and confidence with an accessible label', () => {
+  it('shows the band-colored score and band name with an accessible label', () => {
     const screen = render(<BitterScaleBadge score={score} />);
     expect(screen.getByTestId('bitter-scale-badge').props.accessibilityLabel).toBe(
-      'Bitter Scale 82, Sweet deal, Medium confidence',
+      'Score 82 out of 100, Sweet deal, Medium confidence',
     );
     expect(screen.getByText('82')).toBeTruthy();
-    expect(screen.getByText('Bitter Scale')).toBeTruthy();
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
-    expect(screen.getByText('Medium confidence')).toBeTruthy();
+    expect(screen.queryByText('Medium confidence')).toBeNull();
   });
 
   it('renders nothing when there is no score', () => {
@@ -48,7 +48,7 @@ describe('BitterScaleBadge', () => {
     expect(screen.getByTestId('hero-bitter-band').props.children).toBe('Sweet deal');
     expect(screen.queryByText('Bitter Scale')).toBeNull();
     expect(screen.getByTestId('hero-bitter').props.accessibilityLabel).toBe(
-      'Bitter Scale 82, Sweet deal',
+      'Score 82 out of 100, Sweet deal',
     );
   });
 

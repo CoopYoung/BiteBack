@@ -91,8 +91,7 @@ export default function MapScreen() {
           <Text style={styles.metric}>{formatCaloriesPerDollar(item.bestScore)}</Text>
           {bitter ? (
             <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(bitter.score) }]}>
-              {Math.round(bitter.score)} Bitter Scale
-              {bitter.band === 'sweet' || bitter.band === 'bitter' ? `, ${bitter.bandLabel}` : ''}
+              {Math.round(bitter.score)} {bitter.bandLabel}
             </Text>
           ) : null}
         </View>

@@ -229,8 +229,8 @@ export default function InsightsScreen() {
             </Text>
             <Text testID="insights-bitter" style={styles.body}>
               {insights.avgBitterScale == null
-                ? 'No Bitter Scale scores for these places yet'
-                : `Average Bitter Scale ${formatBitterScore(insights.avgBitterScale)}`}
+                ? 'No scores for these places yet'
+                : `Average score ${formatBitterScore(insights.avgBitterScale)}`}
             </Text>
             <Text testID="insights-saved" style={styles.body}>
               {savedCopy(insights.savedVsMedian)}

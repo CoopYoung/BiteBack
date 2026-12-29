@@ -21,7 +21,7 @@ test('opens a sample chicken burrito dish from Discover and the restaurant page'
   await expect(page.getByTestId('dish-bitter-scale-band')).toBeVisible();
   await expect(page.getByTestId('dish-bitter-scale')).toHaveAttribute(
     'aria-label',
-    /Bitter Scale \d+, /,
+    /Score \d+ out of 100, /,
   );
   await expect(page.getByTestId('dish-score-glass')).toBeVisible();
   await expect(page.getByTestId('dish-typical-price')).toBeVisible();

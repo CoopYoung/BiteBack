@@ -275,7 +275,7 @@ export default function DishScreen() {
               testID="dish-bitter-history"
               accessible
               accessibilityRole="summary"
-              accessibilityLabel="Weekly Bitter Scale history"
+              accessibilityLabel="Weekly score history"
               style={styles.historyBlock}
             >
               <FlatList

@@ -1,3 +1,5 @@
+import { SCORE_EXPLANATION, SCORE_EXPLANATION_TITLE } from '@/lib/scoreCopy';
+
 export const DRAFT_NOTICE = 'Draft - owner must review before launch';
 
 export const COMPANY_NAME = '[Company name]';
@@ -43,7 +45,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'social',
     title: 'Social posts and verdicts',
-    body: 'If you share a score or mark a restaurant Go or Avoid, we store the post, any caption or note, and the shared score or restaurant details. Your posts and comments are public. A Go verdict can send an in-app notification to followers in the same city. We also store likes, follows, in-app notifications, notification settings, favorite restaurants, content reports, and blocked diners. You can turn likes, comments, follows, friends\' Go verdicts, Bitter Scale or restaurant trend changes, and budget reminders on or off. A disabled category is not stored. Moderation and account security notices are always delivered. Read notifications older than 90 days are deleted.',
+    body: 'If you share a score or mark a restaurant Go or Avoid, we store the post, any caption or note, and the shared score or restaurant details. Your posts and comments are public. A Go verdict can send an in-app notification to followers in the same city. We also store likes, follows, in-app notifications, notification settings, favorite restaurants, content reports, and blocked diners. You can turn likes, comments, follows, friends\' Go verdicts, score or restaurant trend changes, and budget reminders on or off. A disabled category is not stored. Moderation and account security notices are always delivered. Read notifications older than 90 days are deleted.',
   },
   {
     id: 'leaderboards',
@@ -96,7 +98,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 'scores',
     title: 'Scores and crowd data',
-    body: 'Calories-per-dollar scores, Bitter Scale values, and crowd prices are estimates from diner-entered or looked-up data. They are not medical, dietary, or financial advice.',
+    body: 'Calories-per-dollar scores, restaurant scores, and crowd prices are estimates from diner-entered or looked-up data. They are not medical, dietary, or financial advice.',
   },
   {
     id: 'deletion',
@@ -115,6 +117,11 @@ export const ABOUT_SECTIONS: LegalSection[] = [
     id: 'what',
     title: 'What BiteBack does',
     body: 'BiteBack scores restaurant meals by calories per dollar. Scan a receipt, check the value, compare spots, and see how other diners rate a place.',
+  },
+  {
+    id: 'score',
+    title: SCORE_EXPLANATION_TITLE,
+    body: SCORE_EXPLANATION,
   },
   {
     id: 'draft',

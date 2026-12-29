@@ -28,6 +28,8 @@ When writing goals, be specific about:
 
 - [x] **Q24 receipt scan accuracy hardening** — see Completed.
 
+- [x] **Q25 center score dial and trim Bitter Scale wording** — see Completed.
+
 - [x] **Q22 dish detail page** — see Completed.
 
 - [x] **Q21 operations health dashboard** — see Completed.
@@ -142,7 +144,15 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230071000_scan_usage_and_nutrition_misses.sql`,
   `20261230072000_ops_health_scan_cost.sql`. Redeploy `scan-receipt` and
   `nutrition-lookup`. Eval harness: `scripts/eval-receipt.mjs`.
-  Lint 0 errors, tsc clean, unit 851 after merging dish detail main.
+  Lint 0 errors, tsc clean, unit 872 after merging Q25 main.
+
+- [x] **Q25 center score dial and trim Bitter Scale wording** — 2026-12-29
+  Notes: RollingDigits sizes from the visible drum, not a mismatched
+  measure string, so 1-, 2-, and 3-digit scores sit in the ring center.
+  List rows show the band-colored score and band name. The how-it-works
+  copy stays on onboarding, About, and the restaurant info sheet.
+  No migration.
+  Lint 0 errors, tsc clean, unit 837, integration 155, Playwright 41.
 
 - [x] **Q22 dish detail page** — 2026-12-29
   Notes: `/(tabs)/dish` loads `get_dish_detail(city, restaurant, item)`.

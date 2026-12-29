@@ -28,7 +28,7 @@ describe('notification text', () => {
     expect(notificationText('like', 'Alex', null, 4)).toBe('Alex and 3 others liked your score');
     expect(notificationText('budget_reminder', 'BiteBack')).toBe('You may go over your monthly budget');
     expect(notificationText('bitter_trend', 'BiteBack', 'Taco Stand')).toBe(
-      'Bitter Scale changed at Taco Stand',
+      'Score changed at Taco Stand',
     );
   });
 });

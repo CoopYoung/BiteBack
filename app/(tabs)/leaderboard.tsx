@@ -29,7 +29,7 @@ import {
   type LeaderboardPeriod,
   type LeaderboardScope,
 } from '@/lib/leaderboardScope';
-import { formatBitterScore } from '@/lib/bitterScale';
+import { bitterBandColor, bitterBandLabel, formatBitterScore } from '@/lib/bitterScale';
 import { SegmentedControl } from '@/components/SegmentedControl';
 
 const SCOPES: { id: LeaderboardScope; label: string }[] = [
@@ -200,8 +200,12 @@ export default function LeaderboardScreen() {
           </Text>
         </View>
         <View style={styles.scoreContainer}>
-          <Text style={styles.score}>{formatBitterScore(item.score)}</Text>
-          <Text style={styles.scoreLabel}>Bitter Scale</Text>
+          <Text style={[styles.score, { color: bitterBandColor(item.score) }]}>
+            {formatBitterScore(item.score)}
+          </Text>
+          <Text style={[styles.scoreLabel, { color: bitterBandColor(item.score) }]}>
+            {bitterBandLabel(item.score)}
+          </Text>
         </View>
       </TouchableOpacity>
     ),
