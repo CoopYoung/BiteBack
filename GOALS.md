@@ -104,7 +104,7 @@ Competitive gaps that stay inside the approved packages, in order:
 
 The agent moves finished items here with date, commit hash, and notes.
 
-- [x] **Local calendar day instead of the UTC day** — 2026-12-29
+- [x] **Local calendar day instead of the UTC day** — 2026-12-29, commit d87e5b8
   Notes: Diner-facing days use the device local calendar. `users.time_zone`
   stores the IANA name, stays private, and is rejected when it is not in
   `pg_timezone_names`. Duplicate matching, streaks, consecutive-day badges,
