@@ -892,8 +892,7 @@ describe('post comments', () => {
 
 describe('notifications', () => {
   it('loads the actor name and counts unread rows', async () => {
-    const builder = createQueryBuilder();
-    builder._setResponse({
+    mockSupabase.rpc.mockResolvedValueOnce({
       data: [
         {
           id: 'n1',
@@ -903,24 +902,24 @@ describe('notifications', () => {
           post_id: 'p1',
           created_at: '2026-12-18T00:00:00.000Z',
           read_at: null,
-          actor: { display_name: 'Sam' },
+          actor_name: 'Sam',
         },
       ],
       error: null,
     });
-    mockSupabase.from.mockReturnValueOnce(builder);
 
     await expect(fetchNotifications('u1')).resolves.toEqual([
       expect.objectContaining({ id: 'n1', actor_name: 'Sam', kind: 'like' }),
     ]);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('list_my_notifications', {
+      p_limit: 30,
+      p_cursor_created_at: null,
+      p_cursor_id: null,
+    });
 
-    const unread = jest.fn().mockResolvedValue({ count: 2, error: null });
-    const eqUser = jest.fn().mockReturnValue({ is: unread });
-    mockSupabase.from.mockReturnValueOnce({
-      select: jest.fn().mockReturnValue({ eq: eqUser }),
-    } as any);
+    mockSupabase.rpc.mockResolvedValueOnce({ data: 2, error: null });
     await expect(fetchUnreadNotificationCount('u1')).resolves.toBe(2);
-    expect(unread).toHaveBeenCalledWith('read_at', null);
+    expect(mockSupabase.rpc).toHaveBeenCalledWith('unread_notification_count');
   });
 
   it('marks only the shown unread rows read', async () => {
@@ -991,6 +990,15 @@ describe('exportUserData', () => {
         return {
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+        } as any;
+      }
+      if (table === 'notification_preferences') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+            }),
           }),
         } as any;
       }
@@ -1070,6 +1078,15 @@ describe('exportUserData', () => {
         throw new Error('should not load line items');
       }
       if (table === 'user_budgets') {
+        return {
+          select: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
+              maybeSingle: jest.fn().mockResolvedValue({ data: null, error: null }),
+            }),
+          }),
+        } as any;
+      }
+      if (table === 'notification_preferences') {
         return {
           select: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({

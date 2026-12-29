@@ -72,6 +72,7 @@ When writing goals, be specific about:
 - [x] **City and country leaderboards** — see Completed.
 - [x] **Monthly budget and insights** — see Completed.
 - [x] **Moderation follow-ups: notices, action log, and appeals** — see Completed.
+- [x] **Notification preferences and cleanup** — see Completed.
 
 ---
 
@@ -131,7 +132,22 @@ Competitive gaps that stay inside the approved packages, in order:
   moderator. A scan limit still allows entering a receipt by hand.
   Apply `20261229230000_insights_best_value_threshold.sql`
   and `20261229231000_moderation_action_automatic.sql`.
-  Tests: 757 unit, 122 integration, 33 Playwright.
+  Tests after merging notification preferences: 765 unit, 128 integration, 34 Playwright.
+
+- [x] **Notification preferences and cleanup** — 2026-12-29
+  Notes: Diners can turn likes, comments, follows, friends' Go verdicts,
+  Bitter Scale or restaurant trend changes, and budget reminders on or
+  off. Defaults stay on. Moderation and account-security notices are
+  always stored. The server skips disabled categories and writes at most
+  one alert per actor, action, and target in 24 hours. The list groups
+  similar alerts, shows unread state, and can mark all as read. Tapping
+  an alert opens the item, or says it is gone. Read alerts older than 90
+  days are deleted by `cleanup_read_notifications()`. Apply, in order:
+  `20261229220000_notification_preferences.sql`,
+  `20261229221000_notification_delivery.sql`,
+  `20261229222000_notification_retention.sql`,
+  `20261229223000_notification_review_fixes.sql`.
+  Lint 0 errors, tsc clean, unit 757, integration 127, Playwright 32.
 
 - [x] **Moderation follow-ups: notices, action log, and appeals** — 2026-12-29
   Notes: Hiding or unhiding a post, comment, review, or verdict writes one

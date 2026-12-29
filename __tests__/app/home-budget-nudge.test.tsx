@@ -12,6 +12,7 @@ jest.mock('@react-navigation/native', () => {
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('@/contexts/AuthContext', () => ({

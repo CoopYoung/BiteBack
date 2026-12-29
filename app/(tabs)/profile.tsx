@@ -547,6 +547,12 @@ export default function ProfileScreen() {
           subtitle="Budget, pace, and best-value meals"
           onPress={() => router.push('/(tabs)/insights')}
         />
+        <ListRow
+          testID="profile-notification-settings"
+          title="Notification settings"
+          accessibilityLabel="Notification settings"
+          onPress={() => router.push({ pathname: '/(tabs)/notification-settings', params: { from: 'profile' } })}
+        />
       </View>
 
       <Text style={styles.sectionTitle}>This week</Text>
@@ -885,6 +891,7 @@ const styles = StyleSheet.create({
   },
   insightsRow: {
     marginTop: THEME.spacing.md,
+    gap: THEME.spacing.md,
   },
   weekSpinner: {
     marginBottom: THEME.spacing.lg,

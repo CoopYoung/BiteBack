@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -12,58 +11,108 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
+import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
-import { isModerationNotice, notificationText } from '@/lib/notifications';
+import {
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationsRead,
+  timeIdCursorFrom,
+  type TimeIdCursor,
+} from '@/lib/api';
+import {
+  groupNotifications,
+  isModerationNotice,
+  notificationTargetUnavailable,
+  notificationText,
+  NOTIFICATION_UNAVAILABLE,
+  type NotificationGroup,
+} from '@/lib/notifications';
 import { formatDate } from '@/lib/utils';
 import type { AppNotification } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
 const PAGE_SIZE = 30;
 
+function openTarget(router: ReturnType<typeof useRouter>, group: NotificationGroup): void {
+  if (group.kind === 'content_hidden' && group.target_type && group.target_id && group.target_type !== 'user') {
+    router.push({
+      pathname: '/(tabs)/appeal',
+      params: { targetType: group.target_type, targetId: group.target_id },
+    });
+    return;
+  }
+  if (isModerationNotice(group.kind)) return;
+  if (group.kind === 'follow' && group.actor_id) {
+    router.push({ pathname: '/(tabs)/diner', params: { userId: group.actor_id } });
+    return;
+  }
+  if ((group.kind === 'like' || group.kind === 'comment') && group.post_id) {
+    if (group.receipt_id) {
+      router.push({ pathname: '/(tabs)/results', params: { receiptId: group.receipt_id } });
+      return;
+    }
+    router.push({ pathname: '/(tabs)', params: { postId: group.post_id } });
+    return;
+  }
+  if (group.kind === 'go_verdict' || group.kind === 'bitter_trend') {
+    const name = group.restaurant_name?.trim();
+    if (name) {
+      router.push({
+        pathname: '/(tabs)/restaurant',
+        params: { name, city: group.city ?? '' },
+      });
+    }
+    return;
+  }
+  if (group.kind === 'budget_reminder') {
+    router.push('/(tabs)/insights');
+    return;
+  }
+  if (group.kind === 'moderation') {
+    router.push('/(tabs)/moderation');
+    return;
+  }
+  if (group.kind === 'account_security') {
+    router.push('/(tabs)/profile');
+  }
+}
+
 export default function NotificationsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [notes, setNotes] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missingMessage, setMissingMessage] = useState<string | null>(null);
   const cursorRef = useRef<TimeIdCursor | null>(null);
-
-  const markShown = useCallback(
-    async (rows: AppNotification[]) => {
-      if (!user?.id || rows.length === 0) return;
-      try {
-        await markNotificationsRead(
-          user.id,
-          rows.map((row) => row.id)
-        );
-      } catch {
-        // The list is already on screen. The unread count can clear on the next visit.
-      }
-    },
-    [user?.id]
-  );
+  const groups = groupNotifications(notes);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
     setIsLoading(true);
     setError(null);
     try {
-      const rows = await fetchNotifications(user.id, PAGE_SIZE);
+      const [rows, unread] = await Promise.all([
+        fetchNotifications(user.id, PAGE_SIZE),
+        fetchUnreadNotificationCount(user.id),
+      ]);
       setNotes(rows);
+      setUnreadCount(unread);
       setHasMore(rows.length === PAGE_SIZE);
       const last = rows[rows.length - 1];
       cursorRef.current = last ? timeIdCursorFrom(last) : null;
-      await markShown(rows);
     } catch {
       setError('Could not load notifications');
     } finally {
       setIsLoading(false);
     }
-  }, [markShown, user?.id]);
+  }, [user?.id]);
 
   const loadMore = useCallback(() => {
     if (!user?.id || !hasMore || isLoading || isLoadingMore) return;
@@ -78,14 +127,57 @@ export default function NotificationsScreen() {
           return next;
         });
         setHasMore(rows.length === PAGE_SIZE);
-        await markShown(rows);
       } catch {
         setError('Could not load notifications');
       } finally {
         setIsLoadingMore(false);
       }
     })();
-  }, [hasMore, isLoading, isLoadingMore, markShown, user?.id]);
+  }, [hasMore, isLoading, isLoadingMore, user?.id]);
+
+  const handleMarkAll = useCallback(() => {
+    if (!user?.id) return;
+    void (async () => {
+      try {
+        await markAllNotificationsRead(user.id);
+        const readAt = new Date().toISOString();
+        setNotes((current) => current.map((note) => (note.read_at ? note : { ...note, read_at: readAt })));
+        setUnreadCount(0);
+      } catch {
+        setError('Could not mark notifications read');
+      }
+    })();
+  }, [user?.id]);
+
+  const handleOpen = useCallback(
+    (group: NotificationGroup) => {
+      if (!user?.id) return;
+      setMissingMessage(null);
+      void (async () => {
+        try {
+          await markNotificationsRead(user.id, group.ids);
+          const readAt = new Date().toISOString();
+          setNotes((current) =>
+            current.map((note) =>
+              group.ids.includes(note.id) && note.read_at == null ? { ...note, read_at: readAt } : note
+            )
+          );
+          setUnreadCount((count) => Math.max(0, count - group.ids.filter((id) => {
+            const row = notes.find((note) => note.id === id);
+            return row?.read_at == null;
+          }).length));
+        } catch {
+          // Opening the item still proceeds if the read mark fails.
+        }
+        if (notificationTargetUnavailable(group)) {
+          setMissingMessage(NOTIFICATION_UNAVAILABLE);
+          return;
+        }
+        openTarget(router, group);
+      })();
+    },
+    [notes, router, user?.id]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -94,14 +186,46 @@ export default function NotificationsScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.top}>
-        <ScreenHeader
-          title="Notifications"
-          onBack={() => router.back()}
-          backTestID="notifications-back"
-        />
-      </View>
+    <Screen>
+      <ScreenHeader
+        title="Notifications"
+        onBack={() => router.back()}
+        backTestID="notifications-back"
+        trailing={
+          <View style={styles.headerTrail}>
+            {unreadCount > 0 ? (
+              <Text testID="notifications-unread-count" style={styles.badge} accessibilityLabel={`${unreadCount} unread`}>
+                {unreadCount}
+              </Text>
+            ) : null}
+            <TouchableOpacity
+              testID="notifications-settings"
+              onPress={() => router.push({ pathname: '/(tabs)/notification-settings', params: { from: 'notifications' } })}
+              style={styles.textButton}
+              accessibilityRole="button"
+              accessibilityLabel="Notification settings"
+            >
+              <Text style={styles.link}>Settings</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
+      {notes.length > 0 ? (
+        <TouchableOpacity
+          testID="notifications-mark-all"
+          onPress={handleMarkAll}
+          style={styles.markAll}
+          accessibilityRole="button"
+          accessibilityLabel="Mark all as read"
+        >
+          <Text style={styles.link}>Mark all as read</Text>
+        </TouchableOpacity>
+      ) : null}
+      {missingMessage ? (
+        <Text testID="notifications-missing" style={styles.missing}>
+          {missingMessage}
+        </Text>
+      ) : null}
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
       ) : error && notes.length === 0 ? (
@@ -112,14 +236,14 @@ export default function NotificationsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Retry"
             onPress={() => void load()}
-            style={styles.retryHit}
+            style={styles.textButton}
           >
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <FlatList
-          data={notes}
+          data={groups}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           onEndReached={loadMore}
@@ -143,7 +267,7 @@ export default function NotificationsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Load more"
                 onPress={loadMore}
-                style={styles.retryHit}
+                style={styles.textButton}
               >
                 <Text style={styles.retry}>Load more</Text>
               </TouchableOpacity>
@@ -153,51 +277,68 @@ export default function NotificationsScreen() {
               </Text>
             ) : null
           }
-          renderItem={({ item }) => (
-            <ListRow
-              testID="notification-row"
-              title={notificationText(item.kind, item.actor_name, item.restaurant_name, item.body)}
-              subtitle={formatDate(item.created_at)}
-              selected={item.read_at == null}
-              onPress={
-                item.kind === 'content_hidden' &&
-                item.target_type &&
-                item.target_id &&
-                item.target_type !== 'user'
-                  ? () =>
-                      router.push({
-                        pathname: '/(tabs)/appeal',
-                        params: { targetType: item.target_type, targetId: item.target_id },
-                      })
-                  : !isModerationNotice(item.kind) && item.actor_id
-                    ? () =>
-                        router.push({ pathname: '/(tabs)/diner', params: { userId: item.actor_id } })
-                    : undefined
-              }
-            />
-          )}
+          renderItem={({ item }) => {
+            const title = notificationText(
+              item.kind,
+              item.actor_name,
+              item.restaurant_name,
+              isModerationNotice(item.kind) ? item.body : item.actor_count,
+            );
+            const subtitle = `${formatDate(item.created_at)} · ${item.read_at == null ? 'Unread' : 'Read'}`;
+            return (
+              <ListRow
+                testID="notification-row"
+                title={title}
+                subtitle={subtitle}
+                selected={item.read_at == null}
+                onPress={() => handleOpen(item)}
+                accessibilityLabel={`${title}. ${subtitle}`}
+              />
+            );
+          }}
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.dark },
-  top: {
-    paddingHorizontal: THEME.pagePadding,
-    paddingVertical: THEME.spacing.sm,
+  headerTrail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
   },
-  loader: { marginTop: THEME.spacing.xl },
-  list: { padding: THEME.pagePadding, gap: THEME.spacing.sm },
-  empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
-  emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
-  retryHit: {
+  textButton: {
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.sm,
   },
-  retry: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  badge: {
+    color: COLORS.dark,
+    backgroundColor: COLORS.primary,
+    minWidth: 24,
+    textAlign: 'center',
+    borderRadius: THEME.borderRadius.full,
+    overflow: 'hidden',
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.xs,
+    fontWeight: '600',
+  },
+  link: { color: COLORS.primary, fontWeight: '600' },
+  markAll: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
+  missing: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
+    paddingBottom: THEME.spacing.sm,
+  },
+  loader: { marginTop: THEME.spacing.xl },
+  list: { paddingVertical: THEME.spacing.md, gap: THEME.spacing.sm },
+  empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
+  emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
+  retry: { color: COLORS.primary, fontWeight: '600' },
 });

@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import { COLORS, THEME } from '@/constants/colors';
 
 interface SettingSwitchProps {
@@ -22,6 +22,7 @@ export function SettingSwitch({ label, value, onValueChange, testID }: SettingSw
         accessibilityState={{ checked: value }}
         trackColor={{ false: COLORS.gray700, true: COLORS.primary }}
         thumbColor={COLORS.white}
+        {...(Platform.OS === 'web' ? ({ activeThumbColor: COLORS.white } as object) : {})}
       />
     </View>
   );

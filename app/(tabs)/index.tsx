@@ -10,7 +10,7 @@ import {
   TextInput,
   RefreshControl,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -70,6 +70,7 @@ function sharedScore(value: Post['calories_per_dollar']): number | null {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ postId?: string }>();
   const { user, refreshUser } = useAuth();
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -134,6 +135,9 @@ export default function HomeScreen() {
       setUnreadNotes(0);
     }
   }, [user?.id]);
+
+  const routePostId = Array.isArray(params.postId) ? params.postId[0] : params.postId;
+  const openedRoutePost = useRef<string | null>(null);
 
   const loadFollowing = useCallback(async () => {
     if (!user?.id) return;
@@ -335,6 +339,13 @@ export default function HomeScreen() {
       }
     })();
   }, [openPostId]);
+
+  useEffect(() => {
+    const postId = routePostId?.trim();
+    if (!postId || openedRoutePost.current === postId) return;
+    openedRoutePost.current = postId;
+    openThread(postId);
+  }, [openThread, routePostId]);
 
   const handleSendComment = useCallback(() => {
     const text = commentBody(draft);
@@ -698,12 +709,14 @@ export default function HomeScreen() {
             onPress={() => router.push('/(tabs)/notifications')}
             style={styles.noteButton}
             accessibilityRole="button"
-            accessibilityLabel="Notifications"
+            accessibilityLabel={unreadNotes > 0 ? `Notifications, ${unreadNotes} unread` : 'Notifications'}
           >
             <Text style={styles.noteText}>Notifications</Text>
-            <Text testID="home-notification-count" style={styles.noteCount}>
-              {unreadNotes}
-            </Text>
+            {unreadNotes > 0 ? (
+              <Text testID="home-notification-count" style={styles.noteCount}>
+                {unreadNotes}
+              </Text>
+            ) : null}
           </TouchableOpacity>
         </View>
       </View>
@@ -918,9 +931,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   noteCount: {
-    color: COLORS.white,
+    color: COLORS.dark,
+    backgroundColor: COLORS.primary,
     fontSize: THEME.fonts.sm,
     fontWeight: '700',
+    minWidth: 24,
+    textAlign: 'center',
+    borderRadius: THEME.borderRadius.full,
+    overflow: 'hidden',
+    paddingHorizontal: THEME.spacing.xs,
   },
   welcome: {
     fontSize: THEME.fonts.base,
