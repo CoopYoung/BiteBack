@@ -135,7 +135,8 @@ Competitive gaps that stay inside the approved packages, in order:
   price, calories, and sample counts. Hidden authors, `score_excluded`
   ratings, and per-user caps stay out. Discover dish rows and restaurant
   item rows open the page. Apply `20261230050000_dish_detail.sql`.
-  Rebased onto the Q20 redesign. Lint 0 errors, tsc clean.
+  Rebased onto the Q20 redesign. Lint 0 errors, tsc clean, unit 817,
+  integration 149, Playwright 38.
 
 - [x] **Q20 modern visual redesign** — 2026-12-29
   Notes: Layered near-black surfaces, restrained accent, neutral links,
