@@ -65,6 +65,10 @@ export function onboardingStorageKey(userId: string): string {
 
 export const DEMO_ONBOARDING_SESSION_KEY = 'onboarding:demo-session-seen';
 
+/** Test-only bypass for demo builds. Real signed-in diners always follow their saved state. */
 export function skipOnboardingFlag(): boolean {
-  return process.env.EXPO_PUBLIC_SKIP_ONBOARDING === '1';
+  return (
+    process.env.EXPO_PUBLIC_SKIP_ONBOARDING === '1' &&
+    process.env.EXPO_PUBLIC_DEMO === '1'
+  );
 }

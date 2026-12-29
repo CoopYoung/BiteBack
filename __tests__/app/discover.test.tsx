@@ -197,4 +197,32 @@ describe('Discover screen', () => {
     expect(screen.getAllByText('Chicago Place').length).toBeGreaterThan(0);
     expect(screen.queryByText('Crowd Kitchen (sample)')).toBeNull();
   });
+
+  it('keeps friends picks when the follow lookup fails', async () => {
+    (fetchFollowing as jest.Mock).mockRejectedValue(new Error('offline'));
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-friends-row')).toBeTruthy();
+    });
+    expect(screen.queryByText('No follows yet')).toBeNull();
+  });
+
+  it('shows global picks from an empty city', async () => {
+    (fetchDiscoverLists as jest.Mock).mockImplementation(async (city: string) => ({
+      go_now: city ? [] : [crowd],
+      hidden_gems: [],
+      slipping: [],
+      avoid: [],
+    }));
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-empty-data')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-empty-data-cta'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Crowd Kitchen (sample)').length).toBeGreaterThan(0);
+    });
+    expect(fetchDiscoverLists).toHaveBeenLastCalledWith('');
+    expect(screen.queryByTestId('discover-empty-data')).toBeNull();
+  });
 });

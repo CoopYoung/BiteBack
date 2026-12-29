@@ -443,7 +443,7 @@ export default function RestaurantScreen() {
             <EmptyState
               testID="restaurant-ratings-empty"
               icon={<Star size={32} color={COLORS.primary} />}
-              title="No ratings or verdicts yet"
+              title="No ratings yet"
               body="Scan a meal here, then rate it and mark Go or Avoid so the next diner can decide."
               ctaLabel="Scan a receipt"
               onCtaPress={() => router.push('/(tabs)/scan')}

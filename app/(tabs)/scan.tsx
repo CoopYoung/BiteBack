@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Platform,
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -111,11 +112,22 @@ export default function ScanScreen() {
           testID="scan-permission-denied"
           icon={<Camera size={32} color={COLORS.primary} />}
           title="Camera access is off"
-          body="BiteBack needs the camera to scan a receipt. You can turn it on in Settings, or upload a photo from your gallery."
-          ctaLabel="Open Settings"
+          body={
+            Platform.OS === 'web'
+              ? 'BiteBack needs the camera to scan a receipt. Allow camera access in your browser, or upload a photo from your gallery.'
+              : 'BiteBack needs the camera to scan a receipt. You can turn it on in Settings, or upload a photo from your gallery.'
+          }
+          ctaLabel={Platform.OS === 'web' ? undefined : 'Open Settings'}
           ctaTestID="scan-open-settings"
           onCtaPress={() => {
-            void Linking.openSettings();
+            if (Platform.OS === 'web') return;
+            void (async () => {
+              try {
+                await Linking.openSettings();
+              } catch {
+                showAlert('Could not open Settings', 'Turn on camera access in your device settings, or upload a photo from your gallery.');
+              }
+            })();
           }}
         />
         <View style={styles.permissionContainer}>

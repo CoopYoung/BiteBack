@@ -55,9 +55,16 @@ export async function syncOwnTimeZone(profile: User): Promise<User> {
 }
 
 /** Stamp first-run onboarding complete for the signed-in diner. */
-export async function markOnboarded(): Promise<string> {
+export async function markOnboarded(expectedUserId?: string): Promise<string> {
   if (isDemoMode()) return demoMarkOnboarded();
   try {
+    if (expectedUserId) {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (sessionData.session?.user.id !== expectedUserId) {
+        throw new Error('signed-in diner changed');
+      }
+    }
     const { data, error } = await supabase.rpc('mark_onboarded');
     if (error) throw error;
     if (typeof data !== 'string' || !data) {

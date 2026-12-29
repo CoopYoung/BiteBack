@@ -26,24 +26,25 @@ export function EmptyState({
   const label = accessibilityLabel ?? `${title}. ${body}`;
 
   return (
-    <View
-      testID={testID}
-      style={styles.container}
-      accessible
-      accessibilityRole="summary"
-      accessibilityLabel={label}
-    >
+    <View testID={testID} style={styles.container}>
       <View
-        style={styles.icon}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+        style={styles.message}
+        accessible
+        accessibilityRole="summary"
+        accessibilityLabel={label}
       >
-        {icon}
+        <View
+          style={styles.icon}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          {icon}
+        </View>
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        <Text style={styles.body}>{body}</Text>
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
-      <Text style={styles.body}>{body}</Text>
       {ctaLabel && onCtaPress ? (
         <TouchableOpacity
           testID={ctaTestID ?? `${testID}-cta`}
@@ -63,6 +64,10 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     padding: THEME.spacing.xl,
+    gap: THEME.spacing.sm,
+  },
+  message: {
+    alignItems: 'center',
     gap: THEME.spacing.sm,
   },
   icon: {

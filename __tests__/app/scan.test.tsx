@@ -33,9 +33,19 @@ jest.mock('lucide-react-native', () => ({
   Image: () => null,
 }));
 
+jest.mock('expo-linking', () => ({
+  openSettings: jest.fn(),
+}));
+jest.mock('@/lib/alert', () => ({
+  showAlert: jest.fn(),
+}));
+
 import ScanScreen from '@/app/(tabs)/scan';
 import { storeReceiptPhoto } from '@/lib/api';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+import { showAlert } from '@/lib/alert';
 
 describe('ScanScreen camera permission', () => {
   beforeEach(() => {
@@ -82,5 +92,28 @@ describe('ScanScreen camera permission', () => {
         imagePath: 'user-1/r1/original.jpg',
       },
     });
+  });
+
+  it('opens device settings on mobile and reports a failure', async () => {
+    (Linking.openSettings as jest.Mock).mockRejectedValueOnce(new Error('unavailable'));
+    const screen = render(<ScanScreen />);
+    fireEvent.press(screen.getByTestId('scan-open-settings'));
+    await waitFor(() => {
+      expect(showAlert).toHaveBeenCalledWith('Could not open Settings', expect.any(String));
+    });
+    expect(Linking.openSettings).toHaveBeenCalled();
+  });
+
+  it('does not offer device settings on web', () => {
+    jest.clearAllMocks();
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      const screen = render(<ScanScreen />);
+      expect(screen.queryByTestId('scan-open-settings')).toBeNull();
+      expect(screen.getByTestId('scan-gallery-fallback')).toBeTruthy();
+      expect(Linking.openSettings).not.toHaveBeenCalled();
+    } finally {
+      platform.restore();
+    }
   });
 });

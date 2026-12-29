@@ -74,6 +74,7 @@ export default function DiscoverScreen() {
   });
   const [friendsPicks, setFriendsPicks] = useState<FriendsGoPick[]>([]);
   const [followingCount, setFollowingCount] = useState(0);
+  const [showingGlobal, setShowingGlobal] = useState(false);
   const [query, setQuery] = useState('');
   const [searchRows, setSearchRows] = useState<DiscoverRestaurant[]>([]);
   const [searchHasMore, setSearchHasMore] = useState(false);
@@ -97,13 +98,13 @@ export default function DiscoverScreen() {
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
         fetchFriendsGoPicks(city),
-        user?.id ? fetchFollowing(user.id).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+        user?.id ? fetchFollowing(user.id).then((rows: string[]) => rows.length).catch(() => -1) : Promise.resolve(0),
       ]);
       if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
       setFriendsPicks(nextFriends);
-      setFollowingCount(following.length);
+      setFollowingCount(following);
     } catch {
       if (request === loadRequest.current) setError('Could not load Discover');
     } finally {
@@ -113,10 +114,10 @@ export default function DiscoverScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const city = selectedCity.trim() || user?.city?.trim() || '';
+      const city = showingGlobal ? '' : selectedCity.trim() || user?.city?.trim() || '';
       if (!selectedCity && city) setSelectedCity(city);
       void load(city);
-    }, [load, selectedCity, user?.city]),
+    }, [load, selectedCity, showingGlobal, user?.city]),
   );
 
   const runSearch = useCallback(
@@ -225,7 +226,7 @@ export default function DiscoverScreen() {
           ctaLabel="Open Profile"
           onCtaPress={() => router.push('/(tabs)/profile')}
         />
-      ) : !isLoading && !error && !searching && !hasDiscoverRows ? (
+      ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
         <EmptyState
           testID="discover-empty-data"
           icon={<MapPin size={32} color={COLORS.primary} />}
@@ -233,8 +234,8 @@ export default function DiscoverScreen() {
           body="Scan a receipt here, or view global top picks while this city fills in."
           ctaLabel="Show global picks"
           onCtaPress={() => {
+            setShowingGlobal(true);
             setSelectedCity('');
-            void load('');
           }}
         />
       ) : null}
@@ -252,6 +253,7 @@ export default function DiscoverScreen() {
                 searchOffset.current = 0;
                 setIsSearching(false);
                 setSearchHasMore(false);
+                setShowingGlobal(false);
                 setSelectedCity(city.city);
                 setQuery('');
                 setSearchRows([]);
@@ -304,7 +306,7 @@ export default function DiscoverScreen() {
                   <Text testID="discover-section-friends" style={styles.sectionTitle}>
                     Friends&apos; picks
                   </Text>
-                  {followingCount === 0 ? (
+                  {followingCount === 0 && friendsPicks.length === 0 ? (
                     <EmptyState
                       testID="discover-empty-friends"
                       icon={<Users size={32} color={COLORS.primary} />}

@@ -44,7 +44,11 @@ export function OnboardingFlow({
   const countries = useMemo(() => searchCountries(countryQuery), [countryQuery]);
 
   return (
-    <SafeAreaView style={styles.overlay} testID="onboarding-flow">
+    <SafeAreaView
+      style={styles.overlay}
+      testID="onboarding-flow"
+      accessibilityViewIsModal
+    >
       <View style={styles.top}>
         <Text testID="onboarding-progress" style={styles.progress}>
           {step + 1} of {ONBOARDING_STEPS.length}
@@ -87,7 +91,9 @@ export function OnboardingFlow({
             style={styles.input}
             onPress={() => setIsPickingCountry((open) => !open)}
             accessibilityRole="button"
-            accessibilityLabel="Choose country"
+            accessibilityLabel={
+              country ? 'Choose country, currently ' + countryName(country) : 'Choose country'
+            }
           >
             <Text style={styles.countryButtonText}>
               {country ? `${countryName(country)} (${country})` : 'Country (optional)'}
