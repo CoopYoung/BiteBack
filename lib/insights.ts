@@ -47,6 +47,8 @@ export interface InsightsLineItemInput {
   receiptId: string;
   itemName: string;
   price: number | string | null;
+  /** Units on the line. `price` is the unit price. Missing counts as 1; negative counts as 0. */
+  quantity?: number | string | null;
 }
 
 export interface InsightsMedianInput {
@@ -188,6 +190,18 @@ export function budgetProgress(spent: number, budget: number | null): number {
   return Math.max(0, spent / budget);
 }
 
+/**
+ * Units on a line. A missing or non-finite quantity counts as 1, matching
+ * COALESCE(quantity, 1) in get_my_monthly_insights. A negative quantity
+ * counts as 0 so it cannot flip a saving into an overspend.
+ */
+function lineQuantity(quantity: number | string | null | undefined): number {
+  if (quantity == null || quantity === '') return 1;
+  const value = asNumber(quantity);
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(value, 0);
+}
+
 function itemKey(name: string): string {
   return name.trim().toLowerCase();
 }
@@ -266,7 +280,8 @@ export function summarizeMonthlyInsights(input: {
     if (!receipt) continue;
     const median = findMedian(item, receipt, input.medians);
     if (!median) continue;
-    savedVsMedian += clampMedianSavings(asNumber(median.medianPrice), asNumber(item.price));
+    savedVsMedian +=
+      clampMedianSavings(asNumber(median.medianPrice), asNumber(item.price)) * lineQuantity(item.quantity);
   }
 
   meals.sort((left, right) => {

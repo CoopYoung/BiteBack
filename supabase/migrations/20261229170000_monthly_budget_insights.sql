@@ -10,7 +10,7 @@
   and reads only auth.uid()'s scored receipts. Drafts (total not greater
   than 0) are skipped. Month bounds use the diner's local calendar:
   COALESCE(receipt_date, created_at AT TIME ZONE own_time_zone()).
-  Pace projection, crowd-median savings, Bitter Scale average, and the
+  Pace projection, crowd-median savings (per-unit gap times quantity), Bitter Scale average, and the
   top three meals are all computed here so the client cannot invent them.
 
   EXECUTE is granted only to authenticated for the two client RPCs.
@@ -230,7 +230,7 @@ BEGIN
         (r.created_at AT TIME ZONE zone)::date
       ) < next_month
   )
-  SELECT COALESCE(SUM(public.clamp_median_savings(m.median_price, li.price)), 0)
+  SELECT COALESCE(SUM(public.clamp_median_savings(m.median_price, li.price) * GREATEST(COALESCE(li.quantity, 1), 0)), 0)
   INTO saved
   FROM month_receipts r
   JOIN public.line_items li ON li.receipt_id = r.id

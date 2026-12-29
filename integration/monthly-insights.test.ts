@@ -20,7 +20,7 @@ async function saveScoredReceipt(
     calories: number;
     createdAt?: string;
     receiptDate?: string | null;
-    items?: Array<{ item_name: string; price: number; calories: number }>;
+    items?: Array<{ item_name: string; price: number; calories: number; quantity?: number }>;
   },
 ): Promise<string> {
   const receiptId = await createDraftReceipt(user.id, 'file:///insights.jpg');
@@ -38,7 +38,7 @@ async function saveScoredReceipt(
         receipt_id: receiptId,
         item_name: item.item_name,
         price: item.price,
-        quantity: 1,
+        quantity: item.quantity ?? 1,
         calories: item.calories,
       })),
     );
@@ -176,5 +176,48 @@ describe('monthly budget and insights', () => {
     expect(clampError).not.toBeNull();
     const { error: maxError } = await diner.client.rpc('monthly_budget_max');
     expect(maxError).not.toBeNull();
+  });
+});
+
+describe('monthly insights savings count quantity', () => {
+  const created: TestUser[] = [];
+
+  afterEach(async () => {
+    await signOutApi();
+    await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
+  });
+
+  it('multiplies the per-unit median gap by the line quantity', async () => {
+    const diner = await createTestUser('Chicago');
+    created.push(diner);
+    await useApiAs(diner);
+    const stamp = Date.now().toString(36);
+    const restaurant = `Qty Grill ${stamp}`;
+
+    await saveScoredReceipt(diner, {
+      restaurantName: restaurant,
+      city: 'Chicago',
+      total: 30,
+      calories: 900,
+      receiptDate: '2026-12-05',
+      items: [{ item_name: 'Burger', price: 10, calories: 300, quantity: 3 }],
+    });
+
+    const crowd = await createTestUser('Chicago');
+    created.push(crowd);
+    await useApiAs(crowd);
+    await saveScoredReceipt(crowd, {
+      restaurantName: restaurant,
+      city: 'Chicago',
+      total: 12,
+      calories: 300,
+      receiptDate: '2026-12-06',
+      items: [{ item_name: 'Burger', price: 12, calories: 300 }],
+    });
+
+    await useApiAs(diner);
+    const december = await fetchMyMonthlyInsights(diner.id, '2026-12-01');
+    // Crowd average of unit prices 10 and 12 is 11. Paying 10 saves 1 per unit, times 3.
+    expect(december.savedVsMedian).toBe(3);
   });
 });

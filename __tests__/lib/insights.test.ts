@@ -192,3 +192,35 @@ describe('budget helpers', () => {
     expect(budgetProgress(50, 100)).toBe(0.5);
   });
 });
+
+describe('savings and quantity', () => {
+  it('multiplies the clamped per-unit median gap by the line quantity', () => {
+    const insights = summarizeMonthlyInsights({
+      month: '2026-12-01',
+      timeZone: 'UTC',
+      budget: null,
+      now: new Date('2026-12-10T18:00:00.000Z'),
+      receipts: [
+        {
+          id: 'qty',
+          restaurantName: 'Burger',
+          city: 'Austin',
+          total: 30,
+          totalCalories: 900,
+          caloriesPerDollar: 30,
+          createdAt: '2026-12-08T12:00:00.000Z',
+        },
+      ],
+      lineItems: [
+        { receiptId: 'qty', itemName: 'Combo', price: 8, quantity: 3 },
+        { receiptId: 'qty', itemName: 'Combo', price: 8 },
+        { receiptId: 'qty', itemName: 'Combo', price: 12, quantity: 2 },
+        { receiptId: 'qty', itemName: 'Combo', price: 8, quantity: -4 },
+      ],
+      medians: [{ itemName: 'combo', restaurantName: 'Burger', city: 'Austin', medianPrice: 10 }],
+      bitterScores: [],
+    });
+    // 3 * (10 - 8) + 1 * (10 - 8) + 2 * (10 - 12) + 0 = 4
+    expect(insights.savedVsMedian).toBe(4);
+  });
+});

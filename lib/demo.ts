@@ -711,6 +711,7 @@ export function demoMonthlyInsights(userId: string, month?: string | null): Mont
         receiptId: item.receipt_id,
         itemName: item.item_name,
         price: item.price,
+        quantity: item.quantity,
       })),
     medians: state.medians.map((median) => ({
       itemName: median.item_name,
