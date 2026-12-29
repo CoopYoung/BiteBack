@@ -60,7 +60,7 @@ export default function SignupScreen() {
     >
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>BITE BACK</Text>
+          <Text style={styles.title}>BiteBack</Text>
           <Text style={styles.tagline}>Create your account</Text>
           <DemoBanner spaced />
         </View>

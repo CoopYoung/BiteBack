@@ -40,7 +40,7 @@ describe('VerdictCard', () => {
     const screen = render(
       <VerdictCard userId="u1" restaurantName="Taco Stand" city="Austin" receiptId="r1" />,
     );
-    expect(await screen.findByText('1 Go · 1 Avoid · 50% Go')).toBeTruthy();
+    expect(await screen.findByText('1 Go, 1 Avoid, 50% Go')).toBeTruthy();
     fireEvent.changeText(screen.getByTestId('verdict-note'), 'Tasty');
     fireEvent.press(screen.getByTestId('verdict-go'));
     await waitFor(() => {

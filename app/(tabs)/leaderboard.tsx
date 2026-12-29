@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchScopedDinerLeaderboard,
@@ -19,7 +19,7 @@ import { coalesceAsync } from '@/lib/coalesce';
 import { LeaderboardEntry, RestaurantLeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
-import { Trophy, Medal } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import {
@@ -40,6 +40,7 @@ const SCOPES: { id: LeaderboardScope; label: string }[] = [
 export default function LeaderboardScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams<{ scope?: string; board?: string; period?: string }>();
   const [dinerEntries, setDinerEntries] = useState<LeaderboardEntry[]>([]);
   const [restaurantEntries, setRestaurantEntries] = useState<RestaurantLeaderboardEntry[]>([]);
   const [viewerRank, setViewerRank] = useState<number | null>(null);
@@ -47,9 +48,18 @@ export default function LeaderboardScreen() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [period, setPeriod] = useState<LeaderboardPeriod>('alltime');
-  const [board, setBoard] = useState<LeaderboardBoard>('diners');
-  const [scope, setScope] = useState<LeaderboardScope>(() => defaultLeaderboardScope(user));
+  const [period, setPeriod] = useState<LeaderboardPeriod>(
+    params.period === 'weekly' ? 'weekly' : 'alltime',
+  );
+  const [board, setBoard] = useState<LeaderboardBoard>(
+    params.board === 'restaurants' ? 'restaurants' : 'diners',
+  );
+  const [scope, setScope] = useState<LeaderboardScope>(() => {
+    if (params.scope === 'global' || params.scope === 'country' || params.scope === 'city') {
+      return params.scope;
+    }
+    return defaultLeaderboardScope(user);
+  });
   const dinerCount = useRef(0);
   const restaurantCount = useRef(0);
   dinerCount.current = dinerEntries.length;
@@ -102,6 +112,10 @@ export default function LeaderboardScreen() {
   }, [loadLeaderboard]);
 
   useEffect(() => {
+    router.setParams({ scope, board, period });
+  }, [board, period, router, scope]);
+
+  useEffect(() => {
     let active = true;
     const reload = coalesceAsync(() => {
       if (!active) return Promise.resolve();
@@ -117,9 +131,9 @@ export default function LeaderboardScreen() {
   }, [loadLeaderboard]);
 
   const getRankIcon = (rank: number) => {
-    if (rank === 1) return <Trophy size={20} color={COLORS.good} />;
-    if (rank === 2) return <Medal size={20} color={COLORS.gray400} />;
-    if (rank === 3) return <Medal size={20} color={COLORS.warning} />;
+    if (rank === 1) return <Icon name="trophy" size={20} color={COLORS.good} />;
+    if (rank === 2) return <Icon name="medal" size={20} color={COLORS.gray400} />;
+    if (rank === 3) return <Icon name="medal" size={20} color={COLORS.warning} />;
     return null;
   };
 
@@ -145,13 +159,13 @@ export default function LeaderboardScreen() {
           </Text>
           <Text style={styles.stat}>
             {item.total_scans} scans
-            {item.user.city ? ` · ${item.user.city}` : ''}
+            {item.user.city ? `, ${item.user.city}` : ''}
           </Text>
         </View>
 
         <View style={styles.scoreContainer}>
           <Text style={styles.score}>{asNumber(item.best_score).toFixed(0)}</Text>
-          <Text style={styles.scoreLabel}>cals/$</Text>
+          <Text style={styles.scoreLabel}>cal/$</Text>
         </View>
       </TouchableOpacity>
     ),
@@ -181,7 +195,7 @@ export default function LeaderboardScreen() {
           </Text>
           <Text style={styles.stat}>
             {item.city}
-            {item.sampleCount ? ` · ${item.sampleCount} samples` : ''}
+            {item.sampleCount ? `, ${item.sampleCount} samples` : ''}
           </Text>
         </View>
         <View style={styles.scoreContainer}>
@@ -221,7 +235,7 @@ export default function LeaderboardScreen() {
     return (
       <EmptyState
         testID="leaderboard-empty"
-        icon={<Trophy size={32} color={COLORS.primary} />}
+        icon={<Icon name="trophy" size={32} color={COLORS.primary} />}
         title={needsCity || needsCountry ? 'Set your place' : 'No entries yet'}
         body={emptyCopy()}
         ctaLabel={needsCity || needsCountry ? 'Open Profile' : 'Scan a receipt'}
@@ -393,8 +407,8 @@ const styles = StyleSheet.create({
   },
   entryHighlight: {
     backgroundColor: COLORS.gray700,
-    borderLeftWidth: 3,
-    borderLeftColor: COLORS.primary,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
   },
   rankContainer: {
     width: 40,

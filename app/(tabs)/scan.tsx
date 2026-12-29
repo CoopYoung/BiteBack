@@ -17,7 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
 import { createClientRequestId, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
 import { COLORS, THEME } from '@/constants/colors';
-import { Camera, Image as ImageIcon } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -108,48 +108,54 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.container}>
-        <EmptyState
-          testID="scan-permission-denied"
-          icon={<Camera size={32} color={COLORS.primary} />}
-          title="Camera access is off"
-          body={
-            Platform.OS === 'web'
-              ? 'BiteBack needs the camera to scan a receipt. Allow camera access in your browser, or upload a photo from your gallery.'
-              : 'BiteBack needs the camera to scan a receipt. You can turn it on in Settings, or upload a photo from your gallery.'
-          }
-          ctaLabel={Platform.OS === 'web' ? undefined : 'Open Settings'}
-          ctaTestID="scan-open-settings"
-          onCtaPress={() => {
-            if (Platform.OS === 'web') return;
-            void (async () => {
-              try {
-                await Linking.openSettings();
-              } catch {
-                showAlert('Could not open Settings', 'Turn on camera access in your device settings, or upload a photo from your gallery.');
-              }
-            })();
-          }}
-        />
-        <View style={styles.permissionContainer}>
-          <TouchableOpacity
-            testID="scan-grant-permission"
-            style={styles.permissionButton}
-            onPress={requestPermission}
-          >
-            <Text style={styles.permissionButtonText}>Grant Permission</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            testID="scan-gallery-fallback"
-            style={styles.galleryFallbackButton}
-            onPress={handlePickImage}
-            disabled={isProcessing}
-          >
-            {isProcessing ? (
-              <ActivityIndicator color={COLORS.primary} />
-            ) : (
-              <Text style={styles.galleryFallbackText}>Upload from Gallery</Text>
-            )}
-          </TouchableOpacity>
+        <View style={styles.permissionScreen}>
+          <EmptyState
+            testID="scan-permission-denied"
+            icon={<Icon name="camera" size={32} color={COLORS.primary} />}
+            title="Camera access is off"
+            body={
+              Platform.OS === 'web'
+                ? 'Allow camera access in your browser, or upload a receipt photo from your gallery.'
+                : 'Turn on camera access in Settings, or upload a receipt photo from your gallery.'
+            }
+            ctaLabel={Platform.OS === 'web' ? undefined : 'Open Settings'}
+            ctaTestID="scan-open-settings"
+            onCtaPress={() => {
+              if (Platform.OS === 'web') return;
+              void (async () => {
+                try {
+                  await Linking.openSettings();
+                } catch {
+                  showAlert('Could not open Settings', 'Turn on camera access in your device settings, or upload a photo from your gallery.');
+                }
+              })();
+            }}
+          />
+          <View style={styles.permissionContainer}>
+            <TouchableOpacity
+              testID="scan-grant-permission"
+              style={styles.permissionButton}
+              onPress={requestPermission}
+              accessibilityRole="button"
+              accessibilityLabel="Allow camera"
+            >
+              <Text style={styles.permissionButtonText}>Allow camera</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="scan-gallery-fallback"
+              style={styles.galleryFallbackButton}
+              onPress={handlePickImage}
+              disabled={isProcessing}
+              accessibilityRole="button"
+              accessibilityLabel="Upload receipt from gallery"
+            >
+              {isProcessing ? (
+                <ActivityIndicator color={COLORS.primary} />
+              ) : (
+                <Text style={styles.galleryFallbackText}>Upload from gallery</Text>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -160,8 +166,7 @@ export default function ScanScreen() {
       <CameraView style={styles.camera} facing={facing} ref={cameraRef}>
         <View style={styles.overlay}>
           <View style={styles.header}>
-            <Text style={styles.headerText}>Scan Receipt</Text>
-            <Text style={styles.subtitle}>Frame your receipt clearly</Text>
+            <Text style={styles.headerText}>Scan receipt</Text>
           </View>
 
           <View style={styles.receiptFrame}>
@@ -178,7 +183,7 @@ export default function ScanScreen() {
                 onPress={handlePickImage}
                 disabled={isProcessing}
               >
-                <ImageIcon size={24} color={COLORS.primary} />
+                <Icon name="image" size={24} color={COLORS.primary} />
                 <Text style={styles.buttonLabel}>Gallery</Text>
               </TouchableOpacity>
 
@@ -187,7 +192,7 @@ export default function ScanScreen() {
                 onPress={handleTakePhoto}
                 disabled={isProcessing}
               >
-                <Camera size={32} color={COLORS.dark} />
+                <Icon name="camera" size={32} color={COLORS.dark} />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -223,11 +228,16 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
   },
-  permissionContainer: {
+  permissionScreen: {
     flex: 1,
     justifyContent: 'center',
+    paddingHorizontal: THEME.pagePadding,
+    gap: THEME.spacing.lg,
+  },
+  permissionContainer: {
     alignItems: 'center',
     paddingHorizontal: THEME.spacing.md,
+    gap: THEME.spacing.md,
   },
   permissionText: {
     color: COLORS.white,
@@ -237,6 +247,8 @@ const styles = StyleSheet.create({
   },
   permissionButton: {
     backgroundColor: COLORS.primary,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.md,
     paddingHorizontal: THEME.spacing.lg,
     borderRadius: THEME.borderRadius.md,
@@ -253,12 +265,13 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.lg,
   },
   galleryFallbackButton: {
-    marginTop: THEME.spacing.md,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.md,
     paddingHorizontal: THEME.spacing.lg,
     borderRadius: THEME.borderRadius.md,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderWidth: 1,
+    borderColor: COLORS.gray500,
   },
   galleryFallbackText: {
     color: COLORS.primary,

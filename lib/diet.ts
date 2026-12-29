@@ -55,5 +55,5 @@ export function formatDiet(diet: DietaryPreferences): string {
     diet.keto ? 'Keto' : null,
     ...diet.allergies.map((allergy) => `No ${allergy}`),
   ].filter((label): label is string => label != null);
-  return labels.join(' · ');
+  return labels.join(', ');
 }

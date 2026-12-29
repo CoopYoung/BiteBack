@@ -3,6 +3,12 @@ import { ItemTag, ItemTagTally, ItemTagVote } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
 import { isValidTag, normalizeTag, type TagVoteValue } from '@/lib/tags';
 import { restaurantKey } from '@/lib/restaurantKeys';
+import {
+  demoCreateItemTag,
+  demoFetchItemTagContext,
+  demoSetItemTagVote,
+  isDemoMode,
+} from '@/lib/demo';
 
 export interface ItemTagContext {
   tags: ItemTag[];
@@ -23,6 +29,7 @@ export async function fetchItemTagContext(
   if (ids.length === 0) {
     return { tags: [], tallies: [], votes: [] };
   }
+  if (isDemoMode()) return demoFetchItemTagContext(restaurantName, lineItems, userId);
 
   const itemNames = [...new Set(lineItems.map((item) => normalizeTag(item.itemName)).filter(Boolean))];
   const restaurant = restaurantKey(restaurantName);
@@ -76,6 +83,7 @@ export async function createItemTag(lineItemId: string, tag: string): Promise<It
   if (!isValidTag(normalized)) {
     throw new Error('Failed to add tag: use 1 to 24 characters');
   }
+  if (isDemoMode()) return demoCreateItemTag(lineItemId, normalized);
 
   try {
     const { data, error } = await supabase
@@ -125,6 +133,10 @@ export async function setItemTagVote(input: {
   const tag = normalizeTag(input.tag);
   if (!itemName || !isValidTag(tag)) {
     throw new Error('Failed to save tag vote: use 1 to 24 characters');
+  }
+  if (isDemoMode()) {
+    demoSetItemTagVote({ ...input, itemName, restaurantName, tag });
+    return;
   }
 
   try {

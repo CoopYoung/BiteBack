@@ -32,6 +32,7 @@ describe('BitterScaleBadge', () => {
       'Bitter Scale 82, Sweet deal, Medium confidence',
     );
     expect(screen.getByText('82')).toBeTruthy();
+    expect(screen.getByText('Bitter Scale')).toBeTruthy();
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByText('Medium confidence')).toBeTruthy();
   });

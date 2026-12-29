@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft, Receipt } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchMyMonthlyInsights, setMyMonthlyBudget, type MonthlyInsights } from '@/lib/api';
@@ -127,7 +127,7 @@ export default function InsightsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <ArrowLeft size={22} color={COLORS.white} />
+            <Icon name="back" size={22} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.title}>Insights</Text>
         </View>
@@ -269,7 +269,7 @@ export default function InsightsScreen() {
           !isLoading && !error && insights ? (
             <EmptyState
               testID="insights-empty"
-              icon={<Receipt size={32} color={COLORS.primary} />}
+              icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
               title="No scored meals this month"
               body="Scan a receipt to see spend, pace, and best-value meals."
             />
@@ -288,7 +288,7 @@ export default function InsightsScreen() {
           >
             <Text style={styles.mealName}>{item.restaurantName}</Text>
             <Text style={[styles.mealScore, { color: getScoreColor(item.caloriesPerDollar) }]}>
-              {asNumber(item.caloriesPerDollar).toFixed(0)} cals/$ · {formatCurrency(item.total)}
+              {asNumber(item.caloriesPerDollar).toFixed(0)} cal/$, {formatCurrency(item.total)}
             </Text>
           </TouchableOpacity>
         )}

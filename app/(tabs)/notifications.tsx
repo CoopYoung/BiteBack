@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft, Bell } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchNotifications, markNotificationsRead, timeIdCursorFrom, type TimeIdCursor } from '@/lib/api';
@@ -95,7 +95,7 @@ export default function NotificationsScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
         <TouchableOpacity testID="notifications-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={22} color={COLORS.white} />
+          <Icon name="back" size={22} color={COLORS.white} />
         </TouchableOpacity>
         <Text style={styles.title}>Notifications</Text>
       </View>
@@ -118,7 +118,7 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <EmptyState
               testID="notifications-empty"
-              icon={<Bell size={32} color={COLORS.primary} />}
+              icon={<Icon name="bell" size={32} color={COLORS.primary} />}
               title="No notifications yet"
               body="Likes, comments, follows, and Go verdicts from other diners show up here."
               ctaLabel="See the leaderboard"
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     padding: THEME.spacing.md,
     gap: THEME.spacing.xs,
   },
-  rowUnread: { borderLeftWidth: 4, borderLeftColor: COLORS.primary },
+  rowUnread: { borderWidth: 1, borderColor: COLORS.primary },
   body: { color: COLORS.white, fontSize: THEME.fonts.base },
   date: { color: COLORS.gray500, fontSize: THEME.fonts.sm },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },

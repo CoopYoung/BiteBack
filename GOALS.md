@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q13 accessibility, performance, and UI polish** — see Completed.
+
 - [x] **Onboarding and empty states** — see Completed.
 
 - [x] **Security audit and CI hardening** — see Completed.
@@ -112,6 +114,13 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q13 accessibility, performance, and UI polish** — 2026-12-29
+  Notes: Shared spacing, type, and radius tokens; Ionicons; Bitter Scale
+  as the primary verdict; calories per dollar as a plain metric; tab
+  labels; safe-area padding; Discover and Leaderboard filters in the URL;
+  demo receipt totals, tags, notifications, and sparklines. No migration.
+  Lint 0 errors, tsc clean, unit 682, integration 108, Playwright 26.
 
 - [x] **Monthly budget and insights** — 2026-12-29
   Notes: Optional monthly food budget lives in owner-only `user_budgets`

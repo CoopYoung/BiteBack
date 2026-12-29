@@ -58,8 +58,11 @@ export function ReceiptPhoto({ localUri, storagePath }: ReceiptPhotoProps) {
         <TouchableOpacity
           testID="results-photo-retry"
           onPress={() => setAttempt((current) => current + 1)}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading the receipt photo"
+          style={styles.retryButton}
         >
-          <Text style={styles.retry}>Retry</Text>
+          <Text style={styles.retry}>Retry photo</Text>
         </TouchableOpacity>
       </View>
     );
@@ -73,6 +76,7 @@ export function ReceiptPhoto({ localUri, storagePath }: ReceiptPhotoProps) {
       source={{ uri }}
       style={styles.image}
       resizeMode="contain"
+      accessibilityLabel="Receipt photo"
     />
   );
 }
@@ -99,6 +103,11 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
     textAlign: 'center',
+    paddingHorizontal: THEME.spacing.md,
+  },
+  retryButton: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingHorizontal: THEME.spacing.md,
   },
   retry: {

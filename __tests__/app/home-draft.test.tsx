@@ -78,8 +78,8 @@ describe('home unfinished drafts', () => {
     expect(await screen.findByText('Unfinished scan')).toBeTruthy();
     expect(screen.getByTestId('home-receipt-draft')).toBeTruthy();
     expect(screen.getByText('Gallery Grill')).toBeTruthy();
-    expect(screen.getByText('200 cals/$')).toBeTruthy();
-    expect(screen.queryByText('0 cals/$')).toBeNull();
+    expect(screen.getByText('200 cal/$')).toBeTruthy();
+    expect(screen.queryByText('0 cal/$')).toBeNull();
   });
 
   it('discards the draft from history', async () => {

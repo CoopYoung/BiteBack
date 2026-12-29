@@ -27,7 +27,7 @@ describe('restaurant reviews', () => {
       capped: false,
       distribution: { 1: 0, 2: 0, 3: 0, 4: 2, 5: 1 },
     });
-    expect(formatReviewSummary(summary)).toBe('4.3 · 3 reviews.');
+    expect(formatReviewSummary(summary)).toBe('4.3 average, 3 reviews.');
     expect(formatReviewSummary({ count: 0, averageRating: null, capped: false })).toBe(
       'No reviews yet. Be the first.'
     );

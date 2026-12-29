@@ -131,7 +131,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('results-add-item').click();
     await expect(page.getByText('1× Gallery Burger')).toBeVisible();
     await page.getByTestId('results-calories').fill('1600');
-    await expect(page.getByText('Excellent Deal')).toBeVisible();
+    await expect(page.getByText('calories per dollar', { exact: true })).toBeVisible();
     const saved = nextDialogMessage(page);
     await page.getByTestId('results-save').click();
     expect(await saved).toContain('Receipt saved');
@@ -153,8 +153,8 @@ test.describe('signed-in diner', () => {
     await restaurantPage.getByTestId('review-star-5').click();
     await restaurantPage.getByTestId('review-body').fill('Worth the scan');
     await restaurantPage.getByTestId('review-submit').click();
-    await expect(restaurantPage.getByTestId('reviews-summary')).toHaveText('5.0 · 1 review.');
-    await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5★ 1');
+    await expect(restaurantPage.getByTestId('reviews-summary')).toHaveText('5.0 average, 1 review.');
+    await expect(restaurantPage.getByTestId('reviews-distribution')).toContainText('5 stars 1');
     await page.getByTestId('restaurant-back').click();
     const storedPhoto = page.getByTestId('results-receipt-image');
     await expect(storedPhoto).toBeVisible();
@@ -180,7 +180,7 @@ test.describe('signed-in diner', () => {
     });
     await page.getByText('Share', { exact: true }).click();
     await openTab(page, 'tab-home');
-    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
+    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cal/$');
     await expect(page.getByTestId('home-post-likes').first()).toHaveText('0');
     await page.getByTestId('home-post-like').first().click();
     await expect(page.getByTestId('home-post-likes').first()).toHaveText('1');
@@ -211,7 +211,7 @@ test.describe('signed-in diner', () => {
     await page.getByTestId('home-feed-following').click();
     await expect(page.getByTestId('home-feed-empty')).toHaveText('Follow a diner to see their scores');
     await page.getByTestId('home-feed-everyone').click();
-    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cals/$');
+    await expect(page.getByTestId('home-post-score').first()).toHaveText('200 cal/$');
     const removed = nextDialogMessage(page);
     await page.getByTestId('home-post-delete').click();
     expect(await removed).toContain('Delete post');
@@ -235,7 +235,7 @@ test.describe('signed-in diner', () => {
     await openTab(page, 'tab-profile');
     await expect(page.getByTestId('profile-week-spent')).toHaveText('$8.00');
     await expect(page.getByTestId('profile-week-score')).toHaveText('200');
-    await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill · 200 cals/$');
+    await expect(page.getByTestId('profile-week-best')).toHaveText('Gallery Grill, 200 cal/$');
     await expect(page.getByTestId('profile-streak')).toHaveText('1 scored day');
     await expect(page.getByTestId('profile-favorite')).toHaveText('Gallery Grill');
   });
@@ -287,7 +287,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('profile-display-name')).toHaveText(`${username} eats`);
     await expect(page.getByTestId('profile-plan')).toHaveText('Free plan');
     await expect(page.getByText('Austin')).toBeVisible();
-    await expect(page.getByTestId('profile-diet')).toHaveText('Vegetarian · No peanuts');
+    await expect(page.getByTestId('profile-diet')).toHaveText('Vegetarian, No peanuts');
 
     await openTab(page, 'tab-leaderboard');
     await page.getByTestId('leaderboard-scope-city').click();
@@ -329,11 +329,11 @@ test.describe('signed-in diner', () => {
 
     const grill = page.getByTestId('compare-column').filter({ hasText: 'Gallery Grill' });
     const salad = page.getByTestId('compare-column').filter({ hasText: 'Salad Stop' });
-    await expect(grill.getByTestId('compare-score')).toHaveText('200 cals/$');
+    await expect(grill.getByTestId('compare-score')).toHaveText('200 cal/$');
     await expect(grill.getByTestId('compare-winner')).toHaveText('Better deal');
-    await expect(salad.getByTestId('compare-score')).toHaveText('40 cals/$');
+    await expect(salad.getByTestId('compare-score')).toHaveText('40 cal/$');
     await expect(salad.getByTestId('compare-winner')).toHaveCount(0);
-    await expect(page.getByTestId('compare-gap')).toHaveText('160 more cals/$');
+    await expect(page.getByTestId('compare-gap')).toHaveText('160 more cal/$');
     await expect(page.getByTestId('compare-bitter-scale').first()).toBeVisible();
   });
 
@@ -417,7 +417,7 @@ test.describe('signed-in diner', () => {
     await expect(page.getByTestId('results-item-price')).toHaveValue('2');
     await page.getByTestId('results-item-price').fill('3');
     await page.getByTestId('results-add-item').click();
-    await expect(page.getByText(`$3.00 · calories unknown`)).toBeVisible();
+    await expect(page.getByText(`$3.00, calories unknown`)).toBeVisible();
 
     await saveAndAccept(page, 'Receipt saved!');
 

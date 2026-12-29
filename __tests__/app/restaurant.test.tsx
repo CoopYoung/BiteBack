@@ -150,7 +150,7 @@ describe('RestaurantScreen', () => {
     expect(screen.getByText('Sweet deal')).toBeTruthy();
     expect(screen.getByTestId('restaurant-bitter-breakdown-value')).toBeTruthy();
     expect(screen.getByTestId('restaurant-rating-chips')).toBeTruthy();
-    expect(await screen.findByText('2 Go · 1 Avoid · 67% Go')).toBeTruthy();
+    expect(await screen.findByText('2 Go, 1 Avoid, 67% Go')).toBeTruthy();
     expect(screen.getByText('Taste 4.5')).toBeTruthy();
     expect(screen.getByText('chicken taco')).toBeTruthy();
     expect(fetchReceiptHistory).toHaveBeenCalledWith('u1', { query: 'Taco Stand', limit: 20 });

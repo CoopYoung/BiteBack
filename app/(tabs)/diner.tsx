@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchDinerPosts,
@@ -167,7 +167,7 @@ export default function DinerScreen() {
           <Text style={styles.date}>{formatDate(item.created_at)}</Text>
           {score == null ? null : (
             <Text testID="diner-post-score" style={[styles.score, { color: getScoreColor(score) }]}>
-              {score.toFixed(0)} cals/$
+              {score.toFixed(0)} cal/$
             </Text>
           )}
         </View>
@@ -179,7 +179,7 @@ export default function DinerScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
         <TouchableOpacity testID="diner-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={22} color={COLORS.white} />
+          <Icon name="back" size={22} color={COLORS.white} />
         </TouchableOpacity>
         <Text style={styles.title}>Diner</Text>
       </View>
@@ -217,7 +217,7 @@ export default function DinerScreen() {
                   >
                     {asNumber(profile.best_value_score).toFixed(0)}
                   </Text>
-                  <Text style={styles.statLabel}>Best cals/$</Text>
+                  <Text style={styles.statLabel}>Best cal/$</Text>
                 </View>
                 <View style={styles.stat}>
                   <Text testID="diner-scans" style={styles.statValue}>
@@ -227,7 +227,7 @@ export default function DinerScreen() {
                 </View>
               </View>
               <Text testID="diner-follows" style={styles.followLine}>
-                {counts.followers} followers · {counts.following} following
+                {counts.followers} followers, {counts.following} following
               </Text>
               {user?.id && user.id !== profile.id ? (
                 <View style={styles.dinerActions}>

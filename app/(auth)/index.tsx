@@ -46,8 +46,8 @@ export default function LoginScreen() {
     >
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>BITE BACK</Text>
-          <Text style={styles.tagline}>More bread for your bread</Text>
+          <Text style={styles.title}>BiteBack</Text>
+          <Text style={styles.tagline}>Calories per dollar for restaurant meals</Text>
           <DemoBanner spaced />
         </View>
 

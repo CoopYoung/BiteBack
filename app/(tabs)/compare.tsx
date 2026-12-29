@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowLeft, GitCompare } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchCityBitterScores,
@@ -114,12 +114,12 @@ export default function CompareScreen() {
               {item.restaurant_name}
             </Text>
             <Text style={[styles.score, { color: getScoreColor(asNumber(item.calories_per_dollar)) }]}>
-              {asNumber(item.calories_per_dollar).toFixed(0)} cals/$
+              {asNumber(item.calories_per_dollar).toFixed(0)} cal/$
             </Text>
           </View>
           <View style={styles.mealFooter}>
             <Text style={styles.meta}>
-              {asNumber(item.total_calories)} cal · {formatCurrency(item.total)}
+              {asNumber(item.total_calories)} cal, {formatCurrency(item.total)}
             </Text>
             {selected ? (
               <Text testID="compare-selected" style={styles.selectedLabel}>
@@ -150,7 +150,7 @@ export default function CompareScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity testID="compare-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={24} color={COLORS.white} />
+          <Icon name="back" size={24} color={COLORS.white} />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text style={styles.title}>Compare meals</Text>
@@ -267,7 +267,7 @@ function Comparison({
         </Text>
       ) : (
         <Text testID="compare-gap" style={styles.gap}>
-          {comparison.difference.toFixed(0)} more cals/$
+          {comparison.difference.toFixed(0)} more cal/$
         </Text>
       )}
     </View>
@@ -296,11 +296,11 @@ function MealColumn({
         {meal.name}
       </Text>
       <Text testID="compare-score" style={[styles.columnScore, { color: getScoreColor(meal.score) }]}>
-        {meal.score.toFixed(0)} cals/$
+        {meal.score.toFixed(0)} cal/$
       </Text>
       <BitterScaleBadge score={bitter} testID="compare-bitter-scale" compact />
       <Text style={styles.meta}>
-        {meal.calories} cal · {formatCurrency(meal.total)}
+        {meal.calories} cal, {formatCurrency(meal.total)}
       </Text>
       <Text style={styles.meta}>{formatDate(meal.createdAt)}</Text>
     </View>
@@ -336,7 +336,7 @@ function CompareEmpty({
   return (
     <EmptyState
       testID="compare-empty"
-      icon={<GitCompare size={32} color={COLORS.primary} />}
+      icon={<Icon name="compare" size={32} color={COLORS.primary} />}
       title={mealCount === 1 ? 'One more meal to compare' : 'Need two meals'}
       body="Save two scored meals, then pick them here to see which is the better deal."
       ctaLabel="Scan a receipt"
@@ -424,13 +424,13 @@ const styles = StyleSheet.create({
   },
   mealCard: {
     backgroundColor: COLORS.gray800,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.gray700,
+    borderWidth: 1,
+    borderColor: COLORS.gray700,
     borderRadius: THEME.borderRadius.md,
     padding: THEME.spacing.md,
   },
   mealSelected: {
-    borderLeftColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   mealHeader: {
     flexDirection: 'row',

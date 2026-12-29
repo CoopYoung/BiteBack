@@ -267,19 +267,25 @@ export function buildDiscoverLists(
     }
   }
 
+  const goNow = sortDiscoverList('go_now', lists.go_now).slice(0, DISCOVER_LIST_LIMIT);
+  const goNowKeys = new Set(goNow.map((row) => `${row.restaurantKey}|${row.cityKey}`));
+  const hiddenGems = sortDiscoverList('hidden_gems', lists.hidden_gems)
+    .filter((row) => !goNowKeys.has(`${row.restaurantKey}|${row.cityKey}`))
+    .slice(0, DISCOVER_LIST_LIMIT);
+
   return {
-    go_now: sortDiscoverList('go_now', lists.go_now).slice(0, DISCOVER_LIST_LIMIT),
-    hidden_gems: sortDiscoverList('hidden_gems', lists.hidden_gems).slice(0, DISCOVER_LIST_LIMIT),
+    go_now: goNow,
+    hidden_gems: hiddenGems,
     slipping: sortDiscoverList('slipping', lists.slipping).slice(0, DISCOVER_LIST_LIMIT),
     avoid: sortDiscoverList('avoid', lists.avoid).slice(0, DISCOVER_LIST_LIMIT),
   };
 }
 
 export function discoverShareText(city: string, rows: DiscoverRestaurant[]): string {
-  const heading = city.trim() ? `Bite Back Go now in ${city.trim()}` : 'Bite Back Go now';
+  const heading = city.trim() ? `BiteBack Go now in ${city.trim()}` : 'BiteBack Go now';
   if (rows.length === 0) return `${heading}\nNo Go now restaurants yet.`;
   const lines = rows.slice(0, DISCOVER_SHARE_TOP_N).map((row, index) => {
-    return `${index + 1}. ${row.restaurantName} — ${Math.round(row.score)}`;
+    return `${index + 1}. ${row.restaurantName}, ${Math.round(row.score)}`;
   });
   return [heading, ...lines].join('\n');
 }

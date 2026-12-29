@@ -242,7 +242,7 @@ export function MealRatingCard({
       {!editing && meal ? (
         <View testID="meal-rating-saved">
           <Text style={styles.savedLine}>
-            Taste {meal.taste ?? '—'} · Quality {meal.quality ?? '—'} · Portion {meal.portion ?? '—'}
+            Taste {meal.taste ?? 'none'}, Quality {meal.quality ?? 'none'}, Portion {meal.portion ?? 'none'}
           </Text>
           {meal.would_order_again != null ? (
             <Text style={styles.savedMeta}>
@@ -348,8 +348,8 @@ const styles = StyleSheet.create({
     width: 72,
   },
   scoreButton: {
-    minWidth: 32,
-    minHeight: 32,
+    minWidth: THEME.minTouch,
+    minHeight: THEME.minTouch,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: THEME.spacing.xs,

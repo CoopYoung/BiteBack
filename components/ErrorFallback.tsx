@@ -1,4 +1,5 @@
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import { Button } from '@/components/Button';
 import { COLORS, THEME } from '@/constants/colors';
 
 interface ErrorFallbackProps {
@@ -7,35 +8,19 @@ interface ErrorFallbackProps {
   onGoHome: () => void;
 }
 
-/** Friendly crash screen. Raw error text is shown only in development. */
+/** Crash screen. Raw error text is shown only in development. */
 export function ErrorFallback({ error, onRetry, onGoHome }: ErrorFallbackProps) {
   return (
     <View style={styles.container} testID="error-fallback" accessibilityRole="alert">
-      <Text style={styles.title}>Something went wrong</Text>
-      <Text style={styles.body}>This screen hit a problem. You can try again or go home.</Text>
+      <Text style={styles.title}>This screen could not load</Text>
+      <Text style={styles.body}>Try again, or go home and open it later.</Text>
       {__DEV__ ? (
         <Text style={styles.detail} testID="error-fallback-detail">
           {error.message}
         </Text>
       ) : null}
-      <Pressable
-        onPress={onRetry}
-        style={styles.primary}
-        testID="error-try-again"
-        accessibilityRole="button"
-        accessibilityLabel="Try again"
-      >
-        <Text style={styles.primaryText}>Try again</Text>
-      </Pressable>
-      <Pressable
-        onPress={onGoHome}
-        style={styles.secondary}
-        testID="error-go-home"
-        accessibilityRole="button"
-        accessibilityLabel="Go home"
-      >
-        <Text style={styles.secondaryText}>Go home</Text>
-      </Pressable>
+      <Button title="Try again" onPress={onRetry} testID="error-try-again" />
+      <Button title="Go home" onPress={onGoHome} variant="secondary" testID="error-go-home" />
     </View>
   );
 }
@@ -64,33 +49,5 @@ const styles = StyleSheet.create({
     color: COLORS.warning,
     fontSize: THEME.fonts.small,
     textAlign: 'center',
-  },
-  primary: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: THEME.spacing.md,
-    paddingHorizontal: THEME.spacing.lg,
-    borderRadius: THEME.borderRadius.md,
-    minWidth: 160,
-    alignItems: 'center',
-  },
-  primaryText: {
-    color: COLORS.dark,
-    fontWeight: '600',
-    fontSize: THEME.fonts.lg,
-  },
-  secondary: {
-    backgroundColor: COLORS.gray800,
-    borderWidth: 1,
-    borderColor: COLORS.gray700,
-    paddingVertical: THEME.spacing.md,
-    paddingHorizontal: THEME.spacing.lg,
-    borderRadius: THEME.borderRadius.md,
-    minWidth: 160,
-    alignItems: 'center',
-  },
-  secondaryText: {
-    color: COLORS.white,
-    fontWeight: '600',
-    fontSize: THEME.fonts.lg,
   },
 });

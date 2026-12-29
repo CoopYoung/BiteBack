@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { bitterBandColor, formatBitterScore } from '@/lib/bitterScale';
+import { formatBitterScore } from '@/lib/bitterScale';
 import type { DiscoverRestaurant } from '@/lib/discover';
 import { DISCOVER_SHARE_TOP_N } from '@/lib/discover';
 import { COLORS, THEME } from '@/constants/colors';
@@ -13,29 +13,25 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
   const top = rows.slice(0, DISCOVER_SHARE_TOP_N);
   return (
     <View testID="discover-share-card" style={styles.card}>
-      <Text style={styles.brand}>Bite Back</Text>
-      <Text style={styles.tagline}>More bread for your bread</Text>
+      <Text style={styles.brand}>BiteBack</Text>
       <Text style={styles.heading}>
         {city.trim() ? `Go now in ${city.trim()}` : 'Go now'}
       </Text>
       {top.length === 0 ? (
         <Text style={styles.empty}>No Go now restaurants in this city yet.</Text>
       ) : (
-        top.map((row, index) => {
-          const color = bitterBandColor(row.score);
-          return (
-            <View key={`${row.restaurantKey}|${row.cityKey}`} style={styles.row}>
-              <Text style={styles.rank}>{index + 1}</Text>
-              <View style={styles.copy}>
-                <Text testID="discover-share-restaurant" style={styles.name}>
-                  {row.restaurantName}
-                </Text>
-                <Text style={styles.meta}>{row.city || 'City unknown'}</Text>
-              </View>
-              <Text style={[styles.score, { color }]}>{formatBitterScore(row.score)}</Text>
+        top.map((row, index) => (
+          <View key={`${row.restaurantKey}|${row.cityKey}`} style={styles.row}>
+            <Text style={styles.rank}>{index + 1}</Text>
+            <View style={styles.copy}>
+              <Text testID="discover-share-restaurant" style={styles.name}>
+                {row.restaurantName}
+              </Text>
+              <Text style={styles.meta}>{row.city || 'City unknown'}</Text>
             </View>
-          );
-        })
+            <Text style={styles.score}>{formatBitterScore(row.score)}</Text>
+          </View>
+        ))
       )}
     </View>
   );
@@ -43,25 +39,22 @@ export function DiscoverShareCard({ city, rows }: DiscoverShareCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.dark,
+    backgroundColor: COLORS.gray900,
     borderRadius: THEME.borderRadius.lg,
     borderWidth: 1,
-    borderColor: COLORS.primary,
+    borderColor: COLORS.gray700,
     padding: THEME.spacing.lg,
     gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.lg,
   },
   brand: {
-    color: COLORS.primary,
+    color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
   },
-  tagline: {
-    color: COLORS.gray400,
-    fontSize: THEME.fonts.sm,
-  },
   heading: {
     color: COLORS.white,
-    fontSize: THEME.fonts.lg,
+    fontSize: THEME.fonts.base,
     fontWeight: '600',
     marginTop: THEME.spacing.sm,
   },
@@ -76,10 +69,11 @@ const styles = StyleSheet.create({
     marginTop: THEME.spacing.sm,
   },
   rank: {
-    color: COLORS.primary,
-    fontSize: THEME.fonts.lg,
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.base,
     fontWeight: '700',
     width: THEME.spacing.lg,
+    fontVariant: ['tabular-nums'],
   },
   copy: {
     flex: 1,
@@ -95,7 +89,10 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
   },
   score: {
+    color: COLORS.white,
     fontSize: THEME.fonts.xl,
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'right',
   },
 });

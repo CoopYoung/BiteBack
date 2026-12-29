@@ -61,7 +61,7 @@ export function RestaurantReviews({
   const renderReview = ({ item }: { item: RestaurantReview }) => (
     <View style={styles.review} testID={`review-${item.id}`}>
       <Text style={styles.reviewMeta}>
-        {item.display_name || 'Diner'} · {item.rating}/5
+        {item.display_name || 'Diner'}, {item.rating} of 5
       </Text>
       {item.body ? <Text style={styles.reviewBody}>{item.body}</Text> : null}
       <Text style={styles.reviewDate}>{formatDate(item.created_at)}</Text>
@@ -99,8 +99,8 @@ export function RestaurantReviews({
       {!isLoading && !error && summary.count > 0 ? (
         <Text style={styles.summary} testID="reviews-distribution">
           {([5, 4, 3, 2, 1] as const)
-            .map((star) => `${star}★ ${summary.distribution?.[star] ?? 0}`)
-            .join(' · ')}
+            .map((star) => `${star} stars ${summary.distribution?.[star] ?? 0}`)
+            .join(', ')}
         </Text>
       ) : null}
 
@@ -114,9 +114,11 @@ export function RestaurantReviews({
             testID={`review-star-${star}`}
             onPress={() => setRating(star)}
             disabled={isSaving}
+            accessibilityRole="button"
+            accessibilityLabel={`${star} star${star === 1 ? '' : 's'}`}
             style={styles.starButton}
           >
-            <Text style={[styles.star, star <= rating ? styles.starOn : styles.starOff]}>★</Text>
+            <Text style={[styles.star, star <= rating ? styles.starOn : styles.starOff]}>{star}</Text>
           </TouchableOpacity>
         )}
       />
@@ -209,6 +211,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   starButton: {
+    minWidth: THEME.minTouch,
+    minHeight: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingRight: THEME.spacing.sm,
   },
   star: {

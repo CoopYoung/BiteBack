@@ -33,7 +33,7 @@ export function ItemTags({ groups, isLoading, error, onRetry, onVote, onAdd }: I
     <View style={styles.chip} testID={`tag-chip-${lineItemId}-${chip.tag}`}>
       <Text style={styles.chipLabel}>{chip.tag}</Text>
       <Text style={styles.chipCount}>
-        {chip.upVotes} up · {chip.downVotes} down
+        {chip.upVotes} up, {chip.downVotes} down
       </Text>
       <TouchableOpacity
         testID={`tag-up-${lineItemId}-${chip.tag}`}
@@ -177,6 +177,10 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.xs,
   },
   voteButton: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.xs,
   },
   voteUp: {

@@ -86,5 +86,5 @@ export function formatReviewSummary(summary: ReviewSummary): string {
   }
   const noun = summary.count === 1 ? 'review' : 'reviews';
   const capNote = summary.capped ? ` Latest ${summary.count} ratings.` : '';
-  return `${summary.averageRating.toFixed(1)} · ${summary.count} ${noun}.${capNote}`;
+  return `${summary.averageRating.toFixed(1)} average, ${summary.count} ${noun}.${capNote}`;
 }

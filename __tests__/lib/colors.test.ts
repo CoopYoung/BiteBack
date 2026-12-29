@@ -29,8 +29,10 @@ describe('THEME', () => {
 
   it('has font scale', () => {
     expect(THEME.fonts.xs).toBeLessThan(THEME.fonts.base);
-    expect(THEME.fonts.base).toBeLessThan(THEME.fonts.lg);
-    expect(THEME.fonts.lg).toBeLessThan(THEME.fonts.xl);
+    expect(THEME.fonts.base).toBeLessThan(THEME.fonts.xl);
+    expect(THEME.fonts.xl).toBeLessThan(THEME.fonts.xxl);
+    expect(THEME.spacing.xxl).toBeLessThan(THEME.spacing.xxxl);
+    expect(THEME.minTouch).toBe(44);
   });
 
   it('has border radius values', () => {

@@ -55,7 +55,7 @@ describe('ErrorBoundary', () => {
     );
 
     expect(screen.getByTestId('error-fallback')).toBeTruthy();
-    expect(screen.getByText('Something went wrong')).toBeTruthy();
+    expect(screen.getByText('This screen could not load')).toBeTruthy();
     expect(screen.getByTestId('error-try-again')).toBeTruthy();
     expect(screen.getByTestId('error-go-home')).toBeTruthy();
     expect(mockLog).toHaveBeenCalledWith(

@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Home, Camera, TrendingUp, User, MapPin } from 'lucide-react-native';
-import { COLORS } from '@/constants/colors';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from '@/components/Icon';
+import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PendingSyncBanner } from '@/components/PendingSyncBanner';
@@ -9,6 +10,9 @@ import { ScanQueueSync } from '@/components/ScanQueueSync';
 import { OnboardingGate } from '@/components/OnboardingGate';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 72 + insets.bottom;
+
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.dark }}>
       <OnboardingGate>
@@ -22,12 +26,18 @@ export default function TabLayout() {
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: COLORS.primary,
-          tabBarInactiveTintColor: COLORS.gray500,
+          tabBarInactiveTintColor: COLORS.gray400,
+          tabBarLabelStyle: {
+            fontSize: THEME.fonts.sm,
+            lineHeight: 16,
+            marginBottom: 4,
+          },
           tabBarStyle: {
             backgroundColor: COLORS.dark,
             borderTopColor: COLORS.gray800,
-            paddingBottom: 8,
-            paddingTop: 8,
+            height: tabBarHeight,
+            paddingTop: 6,
+            paddingBottom: Math.max(insets.bottom, 6),
           },
         }}
       >
@@ -36,7 +46,8 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarButtonTestID: 'tab-home',
-          tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
+          tabBarAccessibilityLabel: 'Home',
+          tabBarIcon: ({ color, size }) => <Icon name="home" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -44,7 +55,8 @@ export default function TabLayout() {
         options={{
           title: 'Scan',
           tabBarButtonTestID: 'tab-scan',
-          tabBarIcon: ({ color, size }) => <Camera size={size} color={color} />,
+          tabBarAccessibilityLabel: 'Scan receipt',
+          tabBarIcon: ({ color, size }) => <Icon name="camera" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -52,7 +64,8 @@ export default function TabLayout() {
         options={{
           title: 'Leaderboard',
           tabBarButtonTestID: 'tab-leaderboard',
-          tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} />,
+          tabBarAccessibilityLabel: 'Leaderboard',
+          tabBarIcon: ({ color, size }) => <Icon name="leaderboard" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -60,7 +73,8 @@ export default function TabLayout() {
         options={{
           title: 'Map',
           tabBarButtonTestID: 'tab-map',
-          tabBarIcon: ({ color, size }) => <MapPin size={size} color={color} />,
+          tabBarAccessibilityLabel: 'Map',
+          tabBarIcon: ({ color, size }) => <Icon name="map" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -68,7 +82,8 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarButtonTestID: 'tab-profile',
-          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+          tabBarAccessibilityLabel: 'Profile',
+          tabBarIcon: ({ color, size }) => <Icon name="profile" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -120,13 +135,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="moderation"
+        name="insights"
         options={{
           href: null,
         }}
       />
       <Tabs.Screen
-        name="insights"
+        name="moderation"
         options={{
           href: null,
         }}

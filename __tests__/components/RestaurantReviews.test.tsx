@@ -62,7 +62,7 @@ describe('RestaurantReviews', () => {
       />
     );
 
-    expect(screen.getByText('Ada · 5/5')).toBeTruthy();
+    expect(screen.getByText('Ada, 5 of 5')).toBeTruthy();
     expect(screen.getByText('Huge portions')).toBeTruthy();
     expect(screen.getByText('Update review')).toBeTruthy();
     fireEvent.press(screen.getByTestId('review-delete'));

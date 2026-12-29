@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Star } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { PriceOutlook } from '@/components/PriceOutlook';
@@ -46,7 +46,7 @@ import { writeFailureMessage } from '@/lib/writeErrors';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
-import { asNumber, formatCurrency, formatDate, getScoreColor, getScoreLabel } from '@/lib/utils';
+import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import type { ContentReportReason, Receipt, RestaurantReview } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -349,7 +349,7 @@ export default function RestaurantScreen() {
     <>
       <View style={styles.header}>
         <TouchableOpacity testID="restaurant-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={24} color={COLORS.white} />
+          <Icon name="back" size={24} color={COLORS.white} />
         </TouchableOpacity>
         <View style={styles.headerCopy}>
           <Text testID="restaurant-page-name" style={styles.title}>
@@ -387,7 +387,7 @@ export default function RestaurantScreen() {
               <Text testID="restaurant-crowd-score" style={[styles.score, { color: scoreColor }]}>
                 {crowd.bestScore.toFixed(0)}
               </Text>
-              <Text style={styles.scoreLabel}>{getScoreLabel(crowd.bestScore)}</Text>
+              <Text style={styles.scoreLabel}>calories per dollar</Text>
               <Text testID="restaurant-scan-count" style={styles.meta}>
                 {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
               </Text>
@@ -442,7 +442,7 @@ export default function RestaurantScreen() {
           ) : ratingSummary.count === 0 ? (
             <EmptyState
               testID="restaurant-ratings-empty"
-              icon={<Star size={32} color={COLORS.primary} />}
+              icon={<Icon name="star" size={32} color={COLORS.primary} />}
               title="No ratings yet"
               body="Scan a meal here, then rate it and mark Go or Avoid so the next diner can decide."
               ctaLabel="Scan a receipt"

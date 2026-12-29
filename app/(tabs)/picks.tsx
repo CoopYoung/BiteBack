@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchRestaurantSpots, fetchScannedRestaurantNames } from '@/lib/api';
 import { recommendationLimit } from '@/lib/premium';
@@ -53,7 +53,7 @@ export default function PicksScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.top}>
         <TouchableOpacity testID="picks-back" onPress={() => router.back()} style={styles.back}>
-          <ArrowLeft size={22} color={COLORS.white} />
+          <Icon name="back" size={22} color={COLORS.white} />
         </TouchableOpacity>
         <Text style={styles.title}>Crowd picks</Text>
       </View>
@@ -93,7 +93,7 @@ export default function PicksScreen() {
               <Text style={styles.name}>{item.restaurantName}</Text>
               <Text style={styles.city}>{item.city || 'City unknown'}</Text>
               <Text testID="picks-score" style={[styles.score, { color: getScoreColor(item.bestScore) }]}>
-                {item.bestScore.toFixed(0)} cals/$
+                {item.bestScore.toFixed(0)} cal/$
               </Text>
             </TouchableOpacity>
           )}

@@ -30,7 +30,7 @@ import {
 } from '@/lib/receiptReview';
 import { storagePathFromReference } from '@/lib/receiptImage';
 import { coalesceAsync } from '@/lib/coalesce';
-import { calculateValueScore, getScoreColor, getScoreLabel, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
+import { calculateValueScore, getScoreColor, formatCurrency, formatDate, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
@@ -44,7 +44,7 @@ import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
-import { Check, X, Share2, ArrowLeft } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
 
 interface DraftLineItem {
   key: string;
@@ -651,7 +651,7 @@ export default function ResultsScreen() {
           </Text>
           <Text style={styles.itemMeta}>
             {formatCurrency(item.price)}
-            {item.calories != null ? ` · ${item.calories} cal` : ' · calories unknown'}
+            {item.calories != null ? `, ${item.calories} cal` : ', calories unknown'}
           </Text>
         </View>
         <TouchableOpacity
@@ -680,7 +680,7 @@ export default function ResultsScreen() {
           </Text>
           <Text style={styles.itemMeta}>
             {formatCurrency(item.price)}
-            {item.calories != null ? ` · ${item.calories} cal` : ''}
+            {item.calories != null ? `, ${item.calories} cal` : ''}
           </Text>
         </View>
       </View>
@@ -1005,11 +1005,10 @@ export default function ResultsScreen() {
   };
 
   const handleShare = async () => {
-    const label = getScoreLabel(valueScore);
     const name = isViewMode
       ? receipt?.restaurant_name ?? 'a restaurant'
       : restaurantName.trim() || 'a restaurant';
-    const message = `I scored ${valueScore.toFixed(0)} cal/$ (${label}) at ${name} on Bite Back!`;
+    const message = `I scored ${valueScore.toFixed(0)} calories per dollar at ${name} on BiteBack.`;
 
     if (user?.id && receiptId) {
       try {
@@ -1022,7 +1021,7 @@ export default function ResultsScreen() {
           'Share',
           writeFailureMessage(
             err,
-            'Could not post this score to Bite Back. You can still share it from your phone.'
+            'Could not post this score to BiteBack. You can still share it from your phone.'
           )
         );
       }
@@ -1094,9 +1093,9 @@ export default function ResultsScreen() {
             }}
           >
             {isViewMode ? (
-              <ArrowLeft size={24} color={COLORS.white} />
+              <Icon name="back" size={24} color={COLORS.white} />
             ) : (
-              <X size={24} color={COLORS.white} />
+              <Icon name="close" size={24} color={COLORS.white} />
             )}
           </TouchableOpacity>
           <Text style={styles.title}>
@@ -1411,19 +1410,8 @@ export default function ResultsScreen() {
               >
                 {valueScore.toFixed(0)}
               </Text>
-              <Text style={styles.scoreUnit}>calories / dollar</Text>
+              <Text style={styles.scoreUnit}>calories per dollar</Text>
               <BitterScaleBadge score={bitterScore} testID="results-bitter-scale" />
-
-              <View style={styles.scoreDescription}>
-                <View
-                  style={[
-                    styles.scoreBadge,
-                    { backgroundColor: getScoreColor(valueScore) },
-                  ]}
-                >
-                  <Text style={styles.badgeText}>{getScoreLabel(valueScore)}</Text>
-                </View>
-              </View>
             </View>
           </View>
         )}
@@ -1594,7 +1582,7 @@ export default function ResultsScreen() {
                 <ActivityIndicator color={COLORS.dark} />
               ) : (
                 <>
-                  <Check size={20} color={COLORS.dark} />
+                  <Icon name="check" size={20} color={COLORS.dark} />
                   <Text style={styles.buttonText}>Confirm and save</Text>
                 </>
               )}
@@ -1623,7 +1611,7 @@ export default function ResultsScreen() {
                 disabled={isLoading || !hasInput}
                 onPress={handleShare}
               >
-                <Share2 size={20} color={COLORS.primary} />
+                <Icon name="share" size={20} color={COLORS.primary} />
                 <Text style={[styles.buttonText, styles.shareButtonText]}>Share</Text>
               </TouchableOpacity>
             </>

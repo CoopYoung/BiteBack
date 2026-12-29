@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
   FlatList,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Camera, Compass, Scale, ThumbsUp } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Icon, type IconName } from '@/components/Icon';
 import { countryName, searchCountries, type CountryOption } from '@/lib/countries';
 import {
   ONBOARDING_STEPS,
@@ -25,7 +25,7 @@ interface OnboardingFlowProps {
   onFinish: (input: { city: string; country: string | null; scanFirst: boolean }) => void;
 }
 
-const STEP_ICONS = [Camera, Scale, Compass, ThumbsUp] as const;
+const STEP_ICONS: IconName[] = ['camera', 'scale', 'compass', 'thumbsUp'];
 
 export function OnboardingFlow({
   initialCity = '',
@@ -39,7 +39,7 @@ export function OnboardingFlow({
   const [countryQuery, setCountryQuery] = useState('');
   const [isPickingCountry, setIsPickingCountry] = useState(false);
   const current = ONBOARDING_STEPS[step] ?? ONBOARDING_STEPS[0];
-  const Icon = STEP_ICONS[step] ?? Camera;
+  const stepIcon = STEP_ICONS[step] ?? 'camera';
   const last = isLastOnboardingStep(step);
   const countries = useMemo(() => searchCountries(countryQuery), [countryQuery]);
 
@@ -64,7 +64,7 @@ export function OnboardingFlow({
       </View>
 
       <View style={styles.card} accessible accessibilityLabel={`${current.title}. ${current.body}`}>
-        <Icon size={40} color={COLORS.primary} />
+        <Icon name={stepIcon} size={40} color={COLORS.primary} />
         <Text testID="onboarding-title" style={styles.title}>
           {current.title}
         </Text>
@@ -195,16 +195,24 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: COLORS.dark,
     zIndex: 20,
-    padding: THEME.spacing.md,
+    paddingHorizontal: THEME.pagePadding,
+    paddingBottom: THEME.spacing.md,
   },
   top: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    minHeight: THEME.minTouch,
     marginBottom: THEME.spacing.lg,
   },
   progress: { color: COLORS.gray400, fontSize: THEME.fonts.sm },
-  skip: { color: COLORS.primary, fontWeight: '600', fontSize: THEME.fonts.base },
+  skip: {
+    color: COLORS.primary,
+    fontWeight: '600',
+    fontSize: THEME.fonts.base,
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: THEME.spacing.sm,
+  },
   card: {
     backgroundColor: COLORS.gray800,
     borderRadius: THEME.borderRadius.lg,
@@ -247,6 +255,8 @@ const styles = StyleSheet.create({
   finishRow: { flexDirection: 'row', gap: THEME.spacing.sm, flex: 1, justifyContent: 'flex-end' },
   primary: {
     backgroundColor: COLORS.primary,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,

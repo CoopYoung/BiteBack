@@ -36,7 +36,8 @@ import { captureShareCard, sharePng, SHARE_CARD_ELEMENT_ID } from '@/lib/shareIm
 import { ShareCard } from '@/components/ShareCard';
 import { COLORS, THEME } from '@/constants/colors';
 import { countryName, searchCountries, type CountryOption } from '@/lib/countries';
-import { LogOut, Settings, Check, X } from 'lucide-react-native';
+import { Icon } from '@/components/Icon';
+import { SettingSwitch } from '@/components/SettingSwitch';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -303,9 +304,7 @@ export default function ProfileScreen() {
             !item.earned && styles.badgeIconLocked,
           ]}
         >
-          <Text style={styles.badgeEmoji}>
-            {item.icon_url || '\uD83C\uDF96\uFE0F'}
-          </Text>
+          <Icon name="trophy" size={24} color={item.earned ? COLORS.primary : COLORS.gray500} />
         </View>
         <Text style={styles.badgeName}>{item.name}</Text>
         {!item.earned && (
@@ -403,22 +402,24 @@ export default function ProfileScreen() {
               </View>
             ) : null}
             <View style={styles.dietRow}>
-              {(
-                [
-                  ['vegan', 'Vegan', editVegan, setEditVegan],
-                  ['vegetarian', 'Vegetarian', editVegetarian, setEditVegetarian],
-                  ['keto', 'Keto', editKeto, setEditKeto],
-                ] as const
-              ).map(([key, label, selected, setSelected]) => (
-                <TouchableOpacity
-                  key={key}
-                  testID={`profile-diet-${key}`}
-                  onPress={() => setSelected(!selected)}
-                  style={[styles.dietButton, selected && styles.dietButtonOn]}
-                >
-                  <Text style={[styles.dietText, selected && styles.dietTextOn]}>{label}</Text>
-                </TouchableOpacity>
-              ))}
+              <SettingSwitch
+                testID="profile-diet-vegan"
+                label="Vegan"
+                value={editVegan}
+                onValueChange={setEditVegan}
+              />
+              <SettingSwitch
+                testID="profile-diet-vegetarian"
+                label="Vegetarian"
+                value={editVegetarian}
+                onValueChange={setEditVegetarian}
+              />
+              <SettingSwitch
+                testID="profile-diet-keto"
+                label="Keto"
+                value={editKeto}
+                onValueChange={setEditKeto}
+              />
             </View>
             <TextInput
               testID="profile-allergies"
@@ -440,7 +441,7 @@ export default function ProfileScreen() {
                   <ActivityIndicator size="small" color={COLORS.dark} />
                 ) : (
                   <>
-                    <Check size={16} color={COLORS.dark} />
+                    <Icon name="check" size={16} color={COLORS.dark} />
                     <Text style={styles.editSaveText}>Save</Text>
                   </>
                 )}
@@ -450,7 +451,7 @@ export default function ProfileScreen() {
                 onPress={handleEditToggle}
                 disabled={isSaving}
               >
-                <X size={16} color={COLORS.gray400} />
+                <Icon name="close" size={16} color={COLORS.gray400} />
                 <Text style={styles.editCancelText}>Cancel</Text>
               </TouchableOpacity>
             </View>
@@ -573,7 +574,7 @@ export default function ProfileScreen() {
           </View>
           <Text testID="profile-week-best" style={styles.weekBest}>
             {week.bestMeal
-              ? `${week.bestMeal.restaurantName} · ${asNumber(week.bestMeal.caloriesPerDollar).toFixed(0)} cals/$`
+              ? `${week.bestMeal.restaurantName}, ${asNumber(week.bestMeal.caloriesPerDollar).toFixed(0)} cal/$`
               : 'No scored meals this week'}
           </Text>
         </View>
@@ -628,7 +629,7 @@ export default function ProfileScreen() {
       ) : null}
 
       <TouchableOpacity testID="profile-edit" style={styles.settingsButton} onPress={handleEditToggle}>
-        <Settings size={20} color={COLORS.primary} />
+        <Icon name="settings" size={20} color={COLORS.primary} />
         <Text style={styles.settingsText}>Edit Profile</Text>
       </TouchableOpacity>
 
@@ -653,7 +654,7 @@ export default function ProfileScreen() {
         style={[styles.settingsButton, styles.signOutButton]}
         onPress={handleSignOut}
       >
-        <LogOut size={20} color={COLORS.danger} />
+        <Icon name="logout" size={20} color={COLORS.danger} />
         <Text style={[styles.settingsText, styles.signOutText]}>Sign Out</Text>
       </TouchableOpacity>
     </View>
@@ -861,6 +862,7 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.lg,
     fontWeight: '600',
     color: COLORS.white,
+    marginTop: THEME.spacing.lg,
     marginBottom: THEME.spacing.md,
   },
   badgesRow: {
