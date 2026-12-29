@@ -4001,6 +4001,17 @@ function demoScanFailRequested(): boolean {
   return false;
 }
 
+function demoScanLowConfidenceRequested(): boolean {
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('biteback-demo-scan-low-confidence') === '1') {
+      return true;
+    }
+  } catch {
+    // Demo still returns the canned receipt when storage is unavailable.
+  }
+  return false;
+}
+
 function demoScansUsed(): number {
   try {
     if (typeof sessionStorage === 'undefined') return 2;
@@ -4046,6 +4057,11 @@ export function demoScanReceipt(imageUri: string, receiptId?: string | null): Pa
       scanMessage: scanFallbackMessage('limit', quota.tier, quota.dailyCap),
       scanTier: quota.tier,
       scanQuota: quota,
+      consistency: null,
+      discount: null,
+      extractionConfidence: null,
+      extractionWarning: null,
+      retakeRecommended: null,
     };
   }
   if (demoScanFailRequested()) {
@@ -4063,6 +4079,11 @@ export function demoScanReceipt(imageUri: string, receiptId?: string | null): Pa
       scanMessage: scanFallbackMessage('unreadable'),
       scanTier: 'free',
       scanQuota: quota,
+      consistency: null,
+      discount: null,
+      extractionConfidence: null,
+      extractionWarning: null,
+      retakeRecommended: null,
     };
   }
   try {
@@ -4093,6 +4114,14 @@ export function demoScanReceipt(imageUri: string, receiptId?: string | null): Pa
     scanMessage: null,
     scanTier: 'free',
     scanQuota: demoFetchScanQuota(),
+    consistency: 'consistent',
+    discount: null,
+    taxIncluded: false,
+    extractionConfidence: demoScanLowConfidenceRequested() ? 'low' : 'high',
+    extractionWarning: demoScanLowConfidenceRequested()
+      ? 'This photo looks faded, blurry, or tilted. Check the items, or retake the photo.'
+      : null,
+    retakeRecommended: demoScanLowConfidenceRequested(),
   };
 }
 

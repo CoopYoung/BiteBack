@@ -83,7 +83,12 @@ function fail(
   );
 }
 
-function toClientReceipt(receipt: ValidatedScan, consistency: string, winningAttempt: number) {
+function toClientReceipt(
+  receipt: ValidatedScan,
+  consistency: string,
+  winningAttempt: number,
+  extraction: { confidence: string; warning: string | null; retakeRecommended: boolean },
+) {
   return {
     restaurantName: receipt.restaurantName,
     city: receipt.city,
@@ -101,11 +106,16 @@ function toClientReceipt(receipt: ValidatedScan, consistency: string, winningAtt
     tax: receipt.tax,
     tip: receipt.tip,
     total: receipt.total,
+    discount: receipt.discount,
+    taxIncluded: receipt.taxIncluded,
     rawText: '',
     currency: receipt.currency,
     address: receipt.address,
     consistency,
     winningAttempt,
+    extractionConfidence: extraction.confidence,
+    extractionWarning: extraction.warning,
+    retakeRecommended: extraction.retakeRecommended,
   };
 }
 
@@ -295,7 +305,12 @@ Deno.serve(async (req) => {
     // Telemetry must not change the scan result.
   }
 
-  const receipt = toClientReceipt(pipeline.receipt, pipeline.consistency.flag, pipeline.winningAttempt);
+  const receipt = toClientReceipt(
+    pipeline.receipt,
+    pipeline.consistency.flag,
+    pipeline.winningAttempt,
+    pipeline.extraction,
+  );
   if (imageHash) {
     await service.from('receipt_scan_cache').upsert({
       user_id: userId,

@@ -50,9 +50,12 @@ const ABBREVIATIONS: Record<string, string> = {
   picante: 'salsa',
 };
 
-const CONDIMENT_WORDS = ['picante', 'ketchup', 'catsup', 'salsa', 'sauce', 'mustard', 'mayo', 'packet'];
+const CONDIMENT_WORDS = ['picante', 'ketchup', 'catsup', 'salsa', 'sauce', 'mustard', 'mayo', 'packet', 'ranch', 'dressing'];
 const CANDY_OR_GIFT_WORDS = ['truffle', 'truffles', 'candy', 'gift', 'chocolate box', 'artisan'];
 const SODA_WORDS = ['cola', 'coke', 'pepsi', 'sprite', 'soda', 'soft drink'];
+const GENERIC_MEAL_WORDS = new Set(['combo', 'combos', 'meal', 'special', 'platter', 'dinner', 'lunch', 'value']);
+const SAUCE_FOOD_WORDS = ['sauce', 'salsa', 'dressing', 'dip', 'dipping', 'ranch', 'ketchup', 'mustard', 'mayo', 'condiment'];
+const WRAP_OR_ENTREE_WORDS = ['wrap', 'sandwich', 'burger', 'taco', 'burrito', 'pretzel', 'snack', 'chicken'];
 
 const MODIFIER_WORDS =
   '(?:easy|no|light|extra|add|added|without|hold|only|sub|substitute|side|plain|well|dry|wet)';
@@ -139,12 +142,28 @@ export function isSodaQuery(query: string): boolean {
   return containsAny(expandAbbreviations(query), SODA_WORDS);
 }
 
+function isSauceQuery(query: string): boolean {
+  return containsAny(query, CONDIMENT_WORDS) || isCondimentPacket(query);
+}
+
+function isGenericMealQuery(query: string): boolean {
+  const tokens = meaningfulTokens(query);
+  return tokens.length > 0 && tokens.every((token) => GENERIC_MEAL_WORDS.has(token));
+}
+
 function categoryMismatch(query: string, description: string): boolean {
   if (isCondimentPacket(query) && containsAny(description, CANDY_OR_GIFT_WORDS)) return true;
   if (/\bice\b/.test(query.toLowerCase()) && !/\b(cream|tea|coffee)\b/.test(query.toLowerCase())) {
     if (!/\bice\b/.test(description.toLowerCase())) return true;
   }
   if (isSodaQuery(query) && containsAny(description, ['cottage', 'cheese', 'truffle', 'candy'])) return true;
+  if (isSauceQuery(query) && containsAny(description, WRAP_OR_ENTREE_WORDS) && !containsAny(description, SAUCE_FOOD_WORDS)) {
+    return true;
+  }
+  if (isGenericMealQuery(query) && containsAny(description, ['combos', 'pretzel', 'snack', 'cracker'])) return true;
+  if (/\boyster\b/.test(query.toLowerCase()) && /\b(egg|vegetable|pork|bao|noodle)\b/.test(query.toLowerCase())) {
+    if (/\bsalsify\b|\bvegetable oyster\b/.test(description.toLowerCase())) return true;
+  }
   return false;
 }
 
@@ -154,6 +173,7 @@ function categoryMismatch(query: string, description: string): boolean {
  */
 export function isRelevantFood(query: string, description: string): boolean {
   if (categoryMismatch(query, description)) return false;
+  if (isGenericMealQuery(query)) return false;
   const queryTokens = meaningfulTokens(query);
   if (queryTokens.length === 0) return false;
   const descriptionTokens = meaningfulTokens(description);
@@ -162,6 +182,14 @@ export function isRelevantFood(query: string, description: string): boolean {
   if (overlap >= 2) return true;
   const head = queryTokens[queryTokens.length - 1];
   return overlap >= 1 && descriptionTokens.some((token) => tokensOverlap(head ?? '', token));
+}
+
+export function isPlausibleNutritionMatch(query: string, description: string, confidence: NutritionConfidence): boolean {
+  if (!isRelevantFood(query, description)) return false;
+  if (confidence === 'low') return false;
+  if (isGenericMealQuery(query)) return false;
+  if (isSauceQuery(query) && !containsAny(description, SAUCE_FOOD_WORDS) && !isCondimentPacket(query)) return false;
+  return true;
 }
 
 function scoreMatch(query: string, description: string, dataType: string): NutritionConfidence {
@@ -258,7 +286,8 @@ function pickFood(query: string, foods: unknown[], types: string[]): UsdaMatch |
     const description = typeof food.description === 'string' ? food.description : query;
     const fdcId = typeof food.fdcId === 'number' ? food.fdcId : Number(food.fdcId);
     const kcal = kcalForTypicalServing(rawKcal, dataType, query, food);
-    const confidence = scoreMatch(query, description, dataType);
+    let confidence = scoreMatch(query, description, dataType);
+    if (!isPlausibleNutritionMatch(query, description, confidence)) confidence = 'low';
     const rank = (confidence === 'high' ? 3 : confidence === 'medium' ? 2 : 1) + overlapCount(meaningfulTokens(query), meaningfulTokens(description));
     if (rank > bestScore) {
       bestScore = rank;
@@ -276,9 +305,11 @@ function pickFood(query: string, foods: unknown[], types: string[]): UsdaMatch |
 
 export function searchQueryForItem(query: string): string {
   const expanded = expandAbbreviations(normalizeItemName(query));
-  if (isCondimentPacket(query)) {
+  if (isGenericMealQuery(query)) return '';
+  if (isCondimentPacket(query) || isSauceQuery(query)) {
     if (expanded.includes('picante') || expanded.includes('salsa')) return 'salsa';
     if (expanded.includes('ketchup') || expanded.includes('catsup')) return 'ketchup';
+    if (expanded.includes('ranch')) return 'ranch dressing';
     return 'sauce';
   }
   if (isSodaQuery(query)) return 'cola soft drink';
@@ -292,6 +323,7 @@ export async function searchUsdaFoodDetailed(
 ): Promise<UsdaSearchResult> {
   const normalized = normalizeItemName(query);
   if (!normalized || !apiKey.trim()) return { ok: true, match: null };
+  if (!searchQueryForItem(normalized)) return { ok: true, match: null };
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? 8_000;

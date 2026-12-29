@@ -73,6 +73,14 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
       row.consistency === 'consistent' || row.consistency === 'inconsistent' || row.consistency === 'unknown'
         ? row.consistency
         : null,
+    discount: typeof row.discount === 'number' ? row.discount : null,
+    taxIncluded: row.taxIncluded === true,
+    extractionConfidence:
+      row.extractionConfidence === 'high' || row.extractionConfidence === 'medium' || row.extractionConfidence === 'low'
+        ? row.extractionConfidence
+        : null,
+    extractionWarning: typeof row.extractionWarning === 'string' ? row.extractionWarning : null,
+    retakeRecommended: row.retakeRecommended === true,
   };
 }
 
@@ -92,6 +100,11 @@ function emptyScanReceipt(): ParsedReceipt {
     scanTier: null,
     scanQuota: null,
     consistency: null,
+    discount: null,
+    taxIncluded: null,
+    extractionConfidence: null,
+    extractionWarning: null,
+    retakeRecommended: null,
   };
 }
 

@@ -26,6 +26,9 @@ export interface ValidatedScan {
   tip: number | null;
   total: number | null;
   currency: string;
+  /** Positive discount or comp amount that was not folded into an item. */
+  discount: number | null;
+  taxIncluded: boolean;
 }
 
 export type ScanValidation =
@@ -48,8 +51,36 @@ const INFORMATIONAL_LINE =
 const MODIFIER_LINE =
   /^(?:no|easy|extra|add|without|hold|light|only|sub|substitute)\b|\b(?:easy ice|no ice|light ice|no onion|extra cheese)\b/i;
 
+const DISCOUNT_LINE =
+  /\b(?:disc(?:ount)?|comp(?:ed|limentary)?|coupon|promo|korting|rabatt|remise|sconto|% ?off|off\d|reward|free modifiers?|scr free)\b/i;
+
+const NON_FOOD_LINE =
+  /\b(?:visa|mastercard|amex|american express|discover card|debit|credit card|sbux card|gift card|apple pay|google pay|contactless|chip read|auth(?:orization)? code|approved|change due|cash tender|amount tendered|tendered|balance due|payment|pfand|deposit|bierkasten|leergut|statiegeld|zws|zwischensumme|running subtotal|subtotal|sub-total|tax|vat|btw|mwst|gst|hst|tip|gratuity|service charge|surcharge|mandate|delivery fee|service fee)\b/i;
+
+const SAUCE_OR_PACKET_MODIFIER =
+  /\b(?:sauce|dipping|dip|dressing|packet|pkt)\b/i;
+
+const STANDALONE_CONDIMENT_ITEM =
+  /\b(?:picante|salsa)\b.*\b(?:pc|pcs|pkt|packet|pk)\b|\b(?:pc|pcs|pkt|packet|pk)\b.*\b(?:picante|salsa)\b/i;
+
+const COMBO_HEADER = /\b(?:cmb|combo|meal|menu)\b/i;
+
+const PACK_SIZE_AFTER_QTY = /^(?:pc|pcs|pk|pkt|ct|pack|piece|pieces)\b/i;
+
 const US_STATE =
   /\b(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\b\.?$/i;
+
+const DAY_FIRST_CURRENCIES = new Set([
+  'EUR', 'GBP', 'AUD', 'NZD', 'MYR', 'SGD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK',
+  'HUF', 'ZAR', 'INR', 'BRL', 'MXN', 'ARS', 'CLP', 'COP', 'PHP', 'THB', 'IDR', 'HKD',
+  'KRW', 'TRY', 'AED', 'SAR', 'JPY', 'CNY',
+]);
+
+const DAY_FIRST_PLACE =
+  /\b(?:netherlands|holland|france|germany|deutschland|australia|united kingdom|england|scotland|wales|malaysia|japan|belgium|spain|italy|austria|switzerland|sweden|norway|denmark|ireland|new zealand|singapore|india|brazil|mexico)\b/i;
+
+const TAX_INCLUDED_MARK =
+  /\b(?:incl(?:uded|usive)?|including|ttc|btw|mwst|vat|gst|tva|iva)\b/i;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -63,10 +94,14 @@ function clip(value: string, max: number): string {
 function asFiniteNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string' && value.trim()) {
-    const parsed = Number(value.replace(/[$,]/g, ''));
+    const parsed = Number(value.replace(/[$,€£¥]/g, '').replace(/,/g, ''));
     if (Number.isFinite(parsed)) return parsed;
   }
   return null;
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function clampMoney(value: unknown): number | null {
@@ -74,7 +109,15 @@ function clampMoney(value: unknown): number | null {
   if (parsed == null) return null;
   if (parsed < 0) return 0;
   if (parsed > 100_000) return 100_000;
-  return Math.round(parsed * 100) / 100;
+  return roundMoney(parsed);
+}
+
+function signedMoney(value: unknown): number | null {
+  const parsed = asFiniteNumber(value);
+  if (parsed == null) return null;
+  if (parsed > 100_000) return 100_000;
+  if (parsed < -100_000) return -100_000;
+  return roundMoney(parsed);
 }
 
 function clampQuantity(value: unknown): number {
@@ -128,8 +171,23 @@ const MONTHS: Record<string, number> = {
   december: 12,
 };
 
+export interface ParseReceiptDateOptions {
+  dayFirst?: boolean;
+}
+
+function yearFromToken(token: string): number {
+  return Number(token.length === 2 ? `20${token}` : token);
+}
+
+function numericDate(first: number, second: number, year: number, dayFirst: boolean): string | null {
+  if (first > 12 && second <= 12) return isoDate(year, second, first);
+  if (second > 12 && first <= 12) return isoDate(year, first, second);
+  if (dayFirst) return isoDate(year, second, first);
+  return isoDate(year, first, second);
+}
+
 /** Accept ISO dates and common printed receipt dates, then store YYYY-MM-DD. */
-export function parseReceiptDate(value: unknown): string | null {
+export function parseReceiptDate(value: unknown, options: ParseReceiptDateOptions = {}): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -137,10 +195,12 @@ export function parseReceiptDate(value: unknown): string | null {
   const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
 
-  const us = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
-  if (us) {
-    const year = Number(us[3].length === 2 ? `20${us[3]}` : us[3]);
-    return isoDate(year, Number(us[1]), Number(us[2]));
+  const isoLoose = trimmed.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);
+  if (isoLoose) return isoDate(Number(isoLoose[1]), Number(isoLoose[2]), Number(isoLoose[3]));
+
+  const numeric = trimmed.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/);
+  if (numeric) {
+    return numericDate(Number(numeric[1]), Number(numeric[2]), yearFromToken(numeric[3]), options.dayFirst === true);
   }
 
   const named = trimmed.match(/^([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})$/);
@@ -150,15 +210,48 @@ export function parseReceiptDate(value: unknown): string | null {
     return isoDate(Number(named[3]), month, Number(named[2]));
   }
 
+  const namedDayFirst = trimmed.match(/^(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})$/);
+  if (namedDayFirst) {
+    const month = MONTHS[namedDayFirst[2].toLowerCase()];
+    if (!month) return null;
+    return isoDate(Number(namedDayFirst[3]), month, Number(namedDayFirst[1]));
+  }
+
   return null;
+}
+
+export function inferDayFirstDate(input: {
+  currency?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+}): boolean {
+  return inferDateLocale(input) === 'day';
+}
+
+function inferDateLocale(input: {
+  currency?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+}): 'day' | 'month' | 'unknown' {
+  const currency = (input.currency ?? '').trim().toUpperCase();
+  const place = `${input.address ?? ''} ${input.city ?? ''} ${input.state ?? ''}`;
+  if (DAY_FIRST_PLACE.test(place)) return 'day';
+  if (currency && currency !== 'USD' && DAY_FIRST_CURRENCIES.has(currency)) return 'day';
+  if (currency === 'USD') return 'month';
+  if (US_STATE.test((input.state ?? '').trim()) || US_STATE.test(place.trim())) return 'month';
+  return 'unknown';
 }
 
 function stripLeadingQuantity(name: string): { name: string; quantity: number | null } {
   const match = name.trim().match(/^(\d+(?:\.\d+)?)\s*[x×]?\s+(.+)$/i);
   if (!match) return { name: name.trim(), quantity: null };
+  const rest = match[2].trim();
+  if (PACK_SIZE_AFTER_QTY.test(rest)) return { name: name.trim(), quantity: null };
   const quantity = Number(match[1]);
   if (!Number.isFinite(quantity) || quantity <= 0) return { name: name.trim(), quantity: null };
-  return { name: match[2].trim(), quantity };
+  return { name: rest, quantity };
 }
 
 export function correctRestaurantName(name: string): string {
@@ -200,6 +293,34 @@ function isModifierName(name: string): boolean {
   return MODIFIER_LINE.test(name.trim());
 }
 
+function isDiscountName(name: string): boolean {
+  return DISCOUNT_LINE.test(name.trim());
+}
+
+function isNonFoodName(name: string): boolean {
+  const trimmed = name.trim();
+  if (NON_FOOD_LINE.test(trimmed)) return true;
+  if (/^\(?\s*glas\b/i.test(trimmed) && /\b(?:pfand|deposit|retour|return)?/i.test(trimmed) && /pfand|deposit|retour|return/i.test(trimmed)) {
+    return true;
+  }
+  if (/^(?:glas|glass)\b/i.test(trimmed) && /(?:pfand|deposit|-?\d)/i.test(trimmed)) return true;
+  return false;
+}
+
+function isStandaloneCondimentItem(name: string): boolean {
+  return STANDALONE_CONDIMENT_ITEM.test(name.trim());
+}
+
+function isSauceModifier(name: string, price: number): boolean {
+  if (isStandaloneCondimentItem(name)) return false;
+  if (!SAUCE_OR_PACKET_MODIFIER.test(name)) return false;
+  return price <= 0.009 || /^\(\s*\d+\s*\)/.test(name.trim());
+}
+
+function isComboHeader(name: string): boolean {
+  return COMBO_HEADER.test(name);
+}
+
 function cityFromAddress(address: string, city: string): string {
   return cityNameOnly(city, address);
 }
@@ -224,20 +345,91 @@ export function extractJsonObject(text: string): unknown {
 function itemPrices(
   row: Record<string, unknown>,
   quantity: number,
-): { unitPrice: number; price: number } {
-  const unit = clampMoney(row.unitPrice ?? row.unit_price);
-  const line = clampMoney(row.price ?? row.lineTotal ?? row.line_total ?? row.amount);
-  if (unit != null && line != null) {
-    return { unitPrice: unit, price: line };
+): { unitPrice: number; price: number; signed: number | null } {
+  const unit = signedMoney(row.unitPrice ?? row.unit_price);
+  const line = signedMoney(row.price ?? row.lineTotal ?? row.line_total ?? row.amount);
+  const signed = line ?? (unit != null ? roundMoney(unit * quantity) : null);
+  const unitAbs = unit != null ? Math.abs(unit) : null;
+  const lineAbs = line != null ? Math.abs(line) : null;
+  if (unitAbs != null && lineAbs != null) {
+    return { unitPrice: unitAbs, price: lineAbs, signed };
   }
-  if (line != null) {
-    const unitPrice = quantity > 0 ? Math.round((line / quantity) * 100) / 100 : line;
-    return { unitPrice, price: line };
+  if (lineAbs != null) {
+    const unitPrice = quantity > 0 ? roundMoney(lineAbs / quantity) : lineAbs;
+    return { unitPrice, price: lineAbs, signed };
   }
-  if (unit != null) {
-    return { unitPrice: unit, price: Math.round(unit * quantity * 100) / 100 };
+  if (unitAbs != null) {
+    return { unitPrice: unitAbs, price: roundMoney(unitAbs * quantity), signed };
   }
-  return { unitPrice: 0, price: 0 };
+  return { unitPrice: 0, price: 0, signed: 0 };
+}
+
+function attachModifier(items: ParsedScanItem[], name: string): void {
+  const previous = items[items.length - 1];
+  if (!previous) return;
+  if (!previous.name.toLowerCase().includes(name.toLowerCase())) {
+    previous.name = clip(`${previous.name}, ${name}`, SCAN_NAME_MAX);
+  }
+}
+
+function applyDiscountToPrevious(items: ParsedScanItem[], amount: number): boolean {
+  const previous = items[items.length - 1];
+  if (!previous || !(amount > 0)) return false;
+  // Fold only a comp that matches the item above. A receipt-level coupon stays separate.
+  if (Math.abs(amount - previous.price) > 0.05) return false;
+  previous.price = 0;
+  previous.unitPrice = 0;
+  return true;
+}
+
+function numericDateParts(value: string): { first: number; second: number; year: number } | null {
+  const numeric = value.trim().match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$/);
+  if (!numeric) return null;
+  return { first: Number(numeric[1]), second: Number(numeric[2]), year: yearFromToken(numeric[3]) };
+}
+
+function readPrintedDate(
+  root: Record<string, unknown>,
+  locale: 'day' | 'month' | 'unknown',
+): string | null {
+  const dayFirst = locale === 'day';
+  const normalized = parseReceiptDate(root.date ?? root.receiptDate ?? root.receipt_date, { dayFirst });
+  const hasPrinted = Object.prototype.hasOwnProperty.call(root, 'dateAsPrinted')
+    || Object.prototype.hasOwnProperty.call(root, 'date_as_printed');
+  if (!hasPrinted) return normalized;
+
+  const printedRaw = root.dateAsPrinted ?? root.date_as_printed;
+  if (printedRaw == null) return null;
+  if (typeof printedRaw !== 'string' || !printedRaw.trim()) return null;
+
+  const printed = parseReceiptDate(printedRaw, { dayFirst });
+  const parts = numericDateParts(printedRaw);
+  const ambiguous =
+    parts != null && parts.first <= 12 && parts.second <= 12 && parts.first !== parts.second;
+  // #79 preferred the printed text, but always parsed it as US month/day.
+  // When the receipt is day-first, keep a correct ISO date or parse day-first.
+  if (ambiguous && normalized && parts) {
+    const monthFirst = isoDate(parts.year, parts.first, parts.second);
+    const dayFirstIso = isoDate(parts.year, parts.second, parts.first);
+    if (locale === 'day' && normalized === dayFirstIso) return normalized;
+    if (locale === 'month' && normalized === monthFirst) return normalized;
+    if (locale === 'unknown' && (normalized === monthFirst || normalized === dayFirstIso)) {
+      return normalized;
+    }
+  }
+  if (locale === 'unknown' && ambiguous) {
+    return parseReceiptDate(printedRaw, { dayFirst: false }) ?? normalized;
+  }
+  return printed ?? normalized;
+}
+
+function readTaxIncluded(root: Record<string, unknown>, tax: number | null, subtotal: number | null, total: number | null): boolean {
+  if (root.taxIncluded === true || root.tax_included === true || root.vatIncluded === true) return true;
+  const note = asText(root.taxNote ?? root.tax_note ?? root.notes, 160);
+  if (note && TAX_INCLUDED_MARK.test(note)) return true;
+  if (tax != null && tax > 0 && subtotal != null && total != null && Math.abs(subtotal - total) <= 0.05) return true;
+  if (tax != null && tax > 0 && total != null && subtotal == null) return true;
+  return false;
 }
 
 export function validateVisionReceipt(payload: unknown): ScanValidation {
@@ -255,19 +447,28 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
   const city = cityFromAddress(address, asText(root.city, SCAN_CITY_MAX));
   const stateRaw = asText(root.state ?? root.region, SCAN_STATE_MAX);
   const postalRaw = asText(root.postalCode ?? root.postal_code ?? root.zip, SCAN_POSTAL_MAX);
+  const currencyRaw = asText(root.currency, 8).toUpperCase();
+  const currency = currencyRaw || 'USD';
+  const dateLocale = inferDateLocale({
+    currency: currencyRaw || null,
+    address,
+    city,
+    state: stateRaw,
+  });
   // Prefer the verbatim printed date: the normalized date is sometimes
   // converted with the wrong month even when the printed text was read right.
-  const printedDate = parseReceiptDate(root.dateAsPrinted ?? root.date_as_printed);
-  const date = printedDate ?? parseReceiptDate(root.date ?? root.receiptDate ?? root.receipt_date);
+  // An explicit null printed date means none was on the receipt; do not keep a guess.
+  // Day-first locales must not re-parse 4/2/2023 as April 2.
+  const date = readPrintedDate(root, dateLocale);
   const subtotal = clampMoney(root.subtotal);
   const tax = clampMoney(root.tax);
   const tip = clampMoney(root.tip);
   const total = clampMoney(root.total);
-  const currencyRaw = asText(root.currency, 8).toUpperCase();
-  const currency = currencyRaw || 'USD';
+  const taxIncluded = readTaxIncluded(root, tax, subtotal, total);
 
   const rawItems = Array.isArray(root.items) ? root.items : Array.isArray(root.lineItems) ? root.lineItems : [];
   const items: ParsedScanItem[] = [];
+  let discountTotal = 0;
   for (const entry of rawItems.slice(0, SCAN_MAX_ITEMS)) {
     const row = asRecord(entry);
     if (!row) continue;
@@ -277,18 +478,39 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
 
     const stripped = stripLeadingQuantity(rawName);
     const quantity = row.quantity != null ? clampQuantity(row.quantity) : clampQuantity(stripped.quantity ?? 1);
-    const name = clip(stripped.name || rawName, SCAN_NAME_MAX);
+    const keepCountedName = isStandaloneCondimentItem(rawName) && stripped.quantity != null;
+    const name = clip(keepCountedName ? rawName : stripped.name || rawName, SCAN_NAME_MAX);
     if (!name) continue;
 
-    if (isModifierName(name) && items.length > 0) {
-      const previous = items[items.length - 1];
-      if (previous && !previous.name.toLowerCase().includes(name.toLowerCase())) {
-        previous.name = clip(`${previous.name}, ${name}`, SCAN_NAME_MAX);
-      }
+    const prices = itemPrices(row, quantity);
+    const signed = prices.signed ?? prices.price;
+    const kind = asText(row.kind ?? row.type ?? row.lineType, 24).toLowerCase();
+
+    if (kind === 'discount' || kind === 'comp' || isDiscountName(name) || (signed != null && signed < 0)) {
+      const amount = Math.abs(signed ?? 0);
+      if (!applyDiscountToPrevious(items, amount)) discountTotal = roundMoney(discountTotal + amount);
       continue;
     }
 
-    const prices = itemPrices(row, quantity);
+    if (kind === 'payment' || kind === 'deposit' || kind === 'subtotal' || kind === 'tax' || kind === 'tip' || kind === 'total' || isNonFoodName(name)) {
+      continue;
+    }
+
+    if ((kind === 'modifier' || isModifierName(name) || isSauceModifier(name, prices.price)) && items.length > 0) {
+      attachModifier(items, name);
+      continue;
+    }
+
+    const previous = items[items.length - 1];
+    if (
+      previous &&
+      isComboHeader(previous.name) &&
+      (prices.price <= 0.009 || Math.abs(prices.price - previous.price) <= 0.05)
+    ) {
+      attachModifier(items, name);
+      continue;
+    }
+
     items.push({
       name,
       quantity,
@@ -316,6 +538,8 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
       tip,
       total,
       currency,
+      discount: discountTotal > 0 ? discountTotal : null,
+      taxIncluded,
     },
   };
 }

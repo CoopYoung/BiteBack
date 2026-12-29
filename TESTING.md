@@ -360,7 +360,8 @@ The demo notifications suite opens sample alerts, groups two likes,
 opens notification settings, toggles likes, and marks all as read.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
-and blocks a scan when the demo quota is used up.
+warns when extraction confidence is low, and blocks a scan when the demo
+quota is used up.
 
 ## Receipt eval harness
 

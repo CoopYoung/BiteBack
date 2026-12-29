@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q26 receipt extraction across restaurants and poor photos** — see Completed.
+
 - [x] **Q24 receipt scan accuracy hardening** — see Completed.
 
 - [x] **Q25 center score dial and trim Bitter Scale wording** — see Completed.
@@ -132,6 +134,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q26 receipt extraction across restaurants and poor photos** — 2026-12-29
+  Notes: Scan validation keeps purchased food items, attaches modifiers,
+  preserves discounts, and drops payment, deposit, and running-subtotal
+  lines. Arithmetic accepts tax-inclusive totals and optional tips, and
+  retries only a real miss on the primary model. Printed dates stay null
+  when none is printed, and day-first receipts are not forced through a
+  US month/day parse. Faded JPEGs are contrast-stretched; low confidence
+  asks the diner to check items or retake the photo. USDA rejects Combo
+  and sauce-to-wrap misses. No migration. Redeploy `scan-receipt` and
+  `nutrition-lookup`. Depends on #79.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
