@@ -134,7 +134,7 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230028000_city_dish_search_anti_gaming.sql`. The last file
   restores the dish rebuild hook after the anti-gaming score migrations
   and skips excluded ratings and receipts past the per-user cap.
-  Lint 0 errors, tsc clean, unit 788, integration 143, Playwright 35.
+  Lint 0 errors, tsc clean, unit 801, integration 147, Playwright 36.
 
 - [x] **Q18 personal data export** — 2026-12-30
   Notes: Profile Export my data calls SECURITY DEFINER `export_my_data()`.
