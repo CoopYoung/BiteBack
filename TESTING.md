@@ -177,8 +177,12 @@ What this suite checks:
   author.
 - Score anti-gaming: the ninth rating for one restaurant in a week is
   rejected. Review and verdict weekly caps hold after the diner deletes
-  the earlier row. A backed established rating outweighs an unbacked
-  new-account rating. One diner's fifth receipt at a restaurant does
+  the earlier row. Renaming receipts cannot free a ninth rating at a
+  capped restaurant. One new diner rating several meals does not flag a
+  burst. A cleared burst stays cleared when another new diner rates the
+  same restaurant. A backed established rating outweighs an unbacked
+  new-account rating. A client update cannot set `score_backed`, and a
+  fake `image_url` leaves the receipt unbacked. One diner's fifth receipt at a restaurant does
   not raise the sample count past four of theirs plus a peer. Six
   ratings from new accounts flag the burst, drop those rows from the
   stored score, and a moderator can clear the flag. Anon cannot list

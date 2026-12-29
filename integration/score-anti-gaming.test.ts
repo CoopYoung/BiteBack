@@ -158,11 +158,15 @@ describe('score anti-gaming', () => {
       .from('users')
       .update({ created_at: '2026-11-01T00:00:00.000Z' })
       .eq('id', established.id);
-    await saveScoredReceipt(established, 'Weight House', 'Dallas', { receiptDate: '2026-12-01' });
-    const backed = await saveScoredReceipt(established, 'Weight House', 'Austin', {
-      receiptDate: '2026-12-02',
-    });
+    await saveScoredReceipt(established, 'Weight House', 'Dallas');
+    const backed = await saveScoredReceipt(established, 'Weight House', 'Austin');
     const unbacked = await saveScoredReceipt(newbie, 'Weight House', 'Austin', { image: false });
+    const marked = await service.rpc('mark_receipt_score_backed', {
+      p_receipt_id: backed,
+      p_user_id: established.id,
+    });
+    expect(marked.error).toBeNull();
+    await service.rpc('refresh_bitter_scores');
 
     await useApiAs(established);
     await saveMealRating({ userId: established.id, receiptId: backed, taste: 5, quality: 5, portion: 5 });
@@ -250,6 +254,37 @@ describe('score anti-gaming', () => {
       .eq('restaurant_key', 'burst house')
       .eq('score_excluded', true);
     expect(restored ?? []).toHaveLength(0);
+  });
+
+  it('rejects a client write of score_backed and ignores a fake image URL', async () => {
+    const ada = await createTestUser('Austin');
+    created.push(ada);
+    const receiptId = await saveScoredReceipt(ada, 'Fake Scan Grill', 'Austin', { image: false });
+
+    const forged = await ada.client
+      .from('receipts')
+      .update({ score_backed: true, image_url: 'forged/path/original.jpg', receipt_date: '2026-12-01' })
+      .eq('id', receiptId);
+    expect(forged.error).toBeNull();
+
+    const urlOnly = await ada.client
+      .from('receipts')
+      .update({ image_url: 'forged/path/original.jpg', image_hash: 'abcdef12', receipt_date: '2026-12-01' })
+      .eq('id', receiptId);
+    expect(urlOnly.error).toBeNull();
+
+    const { data } = await service
+      .from('receipts')
+      .select('score_backed')
+      .eq('id', receiptId)
+      .single();
+    expect(data?.score_backed).toBe(false);
+
+    const clientRpc = await ada.client.rpc('mark_receipt_score_backed', {
+      p_receipt_id: receiptId,
+      p_user_id: ada.id,
+    });
+    expect(clientRpc.error).not.toBeNull();
   });
 
   it('keeps seed restaurant scores readable after the weighted refresh', async () => {

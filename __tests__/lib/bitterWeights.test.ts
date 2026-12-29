@@ -5,10 +5,10 @@ import {
 } from '@/lib/bitterWeights';
 
 describe('bitterWeights', () => {
-  it('treats a scanned or dated receipt as backed', () => {
-    expect(isReceiptBacked({ imageUrl: 'user/receipt/original.jpg', total: 10 })).toBe(true);
-    expect(isReceiptBacked({ imageHash: 'abc', total: 10 })).toBe(true);
-    expect(isReceiptBacked({ receiptDate: '2026-12-10', total: 10 })).toBe(true);
+  it('treats only a server-backed scored receipt as backed', () => {
+    expect(isReceiptBacked({ scoreBacked: true, total: 10 })).toBe(true);
+    expect(isReceiptBacked({ scoreBacked: true, total: 0 })).toBe(false);
+    expect(isReceiptBacked({ scoreBacked: false, total: 10 })).toBe(false);
     expect(isReceiptBacked({ total: 10 })).toBe(false);
   });
 
@@ -19,7 +19,7 @@ describe('bitterWeights', () => {
       nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
     };
     expect(
-      bitterReceiptWeight({ imageUrl: 'scan.jpg', total: 12 }, established),
+      bitterReceiptWeight({ scoreBacked: true, total: 12 }, established),
     ).toBe(1);
     expect(bitterReceiptWeight({ total: 12 }, established)).toBe(0.5);
 
@@ -29,7 +29,7 @@ describe('bitterWeights', () => {
       nowMs: Date.parse('2026-12-29T00:00:00.000Z'),
     };
     expect(isNewScoreAccount(fresh)).toBe(true);
-    expect(bitterReceiptWeight({ imageUrl: 'scan.jpg', total: 12 }, fresh)).toBe(0.4);
+    expect(bitterReceiptWeight({ scoreBacked: true, total: 12 }, fresh)).toBe(0.4);
     expect(bitterReceiptWeight({ total: 12 }, fresh)).toBe(0.2);
   });
 });

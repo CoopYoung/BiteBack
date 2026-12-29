@@ -13,6 +13,14 @@ const bursts = readFileSync(
   path.join(__dirname, '../../supabase/migrations/20261230022000_score_burst_moderation.sql'),
   'utf8',
 );
+const reviewFixes = readFileSync(
+  path.join(__dirname, '../../supabase/migrations/20261230025000_score_anti_gaming_review_fixes.sql'),
+  'utf8',
+);
+const backed = readFileSync(
+  path.join(__dirname, '../../supabase/migrations/20261230026000_receipt_score_backed.sql'),
+  'utf8',
+);
 
 describe('score anti-gaming migrations', () => {
   it('adds daily and weekly caps with diner-facing errors', () => {
@@ -40,5 +48,18 @@ describe('score anti-gaming migrations', () => {
     expect(bursts).toMatch(/review_score_flag/);
     expect(bursts).toMatch(/GRANT EXECUTE ON FUNCTION public.list_open_score_flags/);
     expect(bursts).toMatch(/score_flag/);
+  });
+
+  it('closes the rename bypass and counts distinct burst diners', () => {
+    expect(reviewFixes).toMatch(/score_write_week_usage/);
+    expect(reviewFixes).toMatch(/score_limit_receipt_move/);
+    expect(reviewFixes).toMatch(/COUNT\(DISTINCT mr.user_id\)/);
+  });
+
+  it('locks score_backed to the service role', () => {
+    expect(backed).toMatch(/score_backed BOOLEAN NOT NULL DEFAULT false/);
+    expect(backed).toMatch(/lock_receipt_score_backed/);
+    expect(backed).toMatch(/GRANT EXECUTE ON FUNCTION public.mark_receipt_score_backed/);
+    expect(backed).toMatch(/TO service_role/);
   });
 });

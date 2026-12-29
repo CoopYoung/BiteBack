@@ -3064,9 +3064,7 @@ function demoBitterTables(): { restaurants: BitterScore[]; items: BitterScore[] 
         createdAt: receipt.created_at,
         weight: bitterReceiptWeight(
           {
-            imageUrl: receipt.image_url,
-            imageHash: receipt.image_hash,
-            receiptDate: receipt.receipt_date,
+            scoreBacked: receipt.score_backed === true,
             total: Number(receipt.total) || 0,
           },
           account,
@@ -3098,9 +3096,7 @@ function demoBitterTables(): { restaurants: BitterScore[]; items: BitterScore[] 
           createdAt: rating.created_at,
           weight: bitterReceiptWeight(
             {
-              imageUrl: receipt?.image_url,
-              imageHash: receipt?.image_hash,
-              receiptDate: receipt?.receipt_date,
+              scoreBacked: receipt?.score_backed === true,
               total: Number(receipt?.total) || 0,
             },
             account,
@@ -3594,7 +3590,7 @@ export function demoFetchScanQuota(): {
   };
 }
 
-export function demoScanReceipt(imageUri: string): ParsedReceipt {
+export function demoScanReceipt(imageUri: string, receiptId?: string | null): ParsedReceipt {
   void imageUri;
   const quota = demoFetchScanQuota();
   if (quota.scansRemaining <= 0) {
@@ -3637,6 +3633,10 @@ export function demoScanReceipt(imageUri: string): ParsedReceipt {
     }
   } catch {
     // Remaining count is display-only in demo mode.
+  }
+  if (receiptId) {
+    const receipt = state.receipts.find((row) => row.id === receiptId);
+    if (receipt) receipt.score_backed = true;
   }
   return {
     restaurantName: 'Sample Grill',

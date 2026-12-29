@@ -15,9 +15,8 @@ export const SCORE_BURST_WINDOW_HOURS = 2;
 export const SCORE_BURST_MIN_RATINGS = 6;
 
 export interface BitterWeightReceipt {
-  imageUrl?: string | null;
-  imageHash?: string | null;
-  receiptDate?: string | null;
+  /** Server-set after a successful scan-receipt read. Clients cannot write this. */
+  scoreBacked?: boolean | null;
   total: number;
 }
 
@@ -28,10 +27,7 @@ export interface BitterWeightAccount {
 }
 
 export function isReceiptBacked(receipt: BitterWeightReceipt): boolean {
-  const imageUrl = receipt.imageUrl?.trim() ?? '';
-  const imageHash = receipt.imageHash?.trim() ?? '';
-  if (imageUrl || imageHash) return true;
-  return Boolean(receipt.receiptDate) && receipt.total > 0;
+  return receipt.scoreBacked === true && receipt.total > 0;
 }
 
 export function isNewScoreAccount(account: BitterWeightAccount): boolean {

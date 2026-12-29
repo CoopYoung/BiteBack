@@ -200,6 +200,7 @@ export default function ResultsScreen() {
         const parsed = await parseReceiptImage(imageUri as string, {
           imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
           imageHash,
+          receiptId: typeof receiptId === 'string' ? receiptId : null,
         });
         if (cancelled || !parsed) return;
         if (parsed.scanMessage) {
@@ -298,6 +299,7 @@ export default function ResultsScreen() {
           const parsed = await parseReceiptImage(imageUri, {
             imagePath: typeof imagePath === 'string' ? imagePath : storedPath,
             imageHash,
+            receiptId: typeof receiptId === 'string' ? receiptId : null,
           });
           if (!parsed.restaurantName.trim() && parsed.items.length === 0) {
             if (parsed.scanMessage) setScanMessage(parsed.scanMessage);

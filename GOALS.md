@@ -128,7 +128,12 @@ Competitive gaps that stay inside the approved packages, in order:
   and reviewed on the moderation queue and action log. Apply, in order:
   `20261230020000_score_write_limits.sql`,
   `20261230021000_bitter_score_weighting.sql`,
-  `20261230022000_score_burst_moderation.sql`.
+  `20261230022000_score_burst_moderation.sql`,
+  `20261230025000_score_anti_gaming_review_fixes.sql`,
+  `20261230026000_receipt_score_backed.sql`.
+  Review follow-up: weekly caps survive receipt renames, burst detection
+  counts distinct diners and leaves cleared flags alone, and backing
+  uses server-set `score_backed`.
 
 - [x] **Q16 UI polish follow-ups** — 2026-12-29
   Notes: Card gaps on Profile, receipt detail, History, and the diner

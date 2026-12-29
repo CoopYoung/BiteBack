@@ -682,9 +682,11 @@ compare screen show the badge. Migration: `20261229123000_bitter_scale.sql`.
 
 Anti-gaming weights, applied in `refresh_bitter_scores_compute` and in
 demo `computeBitterScoreTables`:
-- A receipt is backed when it has `image_url`, `image_hash`, or
-  `receipt_date` with `total > 0`. Backed rows weigh 1.0. Unbacked
-  manual receipts weigh 0.5.
+- A receipt is backed only when `receipts.score_backed` is true.
+  `scan-receipt` sets that column through `mark_receipt_score_backed()`,
+  which only `service_role` can execute. A trigger ignores a client
+  insert or update of `score_backed`. `image_url`, `image_hash`, and `receipt_date` do not
+  raise the weight. Backed rows weigh 1.0. Unbacked receipts weigh 0.5.
 - An account younger than 24 hours, or with fewer than 2 scored
   receipts, multiplies that row by 0.4. Otherwise the account factor
   is 1.0.
@@ -699,7 +701,9 @@ demo `computeBitterScoreTables`:
   diner and drop out of score refresh until a moderator clears or
   confirms the flag on the review queue. Migrations:
   `20261230021000_bitter_score_weighting.sql`,
-  `20261230022000_score_burst_moderation.sql`.
+  `20261230022000_score_burst_moderation.sql`,
+  `20261230025000_score_anti_gaming_review_fixes.sql`,
+  `20261230026000_receipt_score_backed.sql`.
 
 **restaurant_bitter_score_weeks**
 ```
