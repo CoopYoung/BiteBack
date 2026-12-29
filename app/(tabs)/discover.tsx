@@ -17,10 +17,12 @@ import { ScoreSparkline } from '@/components/ScoreSparkline';
 import {
   fetchDiscoverCities,
   fetchDiscoverLists,
+  fetchFriendsGoPicks,
   searchCityRestaurants,
   type DiscoverCity,
   type DiscoverListKind,
   type DiscoverRestaurant,
+  type FriendsGoPick,
 } from '@/lib/api';
 import {
   DISCOVER_SEARCH_PAGE_SIZE,
@@ -67,6 +69,7 @@ export default function DiscoverScreen() {
     slipping: [],
     avoid: [],
   });
+  const [friendsPicks, setFriendsPicks] = useState<FriendsGoPick[]>([]);
   const [query, setQuery] = useState('');
   const [searchRows, setSearchRows] = useState<DiscoverRestaurant[]>([]);
   const [searchHasMore, setSearchHasMore] = useState(false);
@@ -86,13 +89,15 @@ export default function DiscoverScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [nextCities, nextLists] = await Promise.all([
+      const [nextCities, nextLists, nextFriends] = await Promise.all([
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
+        fetchFriendsGoPicks(city),
       ]);
       if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
+      setFriendsPicks(nextFriends);
       if (!city.trim() && nextCities[0]) {
         setSelectedCity(nextCities[0].city);
       }
@@ -268,6 +273,47 @@ export default function DiscoverScreen() {
                   nativeID={DISCOVER_SHARE_CARD_ELEMENT_ID}
                 >
                   <DiscoverShareCard city={selectedCity} rows={lists.go_now} />
+                </View>
+                <View style={styles.section}>
+                  <Text testID="discover-section-friends" style={styles.sectionTitle}>
+                    Friends&apos; picks
+                  </Text>
+                  {friendsPicks.length === 0 ? (
+                    <Text testID="discover-empty-friends" style={styles.emptyText}>
+                      No recent Go verdicts from people you follow.
+                    </Text>
+                  ) : (
+                    friendsPicks.map((row) => (
+                      <TouchableOpacity
+                        key={`friends-${row.cityKey}-${row.restaurantKey}`}
+                        testID="discover-friends-row"
+                        style={styles.row}
+                        onPress={() =>
+                          openRestaurant({
+                            restaurantKey: row.restaurantKey,
+                            cityKey: row.cityKey,
+                            restaurantName: row.restaurantName,
+                            city: row.city,
+                            score: 0,
+                            band: 'meh',
+                            confidence: 'low',
+                            sampleCount: row.goCount,
+                            reviewCount: 0,
+                            scoreDelta: null,
+                            sparkline: [],
+                          })
+                        }
+                      >
+                        <View style={styles.rowCopy}>
+                          <Text style={styles.name}>{row.restaurantName}</Text>
+                          <Text style={styles.meta}>
+                            {row.city || 'City unknown'} · {row.goCount} Go
+                            {row.goCount === 1 ? '' : 's'} from friends
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    ))
+                  )}
                 </View>
                 <TouchableOpacity
                   testID="discover-share-card-button"

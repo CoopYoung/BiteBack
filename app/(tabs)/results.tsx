@@ -39,6 +39,7 @@ import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tag
 import { buildItemTrends, buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { PriceOutlook } from '@/components/PriceOutlook';
 import { MealRatingCard } from '@/components/MealRatingCard';
+import { VerdictCard } from '@/components/VerdictCard';
 import { BitterScaleBadge } from '@/components/BitterScaleBadge';
 import type { MealRatingInput } from '@/lib/ratings';
 import { LineItem, Receipt } from '@/types';
@@ -1451,6 +1452,15 @@ export default function ResultsScreen() {
             onLoadMore={loadMoreReviews}
             onSubmit={handleSaveReview}
             onDelete={handleDeleteReview}
+          />
+        ) : null}
+
+        {isViewMode && receipt && asNumber(receipt.total) > 0 ? (
+          <VerdictCard
+            userId={user?.id}
+            restaurantName={receipt.restaurant_name}
+            city={receipt.location_city}
+            receiptId={receipt.id}
           />
         ) : null}
 

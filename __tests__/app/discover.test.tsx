@@ -20,6 +20,7 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchDiscoverCities: jest.fn(),
   fetchDiscoverLists: jest.fn(),
+  fetchFriendsGoPicks: jest.fn(),
   searchCityRestaurants: jest.fn(),
 }));
 
@@ -49,7 +50,7 @@ jest.mock('react-native-svg', () => {
 });
 
 import DiscoverScreen from '@/app/(tabs)/discover';
-import { fetchDiscoverCities, fetchDiscoverLists, searchCityRestaurants } from '@/lib/api';
+import { fetchDiscoverCities, fetchDiscoverLists, fetchFriendsGoPicks, searchCityRestaurants } from '@/lib/api';
 
 const crowd = {
   restaurantKey: 'crowd kitchen (sample)',
@@ -79,6 +80,19 @@ describe('Discover screen', () => {
       avoid: [],
     });
     (searchCityRestaurants as jest.Mock).mockResolvedValue([crowd]);
+    (fetchFriendsGoPicks as jest.Mock).mockImplementation(async (city: string) => {
+      if (city !== 'Austin') return [];
+      return [
+        {
+          restaurantKey: 'crowd kitchen (sample)',
+          cityKey: 'austin',
+          restaurantName: 'Crowd Kitchen (sample)',
+          city: 'Austin',
+          goCount: 1,
+          latestAt: '2026-12-20T00:00:00.000Z',
+        },
+      ];
+    });
   });
 
   it('loads the diner city lists and opens a restaurant', async () => {
@@ -88,6 +102,8 @@ describe('Discover screen', () => {
     });
     expect(fetchDiscoverLists).toHaveBeenCalledWith('Austin');
     expect(screen.getByTestId('discover-section-go_now')).toBeTruthy();
+    expect(screen.getByTestId('discover-section-friends')).toBeTruthy();
+    expect(screen.getByTestId('discover-friends-row')).toBeTruthy();
     fireEvent.press(screen.getAllByTestId('discover-row')[0]);
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/restaurant',

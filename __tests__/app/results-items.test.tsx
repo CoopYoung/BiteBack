@@ -26,6 +26,9 @@ jest.mock('@/lib/api', () => ({
   fetchReceiptRatings: jest.fn().mockResolvedValue([]),
   saveMealRating: jest.fn().mockResolvedValue({ id: 'rate-1' }),
   fetchRestaurantBitterScore: jest.fn().mockResolvedValue(null),
+  fetchOwnRestaurantVerdict: jest.fn().mockResolvedValue(null),
+  fetchRestaurantVerdictTally: jest.fn().mockResolvedValue({ goCount: 0, avoidCount: 0, totalCount: 0, goPct: null }),
+  saveRestaurantVerdict: jest.fn(),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

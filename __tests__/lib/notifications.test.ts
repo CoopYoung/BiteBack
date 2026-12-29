@@ -5,5 +5,6 @@ describe('notification text', () => {
     expect(notificationText('like', 'Sam')).toBe('Sam liked your score');
     expect(notificationText('comment', 'Sam')).toBe('Sam commented on your score');
     expect(notificationText('follow', '  ')).toBe('A diner followed you');
+    expect(notificationText('go_verdict', 'Sam', 'Taco Stand')).toBe('Sam said Go at Taco Stand');
   });
 });

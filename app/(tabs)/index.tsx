@@ -431,7 +431,11 @@ export default function HomeScreen() {
           </View>
           {isHidden(item.hidden_at) ? <HiddenBadge testID="home-post-hidden" /> : null}
           <View style={styles.receiptHeader}>
-            <Text style={styles.postCaption}>{item.caption || 'Shared a score'}</Text>
+            <Text style={styles.postCaption}>
+              {item.verdict
+                ? `${item.verdict === 'go' ? 'Go' : 'Avoid'}${item.restaurant_name ? ` · ${item.restaurant_name}` : ''}${item.caption ? ` — ${item.caption}` : ''}`
+                : item.caption || 'Shared a score'}
+            </Text>
             {score == null ? null : (
               <Text
                 testID="home-post-score"

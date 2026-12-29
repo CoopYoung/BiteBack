@@ -156,6 +156,13 @@ What this suite checks:
   classify Go now, hidden gems, slipping, and Avoid from aggregates.
   City search matches `ILIKE` within one city and pages with limit and
   offset.
+- Verdicts: keys come from an owned scored receipt. Another diner's
+  receipt is rejected. One verdict per diner per restaurant, editable.
+  The twenty-first verdict insert in an hour is rejected. The tally
+  skips hidden authors and diners the viewer blocked. Friends' picks
+  list Go verdicts from follows in the selected city. A Go verdict
+  notifies a same-city follower. The recipient can read that row.
+  Another diner and anon cannot. A blocked follower is not notified.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
   Clients cannot read the table. Long message and stack values are
   truncated. The signed-in cap is 20 inserts an hour. An anonymous
@@ -232,6 +239,8 @@ also goes offline, saves a receipt, confirms it appears as Pending sync,
 then restores the network and checks that the receipt syncs. Discover
 in demo mode opens from Home, shows the Austin Go now list and an
 eight-week sparkline, and searches restaurants in the selected city.
+The demo verdict suite opens a friend's Go pick, posts a Go verdict,
+and checks the restaurant tally.
 The demo leaderboard defaults to the sample city, then switches Global,
 Country, and the restaurant board.
 
