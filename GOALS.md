@@ -157,7 +157,8 @@ Competitive gaps that stay inside the approved packages, in order:
   login, and a Google Maps key for standalone Android maps still block
   store submission. A development client profile stays out until the
   owner approves `expo-dev-client`.
-  Lint 0 errors, tsc clean, unit 960, integration 172, Playwright 21 live + 28 demo.
+  Lint 0 errors, tsc clean, unit 976, integration 173, Playwright 21 live + 29 demo
+  after rebasing onto Q30 main.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.
