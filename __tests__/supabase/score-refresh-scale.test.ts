@@ -19,7 +19,7 @@ describe('score refresh scale migration', () => {
     expect(migration).toMatch(/bitter_percentile_rank/);
     expect(migration).toMatch(/Leave their dirty marks so a later refresh rebuilds them/);
     const combined = readFileSync(
-      path.join(__dirname, '../../supabase/migrations/20261230150000_ops_health_score_refresh_precheck.sql'),
+      path.join(__dirname, '../../supabase/migrations/20261230149000_ops_health_score_refresh_precheck.sql'),
       'utf8',
     );
     expect(combined).toMatch(/last_refresh_bitter_scores/);

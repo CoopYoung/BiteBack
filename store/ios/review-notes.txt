@@ -1,0 +1,24 @@
+BiteBack is a restaurant value app. Reviewers can sign in with the demo account supplied in App Store Connect. Do not use a personal diner account.
+
+Sign in
+1. Open BiteBack.
+2. Sign in with the reviewer email and password from App Store Connect. Those credentials are not stored in this repository.
+3. If onboarding appears, skip it or finish the city step.
+
+What to try
+- Home shows recent sample or reviewer meals after a scan is saved.
+- Scan: allow camera, or use the photo library fallback if camera access is denied.
+- After a scan, review the restaurant, items, and total, then save.
+- Open a saved meal, then the restaurant page.
+- Discover, Compare, and Leaderboard are on the home and tab bars.
+- Profile has Privacy, Terms, About, Export my data, and Delete Account.
+
+Account deletion
+Delete Account is on Profile, one tap from the Profile tab. Confirming deletion removes the reviewer account. Recreate the reviewer user on hosted Supabase before the next review if you delete it.
+
+Demo / sample mode
+Production builds do not enable EXPO_PUBLIC_DEMO. Review the live hosted Supabase project.
+
+Contact
+[Company name] · [contact email]
+Privacy: see the privacy policy URL on the App Store listing.
