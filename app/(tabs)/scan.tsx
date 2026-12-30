@@ -14,9 +14,20 @@ import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
 import { EmptyState } from '@/components/EmptyState';
+import { ScanFramingGuide } from '@/components/ScanFramingGuide';
+import { ScanPhotoPreview } from '@/components/ScanPhotoPreview';
 import { useAuth } from '@/contexts/AuthContext';
 import { showAlert } from '@/lib/alert';
-import { createClientRequestId, fetchScanQuota, isQueueableReceiptSaveFailure, storeReceiptPhoto } from '@/lib/api';
+import {
+  createClientRequestId,
+  fetchScanQuota,
+  isQueueableReceiptSaveFailure,
+  recordScanPrecheck,
+  storeReceiptPhoto,
+} from '@/lib/api';
+import { cropReceiptPhotoUri, receiptPhotoCanEdit, rotateReceiptPhotoUri } from '@/lib/receiptPhotoEdit';
+import { inspectReceiptPhotoUri } from '@/lib/receiptPhotoLoad';
+import type { ReceiptPhotoIssue } from '@/lib/receiptPhotoCheck';
 import { scanFallbackMessage } from '@/lib/scanLogic/scanErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
@@ -25,12 +36,17 @@ export default function ScanScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const cameraRef = useRef<CameraView>(null);
+  const previewWarnedRef = useRef(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('back');
   const [isProcessing, setIsProcessing] = useState(false);
   const [scansLeft, setScansLeft] = useState<number | null>(null);
   const [dailyCap, setDailyCap] = useState<number | null>(null);
   const [scanTier, setScanTier] = useState<'free' | 'premium' | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [previewCanEdit, setPreviewCanEdit] = useState(false);
+  const [previewIssues, setPreviewIssues] = useState<ReceiptPhotoIssue[]>([]);
+  const [previewWarned, setPreviewWarned] = useState(false);
   const atLimit = scansLeft === 0;
 
   const loadQuota = useCallback(() => {
@@ -96,6 +112,37 @@ export default function ScanScreen() {
     </View>
   ) : null;
 
+  const resetPreview = () => {
+    setPreviewUri(null);
+    setPreviewCanEdit(false);
+    setPreviewIssues([]);
+    setPreviewWarned(false);
+    previewWarnedRef.current = false;
+  };
+
+  const reviewPhoto = async (imageUri: string) => {
+    setIsProcessing(true);
+    try {
+      const [check, canEdit] = await Promise.all([
+        inspectReceiptPhotoUri(imageUri),
+        receiptPhotoCanEdit(imageUri),
+      ]);
+      setPreviewUri(imageUri);
+      setPreviewCanEdit(canEdit);
+      setPreviewIssues(check.issues);
+      if (!check.ok) {
+        setPreviewWarned(true);
+        if (!previewWarnedRef.current) void recordScanPrecheck('warn');
+        previewWarnedRef.current = true;
+      } else {
+        setPreviewWarned(false);
+        previewWarnedRef.current = false;
+      }
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleTakePhoto = async () => {
     if (blockIfLimited()) return;
     if (!cameraRef.current || !user?.id) return;
@@ -104,7 +151,7 @@ export default function ScanScreen() {
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
       if (photo?.uri) {
-        await processReceipt(photo.uri);
+        await reviewPhoto(photo.uri);
       }
     } catch {
       showAlert('Error', 'Failed to take photo');
@@ -127,14 +174,9 @@ export default function ScanScreen() {
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        setIsProcessing(true);
-        try {
-          await processReceipt(result.assets[0].uri);
-        } finally {
-          setIsProcessing(false);
-        }
+        await reviewPhoto(result.assets[0].uri);
       }
-    } catch (error) {
+    } catch {
       showAlert('Error', 'Failed to open your photo library');
     }
   };
@@ -145,6 +187,7 @@ export default function ScanScreen() {
 
     try {
       const stored = await storeReceiptPhoto(user.id, imageUri);
+      resetPreview();
       router.push({
         pathname: '/(tabs)/results',
         params: {
@@ -155,6 +198,7 @@ export default function ScanScreen() {
       });
     } catch (error) {
       if (isQueueableReceiptSaveFailure(error)) {
+        resetPreview();
         router.push({
           pathname: '/(tabs)/results',
           params: {
@@ -168,6 +212,84 @@ export default function ScanScreen() {
       showAlert('Error', 'Failed to process receipt');
     }
   };
+
+  const handleContinue = async () => {
+    if (!previewUri) return;
+    setIsProcessing(true);
+    try {
+      void recordScanPrecheck('pass');
+      await processReceipt(previewUri);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUseAnyway = async () => {
+    if (!previewUri) return;
+    setIsProcessing(true);
+    try {
+      void recordScanPrecheck('override');
+      await processReceipt(previewUri);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRetake = () => {
+    if (previewWarned) void recordScanPrecheck('retake');
+    resetPreview();
+  };
+
+  const handleRotate = async (quarterTurns: number) => {
+    if (!previewUri) return;
+    setIsProcessing(true);
+    try {
+      const next = await rotateReceiptPhotoUri(previewUri, quarterTurns);
+      await reviewPhoto(next);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleCrop = async () => {
+    if (!previewUri) return;
+    setIsProcessing(true);
+    try {
+      const next = await cropReceiptPhotoUri(previewUri);
+      await reviewPhoto(next);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (previewUri) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScanPhotoPreview
+          uri={previewUri}
+          canEdit={previewCanEdit}
+          issues={previewIssues}
+          busy={isProcessing}
+          onRotateLeft={() => {
+            void handleRotate(-1);
+          }}
+          onRotateRight={() => {
+            void handleRotate(1);
+          }}
+          onCrop={() => {
+            void handleCrop();
+          }}
+          onRetake={handleRetake}
+          onContinue={() => {
+            void handleContinue();
+          }}
+          onUseAnyway={() => {
+            void handleUseAnyway();
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   if (!permission) {
     return (
@@ -203,6 +325,7 @@ export default function ScanScreen() {
               })();
             }}
           />
+          <ScanFramingGuide compact />
           <View style={styles.permissionContainer}>
             {scansLeft != null ? (
               <Text
@@ -262,9 +385,7 @@ export default function ScanScreen() {
             </Text>
           </View>
 
-          <View style={styles.receiptFrame}>
-            <View style={styles.frameBorder} />
-          </View>
+          <ScanFramingGuide />
 
           <View style={styles.controls}>
             {isProcessing && <ActivityIndicator size="large" color={COLORS.white} />}
@@ -316,6 +437,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'space-between',
     paddingVertical: THEME.spacing.lg,
+    paddingHorizontal: THEME.spacing.md,
   },
   text: {
     color: COLORS.white,
@@ -325,7 +447,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: THEME.pagePadding,
-    gap: THEME.spacing.lg,
+    gap: THEME.spacing.md,
   },
   permissionContainer: {
     alignItems: 'center',
@@ -350,7 +472,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray400,
     fontSize: THEME.fonts.base,
     textAlign: 'center',
-    marginBottom: THEME.spacing.lg,
+    marginBottom: THEME.spacing.sm,
   },
   limitBlock: {
     alignItems: 'center',
@@ -402,18 +524,7 @@ const styles = StyleSheet.create({
     color: COLORS.gray300,
     fontSize: THEME.fonts.base,
     marginTop: THEME.spacing.sm,
-  },
-  receiptFrame: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  frameBorder: {
-    width: '80%',
-    aspectRatio: 0.6,
-    borderWidth: 2,
-    borderColor: COLORS.hairline,
-    borderRadius: THEME.borderRadius.lg,
-    backgroundColor: COLORS.surface,
+    textAlign: 'center',
   },
   controls: {
     alignItems: 'center',

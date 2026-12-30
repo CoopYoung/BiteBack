@@ -57,6 +57,10 @@ rating summaries, not to the stored aggregates.
   UUIDs and common tokens are redacted. Stacks, user ids, scan cache payloads, and private
   profile columns stay out of the result. Clients cannot read
   `ops_job_runs` or `receipt_scan_refunds`.
+- `log_scan_precheck(p_outcome)` records an anonymous pass, warn,
+  override, or retake for App health. It stores no photo. A diner is
+  capped at 40 records an hour. Clients cannot read `ops_metric_events`
+  or `scan_precheck_rate`.
 - Default EXECUTE for new `public` functions is revoked from `PUBLIC`,
   `anon`, and `authenticated`. Every client RPC is granted explicitly
   in the hardening migration. A new client RPC needs its own GRANT.

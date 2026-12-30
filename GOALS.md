@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
+
 - [x] **Q26 receipt extraction across restaurants and poor photos** — see Completed.
 
 - [x] **Q24 receipt scan accuracy hardening** — see Completed.
@@ -134,6 +136,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
+  Notes: Scan shows framing tips and a preview with rotate and crop.
+  On-device checks warn on tiny, blurry, dark, washed-out, shadowed, or
+  cropped photos, with Retake or Use anyway. Thresholds follow the PR #81
+  degradation table: warn below 480 px long edge (down300), sharpness
+  under 18 (blur1/blur2), and skip a contrast-only warning so faded
+  copies still pass. Apply `20261230130000_scan_precheck_metrics.sql`.
+  Lint 0 errors, tsc clean, unit 953, integration 162, Playwright 21 live + 27 demo.
 
 - [x] **Q27 motion and layout polish** — 2026-12-29
   Notes: Stacked frosted toasts, skeleton cross-fades, row exit motion,
