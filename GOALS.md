@@ -146,7 +146,8 @@ Competitive gaps that stay inside the approved packages, in order:
   degradation table: warn below 480 px long edge (down300), sharpness
   under 18 (blur1/blur2), and skip a contrast-only warning so faded
   copies still pass. Apply `20261230130000_scan_precheck_metrics.sql`.
-  Lint 0 errors, tsc clean, unit 953, integration 162, Playwright 21 live + 27 demo.
+  Lint 0 errors, tsc clean, unit 956, integration 171, Playwright 21 live + 28 demo
+  after merging Q28 main.
 
 - [x] **Q28 saved restaurant and dish alerts** — 2026-12-29
   Notes: Diners can save a dish from its page. A saved restaurant or
