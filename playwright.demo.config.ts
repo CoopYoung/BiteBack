@@ -28,6 +28,7 @@ export default defineConfig({
     '**/scan-precheck-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
     '**/location-demo.spec.ts',
+    '**/cold-start-demo.spec.ts',
     '**/app-review-demo.spec.ts',
   ],
   timeout: 90_000,

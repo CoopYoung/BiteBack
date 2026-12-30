@@ -185,6 +185,13 @@ export {
   unhideContentTarget,
 } from '@/lib/api/moderation';
 export { fetchOpsHealth } from '@/lib/api/opsHealth';
+export {
+  deleteCityEditorPick,
+  fetchCityEditorPicks,
+  fetchCityProgress,
+  saveCityEditorPick,
+} from '@/lib/api/coldStart';
+export type { CityProgress, EditorPick, FallbackCity } from '@/lib/coldStart';
 export { recordScanPrecheck } from '@/lib/api/scanPrecheck';
 export type { ScanPrecheckOutcome } from '@/lib/api/scanPrecheck';
 

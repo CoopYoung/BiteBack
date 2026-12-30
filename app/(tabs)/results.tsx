@@ -13,8 +13,9 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, submitContentReport, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, fetchReceiptHistory, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, submitContentReport, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
 import { readGrantedRoundedCoordinates } from '@/lib/locationClient';
+import { isFirstScanInCity } from '@/lib/coldStart';
 import type { ContentReportReason, RestaurantReview } from '@/types';
 import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
 import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
@@ -52,6 +53,7 @@ import { LineItem, Receipt } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
 import { SuccessMark } from '@/components/SuccessMark';
+import { FirstCityScanNote } from '@/components/FirstCityScanNote';
 import { PressableScale } from '@/components/PressableScale';
 import { ErrorShake } from '@/components/ErrorShake';
 
@@ -71,7 +73,8 @@ interface DraftLineItem {
 export default function ResultsScreen() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
-  const { receiptId, imageUri, imagePath, manual } = useLocalSearchParams();
+  const { receiptId, imageUri, imagePath, manual, firstCityScan: firstCityScanParam } = useLocalSearchParams();
+  const firstCityScan = Array.isArray(firstCityScanParam) ? firstCityScanParam[0] : firstCityScanParam;
   const [storedPath, setStoredPath] = useState(typeof imagePath === 'string' ? imagePath : '');
   const [editingDraft, setEditingDraft] = useState(false);
   const [editingSaved, setEditingSaved] = useState(false);
@@ -1156,13 +1159,27 @@ export default function ResultsScreen() {
         }
       }
 
-      const openSaved = () => {
+      const openSaved = (firstCity: boolean) => {
         if (isManualEntry) setCompletedManualReceipt(receiptId as string);
-        router.replace({ pathname: '/(tabs)/results', params: { receiptId: receiptId as string } });
+        router.replace({
+          pathname: '/(tabs)/results',
+          params: { receiptId: receiptId as string, firstCityScan: firstCity ? '1' : '' },
+        });
       };
+      let firstCity = false;
+      try {
+        const history = await fetchReceiptHistory(user.id, { limit: 50 });
+        firstCity = isFirstScanInCity(
+          history,
+          review.city || user.city || '',
+          receiptId as string,
+        );
+      } catch {
+        firstCity = false;
+      }
       const finish = (title: string, message: string) => {
         setShowSaveSuccess(true);
-        showAlert(title, message, [{ text: 'OK', onPress: openSaved }]);
+        showAlert(title, message, [{ text: 'OK', onPress: () => openSaved(firstCity) }]);
       };
 
       // The receipt row is saved. Stay on this form while items are written,
@@ -1364,6 +1381,10 @@ export default function ResultsScreen() {
         }}
         scrollEventThrottle={16}
       >
+        <FirstCityScanNote
+          visible={firstCityScan === '1'}
+          city={receipt?.location_city || city}
+        />
         <View style={styles.header}>
           <TouchableOpacity
             testID="results-back"

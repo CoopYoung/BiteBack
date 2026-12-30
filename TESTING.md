@@ -222,6 +222,13 @@ locations supported by at least three distinct diners. The rows do not include
   reset, a receipt or rating change still refreshes `city_dish_scores`.
   An excluded rating does not count, and one diner's extra receipts stop
   at the per-user cap.
+- City cold start: `get_city_progress` counts visible scored receipts,
+  skips hidden authors, blocked diners, drafts, and treats unbacked
+  receipts as scans that do not unlock Go/Avoid. Six scans spread across
+  restaurants stay sparse. A moderator can write `city_editor_picks`
+  through the RPCs. A diner cannot read the table or the author ids.
+  Picks are keyed by city and country. Picks drop out of the diner
+  progress payload after the city unlocks. Anon cannot call the RPC.
 - Restaurant compare: `compare_restaurants` returns aggregate scores,
   typical price, calories per dollar, and shared dishes for two or three
   restaurant and city pairs. Hidden authors and blocks stay out of live
@@ -398,6 +405,9 @@ The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo
 quota is used up.
+The demo cold-start suite opens Discover, switches to sparse Boise,
+checks city progress, editor picks, and Austin as a fallback, then
+saves a first Boise scan and checks the first-city note.
 The demo restaurant-compare suite switches Compare to restaurants, searches
 Austin, compares Crowd Kitchen and Quiet Gem, checks a shared dish, reloads
 the URL, and starts a comparison from a saved restaurant on Profile.
