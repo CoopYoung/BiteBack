@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q29 make score refreshes scale** — see Completed.
+
 - [x] **Q28 saved restaurant and dish alerts** — see Completed.
 
 - [x] **Q26 receipt extraction across restaurants and poor photos** — see Completed.
@@ -136,6 +138,18 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q29 make score refreshes scale** — 2026-12-30
+  Notes: Full refresh at 30k receipts was ~151s, almost all in nested
+  percentile work. Compute is now set-based and upserts score rows.
+  Writes mark dirty cities and refresh when the lock is free.
+  `refresh_bitter_scores_incremental()` catches dirty cities.
+  `refresh_bitter_scores_full()` rebuilds everything. Saved-item alerts
+  still run inside `refresh_bitter_scores()`. Apply
+  `20261230120000_score_refresh_scale.sql`. Hosted: schedule incremental
+  every 5 minutes and a nightly full rebuild.
+  After timings: 30k full ~5.5–7.9s, 100k full ~12–16s.
+  Lint 0 errors, tsc clean, unit 943, integration 172, Playwright 21 live + 28 demo.
 
 - [x] **Q28 saved restaurant and dish alerts** — 2026-12-29
   Notes: Diners can save a dish from its page. A saved restaurant or

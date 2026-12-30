@@ -203,6 +203,11 @@ What this suite checks:
   classify Go now, hidden gems, slipping, and Avoid from aggregates.
   City search matches `ILIKE` within one city and pages with limit and
   offset.
+- Score refresh scale: an incremental city refresh matches a full
+  rebuild for restaurant and item scores. Hidden authors drop out of
+  the stored sample count. A diner cannot call
+  `refresh_bitter_scores_incremental` or `refresh_bitter_scores_full`.
+  Saved-item alerts still generate from `refresh_bitter_scores`.
 - City dish search: `search_city_dishes` matches normalized item names in
   one city, pages with a keyset cursor, and returns dish, restaurant,
   typical price, calories, and Bitter Scale aggregates. Hidden and
@@ -377,6 +382,20 @@ band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
 width, saves a restaurant to raise a glass toast above the tab bar,
 dismisses a notification row, and checks that flexed lists stay inside
 the screen above the tab bar.
+The demo score-refresh suite opens Discover and checks that scored
+restaurants still render.
+
+## Score refresh benchmark
+
+Not run in CI. After `npx supabase start`:
+
+```bash
+node scripts/benchmark-score-refresh.mjs --receipts=30000,100000
+```
+
+The seed writes `bench_*` profiles, receipts, line items, ratings, and
+saved restaurants/dishes. The script prints full and incremental refresh
+timings.
 
 ## Receipt eval harness
 

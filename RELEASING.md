@@ -38,14 +38,15 @@ project, in filename order. Current latest on this branch's base:
 12. `20261229223000_notification_review_fixes.sql`
 13. `20261230110000_saved_item_alerts.sql`
 14. `20261230111000_export_saved_items.sql`
+15. `20261230120000_score_refresh_scale.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
 
 Saved-item alerts are generated inside `refresh_bitter_scores()` after
-a receipt, rating, or hidden-author change. Hosted Supabase does not
-need a separate cron job for those alerts. Keep the existing cleanup
-schedules below.
+a receipt, rating, or hidden-author change. Keep that path. After
+`20261230120000_score_refresh_scale.sql`, also schedule incremental and
+full score refresh as below.
 
 ## 3a. Schedule cleanup on hosted Supabase
 
@@ -79,6 +80,40 @@ select cron.schedule(
 
 3. Confirm the jobs with `select * from cron.job;`. Do not grant these
    functions to `anon` or `authenticated`.
+
+## 3b. Schedule score refresh on hosted Supabase
+
+Receipt writes still refresh scores when the lock is free. If two
+refreshes overlap, the later write leaves the city dirty. Schedule
+incremental catch-up and a nightly full rebuild. Both functions are
+executable only by `service_role`. Saved-item alerts still run inside
+`refresh_bitter_scores()`.
+
+```sql
+select cron.schedule(
+  'biteback-refresh-bitter-scores-incremental',
+  '*/5 * * * *',
+  $$
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.refresh_bitter_scores_incremental();
+  $$
+);
+
+select cron.schedule(
+  'biteback-refresh-bitter-scores-full',
+  '30 3 * * *',
+  $$
+    select set_config('request.jwt.claim.role', 'service_role', true);
+    select public.refresh_bitter_scores_full();
+  $$
+);
+```
+
+To rebuild scores by hand after a restore:
+
+```sql
+select public.refresh_bitter_scores_full();
+```
 
 Then run:
 

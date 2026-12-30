@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const migration = readFileSync(
+  path.join(__dirname, '../../supabase/migrations/20261230120000_score_refresh_scale.sql'),
+  'utf8',
+);
+
+describe('score refresh scale migration', () => {
+  it('keeps a full rebuild, incremental dirty cities, and saved-item alerts', () => {
+    expect(migration).toMatch(/CREATE TABLE IF NOT EXISTS public\.bitter_score_dirty_cities/);
+    expect(migration).toMatch(/ENABLE ROW LEVEL SECURITY/);
+    expect(migration).toMatch(/refresh_bitter_scores_full/);
+    expect(migration).toMatch(/refresh_bitter_scores_incremental/);
+    expect(migration).toMatch(/generate_saved_item_alerts/);
+    expect(migration).toMatch(/bitter_percentile_rank/);
+    expect(migration).toMatch(/search_path = public, pg_temp/);
+    expect(migration).toMatch(/GRANT EXECUTE ON FUNCTION public.refresh_bitter_scores_full\(\) TO service_role/);
+    expect(migration).toMatch(
+      /REVOKE ALL ON FUNCTION public.refresh_bitter_scores_incremental\(\) FROM PUBLIC, anon, authenticated/,
+    );
+  });
+});
