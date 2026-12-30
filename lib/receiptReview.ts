@@ -66,15 +66,17 @@ export function computedReceiptTotal(
   items: Array<Pick<ReviewLineItem, 'price' | 'quantity'>>,
   tax: number,
   tip: number,
+  discount = 0,
 ): TotalsBreakdown {
   const itemsTotal = sumLineItems(items);
   const safeTax = Number.isFinite(tax) ? tax : 0;
   const safeTip = Number.isFinite(tip) ? tip : 0;
+  const safeDiscount = Number.isFinite(discount) && discount > 0 ? discount : 0;
   return {
     itemsTotal,
     tax: roundMoney(safeTax),
     tip: roundMoney(safeTip),
-    computedTotal: roundMoney(itemsTotal + safeTax + safeTip),
+    computedTotal: roundMoney(itemsTotal - safeDiscount + safeTax + safeTip),
   };
 }
 
@@ -83,10 +85,11 @@ export function totalsMismatch(
   tax: number,
   tip: number,
   total: number,
+  discount = 0,
 ): boolean {
   if (items.length === 0) return false;
   if (!Number.isFinite(total)) return false;
-  const computed = computedReceiptTotal(items, tax, tip).computedTotal;
+  const computed = computedReceiptTotal(items, tax, tip, discount).computedTotal;
   return Math.abs(computed - total) > TOTAL_MISMATCH_TOLERANCE;
 }
 

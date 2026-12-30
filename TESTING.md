@@ -360,11 +360,13 @@ The demo notifications suite opens sample alerts, groups two likes,
 opens notification settings, toggles likes, and marks all as read.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
-and blocks a scan when the demo quota is used up.
+warns when extraction confidence is low, and blocks a scan when the demo
+quota is used up.
 The demo Q27 suite slides the tab indicator, checks the dish title and
 band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
-width, saves a restaurant to raise a glass toast above the tab bar, and
-dismisses a notification row.
+width, saves a restaurant to raise a glass toast above the tab bar,
+dismisses a notification row, and checks that flexed lists stay inside
+the screen above the tab bar.
 
 ## Receipt eval harness
 
@@ -381,7 +383,9 @@ node --import ./scripts/eval-ts-loader.mjs scripts/eval-receipt.mjs \
 ```
 
 The script prints a field-by-field diff, pass/fail counts, latency, and token
-usage. Do not commit receipt photos. `USDA_API_KEY` defaults to `DEMO_KEY`.
+usage. It also writes the raw model JSON to `eval-runs/` (gitignored) so a
+failed read can be checked offline. Do not commit receipt photos or those
+dumps. `USDA_API_KEY` defaults to `DEMO_KEY`.
 
 ## CI
 

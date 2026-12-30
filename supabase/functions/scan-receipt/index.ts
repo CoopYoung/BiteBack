@@ -4,6 +4,7 @@ import { scanFallbackMessage, type ScanErrorCode, type ScanTier } from '../../..
 import {
   SCAN_MAX_IMAGE_BYTES,
   imageByteLength,
+  isDroppedScanItemName,
   isOwnedReceiptPath,
   type ValidatedScan,
 } from '../../../lib/scanLogic/scanSchema.ts';
@@ -83,7 +84,25 @@ function fail(
   );
 }
 
-function toClientReceipt(receipt: ValidatedScan, consistency: string, winningAttempt: number) {
+function sanitizeCachedReceipt(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  const row = value as Record<string, unknown>;
+  const items = Array.isArray(row.items)
+    ? row.items.filter((entry) => {
+        if (!entry || typeof entry !== 'object') return false;
+        const name = (entry as { name?: unknown }).name;
+        return typeof name === 'string' && name.trim() !== '' && !isDroppedScanItemName(name);
+      })
+    : [];
+  return { ...row, items };
+}
+
+function toClientReceipt(
+  receipt: ValidatedScan,
+  consistency: string,
+  winningAttempt: number,
+  extraction: { confidence: string; warning: string | null; retakeRecommended: boolean },
+) {
   return {
     restaurantName: receipt.restaurantName,
     city: receipt.city,
@@ -101,11 +120,17 @@ function toClientReceipt(receipt: ValidatedScan, consistency: string, winningAtt
     tax: receipt.tax,
     tip: receipt.tip,
     total: receipt.total,
+    discount: receipt.discount,
+    taxIncluded: receipt.taxIncluded,
     rawText: '',
     currency: receipt.currency,
     address: receipt.address,
     consistency,
     winningAttempt,
+    extractionConfidence: extraction.confidence,
+    extractionWarning: extraction.warning,
+    retakeRecommended: extraction.retakeRecommended,
+    dateNeedsConfirm: receipt.dateNeedsConfirm,
   };
 }
 
@@ -194,7 +219,7 @@ Deno.serve(async (req) => {
       return jsonResponse({
         ok: true,
         cached: true,
-        receipt: cached.data.result,
+        receipt: sanitizeCachedReceipt(cached.data.result),
         quota,
         error: null,
         message: null,
@@ -295,7 +320,12 @@ Deno.serve(async (req) => {
     // Telemetry must not change the scan result.
   }
 
-  const receipt = toClientReceipt(pipeline.receipt, pipeline.consistency.flag, pipeline.winningAttempt);
+  const receipt = toClientReceipt(
+    pipeline.receipt,
+    pipeline.consistency.flag,
+    pipeline.winningAttempt,
+    pipeline.extraction,
+  );
   if (imageHash) {
     await service.from('receipt_scan_cache').upsert({
       user_id: userId,

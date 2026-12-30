@@ -36,6 +36,7 @@ export interface VisionClientOptions {
   retries?: number;
   startedAt?: number;
   now?: () => number;
+  retryHint?: string;
 }
 
 const DEFAULT_BASE_URL = 'https://api.x.ai/v1';
@@ -65,28 +66,44 @@ export function visionSystemPrompt(): string {
   return [
     'You extract restaurant receipts into strict JSON.',
     'Copy the restaurant name exactly as printed. Correct an obvious OCR typo of a well-known chain only when you are confident.',
-    'Read the printed date and convert it to YYYY-MM-DD. US receipts print month/day/year. Read each digit of the date carefully, including digits near the edge of the photo.',
+    'Read the printed date and convert it to YYYY-MM-DD. If no date is printed, return date null and dateAsPrinted null. Do not guess or invent a date.',
+    'US receipts print month/day/year. Most other countries print day/month/year. Copy dateAsPrinted exactly as printed, including separators.',
+    'Set dateLegible to false when any date digit is cut off, blurred, or hard to read. Otherwise set dateLegible to true. If no date is printed, set dateLegible to null.',
+    'Read each digit of the date carefully, including digits near the edge of the photo.',
     'city is the city name only, with no state or ZIP. Put state and postal code in optional state and postalCode fields.',
     'Ignore informational lines such as lane, order number, cashier, table, survey, or thank-you lines.',
-    'Indented lines and modifiers such as EASY ICE or NO ONION belong to the previous item. Do not emit them as separate items.',
-    'Strip a leading quantity from item names. quantity is the count. price is the LINE total. unitPrice is the per-unit price.',
+    'Return only purchased food and drink items. Keep genuine free food items such as sauce packets with a count.',
+    'Do not return modifiers, combo contents, included sides, discounts, comps, coupons, deposits, bottle returns, card or cash payment lines, change, running subtotals, tax, tip, or fees as items.',
+    'Indented lines and modifiers such as EASY ICE, NO ONION, or a free dipping sauce belong to the previous item. Do not emit them as separate items.',
+    'Keep discount and coupon amounts as negative numbers in a discount field, not as items.',
+    'Match each price to the item printed on the same row. Do not slide the price column onto neighboring lines.',
+    'total is the printed amount due. Do not replace it with a handwritten tip, handwritten sum, or optional service charge.',
+    'If tax is included in the prices, set taxIncluded true and still copy the printed tax amount when shown.',
+    'Strip a leading quantity from item names, but keep pack sizes such as 10 pc. quantity is the count. price is the LINE total. unitPrice is the per-unit price.',
     'Keep free items with price 0.',
     'If the image is not a receipt, return {"isReceipt":false}.',
     'Use numbers for money and quantity. Do not include markdown.',
   ].join(' ');
 }
 
-export function visionPrompt(): string {
+export function visionPrompt(retryHint?: string): string {
   return [
     'Read this restaurant receipt photo.',
     'Return only strict JSON with keys:',
     'isReceipt (boolean), restaurantName, address, city, state, postalCode,',
-    'date (YYYY-MM-DD or null), dateAsPrinted (the date exactly as printed, or null),',
+    'date (YYYY-MM-DD or null), dateAsPrinted (the date exactly as printed, or null), dateLegible (boolean or null),',
     'items (array of {name, quantity, unitPrice, price}),',
+    'discount (positive number or null), taxIncluded (boolean),',
     'subtotal, tax, tip, total, currency.',
     'price is the line total. unitPrice is the price of one unit.',
-  ].join(' ');
+    retryHint?.trim() ? retryHint.trim() : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
+
+export const VISION_RETRY_HINT =
+  'The previous read did not add up. Re-read the photo. Match every price to the item on the same row. Keep discounts negative or in discount. Use the printed total, not handwriting. If no date is printed, return null.';
 
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -166,7 +183,7 @@ async function callOnce(
           {
             role: 'user',
             content: [
-              { type: 'text', text: visionPrompt() },
+              { type: 'text', text: visionPrompt(options.retryHint) },
               {
                 type: 'image_url',
                 image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: 'high' },

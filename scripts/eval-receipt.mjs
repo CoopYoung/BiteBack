@@ -82,6 +82,25 @@ const started = Date.now();
 const scan = await runReceiptScanPipeline(env, imageBase64, mimeFromPath(imagePath));
 const scanMs = Date.now() - started;
 
+const rawDir = process.env.EVAL_RAW_DIR?.trim() || 'eval-runs';
+fs.mkdirSync(rawDir, { recursive: true });
+const rawPath = path.join(rawDir, `${path.basename(imagePath)}.raw.json`);
+fs.writeFileSync(
+  rawPath,
+  JSON.stringify(
+    {
+      image: path.basename(imagePath),
+      ok: scan.ok,
+      rawResponses: scan.ok ? scan.rawResponses : [],
+      receipt: scan.ok ? scan.receipt : null,
+      reason: scan.ok ? null : scan.reason,
+    },
+    null,
+    2,
+  ),
+);
+console.log(`raw model JSON: ${rawPath}`);
+
 if (!scan.ok) {
   console.error(`Scan failed: ${scan.reason}`);
   process.exit(1);

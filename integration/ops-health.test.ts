@@ -210,7 +210,13 @@ describe('ops health review fixes', () => {
     const cached = await service.from('receipt_scan_cache').insert({
       user_id: diner.id,
       image_hash: 'reviewcache1234',
-      result: { restaurantName: 'Cache Test', items: [] },
+      result: {
+        restaurantName: 'Cache Test',
+        items: [
+          { name: 'LANE Ave', price: 7.58, quantity: 1, lineTotal: 7.58, calories: null },
+          { name: 'Taco', price: 3, quantity: 1, lineTotal: 3, calories: null },
+        ],
+      },
     });
     expect(cached.error).toBeNull();
     const written = await health(admin);
@@ -222,6 +228,7 @@ describe('ops health review fixes', () => {
       });
       expect(response.error).toBeNull();
       expect(response.data?.cached).toBe(true);
+      expect((response.data?.receipt?.items ?? []).map((item: { name: string }) => item.name)).toEqual(['Taco']);
     }
     const week = await health(admin, 7);
     expect(total(week, 'cached_scans')).toBe(total(before, 'cached_scans') + 2);

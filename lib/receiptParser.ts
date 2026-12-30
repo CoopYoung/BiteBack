@@ -33,6 +33,12 @@ export interface ParsedReceipt {
   scanTier?: ScanTier | null;
   scanQuota?: ScanQuota | null;
   consistency?: 'consistent' | 'inconsistent' | 'unknown' | null;
+  discount?: number | null;
+  taxIncluded?: boolean | null;
+  extractionConfidence?: 'high' | 'medium' | 'low' | null;
+  extractionWarning?: string | null;
+  retakeRecommended?: boolean | null;
+  dateNeedsConfirm?: boolean | null;
 }
 
 export interface ReceiptParser {
@@ -61,6 +67,12 @@ export function emptyParsedReceipt(): ParsedReceipt {
     scanTier: null,
     scanQuota: null,
     consistency: null,
+    discount: null,
+    taxIncluded: null,
+    extractionConfidence: null,
+    extractionWarning: null,
+    retakeRecommended: null,
+    dateNeedsConfirm: null,
   };
 }
 

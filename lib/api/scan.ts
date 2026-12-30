@@ -9,6 +9,7 @@ import {
   type ScanTier,
 } from '@/lib/scanLogic/scanErrors';
 import { isReceiptImagePath } from '@/lib/receiptImage';
+import { isDroppedScanItemName } from '@/lib/scanLogic/scanSchema';
 
 export interface ScanQuota {
   scansUsed: number;
@@ -52,7 +53,7 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
         if (!entry || typeof entry !== 'object') return null;
         const item = entry as Record<string, unknown>;
         const name = typeof item.name === 'string' ? item.name : '';
-        if (!name) return null;
+        if (!name || isDroppedScanItemName(name)) return null;
         return {
           name,
           price: Number(item.price) || 0,
@@ -73,6 +74,15 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
       row.consistency === 'consistent' || row.consistency === 'inconsistent' || row.consistency === 'unknown'
         ? row.consistency
         : null,
+    discount: typeof row.discount === 'number' ? row.discount : null,
+    taxIncluded: row.taxIncluded === true,
+    extractionConfidence:
+      row.extractionConfidence === 'high' || row.extractionConfidence === 'medium' || row.extractionConfidence === 'low'
+        ? row.extractionConfidence
+        : null,
+    extractionWarning: typeof row.extractionWarning === 'string' ? row.extractionWarning : null,
+    retakeRecommended: row.retakeRecommended === true,
+    dateNeedsConfirm: row.dateNeedsConfirm === true,
   };
 }
 
@@ -92,6 +102,12 @@ function emptyScanReceipt(): ParsedReceipt {
     scanTier: null,
     scanQuota: null,
     consistency: null,
+    discount: null,
+    taxIncluded: null,
+    extractionConfidence: null,
+    extractionWarning: null,
+    retakeRecommended: null,
+    dateNeedsConfirm: null,
   };
 }
 
