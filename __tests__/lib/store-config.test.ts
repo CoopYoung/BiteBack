@@ -24,4 +24,26 @@ describe('store config', () => {
         .NSPhotoLibraryUsageDescription,
     ).toContain('to pick a receipt photo');
   });
+
+  it('declares export compliance, privacy manifests, and phone-only iOS', () => {
+    const ios = JSON.parse(readFileSync(join(root, 'app.json'), 'utf8')).expo.ios as {
+      supportsTablet: boolean;
+      infoPlist: { ITSAppUsesNonExemptEncryption: boolean };
+      privacyManifests: { NSPrivacyAccessedAPITypes: { NSPrivacyAccessedAPIType: string }[] };
+    };
+    expect(ios.infoPlist.ITSAppUsesNonExemptEncryption).toBe(false);
+    expect(ios.supportsTablet).toBe(false);
+    const apis = ios.privacyManifests.NSPrivacyAccessedAPITypes.map(
+      (entry) => entry.NSPrivacyAccessedAPIType,
+    );
+    expect(apis).toEqual(
+      expect.arrayContaining([
+        'NSPrivacyAccessedAPICategoryUserDefaults',
+        'NSPrivacyAccessedAPICategoryFileTimestamp',
+        'NSPrivacyAccessedAPICategoryDiskSpace',
+        'NSPrivacyAccessedAPICategorySystemBootTime',
+      ]),
+    );
+  });
 });
+
