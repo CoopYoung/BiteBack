@@ -6,13 +6,12 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- EAS build profiles, App Store listing drafts, a release-time `npm run release:check`, and iOS privacy manifests. Placeholder bundle IDs stay in place until the owner picks the real ones. EAS commands pin `eas-cli@16.32.0`, and `eas init` should write the non-secret project id into `app.json`.
 - On-device receipt photo checks before a paid scan: framing tips, preview with rotate and crop, retake or use-anyway, and anonymous App health counts.
 - Compare can switch from two of your meals to two or three restaurants side by side, with scores, prices, shared dishes, and a short recommendation.
 - Saved dishes, plus in-app alerts when a saved restaurant or dish changes rating band or typical price. Alerts need enough samples from enough diners, honor a new default-on toggle, and stay inside a cooldown and daily cap.
 - Notification settings, unread badge, mark all as read, grouped alerts, 24-hour dedupe, and 90-day cleanup of read notifications.
 - Release readiness: app version and build live in `app.json`, About shows version, build, and git commit, and Profile opens Privacy, Terms, About, and Open-source licenses. Draft legal text is marked for owner review. Store config check covers name, slug, scheme, icons, splash, placeholder bundle IDs, and camera/photo permission strings.
-
-### Added
 - App Review readiness: signed-out Privacy and Terms links, clearer third-party AI vision disclosure, calorie estimate notices, UGC filtering, and report actions on receipt reviews and diner posts.
 
 ### Fixed

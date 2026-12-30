@@ -369,7 +369,10 @@ Signed-out Login also opens Privacy and Terms. Demo App Review checks
 cover the calorie estimate notice, review reporting, and the absence of
 premium checkout copy.
 `npm run check:store` fails if a camera or photo permission string is
-missing.
+missing, if the iOS privacy manifest is incomplete, or if unused
+permissions appear. `npm run release:check` is a separate release-time
+gate for placeholder bundle IDs, legal contact copy, production
+`EXPO_PUBLIC_` env, and demo mode. CI does not run `release:check`.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, confirms the home nudge when projected spend exceeds
 that budget, and leaves poor-value meals off the best-value list.

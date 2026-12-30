@@ -1,13 +1,136 @@
 # Releasing BiteBack
 
 Use this checklist before a store or hosted release. `app.json` is the
-source of truth for the app version and build number. `app.config.js`
-spreads that file and adds the git commit for the About screen.
+source of truth for the app version, build number, permissions, and
+privacy manifest. `app.config.ts` spreads that file, injects the git
+commit for About, and reads bundle id, Android package, and EAS project
+id from the environment when those values are set.
+
+`npm run check:store` is safe on every branch. `npm run release:check`
+is a release-time gate: it fails on placeholder bundle IDs, `[Company
+name]` / `[contact email]`, missing production `EXPO_PUBLIC_` env,
+`EXPO_PUBLIC_DEMO`, a missing EAS project id, and the placeholder App
+Store Connect app id. CI does not run `release:check`.
+
+## Owner checklist (iOS / App Store)
+
+Do these in order. This repository does not contain Apple, Expo, or
+Supabase production credentials.
+
+1. Enroll in the [Apple Developer Program](https://developer.apple.com/programs/).
+2. Pick the real iOS bundle ID and Android package. Keep them identical
+   unless you have a reason not to. Do not ship `com.example.biteback`.
+3. Install nothing extra for EAS. Use the pinned CLI through npx:
+
+```bash
+npx eas-cli@16.32.0 login
+npx eas-cli@16.32.0 init
+```
+
+   `eas init` creates the Expo project and prints a project id. Save that
+   non-secret id in `app.json` under `expo.extra.eas.projectId`.
+   EAS CLI needs this id to find the project before it can load the
+   project's EAS environment variables. Alternatively, export
+   `EAS_PROJECT_ID` in the shell that runs the CLI and pass it to the
+   GitHub Actions workflow. Do not commit Expo tokens.
+
+4. Set EAS environment variables for the `preview` and `production`
+   environments (Expo dashboard or `npx eas-cli@16.32.0 env:create`):
+
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   - `IOS_BUNDLE_IDENTIFIER`
+   - `ANDROID_PACKAGE`
+
+   Use Plain text or Sensitive visibility so EAS CLI can read these
+   variables when resolving the app config.
+
+   Leave `EXPO_PUBLIC_DEMO` unset. Vision, USDA, and service-role keys
+   stay in Supabase secrets, never in `EXPO_PUBLIC_*`.
+
+5. Create the app in [App Store Connect](https://appstoreconnect.apple.com)
+   with the real bundle ID. Copy the numeric Apple ID (`ascAppId`) into
+   `eas.json` → `submit.production.ios.ascAppId` (replace `0000000000`).
+6. Replace `[Company name]` and `[contact email]` in `constants/legal.ts`
+   and in `store/ios/`. Host a real privacy policy and support URL, then
+   put those URLs in `store/ios/privacy-url.txt` and
+   `store/ios/support-url.txt`. Also update
+   `store/ios/marketing-url.txt` and `store/ios/copyright.txt`, and remove
+   the draft banner from `constants/legal.ts` after reviewing it.
+7. Create the App Review reviewer account on hosted Supabase using
+   `store/reviewer-account.md`. Put the email and password only in App
+   Store Connect.
+8. Run the release gate with production env loaded:
+
+```bash
+npm run check:store
+npm run release:check
+```
+
+9. Build the store binary:
+
+```bash
+npx eas-cli@16.32.0 build --profile production --platform ios
+```
+
+   Every production EAS build, including the manual GitHub Actions build,
+   runs `check:store` and `release:check` automatically before installing
+   dependencies.
+
+   Production uses remote app versioning and auto-increments the build
+   number. Preview builds (`--profile preview`) are internal iOS device
+   builds and Android APKs for TestFlight-style testing on registered
+   devices. TestFlight itself uses the production/store build.
+
+10. Submit to App Store Connect:
+
+```bash
+npx eas-cli@16.32.0 submit --profile production --platform ios
+```
+
+11. In App Store Connect, add the production build to TestFlight. Sign
+    in with the reviewer account, scan or save a meal, open Profile, and
+    confirm Delete Account is reachable.
+12. Fill App Privacy from `store/ios/app-privacy.md`. Paste listing copy
+    from `store/ios/`. Upload screenshots from
+    `store/ios/screenshots/6.9/` (1320×2868) and
+    `store/ios/screenshots/6.7/` (1290×2796).
+13. Paste `store/ios/review-notes.txt` into App Review notes, with the
+    reviewer credentials filled in on App Store Connect only.
+14. Submit for review.
+
+A `development` EAS profile is not included. It would need
+`expo-dev-client`, which is not an approved package. Ask the owner
+before adding that client.
+
+Optional: GitHub Actions → **EAS Build** (`workflow_dispatch`) runs
+`npx eas-cli@16.32.0 build` when the `EXPO_TOKEN` repository secret is
+set. A production profile also runs `npm run release:check` first, using
+the `EAS_PROJECT_ID`, `EXPO_PUBLIC_SUPABASE_URL`,
+`EXPO_PUBLIC_SUPABASE_ANON_KEY`, `IOS_BUNDLE_IDENTIFIER`, and
+`ANDROID_PACKAGE` repository variables. That workflow does not run on
+pull requests.
+
+## Owner checklist (Google Play, brief)
+
+1. Create a Google Play Console app with the real Android package.
+2. Set the same EAS env vars as iOS, including `ANDROID_PACKAGE`.
+3. Build: `npx eas-cli@16.32.0 build --profile production --platform android`
+   (AAB). Preview Android builds are APKs: `--profile preview`.
+4. Create a Play service account and let EAS store the JSON key. Do not
+   commit that file.
+5. Submit to the internal track:
+   `npx eas-cli@16.32.0 submit --profile production --platform android`
+6. A standalone Android build that shows native maps needs a Google Maps
+   API key in app config. This repo does not add one. Expo Go supplies
+   its own key. Web maps stay a list.
 
 ## 1. Bump the version
 
 1. Update `expo.version` in `app.json` (semver, for example `1.0.1`).
-2. Raise `expo.ios.buildNumber` (string) and `expo.android.versionCode` (integer). Never reuse a build number.
+2. Production builds auto-increment `ios.buildNumber` and
+   `android.versionCode` from the remote EAS version source. Do not
+   reuse a store build number.
 3. Keep `package.json` `version` the same as `expo.version`.
 4. Run `npm run check:store` and confirm it passes.
 
@@ -117,6 +240,8 @@ client only needs:
 - Remove the "Draft - owner must review before launch" banner only after that review.
 - Replace placeholder bundle IDs `com.example.biteback` with the real iOS and Android IDs.
 - Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider and item names sent to USDA FoodData Central when those lookups are on.
+- iPhone only: `ios.supportsTablet` is false until iPad layouts and iPad screenshots exist.
+- Export compliance: the app uses standard HTTPS only, so `ITSAppUsesNonExemptEncryption` is false.
 
 ## 6. Smoke tests
 
@@ -131,6 +256,9 @@ npx supabase start
 npm run test:integration
 npm run test:e2e
 ```
+
+Before a store upload, also run `npm run release:check` with production
+env. Do not add that command to default CI.
 
 Manual checks:
 
@@ -147,3 +275,4 @@ Manual checks:
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
 - No GPS, microphone, or unused permission prompts
+- Draft listing copy, privacy answers, and review notes live in `store/ios/`
