@@ -152,6 +152,22 @@ export {
 } from '@/lib/api/social';
 export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
 export {
+  fetchMySubscription,
+  syncPremium,
+  demoPurchasePremium,
+  demoRestorePremium,
+  clientHasPremiumEntitlement,
+  configurePurchases,
+  fetchPaywallPackages,
+  logOutPurchases,
+  openManageSubscriptions,
+  purchasePaywallPackage,
+  purchasesAvailability,
+  restorePaywallPurchases,
+  subscriptionManagementUrl,
+} from '@/lib/api/premium';
+export type { PaywallPackage, PurchaseOutcome, SubscriptionRecord } from '@/lib/api/premium';
+export {
   deliverUserDataExport,
   receiptsToCsv,
   EXPORT_JSON_FILENAME,

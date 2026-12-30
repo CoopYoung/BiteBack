@@ -99,6 +99,17 @@ export default function ScanScreen() {
       >
         <Text style={styles.premiumLinkText}>Enter receipt by hand</Text>
       </TouchableOpacity>
+      {scanTier !== 'premium' ? (
+        <TouchableOpacity
+          testID="scan-premium-link"
+          onPress={() => router.push('/(tabs)/paywall')}
+          accessibilityRole="button"
+          accessibilityLabel="Go premium for more scans"
+          style={styles.premiumLink}
+        >
+          <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   ) : null;
 

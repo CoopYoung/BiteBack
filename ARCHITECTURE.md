@@ -71,7 +71,8 @@ BiteBack/
 │       ├── about.tsx            ← Version, build, and git commit
 │       ├── privacy.tsx          ← Draft privacy policy
 │       ├── terms.tsx            ← Draft terms of use
-│       └── licenses.tsx         ← Open-source licenses
+│       ├── licenses.tsx         ← Open-source licenses
+│       └── paywall.tsx          ← Premium checkout, restore, and manage subscription
 │
 ├── components/                  ← Shared reusable UI components
 │   ├── Button.tsx
@@ -130,6 +131,7 @@ BiteBack/
 │   │   ├── social.ts            ← Posts
 │   │   ├── verdicts.ts          ← Go/Avoid verdicts, tally, friends picks
 │   │   ├── account.ts           ← Profile, export, account deletion
+│   │   ├── premium.ts           ← Subscription read and sync-premium
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
 │   │   ├── opsHealth.ts         ← Moderator and admin operations counts
 │   │   ├── coldStart.ts         ← City progress, fallbacks, and editor picks
@@ -236,7 +238,8 @@ app/_layout.tsx  ←  Root layout
     ├── about            → /about — Version, build, and git commit
     ├── privacy          → /privacy — Draft privacy policy
     ├── terms            → /terms — Draft terms of use
-    └── licenses         → /licenses — Open-source licenses
+    ├── licenses         → /licenses — Open-source licenses
+    └── paywall          → /paywall — Premium checkout, restore, and manage subscription
 ```
 
 **Crash isolation:** `app/_layout.tsx` wraps the tree in `ErrorBoundary`.
@@ -350,9 +353,12 @@ onboarded_at  timestamptz  (nullable; private to the owner)
 created_at    timestamptz
 ```
 A signed-in diner cannot set `is_premium`. Every role except
-`service_role` is locked. Profile shows Free plan or Premium. Checkout
-is not in the app. Migrations: `20261218100000_lock_premium.sql`,
-`20261229092000_lock_premium_roles.sql`.
+`service_role` is locked. Profile shows Free plan or Premium and opens
+the paywall. RevenueCat webhooks and `sync-premium` update the flag
+with the service role. Migrations: `20261218100000_lock_premium.sql`,
+`20261229092000_lock_premium_roles.sql`,
+`20261230210000_premium_subscriptions.sql`,
+`20261230212000_premium_review_fixes.sql`.
 Signed-in diners and anon can select public columns (`id`, `username`,
 `display_name`, `avatar_url`, `city`, `country`, `total_scans`, `best_value_score`,
 `leaderboard_rank`, `created_at`, `updated_at`, `hidden_at`). `bio`,
@@ -367,6 +373,37 @@ are capped at 280. Apply `20261229130000_security_hardening.sql`.
 The app writes `time_zone` from `Intl.DateTimeFormat().resolvedOptions().timeZone`
 on sign-in or profile load, and only when the value changed. A trigger
 rejects a name that is not in `pg_timezone_names`.
+
+**user_subscriptions**
+```
+user_id         uuid  PK, FK → users.id
+entitlement     text
+is_active       boolean
+expires_at      timestamptz
+store           text
+environment     text   SANDBOX or PRODUCTION
+last_event_id   text
+last_event_type text
+last_event_at   timestamptz
+updated_at      timestamptz
+```
+Owner-only SELECT. Clients cannot write the row. No receipts, tokens,
+or payment details. `get_my_subscription()` returns the caller's row.
+Account export includes this record. Deleting the account cascades it.
+Migration: `20261230210000_premium_subscriptions.sql`,
+`20261230212000_premium_review_fixes.sql`.
+
+**revenuecat_webhook_events**
+```
+event_id      text  PK
+event_type    text
+app_user_id   uuid
+environment   text
+processed_at  timestamptz
+processed_ok  boolean
+```
+Server-only idempotency log. An event counts as a duplicate only after
+`processed_ok` is true. Clients cannot read or write it.
 
 **receipts**
 ```
@@ -915,8 +952,11 @@ Accessed only through `lib/supabase.ts`. Never read `.env` directly.
 Never hardcode these values anywhere in the codebase.
 
 ```
-EXPO_PUBLIC_SUPABASE_URL       Supabase project URL
-EXPO_PUBLIC_SUPABASE_ANON_KEY  Supabase anonymous key (safe for client)
+EXPO_PUBLIC_SUPABASE_URL                 Supabase project URL
+EXPO_PUBLIC_SUPABASE_ANON_KEY            Supabase anonymous key (safe for client)
+EXPO_PUBLIC_REVENUECAT_IOS_KEY           RevenueCat public iOS SDK key
+EXPO_PUBLIC_REVENUECAT_ANDROID_KEY       RevenueCat public Android SDK key
+EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID    optional, default premium
 ```
 
 Edge Function secrets, set with `supabase secrets set` and never shipped
@@ -936,6 +976,10 @@ VISION_FREE_DAILY_CAP          default 10
 VISION_PREMIUM_DAILY_CAP       default 100
 VISION_DAILY_GLOBAL_CAP        default 2000
 USDA_API_KEY                   FoodData Central key; DEMO_KEY works locally
+REVENUECAT_WEBHOOK_AUTH        Authorization secret for revenuecat-webhook
+REVENUECAT_SECRET_API_KEY      RevenueCat REST secret for sync-premium
+REVENUECAT_ENTITLEMENT_ID      optional, default premium
+REVENUECAT_API_BASE_URL        optional, default https://api.revenuecat.com
 ```
 
 Example primary endpoints: xAI `https://api.x.ai/v1`, OpenAI
@@ -1022,6 +1066,11 @@ react-native-view-shot        capture the branded score card (bundled in Expo Go
 react-native-maps              nearby restaurant pins (bundled in Expo Go; no web build)
 ```
 
+### Purchases
+```
+react-native-purchases         RevenueCat SDK 11.x for Expo SDK 54
+```
+
 ### Future (Not Yet Approved — Do Not Install)
 ```
 # Receipt reading uses the scan-receipt Edge Function and a vision model.
@@ -1097,6 +1146,7 @@ violates these.
 | Privacy | `app/(tabs)/privacy.tsx` | `/privacy` | Draft privacy policy |
 | Terms | `app/(tabs)/terms.tsx` | `/terms` | Draft terms of use |
 | Licenses | `app/(tabs)/licenses.tsx` | `/licenses` | Open-source licenses |
+| Paywall | `app/(tabs)/paywall.tsx` | `/paywall` | Premium packages, restore, manage, legal links |
 | Profile | `app/(tabs)/profile.tsx` | `/profile` | User stats, badges, history, dietary preferences |
 | Results | `app/(tabs)/results.tsx` | `/results` | Review and correct a scan, then score |
 | Not Found | `app/+not-found.tsx` | `*` | 404 fallback |

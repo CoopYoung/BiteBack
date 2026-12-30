@@ -6,6 +6,7 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Premium checkout with RevenueCat: Profile, scan-limit, and picks open a paywall with monthly and annual store prices, restore, manage subscription, and legal links. The server stays the source of truth for `users.is_premium`.
 - Faster Bitter Scale refresh: set-based score math, dirty-city incremental rebuilds, and a full rebuild for recovery. Saved-item alerts still generate after refresh.
 - EAS build profiles, App Store listing drafts, a release-time `npm run release:check`, and iOS privacy manifests. Placeholder bundle IDs stay in place until the owner picks the real ones. EAS commands pin `eas-cli@16.32.0`, and `eas init` should write the non-secret project id into `app.json`.
 - On-device receipt photo checks before a paid scan: framing tips, preview with rotate and crop, retake or use-anyway, and anonymous App health counts.
@@ -17,7 +18,7 @@ All notable changes to BiteBack are documented here. The format follows
 
 ### Fixed
 - Use the product name BiteBack throughout the app, including the sign-in screens and share cards. Expand the privacy draft and remove the unused Android photo access permission.
-- Account deletion now stops if receipt photos cannot be removed from storage. Premium scan-limit copy no longer points at checkout that is not in this build.
+- Account deletion now stops if receipt photos cannot be removed from storage. Premium scan-limit copy opens the paywall.
 
 ## [1.0.0] - 2026-12-29
 

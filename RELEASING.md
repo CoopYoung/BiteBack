@@ -165,9 +165,16 @@ project, in filename order. Current latest on this branch's base:
 16. `20261230130000_scan_precheck_metrics.sql`
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
+19. `20261230160000_ugc_content_filter.sql`
+20. `20261230200000_city_cold_start.sql`
+21. `20261230210000_premium_subscriptions.sql`
+22. `20261230211000_export_subscription.sql`
+23. `20261230212000_premium_review_fixes.sql`
 
 Never edit a migration that is already merged. New files must sort after
-the latest timestamp on `main`.
+the latest timestamp on `main`. The Q32 files live in
+`20261230210000`–`20261230219000` so a hosted `db push` does not need
+`--include-all`.
 
 Saved-item alerts are generated inside `refresh_bitter_scores()` after
 a receipt, rating, or hidden-author change. Keep that path. After
@@ -290,6 +297,57 @@ client only needs:
 
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+- `EXPO_PUBLIC_REVENUECAT_IOS_KEY`
+- `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`
+- optional `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` (default `premium`)
+
+## 4a. Premium checkout with RevenueCat
+
+Do this after the subscription migrations are applied. Do not commit
+the secret REST key or the webhook Authorization secret.
+
+1. Create a RevenueCat project. Add an iOS app and an Android app that
+   match the real bundle IDs.
+2. In App Store Connect, create a subscription group and monthly and
+   annual auto-renewing products. Add sandbox testers.
+3. In Google Play Console, create a subscription with monthly and annual
+   base plans. Add license testers.
+4. In RevenueCat, create entitlement `premium` (or the id you will set
+   in `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` and
+   `REVENUECAT_ENTITLEMENT_ID`). Attach the store products.
+5. Create an offering with monthly and annual packages and make it the
+   current offering.
+6. Copy the public SDK keys into the Expo env:
+   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and
+   `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. These are public SDK keys.
+7. Set a webhook Authorization secret, then:
+
+```bash
+supabase secrets set REVENUECAT_WEBHOOK_AUTH=... REVENUECAT_SECRET_API_KEY=...
+# optional: REVENUECAT_ENTITLEMENT_ID=premium
+# RevenueCat sends its own Authorization secret, not a Supabase JWT.
+supabase functions deploy revenuecat-webhook --no-verify-jwt
+supabase functions deploy sync-premium
+```
+
+8. In RevenueCat, set the webhook URL to
+   `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook`
+   and the same Authorization header value as `REVENUECAT_WEBHOOK_AUTH`.
+9. Put the RevenueCat secret REST API key only in
+   `REVENUECAT_SECRET_API_KEY`. Never ship it in the app.
+10. Store purchases need a development or production build. Expo Go uses
+    RevenueCat preview mode and must not crash. Web shows that purchases
+    are available in the iOS and Android app. Demo mode
+    (`EXPO_PUBLIC_DEMO=1`) uses a fake paywall that never charges.
+11. Sandbox test: install a preview or production build, sign in with a
+    sandbox tester, open Profile → Upgrade to Premium, buy monthly or
+    annual, then Restore purchases. Confirm Profile shows Premium and
+    the scan cap is 100. Cancel in the store and confirm access stays
+    until expiration. A refund must drop the account back to the free
+    scan cap.
+
+`eas.json` has preview and production profiles. A development client
+profile is not included.
 
 ## 5. Owner review
 
@@ -325,11 +383,15 @@ Manual checks:
 4. Scan a receipt from camera or gallery and save it.
 5. Export data from Profile.
 6. Demo mode: `npm run dev:web:demo` still signs in and opens About.
+7. Open Profile → Upgrade to Premium. Demo checkout must not charge.
+   Web without demo mode should say purchases are available in the iOS
+   and Android app.
 
 ## 7. Store listing
 
 - Name: BiteBack
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
+- Google Play Billing permission: used for Premium subscriptions
 - No GPS, microphone, or unused permission prompts
 - Draft listing copy, privacy answers, and review notes live in `store/ios/`

@@ -15,7 +15,8 @@ another diner's ids.
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly
-  budgets, monthly insights, personal data exports, saved dishes, and
+  budgets, monthly insights, personal data exports, saved dishes,
+  subscription records, webhook event ids, and
   private profile columns (`bio`, `dietary_preferences`, `is_premium`,
   `time_zone`, `onboarded_at`)
 - Moderator actions, the action log, appeals, and `hidden_at`
@@ -83,6 +84,13 @@ rating summaries, not to the stored aggregates.
 - Supabase URL and anon key are Expo public env vars. They are not
   service-role secrets, but they still belong in `.env`, not in git.
 - The service role key is for local tests and hosted admin work only.
+- RevenueCat public SDK keys may live in `EXPO_PUBLIC_REVENUECAT_IOS_KEY`
+  and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. The webhook Authorization
+  secret `REVENUECAT_WEBHOOK_AUTH` and the REST secret
+  `REVENUECAT_SECRET_API_KEY` stay in Supabase secrets. The webhook
+  compares the Authorization header in constant time. `sync-premium`
+  ignores a client-sent premium flag and reads the subscriber from
+  RevenueCat. `users.is_premium` still changes only as `service_role`.
 - Vision and USDA keys stay in Supabase secrets: `VISION_API_KEY`,
   `VISION_API_BASE_URL`, `VISION_MODEL`, optional
   `VISION_FALLBACK_BASE_URL`, `VISION_FALLBACK_MODEL`,

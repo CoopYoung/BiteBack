@@ -185,6 +185,32 @@ function parseExportPayload(data: unknown, userId: string): UserDataExport {
     user_blocks: asArray<UserDataExport['user_blocks'][number]>(row.user_blocks),
     meal_ratings: asArray<UserDataExport['meal_ratings'][number]>(row.meal_ratings),
     monthly_budget: budget == null || budget === '' ? null : Number(budget),
+    subscription: asRecord(row.subscription)
+      ? {
+          entitlement: String(asRecord(row.subscription)?.entitlement ?? 'premium'),
+          is_active: asRecord(row.subscription)?.is_active === true,
+          expires_at:
+            typeof asRecord(row.subscription)?.expires_at === 'string'
+              ? String(asRecord(row.subscription)?.expires_at)
+              : null,
+          store:
+            typeof asRecord(row.subscription)?.store === 'string'
+              ? String(asRecord(row.subscription)?.store)
+              : null,
+          environment:
+            typeof asRecord(row.subscription)?.environment === 'string'
+              ? String(asRecord(row.subscription)?.environment)
+              : null,
+          last_event_type:
+            typeof asRecord(row.subscription)?.last_event_type === 'string'
+              ? String(asRecord(row.subscription)?.last_event_type)
+              : null,
+          last_event_at:
+            typeof asRecord(row.subscription)?.last_event_at === 'string'
+              ? String(asRecord(row.subscription)?.last_event_at)
+              : null,
+        }
+      : null,
     reviews: asArray<RestaurantReview>(row.reviews),
     tag_votes: asArray<ItemTagVote>(row.tag_votes),
     content_appeals: asArray<ContentAppeal>(row.content_appeals),

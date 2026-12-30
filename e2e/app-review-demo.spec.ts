@@ -36,5 +36,5 @@ test('shows estimate labels, report actions, and no premium checkout copy', asyn
   await page.getByTestId('tab-profile').click();
   await expect(page.getByTestId('profile-delete')).toBeVisible();
   await expect(page.getByText('Premium checkout is not available yet.')).toHaveCount(0);
-  await expect(page.getByTestId('profile-plan-note')).toHaveText('Scan limits follow this plan.');
+  await expect(page.getByTestId('profile-plan-note')).toHaveText('Upgrade to Premium');
 });

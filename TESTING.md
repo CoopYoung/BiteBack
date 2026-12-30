@@ -126,6 +126,14 @@ What this suite checks:
   Account export includes the saved preferences.
 - Premium: a diner update cannot set `is_premium`. The service role can.
   A display name update still saves.
+- Premium checkout: the owner can read `get_my_subscription`. Another
+  diner cannot read that row. Clients cannot read webhook events or call
+  `apply_premium_entitlement`. The webhook handler rejects a bad secret,
+  ignores a duplicate event id, grants on purchase and renewal, keeps
+  access after cancellation until expiration, ignores a late expiration
+  after a later renewal, and moves access on transfer. `sync-premium`
+  uses a mocked RevenueCat subscriber and ignores a client premium flag.
+  Account export includes the subscription record.
 - Rate limits: the eleventh post in an hour is rejected, including after
   one of the ten is deleted. Concurrent posts from one diner still stop
   at ten. Comments, likes, and follows have their own caps. A write
@@ -400,6 +408,10 @@ The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo
 quota is used up.
+The demo paywall suite opens Premium from Profile, shows monthly and
+annual sample prices, restores, opens Terms and Privacy, completes a
+demo subscribe that never charges, and opens the paywall from picks and
+the scan-limit link.
 The demo cold-start suite opens Discover, switches to sparse Boise,
 checks city progress, editor picks, and Austin as a fallback, then
 saves a first Boise scan and checks the first-city note.

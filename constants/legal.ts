@@ -60,12 +60,12 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'processors',
     title: 'Storage, receipt reading, and calorie lookup',
-    body: 'BiteBack uses Supabase to store account data, receipts, and photos. When you scan a receipt photo, BiteBack sends that photo to a third-party AI vision service, and to a backup AI vision service if the first one cannot read it, so the service can extract the restaurant, items, and prices. That photo is processed to read the receipt. It is not used to identify you. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself, including entering a receipt by hand without sending a photo.',
+    body: 'BiteBack uses Supabase to store account data, receipts, and photos. When you scan a receipt photo, BiteBack sends that photo to a third-party AI vision service, and to a backup AI vision service if the first one cannot read it, so the service can extract the restaurant, items, and prices. That photo is processed to read the receipt. It is not used to identify you. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself, including entering a receipt by hand without sending a photo. Premium checkout uses RevenueCat and the Apple or Google store. We store a minimal subscription record: entitlement, expiration, store, environment, and last event. We do not store receipts, payment card numbers, or store tokens.',
   },
   {
     id: 'export',
     title: 'Export and deletion',
-    body: 'You can download a copy of your account data from Profile with Export my data. The file includes your profile, including private fields such as bio, dietary preferences, premium status, time zone, and onboarding status, plus your receipts and line items, meal ratings, reviews, favorites, tag votes, posts, comments, likes, follows, notification settings, budget, and moderation notices and appeals about your own content. Other diners appear only as a public display name and id. On a phone the app shares a JSON file and a receipts CSV. On the web it downloads those files. Exports are limited to 3 per day. You can permanently delete your account from Profile with Delete Account. Deletion removes your account, profile, receipts, ratings, budget, posts, notification settings, and related rows, and removes your receipt photos from storage. Shared price histories can remain. Your error reports can also remain after deletion, but they are no longer linked to your account.',
+    body: 'You can download a copy of your account data from Profile with Export my data. The file includes your profile, including private fields such as bio, dietary preferences, premium status, time zone, and onboarding status, plus your receipts and line items, meal ratings, reviews, favorites, tag votes, posts, comments, likes, follows, notification settings, budget, subscription record, and moderation notices and appeals about your own content. Other diners appear only as a public display name and id. On a phone the app shares a JSON file and a receipts CSV. On the web it downloads those files. Exports are limited to 3 per day. You can permanently delete your account from Profile with Delete Account. Deletion removes your account, profile, receipts, ratings, budget, posts, notification settings, subscription record, and related rows, and removes your receipt photos from storage. Shared price histories can remain. Your error reports can also remain after deletion, but they are no longer linked to your account.',
   },
   {
     id: 'contact',
@@ -103,7 +103,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 'deletion',
     title: 'Ending your account',
-    body: 'You can export your data or delete your account from Profile at any time. After deletion we remove your account data as described in the privacy draft.',
+    body: 'You can export your data or delete your account from Profile at any time. After deletion we remove your account data as described in the privacy draft. Premium is an auto-renewing subscription billed by Apple or Google. Cancel in the store account settings. Deleting the BiteBack account does not by itself cancel a store subscription.',
   },
   {
     id: 'contact',

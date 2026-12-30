@@ -131,7 +131,10 @@ if (app.ios?.supportsTablet !== false) {
   failures.push('ios.supportsTablet must be false until iPad layouts and screenshots are ready');
 }
 
-const allowedAndroidPermissions = new Set(['android.permission.CAMERA']);
+const allowedAndroidPermissions = new Set([
+  'android.permission.CAMERA',
+  'com.android.vending.BILLING',
+]);
 for (const permission of androidPermissions) {
   if (!allowedAndroidPermissions.has(String(permission))) {
     failures.push(`Unexpected Android permission: ${permission}`);

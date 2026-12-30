@@ -210,7 +210,7 @@ describe('ScanScreen camera permission', () => {
     (storeReceiptPhoto as jest.Mock).mockClear();
     const screen = render(<ScanScreen />);
     expect(await screen.findByTestId('scan-limit')).toBeTruthy();
-    expect(screen.queryByTestId('scan-premium-link')).toBeNull();
+    expect(screen.getByTestId('scan-premium-link')).toBeTruthy();
     expect(screen.getByTestId('scan-manual-entry')).toBeTruthy();
     fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
     expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
@@ -239,7 +239,7 @@ describe('ScanScreen camera permission', () => {
       params: { receiptId: 'local-draft-1', manual: 'local-draft-1' },
     });
     expect(storeReceiptPhoto).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('scan-premium-link')).toBeNull();
+    expect(screen.getByTestId('scan-premium-link')).toBeTruthy();
     (fetchScanQuota as jest.Mock).mockResolvedValue({
       scansUsed: 2,
       scansRemaining: 8,

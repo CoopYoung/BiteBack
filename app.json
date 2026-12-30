@@ -56,7 +56,8 @@
         "backgroundColor": "#0F0F0F"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "com.android.vending.BILLING"
       ]
     },
     "web": {

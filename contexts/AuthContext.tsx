@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchOwnProfile, syncOwnTimeZone } from '@/lib/api/account';
+import { configurePurchases, logOutPurchases } from '@/lib/purchases';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import {
   clearAuthHash,
@@ -43,7 +44,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const profile = await fetchOwnProfile();
       if (!profile || profile.id !== userId) return null;
-      return syncOwnTimeZone(profile);
+      const synced = await syncOwnTimeZone(profile);
+      await configurePurchases(synced.id);
+      return synced;
     } catch {
       return null;
     }
@@ -253,6 +256,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Keep the navigator mounted. Toggling the root loading flag unmounts it
     // and crashes Expo Router on web (reading `stale` from an empty state).
+    await logOutPurchases();
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setUser(null);

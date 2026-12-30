@@ -90,14 +90,16 @@ export function GlassTabBar({ state, descriptors, navigation, height }: GlassTab
   return (
     <View style={[styles.bar, { height, paddingBottom: Math.max(height - 72, 6) }]}>
       <GlassTabBarBackground />
-      <Animated.View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        aria-hidden
-        testID="tab-bar-indicator"
-        style={[styles.indicator, indicatorStyle]}
-      />
+      {focusedVisible ? (
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          aria-hidden
+          testID="tab-bar-indicator"
+          style={[styles.indicator, indicatorStyle]}
+        />
+      ) : null}
       <View style={styles.row} accessibilityRole="tablist">
         {visibleRoutes.map((route) => {
           const options = descriptors[route.key]?.options ?? {};
@@ -180,6 +182,7 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     elevation: 0,
     backgroundColor: 'transparent',
+    overflow: 'hidden',
   },
   row: {
     flex: 1,
@@ -187,6 +190,7 @@ const styles = StyleSheet.create({
   },
   item: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'flex-start',
     minHeight: THEME.minTouch,

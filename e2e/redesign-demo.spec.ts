@@ -32,7 +32,8 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await expect(page.getByTestId('profile-display-name')).toBeVisible();
   await expect(page.getByTestId('profile-avatar')).toBeVisible();
   await expect(page.getByTestId('profile-plan')).toBeVisible();
-  await expect(page.getByTestId('profile-plan')).toBeVisible();
+  await expect(page.getByTestId('profile-plan-note')).toHaveText(
+    'Upgrade to Premium',
+  );
   await expect(page.getByText('Premium checkout is not available yet.')).toHaveCount(0);
-  await expect(page.getByText('Go premium for more scans')).toHaveCount(0);
 });
