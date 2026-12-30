@@ -6,6 +6,7 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Sign in with Apple and Google on the login and sign-up screens. iOS uses the native Apple button; other platforms use the Supabase OAuth PKCE flow. Profile lists the linked sign-in methods.
 - On-device receipt photo checks before a paid scan: framing tips, preview with rotate and crop, retake or use-anyway, and anonymous App health counts.
 - Compare can switch from two of your meals to two or three restaurants side by side, with scores, prices, shared dishes, and a short recommendation.
 - Saved dishes, plus in-app alerts when a saved restaurant or dish changes rating band or typical price. Alerts need enough samples from enough diners, honor a new default-on toggle, and stay inside a cooldown and daily cap.

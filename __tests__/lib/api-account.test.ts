@@ -1,6 +1,6 @@
 import '../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
-import { deleteOwnAccount, markOnboarded } from '@/lib/api';
+import { deleteOwnAccount, fetchLinkedSignInMethods, markOnboarded } from '@/lib/api';
 
 beforeEach(() => {
   resetSupabaseMocks();
@@ -23,6 +23,29 @@ describe('deleteOwnAccount', () => {
     await expect(deleteOwnAccount()).rejects.toThrow(
       'Failed to delete account: Not authenticated'
     );
+  });
+});
+
+describe('fetchLinkedSignInMethods', () => {
+  it('returns the providers on the current user', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({
+      data: {
+        user: {
+          email: 'ada@biteback.test',
+          identities: [{ provider: 'email' }, { provider: 'google' }],
+        },
+      },
+      error: null,
+    });
+    await expect(fetchLinkedSignInMethods()).resolves.toEqual(['email', 'google']);
+  });
+
+  it('falls back to email when identities are missing', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({
+      data: { user: { email: 'ada@biteback.test', identities: [] } },
+      error: null,
+    });
+    await expect(fetchLinkedSignInMethods()).resolves.toEqual(['email']);
   });
 });
 

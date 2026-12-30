@@ -16,6 +16,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.example.biteback",
+      "usesAppleSignIn": true,
       "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "BiteBack uses the camera to scan receipts.",
@@ -42,6 +43,7 @@
       "expo-router",
       "expo-font",
       "expo-web-browser",
+      "expo-apple-authentication",
       [
         "expo-camera",
         {

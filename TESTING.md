@@ -283,6 +283,10 @@ What this suite checks:
   first receipt, including `receipt_date`. Another diner cannot read that row
   or insert a receipt as the owner. The same client UUID on a second diner
   creates that diner's own receipt.
+- OAuth users: creating an Auth user with provider metadata writes a
+  `users` row with a generated username and display name. That diner can
+  load `get_own_profile`, save a time zone, and call `delete_own_account`.
+  A signed-in diner cannot read `apple_refresh_tokens`.
 
 ## End-to-end
 
@@ -386,6 +390,9 @@ band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
 width, saves a restaurant to raise a glass toast above the tab bar,
 dismisses a notification row, and checks that flexed lists stay inside
 the screen above the tab bar.
+The demo OAuth suite shows Sign in with Apple and Google on login and
+signup at 390 and 320 widths, checks 44pt targets, and confirms demo
+mode does not sign in for real.
 The demo Q30 suite shows scan photo tips, opens a preview of a generated
 receipt, warns on a blurry generated photo, retakes, then scans a sharp
 generated receipt. Gallery scan helpers confirm the preview before review.

@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
 import { supabase } from '@/lib/supabase';
-import { fetchOwnProfile, syncOwnTimeZone } from '@/lib/api/account';
+import { fetchOwnProfile, storeAppleAuthorization, syncOwnTimeZone, updateUserProfile } from '@/lib/api/account';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import {
   clearAuthHash,
@@ -9,6 +11,15 @@ import {
   recoveryTokensFromUrl,
 } from '@/lib/passwordReset';
 import { clipText, USERNAME_MAX } from '@/lib/textLimits';
+import { isNativeAppleSignInAvailable, OAuthCancelledError, requestNativeAppleCredential } from '@/lib/oauthApple';
+import {
+  displayNameFromAuthUser,
+  isEmptyDisplayName,
+  usernameFromAuthUser,
+  usernameWithSuffix,
+} from '@/lib/oauthProfile';
+import { parseAuthCallbackUrl } from '@/lib/oauthRedirect';
+import { startOAuthSession, type OAuthProvider } from '@/lib/oauthSession';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -18,6 +29,8 @@ interface AuthContextType {
   needsPasswordReset: boolean;
   signUp: (email: string, password: string, username: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -30,6 +43,10 @@ function isDuplicateProfile(error: { code?: string; message?: string } | null): 
   return error?.code === '23505' || (error?.message ?? '').includes('duplicate key');
 }
 
+function isUsernameConflict(error: { message?: string } | null): boolean {
+  return (error?.message ?? '').toLowerCase().includes('username');
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Bumped around profile writes so an in-flight listener read cannot
   // overwrite the row we just saved.
   const profileEpoch = useRef(0);
+  const handledCallback = useRef<string | null>(null);
 
   const loadProfile = async (userId: string): Promise<User | null> => {
     try {
@@ -56,18 +74,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchOrCreateProfile = async (authUser: {
     id: string;
     email?: string;
+    user_metadata?: Record<string, unknown> | null;
   }): Promise<User | null> => {
     const existing = await loadProfile(authUser.id);
     if (existing) return existing;
 
-    const username = clipText(authUser.email?.split('@')[0] ?? 'user', USERNAME_MAX) || 'user';
+    const username = usernameFromAuthUser(authUser);
+    const displayName = displayNameFromAuthUser(authUser, username);
     const { error: insertError } = await supabase.from('users').insert({
       id: authUser.id,
       username,
-      display_name: username,
+      display_name: displayName,
     });
 
-    if (insertError && !isDuplicateProfile(insertError)) {
+    if (insertError && isDuplicateProfile(insertError) && isUsernameConflict(insertError)) {
+      const retry = await supabase.from('users').insert({
+        id: authUser.id,
+        username: usernameWithSuffix(username, authUser.id),
+        display_name: displayName,
+      });
+      if (retry.error && !isDuplicateProfile(retry.error)) {
+        console.error('Failed to create user profile:', retry.error.message);
+        return null;
+      }
+    } else if (insertError && !isDuplicateProfile(insertError)) {
       console.error('Failed to create user profile:', insertError.message);
       return null;
     }
@@ -78,6 +108,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const publishProfile = (profile: User | null, epoch: number) => {
     if (epoch !== profileEpoch.current || !profile) return;
     setUser(profile);
+  };
+
+  const applyAppleDisplayName = async (userId: string, fullName: string | null) => {
+    if (!fullName) return;
+    const profile = await loadProfile(userId);
+    if (!profile || !isEmptyDisplayName(profile.display_name, profile.username)) return;
+    try {
+      await updateUserProfile(userId, { display_name: fullName });
+      await supabase.auth.updateUser({ data: { full_name: fullName } });
+    } catch {
+      // The session is already valid. A missing first-sign-in name can be edited later.
+    }
+  };
+
+  const finishSessionUser = async (authUser: {
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown> | null;
+  }) => {
+    const profile = await fetchOrCreateProfile(authUser);
+    if (profile) {
+      setUser(profile);
+    } else {
+      throw new Error('Failed to load user profile');
+    }
+  };
+
+  const completeAuthCallback = async (href: string | undefined): Promise<boolean> => {
+    if (!href || handledCallback.current === href) return false;
+    const parsed = parseAuthCallbackUrl(href);
+    if (!parsed || parsed.kind === 'ignored') return false;
+    handledCallback.current = href;
+
+    if (parsed.kind === 'cancel') {
+      throw new OAuthCancelledError();
+    }
+    if (parsed.kind === 'error') {
+      throw new Error(parsed.message || 'Sign-in failed. Try again.');
+    }
+    if (parsed.kind === 'recovery' || parsed.isRecovery) {
+      setNeedsPasswordReset(true);
+    }
+    if (parsed.code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(parsed.code);
+      if (error) throw error;
+      if (Platform.OS === 'web') clearAuthHash();
+      return true;
+    }
+    if (parsed.accessToken && parsed.refreshToken) {
+      const { error } = await supabase.auth.setSession({
+        access_token: parsed.accessToken,
+        refresh_token: parsed.refreshToken,
+      });
+      if (error) throw error;
+      if (Platform.OS === 'web') clearAuthHash();
+      return true;
+    }
+    return false;
   };
 
   useEffect(() => {
@@ -104,6 +192,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
           if (recoveryError) throw recoveryError;
           clearAuthHash();
+        } else {
+          const href =
+            currentPageHref() ??
+            (await Linking.getInitialURL().catch(() => null)) ??
+            undefined;
+          await completeAuthCallback(href);
         }
 
         const { data, error } = await supabase.auth.getSession();
@@ -138,8 +232,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
+    const linking = Linking.addEventListener('url', ({ url }) => {
+      void completeAuthCallback(url).catch((error: unknown) => {
+        console.error('Auth callback error:', error);
+      });
+    });
+
     return () => {
       authListener?.subscription.unsubscribe();
+      linking.remove();
     };
   }, []);
 
@@ -201,12 +302,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
     if (!data.user) throw new Error('No user returned');
 
-    const profile = await fetchOrCreateProfile(data.user);
-    if (profile) {
-      setUser(profile);
-    } else {
-      throw new Error('Failed to load user profile');
+    await finishSessionUser(data.user);
+  };
+
+  const finishOAuth = async (provider: OAuthProvider) => {
+    if (isDemoMode()) {
+      throw new Error('Sample session does not sign in with Apple or Google.');
     }
+    const result = await startOAuthSession(provider);
+    if (result.pendingRedirect) return;
+    if (result.callbackUrl) {
+      await completeAuthCallback(result.callbackUrl);
+    }
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!data.session?.user) throw new Error('No user returned');
+    await finishSessionUser(data.session.user);
+  };
+
+  const signInWithGoogle = async () => {
+    await finishOAuth('google');
+  };
+
+  const signInWithApple = async () => {
+    if (isDemoMode()) {
+      throw new Error('Sample session does not sign in with Apple or Google.');
+    }
+    const nativeAvailable = await isNativeAppleSignInAvailable();
+    if (!nativeAvailable) {
+      await finishOAuth('apple');
+      return;
+    }
+
+    const credential = await requestNativeAppleCredential();
+    const { data, error } = await supabase.auth.signInWithIdToken({
+      provider: 'apple',
+      token: credential.identityToken,
+      nonce: credential.rawNonce,
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error('No user returned');
+    await finishSessionUser(data.user);
+    await applyAppleDisplayName(data.user.id, credential.fullName);
+    if (credential.authorizationCode) {
+      await storeAppleAuthorization(credential.authorizationCode).catch(() => undefined);
+    }
+    const refreshed = await loadProfile(data.user.id);
+    if (refreshed) setUser(refreshed);
   };
 
   const requestPasswordReset = async (email: string) => {
@@ -265,6 +407,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         needsPasswordReset,
         signUp,
         signIn,
+        signInWithGoogle,
+        signInWithApple,
         requestPasswordReset,
         updatePassword,
         signOut,

@@ -57,6 +57,41 @@ jest.mock('expo-linear-gradient', () => {
   };
 });
 
+jest.mock('expo-linking', () => ({
+  createURL: (path: string) => `biteback://${path}`,
+  getInitialURL: jest.fn().mockResolvedValue(null),
+  addEventListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
+
+jest.mock('expo-web-browser', () => ({
+  maybeCompleteAuthSession: jest.fn(),
+  openAuthSessionAsync: jest.fn().mockResolvedValue({ type: 'cancel' }),
+}));
+
+jest.mock('expo-apple-authentication', () => {
+  const React = require('react') as typeof import('react');
+  const { Pressable, Text } = require('react-native') as typeof import('react-native');
+  return {
+    isAvailableAsync: jest.fn().mockResolvedValue(false),
+    signInAsync: jest.fn(),
+    AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+    AppleAuthenticationButtonType: { SIGN_IN: 0, CONTINUE: 1 },
+    AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+    AppleAuthenticationButton: ({
+      onPress,
+      testID,
+    }: {
+      onPress: () => void;
+      testID?: string;
+    }) =>
+      React.createElement(
+        Pressable,
+        { onPress, testID: testID ?? 'login-apple', accessibilityRole: 'button' },
+        React.createElement(Text, null, 'Sign in with Apple'),
+      ),
+  };
+});
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   selectionAsync: jest.fn(),

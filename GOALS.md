@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q37 Sign in with Apple and Google** — see Completed.
+
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
 
 - [x] **Q31 compare restaurants side by side** — see Completed.
@@ -140,6 +142,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q37 Sign in with Apple and Google** — 2026-12-30
+  Notes: Login and sign-up offer Apple and Google. iOS uses native
+  Sign in with Apple and `signInWithIdToken` with a SHA-256 nonce.
+  Android and web use Supabase OAuth PKCE through an auth session and
+  `biteback://auth/callback` (web origin on web, `exp://` in Expo Go).
+  New provider users get a `users` row from `handle_new_auth_user`,
+  then onboarding. Profile lists linked methods. Demo mode shows the
+  buttons and does not sign in for real. Apply
+  `20261230190000_oauth_profiles.sql`. Enable Apple and Google in
+  hosted Auth, keep Confirm email on, and deploy `apple-auth` with
+  Apple secrets for token revoke. See RELEASING.md.
+  Lint 0 errors, tsc clean, unit 1004, integration 175, Playwright 21 live + 31 demo.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.

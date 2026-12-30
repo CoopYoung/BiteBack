@@ -47,7 +47,15 @@ export async function createTestUser(city?: string): Promise<TestUser> {
     display_name: username,
     city: city ?? null,
   });
-  if (profileError) {
+  if (profileError?.code === '23505' || (profileError?.message ?? '').includes('duplicate key')) {
+    const { error: updateError } = await client
+      .from('users')
+      .update({ username, display_name: username, city: city ?? null })
+      .eq('id', data.user.id);
+    if (updateError) {
+      throw new Error(`profile update failed: ${updateError.message}`);
+    }
+  } else if (profileError) {
     throw new Error(`profile insert failed: ${profileError.message}`);
   }
 

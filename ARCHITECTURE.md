@@ -101,7 +101,7 @@ BiteBack/
 │   └── SplashScreen.tsx
 │
 ├── contexts/                    ← React Context providers
-│   └── AuthContext.tsx          ← Auth state, login, logout, signup, password reset
+│   └── AuthContext.tsx          ← Auth state, email, Apple, Google, password reset
 │
 ├── lib/                         ← Services and utilities
 │   ├── supabase.ts              ← Supabase client (only import point)
@@ -139,6 +139,12 @@ BiteBack/
 │   ├── receiptHash.ts           ← Receipt photo hash (MD5 native, SHA-256 web)
 │   ├── receiptParser.ts         ← Pluggable receipt parser; default is manual entry
 │   ├── receiptReview.ts         ← Review totals, mismatch, and validation
+│   ├── oauthNonce.ts            ← Apple raw nonce and SHA-256 digest
+│   ├── oauthRedirect.ts         ← OAuth redirect URI and callback parsing
+│   ├── oauthApple.ts            ← Native Sign in with Apple credential
+│   ├── oauthSession.ts          ← Google/Apple PKCE auth session
+│   ├── oauthProfile.ts          ← Username and display name from an auth user
+│   ├── appleAuthSecret.ts       ← Apple client-secret claim helpers
 │   ├── localDay.ts              ← Device-local calendar day and IANA zone
 │   ├── moderation.ts            ← Report reasons, note cap, hidden badge copy
 │   ├── writeErrors.ts           ← Rate-limit message for post, comment, like, follow, and report
@@ -246,7 +252,12 @@ it redirects to `(auth)`. A recovery link signs the diner in and sets
 password is saved. Never replicate this logic in individual screens —
 one source of truth only.
 
-**Deep links:** Not yet configured. When added, document here.
+**Deep links:** OAuth returns to `biteback://auth/callback` on a
+standalone build, the current web origin on web, and the Expo Go
+`exp://` URL from `Linking.createURL`. `AuthContext` reads the PKCE
+`code` (or implicit tokens) on cold start and while the app is open,
+then exchanges the code for a session. Password recovery still uses
+the existing hash or `code` callback.
 
 ---
 
@@ -257,7 +268,7 @@ one source of truth only.
 
 | Context | File | What it manages |
 |---|---|---|
-| AuthContext | `contexts/AuthContext.tsx` | Supabase auth session, user object, login/logout/signup/password reset |
+| AuthContext | `contexts/AuthContext.tsx` | Supabase auth session, user object, email login/signup, Apple and Google sign-in, password reset |
 
 **Rules:**
 - UI-local state (modal open, form values) lives in component `useState`
@@ -863,7 +874,9 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - An unfinished draft stays on the owner's receipt history, labeled unfinished. Opening it returns the edit form, including the stored photo. Discard calls `deleteOwnReceipt`, which removes the private photo and then the row. Share and reviews stay on saved receipts. The sample session (`EXPO_PUBLIC_DEMO=1`) uses the same total rule.
 - A saved receipt opens read-only. Edit changes the restaurant, city, date, subtotal, tax, tip, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
 - Before a new scan is scored, results is a review form. `updateDraftReceipt` can store restaurant, city, tax, and `receipt_date` on the draft while `total` stays 0. `saveReceipt` writes the corrected values, including diner-entered tax and `receipt_date`. It never writes `created_at`. Tip is not a separate column: it is the remainder of total after subtotal and tax. A blank date stays null. A filled date must be a real calendar day and not in the future on the device. A date more than 1 year back can still be saved and shows a warning. The saved receipt shows `receipt_date` as Date, or `created_at` when the reviewed date is empty.
-- `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
+- `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`. For a Sign in with Apple account, the client first asks the `apple-auth` Edge Function to revoke the stored Apple refresh token. Missing Apple secrets skip revoke and still delete the BiteBack account.
+- `handle_new_auth_user()` inserts a `public.users` row when `auth.users` is created. Username comes from the email local part, display name from provider `full_name` / `name` when present, and a colliding username gets an 8-character id suffix. The client still inserts on email signup; a duplicate id is ignored. `time_zone` stays null until the app writes the device zone. Migration: `20261230190000_oauth_profiles.sql`.
+- `apple_refresh_tokens` stores a Sign in with Apple refresh token for revoke-on-delete. RLS is on. Clients cannot read or write the table. The `apple-auth` function uses the service role.
 - `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, dish favorites, saved-item watch rows, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. The export includes the caller's own `receipts.score_backed` and `meal_ratings.score_excluded`. It does not include `score_flag_id` or `score_abuse_flags`. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`, `20261230029000_export_score_flags.sql`.
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
@@ -997,6 +1010,9 @@ and Storage. See TESTING.md.
 expo-constants                 app config access
 expo-status-bar                status bar control
 expo-sharing                   native share sheet for the score card
+expo-linking                   OAuth redirect URLs and cold-start callbacks
+expo-web-browser               OAuth auth session
+expo-apple-authentication      native Sign in with Apple on iOS
 ```
 
 ### Sharing
@@ -1057,8 +1073,8 @@ violates these.
 
 | Screen | File | Route | Purpose |
 |---|---|---|---|
-| Login | `app/(auth)/index.tsx` | `/` (logged out) | Email/password login |
-| Signup | `app/(auth)/signup.tsx` | `/signup` | New user registration |
+| Login | `app/(auth)/index.tsx` | `/` (logged out) | Email/password, Apple, and Google sign-in |
+| Signup | `app/(auth)/signup.tsx` | `/signup` | Email registration plus Apple and Google |
 | Reset | `app/(auth)/reset.tsx` | `/reset` | Request a password reset email |
 | New password | `app/(auth)/new-password.tsx` | `/new-password` | Set a password from the recovery link |
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |

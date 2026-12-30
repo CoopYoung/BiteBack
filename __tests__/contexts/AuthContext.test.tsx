@@ -25,6 +25,10 @@ jest.mock('@/lib/supabase', () => {
     resetPasswordForEmail: jest.fn().mockResolvedValue({ data: {}, error: null }),
     updateUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
     setSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+    exchangeCodeForSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+    signInWithOAuth: jest.fn().mockResolvedValue({ data: { url: null }, error: null }),
+    signInWithIdToken: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
+    getUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
   };
   const mockFrom = jest.fn().mockReturnValue({
     select: jest.fn().mockReturnValue({
@@ -210,6 +214,60 @@ describe('AuthContext', () => {
 
     expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith('test@test.com', undefined);
     expect(result.current.isSignedIn).toBe(false);
+  });
+
+  it('exchanges a Google PKCE callback for a session', async () => {
+    (mockAuth.signInWithOAuth as jest.Mock).mockResolvedValue({
+      data: { url: 'https://example.supabase.co/auth/v1/authorize' },
+      error: null,
+    });
+    const WebBrowser = require('expo-web-browser') as { openAuthSessionAsync: jest.Mock };
+    WebBrowser.openAuthSessionAsync.mockResolvedValue({
+      type: 'success',
+      url: 'biteback://auth/callback?code=pkce-code',
+    });
+    (mockAuth.exchangeCodeForSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id: 'u1', email: 'ada@biteback.test' } } },
+      error: null,
+    });
+    (mockAuth.getSession as jest.Mock)
+      .mockResolvedValueOnce({ data: { session: null }, error: null })
+      .mockResolvedValue({
+        data: { session: { user: { id: 'u1', email: 'ada@biteback.test' } } },
+        error: null,
+      });
+    mockRpc.mockResolvedValue({
+      data: { id: 'u1', username: 'ada', display_name: 'Ada' },
+      error: null,
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.signInWithGoogle();
+    });
+
+    expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('pkce-code');
+    expect(result.current.user?.username).toBe('ada');
+  });
+
+  it('does not sign in with Google during a demo session', async () => {
+    const previous = process.env.EXPO_PUBLIC_DEMO;
+    process.env.EXPO_PUBLIC_DEMO = '1';
+    try {
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      await expect(result.current.signInWithGoogle()).rejects.toThrow(
+        'Sample session does not sign in with Apple or Google.',
+      );
+    } finally {
+      process.env.EXPO_PUBLIC_DEMO = previous;
+    }
   });
 
   it('saves a new password after a recovery link', async () => {

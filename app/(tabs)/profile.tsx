@@ -27,10 +27,11 @@ import {
   fetchScanStreak,
   fetchWeekInReview,
   fetchIsModerator,
+  fetchLinkedSignInMethods,
   subscribeToBadges,
   subscribeToOwnProfile,
 } from '@/lib/api';
-import type { DishFavorite, RestaurantFavorite, WeekInReview } from '@/lib/api';
+import type { DishFavorite, RestaurantFavorite, SignInMethod, WeekInReview } from '@/lib/api';
 import type { Badge as BadgeAward } from '@/types';
 import { dietFromText, formatDiet, parseDiet } from '@/lib/diet';
 import { planLabel } from '@/lib/premium';
@@ -75,6 +76,7 @@ export default function ProfileScreen() {
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   const [isSharingCard, setIsSharingCard] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
+  const [signInMethods, setSignInMethods] = useState<SignInMethod[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<'idle' | 'progress' | 'success' | 'error'>('idle');
   const [exportError, setExportError] = useState<string | null>(null);
@@ -109,6 +111,16 @@ export default function ProfileScreen() {
     void fetchIsModerator()
       .then(setIsModerator)
       .catch(() => setIsModerator(false));
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setSignInMethods([]);
+      return;
+    }
+    void fetchLinkedSignInMethods()
+      .then(setSignInMethods)
+      .catch(() => setSignInMethods([]));
   }, [user?.id]);
 
   useEffect(() => {
@@ -513,6 +525,15 @@ export default function ProfileScreen() {
             <Text testID="profile-plan-note" style={styles.cityText}>
               Premium checkout is not available yet.
             </Text>
+            {signInMethods.length > 0 ? (
+              <Text testID="profile-signin-methods" style={styles.cityText}>
+                {`Signed in with ${signInMethods
+                  .map((method) =>
+                    method === 'email' ? 'Email' : method === 'apple' ? 'Apple' : 'Google',
+                  )
+                  .join(', ')}`}
+              </Text>
+            ) : null}
             {formatDiet(parseDiet(user?.dietary_preferences)).length > 0 ? (
               <Text testID="profile-diet" style={styles.cityText}>
                 {formatDiet(parseDiet(user?.dietary_preferences))}

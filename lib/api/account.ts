@@ -216,6 +216,53 @@ export async function exportUserData(userId: string): Promise<UserDataExport> {
   }
 }
 
+export type SignInMethod = 'email' | 'google' | 'apple';
+
+function asSignInMethod(value: string): SignInMethod | null {
+  if (value === 'email' || value === 'google' || value === 'apple') return value;
+  return null;
+}
+
+/** Linked sign-in providers for the current session. */
+export async function fetchLinkedSignInMethods(): Promise<SignInMethod[]> {
+  if (isDemoMode()) return ['email'];
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) throw error;
+    const methods = new Set<SignInMethod>();
+    for (const identity of data.user?.identities ?? []) {
+      const method = asSignInMethod(identity.provider);
+      if (method) methods.add(method);
+    }
+    if (methods.size === 0 && data.user?.email) methods.add('email');
+    return [...methods];
+  } catch (error) {
+    throw new Error(
+      `Failed to load sign-in methods: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+/**
+ * Exchange a native Apple authorization code for a stored refresh token.
+ * Missing Apple secrets skip storage so sign-in still succeeds.
+ */
+export async function storeAppleAuthorization(authorizationCode: string): Promise<void> {
+  if (isDemoMode()) return;
+  const code = authorizationCode.trim();
+  if (!code) return;
+  const { error } = await supabase.functions.invoke('apple-auth', {
+    body: { action: 'store', authorizationCode: code },
+  });
+  if (error) throw new Error(error.message);
+}
+
+async function revokeAppleAuthorization(): Promise<void> {
+  await supabase.functions.invoke('apple-auth', {
+    body: { action: 'revoke' },
+  });
+}
+
 /**
  * Permanently delete the signed-in account.
  * Requires the delete_own_account database function.
@@ -226,6 +273,9 @@ export async function deleteOwnAccount(): Promise<void> {
     return;
   }
   try {
+    // Apple asks apps to revoke Sign in with Apple tokens on deletion.
+    // A missing function or secret must not block deleting the account.
+    await revokeAppleAuthorization().catch(() => undefined);
     // Storage rejects SQL deletes. Remove the files through the API first.
     // A storage failure must not block deleting the account itself.
     await removeUserReceiptImages().catch(() => undefined);
