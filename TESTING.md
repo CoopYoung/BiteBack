@@ -220,6 +220,12 @@ What this suite checks:
   reset, a receipt or rating change still refreshes `city_dish_scores`.
   An excluded rating does not count, and one diner's extra receipts stop
   at the per-user cap.
+- Restaurant compare: `compare_restaurants` returns aggregate scores,
+  typical price, calories per dollar, and shared dishes for two or three
+  restaurant and city pairs. Hidden authors and blocks stay out of live
+  price samples. The payload does not include receipt ids or user ids.
+  Anon cannot call the RPC. The same restaurant name in two cities stays
+  two rows.
 - Dish detail: `get_dish_detail` returns one dish aggregate, weekly
   medians, rating averages, tags, and similar city dishes. Hidden and
   blocked authors are excluded, and a block recomputes viewer-visible
@@ -381,6 +387,9 @@ The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo
 quota is used up.
+The demo restaurant-compare suite switches Compare to restaurants, searches
+Austin, compares Crowd Kitchen and Quiet Gem, checks a shared dish, reloads
+the URL, and starts a comparison from a saved restaurant on Profile.
 The demo Q27 suite slides the tab indicator, checks the dish title and
 band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
 width, saves a restaurant to raise a glass toast above the tab bar,

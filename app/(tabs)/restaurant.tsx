@@ -370,6 +370,26 @@ export default function RestaurantScreen() {
           )
         }
       />
+      {name.length < 2 ? null : (
+        <TouchableOpacity
+          testID="restaurant-compare"
+          onPress={() =>
+            router.push({
+              pathname: '/(tabs)/compare',
+              params: {
+                mode: 'restaurants',
+                r1: name,
+                c1: city || crowd?.city || user?.city || '',
+              },
+            })
+          }
+          style={styles.compareButton}
+          accessibilityRole="button"
+          accessibilityLabel={`Compare ${name}`}
+        >
+          <Text style={styles.favoriteText}>Compare restaurants</Text>
+        </TouchableOpacity>
+      )}
 
       {name.length < 2 ? (
         <Text style={styles.empty}>Pick a restaurant from the map or a saved receipt.</Text>
@@ -652,7 +672,18 @@ const styles = StyleSheet.create({
   headerCopy: {
     flex: 1,
   },
+  compareButton: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+  },
   favorite: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
     paddingVertical: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     borderRadius: THEME.borderRadius.md,

@@ -15,18 +15,22 @@ jest.mock('@react-navigation/native', () => {
 const mockBack = jest.fn();
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useRouter: () => ({ back: mockBack, push: jest.fn(), setParams: jest.fn() }),
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'u1', display_name: 'Ada' },
+    user: { id: 'u1', display_name: 'Ada', city: 'Austin' },
   }),
 }));
 
 jest.mock('@/lib/api', () => ({
   fetchReceiptHistory: jest.fn(),
   fetchCityBitterScores: jest.fn(),
+  fetchRestaurantFavorites: jest.fn(),
+  fetchRestaurantCompare: jest.fn(),
+  searchCityRestaurants: jest.fn(),
   historyCursorFrom: jest.requireActual('@/lib/paging').historyCursorFrom,
 }));
 
@@ -36,7 +40,12 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 import CompareScreen from '@/app/(tabs)/compare';
-import { fetchCityBitterScores, fetchReceiptHistory } from '@/lib/api';
+import {
+  fetchCityBitterScores,
+  fetchReceiptHistory,
+  fetchRestaurantCompare,
+  fetchRestaurantFavorites,
+} from '@/lib/api';
 
 const grill = {
   id: 'grill',
@@ -174,5 +183,111 @@ describe('CompareScreen', () => {
     expect(await screen.findByText('Gallery Grill')).toBeTruthy();
     expect(fetchCityBitterScores).toHaveBeenCalledWith();
     expect(screen.queryByTestId('compare-meal-bitter-scale')).toBeNull();
+  });
+
+  it('compares two restaurants and keeps meal test ids on the meals tab', async () => {
+    (fetchReceiptHistory as jest.Mock).mockResolvedValue([grill, salad]);
+    (fetchRestaurantFavorites as jest.Mock).mockResolvedValue([
+      {
+        restaurant_key: 'crowd kitchen (sample)',
+        restaurant_name: 'Crowd Kitchen (sample)',
+        created_at: '2026-12-17T18:00:00.000Z',
+      },
+      {
+        restaurant_key: 'quiet gem (sample)',
+        restaurant_name: 'Quiet Gem (sample)',
+        created_at: '2026-12-16T18:00:00.000Z',
+      },
+    ]);
+    (fetchRestaurantCompare as jest.Mock).mockResolvedValue({
+      restaurants: [
+        {
+          restaurantKey: 'crowd kitchen (sample)',
+          cityKey: 'austin',
+          restaurantName: 'Crowd Kitchen (sample)',
+          city: 'Austin',
+          score: 84,
+          band: 'sweet',
+          bandLabel: 'Sweet deal',
+          confidence: 'med',
+          sampleCount: 8,
+          tasteScore: 90,
+          qualityScore: 80,
+          valueScore: 88,
+          typicalPrice: 10,
+          caloriesPerDollar: 190,
+          pricedSampleCount: 6,
+          scoreDelta: 3,
+          sparkline: [70, 72, 74, 76, 78, 80, 82, 84],
+        },
+        {
+          restaurantKey: 'quiet gem (sample)',
+          cityKey: 'austin',
+          restaurantName: 'Quiet Gem (sample)',
+          city: 'Austin',
+          score: 72,
+          band: 'solid',
+          bandLabel: 'Solid',
+          confidence: 'med',
+          sampleCount: 6,
+          tasteScore: 92,
+          qualityScore: 78,
+          valueScore: 70,
+          typicalPrice: 9,
+          caloriesPerDollar: 175,
+          pricedSampleCount: 5,
+          scoreDelta: -1,
+          sparkline: [74, 74, 73, 73, 72, 72, 72, 72],
+        },
+      ],
+      sharedDishes: [
+        {
+          itemKey: 'chicken burrito (sample)',
+          itemName: 'Chicken burrito (sample)',
+          spots: [
+            {
+              restaurantKey: 'crowd kitchen (sample)',
+              cityKey: 'austin',
+              typicalPrice: 8.5,
+              typicalCalories: 920,
+              caloriesPerDollar: 108.2,
+              score: 86,
+              band: 'sweet',
+              bandLabel: 'Sweet deal',
+              confidence: 'med',
+              sampleCount: 6,
+            },
+            {
+              restaurantKey: 'quiet gem (sample)',
+              cityKey: 'austin',
+              typicalPrice: 7.25,
+              typicalCalories: 880,
+              caloriesPerDollar: 121.4,
+              score: 80,
+              band: 'sweet',
+              bandLabel: 'Sweet deal',
+              confidence: 'low',
+              sampleCount: 3,
+            },
+          ],
+        },
+      ],
+    });
+
+    const screen = render(<CompareScreen />);
+    expect(await screen.findByText('Gallery Grill')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('compare-mode-restaurants'));
+    expect(await screen.findByTestId('compare-restaurant-hint')).toBeTruthy();
+    const picks = await screen.findAllByTestId('compare-restaurant-pick');
+    fireEvent.press(picks[0]);
+    fireEvent.press(picks[1]);
+    expect(await screen.findByTestId('compare-restaurant-result')).toBeTruthy();
+    expect(screen.getByTestId('compare-restaurant-headline').props.children).toContain(
+      'Crowd Kitchen (sample) in Austin',
+    );
+    expect(screen.getByTestId('compare-shared-dish')).toBeTruthy();
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
+    fireEvent.press(screen.getByTestId('compare-mode-meals'));
+    expect((await screen.findAllByTestId('compare-meal')).length).toBeGreaterThan(0);
   });
 });
