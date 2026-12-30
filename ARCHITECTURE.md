@@ -93,6 +93,9 @@ BiteBack/
 │   ├── RowMotion.tsx            ← Exit motion for a dismissed or deleted row
 │   ├── DishSkeleton.tsx         ← Dish-page loading placeholder
 │   ├── PressableScale.tsx       ← Press dip with optional haptic
+│   ├── CityColdStart.tsx        ← Sparse-city progress, invite, and fallbacks
+│   ├── BeTheFirst.tsx           ← Restaurant and dish pages below sample floors
+│   ├── FirstCityScanNote.tsx    ← First scored scan in a city
 │   ├── SegmentedControl.tsx     ← Sliding pill for segmented switches
 │   ├── Card.tsx                 ← Elevated surface with hairline border
 │   ├── Chip.tsx                 ← Neutral segmented chip
@@ -131,6 +134,7 @@ BiteBack/
 │   │   ├── premium.ts           ← Subscription read and sync-premium
 │   │   ├── moderation.ts        ← Reports, blocks, moderator queue
 │   │   ├── opsHealth.ts         ← Moderator and admin operations counts
+│   │   ├── coldStart.ts         ← City progress, fallbacks, and editor picks
 │   │   ├── errors.ts            ← Crash reports, never throws
 │   │   ├── read.ts              ← Retry wrapper for idempotent reads
 │   │   └── nutrition.ts         ← Local calorie catalog
@@ -161,6 +165,8 @@ BiteBack/
 │   ├── scoreLimits.ts           ← Daily and weekly rating, review, and verdict caps
 │   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
 │   ├── dishSearch.ts            ← City dish search filters, ranking, and keyset pages
+│   ├── coldStart.ts             ← City unlock floors, fallback ranking, invite links
+│   ├── cityInvite.ts            ← Share a biteback:// invite for a sparse city
 │   ├── insights.ts              ← Monthly pace, median savings, and local month bounds
 │   └── utils.ts                 ← Pure helpers (cal/dollar calc, etc.)
 │
@@ -222,6 +228,7 @@ app/_layout.tsx  ←  Root layout
     ├── notification-settings → /notification-settings — Category toggles
     ├── picks            → /picks — Crowd picks
     ├── discover         → /discover — City Go now, hidden gems, slipping, Avoid
+    ├── editor-picks     → /editor-picks — Moderator editor picks for sparse cities
     ├── moderation       → /moderation — Moderator review queue, hidden from the tab bar
     ├── moderation-appeals → /moderation-appeals — Moderator appeals queue
     ├── moderation-log   → /moderation-log — Moderator action log
@@ -893,6 +900,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `refresh_bitter_scores()` rebuilds `restaurant_bitter_scores` and `item_bitter_scores`. Triggers on receipts, line items, meal ratings, and `users.hidden_at` mark the affected cities dirty and refresh those cities when the score lock is free. The function is SECURITY DEFINER with `search_path = public, pg_temp`. Clients can SELECT the score tables and cannot write them. Migration: `20261229123000_bitter_scale.sql`. After the rebuild it upserts the current UTC week into `restaurant_bitter_score_weeks` for the affected cities, rebuilds `city_dish_scores`, and generates saved-item alerts. `refresh_bitter_scores_incremental()` rebuilds dirty cities only. `refresh_bitter_scores_full()` and `refresh_bitter_scores()` with no city list rebuild every city for recovery. A scoped refresh also snapshots and alerts any sparse city whose stored score changed because the global prior moved, and it leaves that sparse city's dirty mark in place unless the city was in the requested rebuild list. Compute uses set-based percentile ranks and upserts score rows. Migration: `20261230120000_score_refresh_scale.sql`.
 - `snapshot_bitter_score_weeks(city_keys)` upserts weekly Bitter Scale snapshots. EXECUTE is revoked from anon and authenticated. Migration: `20261229125000_bitter_weekly_discover.sql`.
 - `list_discover_cities()`, `list_discover_restaurants(city, list, limit, offset)`, `search_city_restaurants(city, query, limit, offset)`, and `list_restaurant_bitter_weeks(restaurant, city)` are SECURITY DEFINER reads that return aggregates only. Discover lists: Go now is score 60+ with medium or high confidence and at least 5 samples; Hidden gems are score 60+ with 2–7 samples and at most 4 public reviews; Slipping is the largest drop versus the snapshot from 4 weeks ago, minimum 5 samples and a drop of at least 1; Avoid is the Bitter band with medium or high confidence and at least 5 samples. Search is city-scoped `ILIKE` on `restaurant_name` with literal characters escaped, paged, and can use `restaurant_bitter_scores_city_name_idx` or the trigram index `restaurant_bitter_scores_name_trgm_idx`. Hidden authors stay out of the stored scores. Review counts skip hidden reviews and hidden authors. Blocks remain per-viewer on live rating summaries.
+- Cold start: `get_city_progress(city)` returns aggregate scan and diner counts, unlock flags, same-country fallback cities by backed scan volume, and editor picks while the city is below the Go/Avoid floor. Unlock follows the server: one restaurant must meet the sample and diner floors. Hidden authors, the viewer's blocks, drafts, and unbacked receipts stay out of unlock counts. Unbacked scored receipts still appear in `scan_count`. Scores stay hidden until the existing sample floors. `city_editor_picks` is keyed by city and country and is reachable only through RPCs. Diners see picks labeled Editor's pick, with no scores. Migration: `20261230200000_city_cold_start.sql`.
 - `compare_restaurants(restaurants, cities)` returns aggregate scores, taste, quality, value, typical price, calories per dollar, recent trend, sample size, confidence, and shared dishes for up to three restaurant and city pairs. Hidden authors and the viewer's blocks stay out of live price and calorie aggregates. The per-diner receipt cap matches the stored score. The payload never includes receipt ids, user ids, or private profile columns. EXECUTE is granted to `authenticated`, not `anon`. Apply `20261230140000_compare_restaurants.sql`.
 - `get_dish_detail(city, restaurant, item)` returns one aggregate for that dish: names, typical price and calories with ranges, calories per dollar, Bitter Scale score, band, and confidence from `item_bitter_scores`, weekly Bitter history from `item_bitter_score_weeks` when snapshots exist, weekly median price history from capped line items, taste/quality/portion averages, would-order-again rate, top tags, sample count, and up to 5 cheaper or better-value similar dishes in the same city. Hidden authors stay out. Blocked diners are removed for the viewer, and typical price, calories, sample count, and calories per dollar are recomputed the same way `search_city_dishes` does. `score_excluded` ratings stay out. One diner contributes at most `bitter_user_receipt_cap()` receipts and `bitter_user_rating_cap()` ratings. EXECUTE is granted to `authenticated`, not `anon`. Discover dish rows and restaurant item rows open `/(tabs)/dish` with `city_key`, `restaurant_key`, and `item_key`. Migration: `20261230050000_dish_detail.sql`. Migration `20261230051000_dish_detail_review_fixes.sql` prevents clients from reading `item_bitter_score_weeks` directly and removes a dish's history in the affected city when no visible score remains. A viewer who blocked every contributor gets no dish.
 - `city_dish_scores` stores one public dish aggregate per city, restaurant, and `item_key`: display names, typical price, typical calories, calories per dollar, Bitter Scale score, band, confidence, sample count, last seen time, and vegetarian tag tallies. Hidden authors are excluded. One diner contributes at most 4 receipts and 4 non-excluded ratings to one dish. Ratings with `score_excluded` stay out of the sample. Clients cannot write the table. `refresh_city_dish_scores(city_keys)` rebuilds only the requested cities after `refresh_bitter_scores`. Migration `20261230028000_city_dish_search_anti_gaming.sql` restores that hook after the anti-gaming score functions. `search_city_dishes` is a SECURITY DEFINER read granted to `authenticated`, not `anon`. It matches `item_key` case-insensitively, bounds query length at 80 and page size at 50, filters max price, min calories, last 30 or 90 days, and vegetarian tags when the signed-in profile is vegetarian or vegan, and pages with a keyset cursor. Dishes with fewer than 2 samples stay off the list. Rows with at least 5 samples rank above sparser dishes. Blocked authors are removed for the viewer. Results never include receipt ids or user ids. Discover has a Restaurants / Dishes switch on the existing search. Migration: `20261230000000_city_dish_search.sql`.
@@ -1126,7 +1134,8 @@ violates these.
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, saved-item changes, grouped alerts, hidden-content notices, and mark all as read |
 | Notification settings | `app/(tabs)/notification-settings.tsx` | `/notification-settings` | Category toggles for in-app alerts |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
-| Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, and a Top 5 share card |
+| Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, sparse-city progress, and a Top 5 share card |
+| Editor's picks | `app/(tabs)/editor-picks.tsx` | `/editor-picks` | Moderator notes for a city without crowd scores |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Appeals queue | `app/(tabs)/moderation-appeals.tsx` | `/moderation-appeals` | Open appeals, hidden from the tab bar |
 | Action log | `app/(tabs)/moderation-log.tsx` | `/moderation-log` | Moderator action log, hidden from the tab bar |

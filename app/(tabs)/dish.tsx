@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/Screen';
 import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
+import { BeTheFirst } from '@/components/BeTheFirst';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ListRow } from '@/components/ListRow';
 import { BitterScaleDial } from '@/components/BitterScaleDial';
@@ -31,7 +32,6 @@ import {
   type DishDetail,
 } from '@/lib/api';
 import {
-  DISH_DETAIL_MIN_SAMPLES,
   dishHasEnoughSamples,
   priceBarHeights,
 } from '@/lib/dishDetail';
@@ -233,12 +233,27 @@ export default function DishScreen() {
           body="This dish is not in the crowd data for that city yet."
         />
       ) : !dishHasEnoughSamples(detail) ? (
-        <EmptyState
-          testID="dish-empty"
-          icon={<Icon name="receipt" size={32} color={COLORS.primary} />}
-          title="Not enough samples"
-          body={`Need at least ${DISH_DETAIL_MIN_SAMPLES} crowd samples before this dish can show a typical price.`}
-        />
+        <ScrollView testID="dish-empty" contentContainerStyle={styles.content}>
+          <BeTheFirst
+            testID="dish-be-first"
+            title={
+              (detail.ratingCount > 0 || detail.sampleCount > 0
+                ? 'Add a rating for '
+                : 'Be the first to rank ') + detail.itemName
+            }
+            ratingCount={detail.ratingCount}
+            sampleCount={detail.sampleCount}
+            priceMin={detail.priceMin}
+            priceMax={detail.priceMax}
+            onScan={() => router.push('/(tabs)/scan')}
+            onRate={() =>
+              router.push({
+                pathname: '/(tabs)/restaurant',
+                params: { name: detail.restaurantName, city: detail.city },
+              })
+            }
+          />
+        </ScrollView>
       ) : (
         <ContentReveal visible style={styles.reveal}>
         <ScrollView contentContainerStyle={styles.content}>

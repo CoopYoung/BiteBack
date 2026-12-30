@@ -61,12 +61,11 @@ test('rates a saved meal and shows chips on the restaurant page', async ({ page 
 
   await page.getByTestId('results-restaurant-page').click();
   await expect(page.getByTestId('restaurant-page-name')).toHaveText(restaurant);
-  await expect(page.getByTestId('restaurant-bitter-scale')).toBeVisible();
-  await expect(page.getByTestId('restaurant-bitter-breakdown')).toBeVisible();
+  await expect(page.getByTestId('restaurant-be-first')).toBeVisible();
   await expect(page.getByTestId('restaurant-rating-chips')).toBeVisible();
   await expect(page.getByText('Taste 5.0')).toBeVisible();
   await expect(page.getByText('Quality 4.0')).toBeVisible();
   await expect(page.getByText('Portion 3.0')).toBeVisible();
   await expect(page.getByText('100% would order again')).toBeVisible();
-  await expect(page.getByText('1 rating')).toBeVisible();
+  await expect(page.getByTestId('restaurant-rating-chips').getByText('1 rating')).toBeVisible();
 });

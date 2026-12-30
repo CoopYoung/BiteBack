@@ -135,6 +135,13 @@ import {
   type RestaurantCompareResult,
 } from '@/lib/compareRestaurants';
 import {
+  cityProgressFromCounts,
+  clipEditorNote,
+  rankFallbackCities,
+  type CityProgress,
+  type EditorPick,
+} from '@/lib/coldStart';
+import {
   DISH_SEARCH_MIN_SAMPLES,
   aggregateDishSearchHits,
   dietUsesVegetarianTags,
@@ -301,6 +308,14 @@ interface DemoState {
   exportEvents: number[];
   demoPremium: boolean;
   precheck: { pass: number; warn: number; override: number; retake: number };
+  editorPicks: Array<{
+    id: string;
+    city: string;
+    cityKey: string;
+    country: string;
+    restaurantName: string;
+    note: string;
+  }>;
   seq: number;
 }
 
@@ -345,6 +360,7 @@ const DISCOVER_SEED_SPOTS: DiscoverSeedSpot[] = [
   { restaurant: 'Grease Trap (sample)', city: 'Austin', caloriesPerDollar: 18, taste: 1, count: 6 },
   { restaurant: 'Windy Tacos (sample)', city: 'Chicago', caloriesPerDollar: 160, taste: 4, count: 6 },
   { restaurant: 'Deep Dish Avoid (sample)', city: 'Chicago', caloriesPerDollar: 22, taste: 1, count: 6 },
+  { restaurant: 'Spud Kitchen (sample)', city: 'Boise', caloriesPerDollar: 140, taste: 4, count: 1 },
 ];
 
 function discoverDiners(): User[] {
@@ -352,7 +368,7 @@ function discoverDiners(): User[] {
     id,
     username: id.replace('demo-', ''),
     display_name: `${id.replace('demo-', '')} (sample)`,
-    city: index < 4 ? 'Austin' : 'Chicago',
+    city: index < 4 ? 'Austin' : index === 4 ? 'Chicago' : 'Boise',
     country: 'US',
     total_scans: 6,
     best_value_score: 10,
@@ -381,6 +397,7 @@ const DEMO_DISH_SEEDS: DemoDishSeed[] = [
   { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', item: 'Veggie bowl (sample)', price: 9.0, calories: 710, copies: 6, daysAgoStart: 40, caloriesPerDollar: 190 },
   { restaurant: 'Quiet Gem (sample)', city: 'Austin', item: 'One-off taco (sample)', price: 4.0, calories: 300, copies: 1, daysAgoStart: 40, caloriesPerDollar: 175 },
   { restaurant: 'Windy Tacos (sample)', city: 'Chicago', item: 'Chicken burrito (sample)', price: 8.0, calories: 860, copies: 6, daysAgoStart: 40, caloriesPerDollar: 160 },
+  { restaurant: 'Spud Kitchen (sample)', city: 'Boise', item: 'Potato bowl (sample)', price: 9.5, calories: 780, copies: 1, daysAgoStart: 2, caloriesPerDollar: 140 },
 ];
 
 function discoverDishItems(): LineItem[] {
@@ -419,6 +436,7 @@ function discoverReceipts(): Receipt[] {
         calories_per_dollar: spot.caloriesPerDollar,
         value_score: spot.caloriesPerDollar,
         created_at: daysAgo(40 + index),
+        score_backed: true,
       });
     }
   }
@@ -952,6 +970,16 @@ function seed(): DemoState {
     monthlyBudget: null,
     exportEvents: [],
     precheck: { pass: 11, warn: 4, override: 1, retake: 3 },
+    editorPicks: [
+      {
+        id: 'demo-editor-boise-1',
+        city: 'Boise',
+        cityKey: 'boise',
+        country: 'US',
+        restaurantName: 'Local Table (sample)',
+        note: 'Ask for the weekday lunch plate. No crowd score yet.',
+      },
+    ],
     itemTags: [
       {
         id: 'demo-tag-1',
@@ -4487,4 +4515,117 @@ export function demoNutritionData(itemName: string): {
     return { calories: 170, description: 'Taco, NFS', fdcId: 2708614, confidence: 'medium', estimated: true };
   }
   return null;
+}
+
+function demoReceiptBacked(receipt: Receipt): boolean {
+  return receipt.score_backed !== false;
+}
+
+export function demoFetchCityProgress(city: string): CityProgress {
+  const match = cityKey(city);
+  const visible = state.receipts.filter((receipt) => {
+    if (!(Number(receipt.total) > 0)) return false;
+    if (cityKey(receipt.location_city) !== match) return false;
+    if (demoAuthorHidden(receipt.user_id) || demoBlocked(receipt.user_id)) return false;
+    return true;
+  });
+  const backed = visible.filter(demoReceiptBacked);
+  const diners = new Set(visible.map((receipt) => receipt.user_id));
+  const restaurants = new Set(visible.map((receipt) => restaurantKey(receipt.restaurant_name)));
+  const qualifying = demoBitterTables().restaurants.filter(
+    (row) =>
+      row.cityKey === match &&
+      row.sampleCount >= 5 &&
+      (row.confidence === 'med' || row.confidence === 'high'),
+  ).length;
+  const fallbackPool = new Map<string, { city: string; scans: number; diners: Set<string> }>();
+  for (const receipt of state.receipts) {
+    if (!(Number(receipt.total) > 0) || !demoReceiptBacked(receipt)) continue;
+    if (demoAuthorHidden(receipt.user_id) || demoBlocked(receipt.user_id)) continue;
+    const key = cityKey(receipt.location_city);
+    if (!key || key === match) continue;
+    if (receipt.country && state.user.country && receipt.country !== state.user.country) continue;
+    const current = fallbackPool.get(key) ?? {
+      city: receipt.location_city?.trim() || key,
+      scans: 0,
+      diners: new Set<string>(),
+    };
+    current.scans += 1;
+    current.diners.add(receipt.user_id);
+    fallbackPool.set(key, current);
+  }
+  return cityProgressFromCounts({
+    city: city.trim(),
+    country: state.user.country ?? null,
+    scanCount: visible.length,
+    backedScanCount: backed.length,
+    unbackedScanCount: visible.length - backed.length,
+    dinerCount: diners.size,
+    restaurantCount: restaurants.size,
+    qualifyingRestaurants: qualifying,
+    goAvoidUnlocked: qualifying > 0,
+    fallbackCities: rankFallbackCities(
+      [...fallbackPool.entries()].map(([key, row]) => ({
+        city: row.city,
+        cityKey: key,
+        scanCount: row.scans,
+        dinerCount: row.diners.size,
+      })),
+      city,
+    ),
+    editorPicks: qualifying > 0 ? [] : demoListEditorPicks(city),
+  });
+}
+
+export function demoListEditorPicks(city: string): EditorPick[] {
+  const match = cityKey(city);
+  if (!match) return [];
+  const country = state.user.country ?? '';
+  return state.editorPicks
+    .filter((pick) => pick.cityKey === match && (pick.country || '') === country)
+    .map((pick) => ({
+      id: pick.id,
+      city: pick.city,
+      cityKey: pick.cityKey,
+      restaurantName: pick.restaurantName,
+      note: pick.note,
+    }));
+}
+
+export function demoUpsertEditorPick(city: string, restaurantName: string, note: string): string {
+  if (!state.isModerator) throw new Error('Moderator access required');
+  const cityName = city.trim();
+  const name = restaurantName.trim();
+  const clipped = clipEditorNote(note);
+  if (!cityName || !name || !clipped) throw new Error('City, restaurant, and note are required');
+  const key = cityKey(cityName);
+  const country = state.user.country ?? '';
+  const existing = state.editorPicks.find(
+    (pick) =>
+      pick.cityKey === key &&
+      (pick.country || '') === country &&
+      restaurantKey(pick.restaurantName) === restaurantKey(name),
+  );
+  if (existing) {
+    existing.city = cityName;
+    existing.restaurantName = name;
+    existing.note = clipped;
+    return existing.id;
+  }
+  state.seq += 1;
+  const id = `demo-editor-${state.seq}`;
+  state.editorPicks.unshift({
+    id,
+    city: cityName,
+    cityKey: key,
+    country,
+    restaurantName: name,
+    note: clipped,
+  });
+  return id;
+}
+
+export function demoDeleteEditorPick(id: string): void {
+  if (!state.isModerator) throw new Error('Moderator access required');
+  state.editorPicks = state.editorPicks.filter((pick) => pick.id !== id);
 }

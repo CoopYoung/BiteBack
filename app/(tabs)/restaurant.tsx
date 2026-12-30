@@ -11,6 +11,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
+import { BeTheFirst } from '@/components/BeTheFirst';
 import { useAuth } from '@/contexts/AuthContext';
 import { PriceOutlook } from '@/components/PriceOutlook';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
@@ -49,6 +50,7 @@ import { showToast } from '@/lib/toast';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { writeFailureMessage } from '@/lib/writeErrors';
+import { canShowCrowdScore } from '@/lib/coldStart';
 import { buildRestaurantTrend, type PriceTrend } from '@/lib/prices';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { matchRestaurantCrowd, type RestaurantCrowd } from '@/lib/restaurants';
@@ -413,7 +415,7 @@ export default function RestaurantScreen() {
                   <Text style={styles.retry}>Retry</Text>
                 </TouchableOpacity>
               </View>
-            ) : bitterScore ? (
+            ) : bitterScore && canShowCrowdScore(bitterScore.sampleCount, bitterScore.confidence) ? (
               <>
                 <View style={styles.scoreHero}>
                   <View style={styles.scoreInfoSpacer} />
@@ -438,9 +440,26 @@ export default function RestaurantScreen() {
                 />
               </>
             ) : (
-              <Text testID="restaurant-bitter-empty" style={styles.empty}>
-                No score yet.
-              </Text>
+              <BeTheFirst
+                testID="restaurant-be-first"
+                title={
+                  (ratingSummary.count > 0 || (bitterScore?.sampleCount ?? 0) > 0
+                    ? 'Help score '
+                    : 'Be the first to score ') + name
+                }
+                visitCount={visits.length}
+                ratingCount={ratingSummary.count}
+                sampleCount={bitterScore?.sampleCount ?? crowd?.scanCount ?? 0}
+                onScan={() => router.push('/(tabs)/scan')}
+                onRate={() => {
+                  const latest = visits[0];
+                  if (latest) {
+                    router.push({ pathname: '/(tabs)/results', params: { receiptId: latest.id } });
+                  } else {
+                    router.push('/(tabs)/scan');
+                  }
+                }}
+              />
             )}
             </SkeletonCrossfade>
 
@@ -555,7 +574,11 @@ export default function RestaurantScreen() {
               >
                 <Text style={styles.itemName}>{item.itemKey}</Text>
                 <BitterScaleBadge
-                  score={itemBitterScores.find((row) => row.itemKey === item.itemKey) ?? null}
+                  score={(() => {
+                    const row = itemBitterScores.find((entry) => entry.itemKey === item.itemKey) ?? null;
+                    if (!row || !canShowCrowdScore(row.sampleCount, row.confidence)) return null;
+                    return row;
+                  })()}
                   testID={`restaurant-item-bitter-${item.itemKey}`}
                   compact
                 />

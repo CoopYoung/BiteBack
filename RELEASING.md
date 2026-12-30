@@ -166,9 +166,10 @@ project, in filename order. Current latest on this branch's base:
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
 19. `20261230160000_ugc_content_filter.sql`
-20. `20261230210000_premium_subscriptions.sql`
-21. `20261230211000_export_subscription.sql`
-22. `20261230212000_premium_review_fixes.sql`
+20. `20261230200000_city_cold_start.sql`
+21. `20261230210000_premium_subscriptions.sql`
+22. `20261230211000_export_subscription.sql`
+23. `20261230212000_premium_review_fixes.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`. The Q32 files live in

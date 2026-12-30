@@ -20,6 +20,13 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchRestaurantSpots: jest.fn(),
   fetchScannedRestaurantNames: jest.fn(),
+  fetchCityProgress: jest.fn().mockResolvedValue(null),
+  fetchBestMeals: jest.fn().mockResolvedValue([]),
+  fetchScanStreak: jest.fn().mockResolvedValue(0),
+}));
+
+jest.mock('@/lib/cityInvite', () => ({
+  shareCityInvite: jest.fn().mockResolvedValue('copied'),
 }));
 
 jest.mock('lucide-react-native', () => ({
