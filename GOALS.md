@@ -152,7 +152,10 @@ Competitive gaps that stay inside the approved packages, in order:
   the diner can change. Denied permission falls back to the chosen city
   and offers Settings. Apply `20261230180000_nearby_restaurants.sql`.
   Owner approved `expo-location`. No precise location is stored.
-  Lint 0 errors, tsc clean, unit 994, integration 175, Playwright 21 live + 30 demo.
+  Review fixes: resolved iOS config keeps only the when-in-use string,
+  Discover falls back to the saved city, Map shows calories per dollar
+  separately from the score, and saving a receipt can store a rounded pin.
+  Lint 0 errors, tsc clean, unit 1023, integration 182, Playwright 21 live + 30 demo.
 
 - [x] **Q29 make score refreshes scale** — 2026-12-30
   Notes: Full refresh at 30k receipts was ~151s, almost all in nested

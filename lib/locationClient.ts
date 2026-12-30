@@ -237,6 +237,18 @@ export async function readThrottledForegroundLocation(): Promise<DeviceLocation 
   return request;
 }
 
+/** Rounded pin for a receipt save. Does not prompt. Null if location is not already granted. */
+export async function readGrantedRoundedCoordinates(): Promise<{
+  latitude: number;
+  longitude: number;
+} | null> {
+  const permission = await getLocationPermissionState();
+  if (permission !== 'granted') return null;
+  const fix = await readThrottledForegroundLocation();
+  if (!fix) return null;
+  return { latitude: fix.latitude, longitude: fix.longitude };
+}
+
 export async function openLocationSettings(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {

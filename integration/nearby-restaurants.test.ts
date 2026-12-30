@@ -229,6 +229,40 @@ describe('nearby restaurants RPC', () => {
     expect(rows.every((row) => row.distanceKm <= 5)).toBe(true);
   }, 60000);
 
+  it('publishes a nearby pin from a rounded receipt save and hides the receipt row', async () => {
+    const owner = await createTestUser('Austin');
+    const stranger = await createTestUser('Austin');
+    created.push(owner, stranger);
+    await useApiAs(owner);
+    const receiptId = await createDraftReceipt(owner.id, 'file:///private.jpg');
+    await saveReceipt(receiptId, owner.id, {
+      restaurantName: 'Saved Pin Grill',
+      subtotal: 8,
+      total: 10,
+      totalCalories: 1600,
+      locationCity: 'Pinville',
+      locationLat: 30.2672,
+      locationLng: -97.7431,
+    });
+    const stored = await owner.client
+      .from('receipts')
+      .select('location_lat, location_lng')
+      .eq('id', receiptId)
+      .single();
+    expect(Number(stored.data?.location_lat)).toBeCloseTo(30.27);
+    expect(Number(stored.data?.location_lng)).toBeCloseTo(-97.74);
+
+    await useApiAs(stranger);
+    const hidden = await stranger.client
+      .from('receipts')
+      .select('id, location_lat, location_lng')
+      .eq('id', receiptId);
+    expect(hidden.data ?? []).toEqual([]);
+    const rows = await fetchNearbyRestaurants(30.27, -97.74, { radiusKm: 5 });
+    expect(rows.map((row) => row.restaurantName)).toContain('Saved Pin Grill');
+    expect(rows.find((row) => row.restaurantName === 'Saved Pin Grill')).not.toHaveProperty('userId');
+  });
+
   it('rejects invalid coordinates and clamps radius and result limits', async () => {
     const viewer = await createTestUser('Austin');
     created.push(viewer);

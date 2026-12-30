@@ -1623,6 +1623,8 @@ export function demoSaveReceipt(
     total: number;
     totalCalories: number;
     locationCity?: string;
+    locationLat?: number | null;
+    locationLng?: number | null;
     imageHash?: string | null;
     tax?: number;
     receiptDate?: string | null;
@@ -1649,6 +1651,8 @@ export function demoSaveReceipt(
     user_id: userId,
     restaurant_name: clipText(params.restaurantName, RESTAURANT_NAME_MAX),
     location_city: params.locationCity ? clipText(params.locationCity, CITY_MAX) : params.locationCity,
+    location_lat: params.locationLat ?? existing?.location_lat ?? undefined,
+    location_lng: params.locationLng ?? existing?.location_lng ?? undefined,
     country: existing?.country ?? normalizeCountryCode(state.user.country),
     subtotal: params.subtotal,
     tax,

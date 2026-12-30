@@ -37,6 +37,8 @@ export interface QueueReceiptSaveInput {
   draftReceiptId?: string | null;
   restaurantName: string;
   locationCity?: string;
+  locationLat?: number | null;
+  locationLng?: number | null;
   subtotal: number;
   tax: number;
   total: number;
@@ -116,6 +118,8 @@ export async function queueReceiptSave(input: QueueReceiptSaveInput): Promise<Qu
       draftReceiptId: input.draftReceiptId ?? null,
       restaurantName: input.restaurantName,
       locationCity: input.locationCity ?? '',
+      locationLat: input.locationLat ?? null,
+      locationLng: input.locationLng ?? null,
       subtotal: input.subtotal,
       tax: input.tax,
       total: input.total,
@@ -148,6 +152,8 @@ async function persistSyncedReceipt(entry: QueuedScanSave): Promise<Receipt> {
     total: entry.total,
     totalCalories: entry.totalCalories,
     locationCity: entry.locationCity || undefined,
+    locationLat: entry.locationLat,
+    locationLng: entry.locationLng,
     imageHash: entry.imageHash,
     receiptDate: entry.receiptDate,
     clientRequestId: entry.clientRequestId,
