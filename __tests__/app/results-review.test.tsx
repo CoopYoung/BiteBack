@@ -74,7 +74,7 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 import ResultsScreen from '@/app/(tabs)/results';
-import { findPossibleDuplicateReceipts, replaceReceiptLineItems, saveReceipt } from '@/lib/api';
+import { findPossibleDuplicateReceipts, parseReceiptImage, replaceReceiptLineItems, saveReceipt } from '@/lib/api';
 
 describe('ResultsScreen review', () => {
   jest.setTimeout(20000);
@@ -165,5 +165,35 @@ describe('ResultsScreen review', () => {
       );
     });
     expect(replaceReceiptLineItems).toHaveBeenCalled();
+  });
+
+  it('asks the diner to confirm a date the scan could not verify', async () => {
+    (parseReceiptImage as jest.Mock).mockResolvedValueOnce({
+      restaurantName: 'Whataburger',
+      city: 'Callaway',
+      date: '2023-02-04',
+      dateNeedsConfirm: true,
+      items: [{ name: 'Taco', price: 3, quantity: 1, calories: 300 }],
+      subtotal: 3,
+      tax: 0,
+      tip: 0,
+      total: 3,
+      rawText: '',
+    });
+    const screen = render(<ResultsScreen />);
+    expect(await screen.findByTestId('results-date-check')).toBeTruthy();
+    (Alert.alert as jest.Mock).mockClear();
+    fireEvent.changeText(screen.getByTestId('results-calories'), '300');
+    fireEvent.press(screen.getByTestId('results-save'));
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenCalledWith('Error', 'Check the date before saving.', undefined);
+    });
+    expect(saveReceipt).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('results-confirm-date'));
+    fireEvent.press(screen.getByTestId('results-save'));
+    await waitFor(() => {
+      expect(saveReceipt).toHaveBeenCalled();
+    });
   });
 });

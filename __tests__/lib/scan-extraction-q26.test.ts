@@ -23,6 +23,7 @@ function receipt(partial: Partial<ValidatedScan> = {}): ValidatedScan {
     currency: 'USD',
     discount: null,
     taxIncluded: false,
+    dateNeedsConfirm: false,
     ...partial,
   };
 }
@@ -163,6 +164,48 @@ describe('receipt line classification', () => {
       '5 PICANTE PC',
     ]);
     expect(parsed.receipt.date).toBe('2023-02-04');
+  });
+
+  it('asks the diner to confirm a date when the model date and printed date disagree', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'WHATABURGER',
+      currency: 'USD',
+      date: '2023-04-04',
+      dateAsPrinted: '2/4/2023',
+      items: [{ name: 'Taco', quantity: 1, price: 3 }],
+      total: 3,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.receipt.date).toBe('2023-02-04');
+    expect(parsed.receipt.dateNeedsConfirm).toBe(true);
+  });
+
+  it('asks the diner to confirm a date the model marked as not fully legible', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'WHATABURGER',
+      currency: 'USD',
+      date: '2023-04-04',
+      dateAsPrinted: '4/4/2023',
+      dateLegible: false,
+      items: [{ name: 'Taco', quantity: 1, price: 3 }],
+      total: 3,
+    });
+    expect(parsed.ok && parsed.receipt.date).toBe('2023-04-04');
+    expect(parsed.ok && parsed.receipt.dateNeedsConfirm).toBe(true);
+  });
+
+  it('does not ask for date confirmation when the printed date matches', () => {
+    const parsed = validateVisionReceipt({
+      restaurantName: 'WHATABURGER',
+      currency: 'USD',
+      date: '2023-02-04',
+      dateAsPrinted: '2/4/2023',
+      dateLegible: true,
+      items: [{ name: 'Taco', quantity: 1, price: 3 }],
+      total: 3,
+    });
+    expect(parsed.ok && parsed.receipt.dateNeedsConfirm).toBe(false);
   });
 
   it('drops an ISO date that has no printed source', () => {

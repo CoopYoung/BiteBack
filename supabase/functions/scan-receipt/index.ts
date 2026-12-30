@@ -130,6 +130,7 @@ function toClientReceipt(
     extractionConfidence: extraction.confidence,
     extractionWarning: extraction.warning,
     retakeRecommended: extraction.retakeRecommended,
+    dateNeedsConfirm: receipt.dateNeedsConfirm,
   };
 }
 

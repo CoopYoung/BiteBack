@@ -145,12 +145,15 @@ Competitive gaps that stay inside the approved packages, in order:
   asks the diner to check items or retake the photo. USDA rejects Combo
   and sauce-to-wrap misses. No migration. Redeploy `scan-receipt` and
   `nutrition-lookup`. Built on #79, now merged to main as `dd250a4`.
-  Lint 0 errors, tsc clean, unit 895, integration 161, Playwright 21 live + 22 demo.
+  Lint 0 errors, tsc clean, unit 923, integration 161, Playwright 21 live + 23 demo.
   Review follow-up: deskew is off, faded quality is measured before contrast
   stretch, comps stay on the item prices and are not also folded, top-level
   discount is read, cash and glass-deposit lines are dropped, and cached
   scans are filtered again. The eval script writes raw model JSON to
-  gitignored `eval-runs/`.
+  gitignored `eval-runs/`. Payment words drop a line only when the rest
+  is a payment description or amount, so Tender Chicken and Bar Nuts stay.
+  Review asks the diner to confirm the date when the model marks it
+  illegible or the normalized date disagrees with dateAsPrinted.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,

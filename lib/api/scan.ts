@@ -82,6 +82,7 @@ function asParsedReceipt(value: unknown): ParsedReceipt | null {
         : null,
     extractionWarning: typeof row.extractionWarning === 'string' ? row.extractionWarning : null,
     retakeRecommended: row.retakeRecommended === true,
+    dateNeedsConfirm: row.dateNeedsConfirm === true,
   };
 }
 
@@ -106,6 +107,7 @@ function emptyScanReceipt(): ParsedReceipt {
     extractionConfidence: null,
     extractionWarning: null,
     retakeRecommended: null,
+    dateNeedsConfirm: null,
   };
 }
 

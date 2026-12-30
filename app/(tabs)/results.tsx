@@ -117,6 +117,8 @@ export default function ResultsScreen() {
   const [scanDiscount, setScanDiscount] = useState(0);
   const [extractionWarning, setExtractionWarning] = useState<string | null>(null);
   const [retakeRecommended, setRetakeRecommended] = useState(false);
+  const [dateNeedsConfirm, setDateNeedsConfirm] = useState(false);
+  const [dateConfirmed, setDateConfirmed] = useState(false);
   const [isScanningReceipt, setIsScanningReceipt] = useState(false);
   const [scanAttempt, setScanAttempt] = useState(0);
   const scanAppliedRef = useRef(false);
@@ -244,6 +246,8 @@ export default function ResultsScreen() {
         if (parsed.discount != null && parsed.discount > 0) setScanDiscount(parsed.discount);
         if (parsed.extractionWarning) setExtractionWarning(parsed.extractionWarning);
         setRetakeRecommended(parsed.retakeRecommended === true);
+        setDateNeedsConfirm(parsed.dateNeedsConfirm === true);
+        setDateConfirmed(false);
         if (parsed.items.length > 0) {
           scanAppliedRef.current = true;
           setDraftItems((current) =>
@@ -354,6 +358,8 @@ export default function ResultsScreen() {
           if (parsed.tax != null) setTax((current) => current || String(parsed.tax));
           if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
           if (parsed.total != null) setTotal((current) => current || String(parsed.total));
+          setDateNeedsConfirm(parsed.dateNeedsConfirm === true);
+          setDateConfirmed(false);
           if (parsed.items.length > 0) {
             setDraftItems((current) =>
               current.length > 0
@@ -1038,6 +1044,10 @@ export default function ResultsScreen() {
       showAlert('Error', 'Items do not add up to the printed total. Confirm the printed total before saving.');
       return;
     }
+    if (dateNeedsConfirm && !dateConfirmed) {
+      showAlert('Error', 'Check the date before saving.');
+      return;
+    }
 
     if (!receiptId || !user?.id) return;
 
@@ -1543,13 +1553,29 @@ export default function ResultsScreen() {
                   placeholder="YYYY-MM-DD"
                   placeholderTextColor={COLORS.gray400}
                   value={receiptDate}
-                  onChangeText={setReceiptDate}
+                  onChangeText={(value) => {
+                    setReceiptDate(value);
+                    if (dateNeedsConfirm) setDateConfirmed(true);
+                  }}
                   editable={!isLoading}
                 />
                 {dateError ? (
                   <Text testID="results-date-error" style={styles.dateError}>
                     {dateError}
                   </Text>
+                ) : dateNeedsConfirm && !dateConfirmed ? (
+                  <View>
+                    <Text testID="results-date-check" style={styles.dateWarning}>
+                      Check the date. The scan could not confirm it.
+                    </Text>
+                    <TouchableOpacity
+                      testID="results-confirm-date"
+                      accessibilityLabel="Confirm receipt date"
+                      onPress={() => setDateConfirmed(true)}
+                    >
+                      <Text style={styles.useComputedText}>Date looks right</Text>
+                    </TouchableOpacity>
+                  </View>
                 ) : dateWarning ? (
                   <Text testID="results-date-warning" style={styles.dateWarning}>
                     {dateWarning}

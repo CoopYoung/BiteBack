@@ -29,6 +29,8 @@ export interface ValidatedScan {
   /** Positive discount or comp amount that was not folded into an item. */
   discount: number | null;
   taxIncluded: boolean;
+  /** True when the printed date and the normalized date disagree, or the model said the date was not fully legible. */
+  dateNeedsConfirm: boolean;
 }
 
 export type ScanValidation =
@@ -55,7 +57,7 @@ const DISCOUNT_LINE =
   /\b(?:disc(?:ount)?|comp(?:ed|limentary)?|coupon|promo|korting|rabatt|remise|sconto|% ?off|off\d|reward|free modifiers?|scr free)\b/i;
 
 const NON_FOOD_LINE =
-  /\b(?:visa|mastercard|amex|american express|discover card|debit|credit card|sbux card|gift card|apple pay|google pay|contactless|chip read|auth(?:orization)? code|approved|change due|cash tender|amount tendered|tendered|balance due|payment|cash|pfand|deposit|bierkasten|leergut|statiegeld|zws|zwischensumme|running subtotal|subtotal|sub-total|tax|vat|btw|mwst|gst|hst|tip|gratuity|service charge|surcharge|mandate|delivery fee|service fee)\b/i;
+  /\b(?:visa|mastercard|amex|american express|discover card|debit|credit card|sbux card|gift card|apple pay|google pay|contactless|chip read|auth(?:orization)? code|approved|change due|cash tender|amount tendered|tendered|balance due|payment|pfand|deposit|bierkasten|leergut|statiegeld|zws|zwischensumme|running subtotal|subtotal|sub-total|tax|vat|btw|mwst|gst|hst|tip|gratuity|service charge|surcharge|mandate|delivery fee|service fee)\b/i;
 
 const SAUCE_OR_PACKET_MODIFIER =
   /\b(?:sauce|dipping|dip|dressing|packet|pkt)\b/i;
@@ -302,7 +304,15 @@ export function isNonFoodName(name: string): boolean {
   const trimmed = name.trim();
   if (NON_FOOD_LINE.test(trimmed)) return true;
   if (/^(?:\d+\s+)?(?:glas|glass|becher)(?:\s+(?:pfand|deposit|\d[\d.,]*))?$/i.test(trimmed)) return true;
-  if (/^(?:cash|change|tender|bar)\b/i.test(trimmed)) return true;
+  // Drop payment lines only. Food names such as "Tender Chicken" or "Bar Nuts" stay.
+  const payment = trimmed.match(/^(?:cash|change|tender|bar)\b(.*)$/i);
+  if (payment) {
+    const rest = payment[1]
+      .toLowerCase()
+      .replace(/\b(?:payment|paid|received|due|back|tendered|amount|usd|eur|gbp|aud|myr|rm|chf)\b/g, '')
+      .replace(/[\s:#().,+€£¥0-9$-]/g, '');
+    if (rest === '') return true;
+  }
   if (/^\$?\d+(?:[.,]\d{2})$/.test(trimmed)) return true;
   return false;
 }
@@ -428,6 +438,21 @@ function readPrintedDate(
   return printed ?? normalized;
 }
 
+function dateNeedsConfirm(
+  root: Record<string, unknown>,
+  locale: 'day' | 'month' | 'unknown',
+  resolved: string | null,
+): boolean {
+  if (root.dateLegible === false || root.date_legible === false) return true;
+  const printedRaw = root.dateAsPrinted ?? root.date_as_printed;
+  const modelRaw = root.date ?? root.receiptDate ?? root.receipt_date;
+  if (typeof printedRaw !== 'string' || !printedRaw.trim()) return false;
+  if (typeof modelRaw !== 'string' || !modelRaw.trim()) return false;
+  const modelDate = parseReceiptDate(modelRaw, { dayFirst: locale === 'day' });
+  if (!modelDate || !resolved) return false;
+  return modelDate !== resolved;
+}
+
 function readTaxIncluded(root: Record<string, unknown>, tax: number | null, subtotal: number | null, total: number | null): boolean {
   if (root.taxIncluded === true || root.tax_included === true || root.vatIncluded === true) return true;
   const note = asText(root.taxNote ?? root.tax_note ?? root.notes, 160);
@@ -465,6 +490,7 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
   // An explicit null printed date means none was on the receipt; do not keep a guess.
   // Day-first locales must not re-parse 4/2/2023 as April 2.
   const date = readPrintedDate(root, dateLocale);
+  const confirmDate = dateNeedsConfirm(root, dateLocale, date);
   const subtotal = clampMoney(root.subtotal);
   const tax = clampMoney(root.tax);
   const tip = clampMoney(root.tip);
@@ -549,6 +575,7 @@ export function validateVisionReceipt(payload: unknown): ScanValidation {
       currency,
       discount: discountTotal > 0 ? discountTotal : null,
       taxIncluded,
+      dateNeedsConfirm: confirmDate,
     },
   };
 }

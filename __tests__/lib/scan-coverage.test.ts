@@ -27,6 +27,7 @@ function receipt(partial: Partial<ValidatedScan> = {}): ValidatedScan {
     currency: 'USD',
     discount: null,
     taxIncluded: false,
+    dateNeedsConfirm: false,
     ...partial,
   };
 }

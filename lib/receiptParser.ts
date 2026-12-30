@@ -38,6 +38,7 @@ export interface ParsedReceipt {
   extractionConfidence?: 'high' | 'medium' | 'low' | null;
   extractionWarning?: string | null;
   retakeRecommended?: boolean | null;
+  dateNeedsConfirm?: boolean | null;
 }
 
 export interface ReceiptParser {
@@ -71,6 +72,7 @@ export function emptyParsedReceipt(): ParsedReceipt {
     extractionConfidence: null,
     extractionWarning: null,
     retakeRecommended: null,
+    dateNeedsConfirm: null,
   };
 }
 
