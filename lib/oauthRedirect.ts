@@ -49,6 +49,16 @@ export function isExpoGoRedirect(uri: string): boolean {
   return uri.startsWith('exp://') || uri.startsWith('exps://');
 }
 
+/**
+ * PKCE codes are only exchanged from our OAuth callback or a web/reset
+ * redirect. A random deep link with `?code=` must not create a session.
+ */
+export function isOwnAuthRedirect(href: string | undefined): boolean {
+  if (!href) return false;
+  if (href.startsWith('http://') || href.startsWith('https://')) return true;
+  return href.includes('auth/callback');
+}
+
 export function expoGoRedirectMessage(uri: string): string {
   return (
     `This Expo Go session returns to ${uri}. Add that URL, or exp://**, ` +

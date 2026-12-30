@@ -2,6 +2,7 @@ import {
   expoGoRedirectMessage,
   friendlyOAuthError,
   isAuthCallbackUrl,
+  isOwnAuthRedirect,
   isExpoGoRedirect,
   oauthRedirectUri,
   parseAuthCallbackUrl,
@@ -76,6 +77,13 @@ describe('parseAuthCallbackUrl', () => {
     expect(isAuthCallbackUrl('biteback://auth/callback?code=abc')).toBe(true);
     expect(isAuthCallbackUrl('biteback://scan')).toBe(false);
     expect(oauthRedirectUri()).toMatch(/auth\/callback|http/);
+  });
+
+  it('accepts PKCE codes only from our redirect paths', () => {
+    expect(isOwnAuthRedirect('biteback://auth/callback?code=abc')).toBe(true);
+    expect(isOwnAuthRedirect('exp://127.0.0.1:8081/--/auth/callback?code=abc')).toBe(true);
+    expect(isOwnAuthRedirect('https://biteback.example/?code=recovery')).toBe(true);
+    expect(isOwnAuthRedirect('biteback://scan?code=stolen')).toBe(false);
   });
 });
 

@@ -28,6 +28,12 @@ When writing goals, be specific about:
 
 - [x] **Q37 Sign in with Apple and Google** — see Completed.
 
+- [x] **Q34 App Store Review Guidelines readiness** — see Completed.
+
+- [x] **Q29 make score refreshes scale** — see Completed.
+
+- [x] **Q33 EAS build and App Store submission setup** — see Completed.
+
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
 
 - [x] **Q31 compare restaurants side by side** — see Completed.
@@ -154,7 +160,55 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230190000_oauth_profiles.sql`. Enable Apple and Google in
   hosted Auth, keep Confirm email on, and deploy `apple-auth` with
   Apple secrets for token revoke. See RELEASING.md.
-  Lint 0 errors, tsc clean, unit 1004, integration 175, Playwright 21 live + 31 demo.
+  Review follow-up: PKCE recovery stays on the new-password screen,
+  raw deep-link tokens are ignored, Apple relay emails get `diner_<id>`,
+  and Apple revoke waits until receipt photos are removed.
+  After merging main: lint 0 errors, tsc clean, unit 1043, integration 181,
+  Playwright 21 live + 34 demo.
+
+- [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
+  Notes: Signed-out Privacy and Terms, clearer third-party AI vision
+  disclosure, calorie estimate notices, UGC filtering, report actions on
+  receipt reviews and diner posts, storage-safe account deletion, and
+  removal of premium checkout copy. Guest browse of Discover and
+  leaderboards stays documented: the auth gate still requires sign-in.
+  Apply `20261230160000_ugc_content_filter.sql`. See
+  `docs/app-review-audit.md`.
+  Lint 0 errors, tsc clean, unit 998, integration 179, Playwright 21 live + 31 demo
+  after merging Q29 main.
+
+- [x] **Q29 make score refreshes scale** — 2026-12-30
+  Notes: Full refresh at 30k receipts was ~151s, almost all in nested
+  percentile work. Compute is now set-based and upserts score rows.
+  Writes mark dirty cities and refresh when the lock is free.
+  `refresh_bitter_scores_incremental()` catches dirty cities.
+  `refresh_bitter_scores_full()` rebuilds everything. Saved-item alerts
+  still run inside `refresh_bitter_scores()`. Apply
+  `20261230120000_score_refresh_scale.sql`. Hosted: schedule incremental
+  every 5 minutes and a nightly full rebuild.
+  After timings: 30k full ~5.5–7.9s, 100k full ~12–16s.
+  Lint 0 errors, tsc clean, unit 981, integration 177.
+  After merging Q30, apply `20261230149000_ops_health_score_refresh_precheck.sql`
+  so App health keeps both photo pre-check counts and score-refresh fields.
+
+- [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
+  Notes: `eas.json` adds preview and production profiles, remote app
+  versioning, and a submit profile with a placeholder App Store Connect
+  id. `app.config.ts` keeps `app.json` as the static source of truth and
+  reads bundle id, Android package, and EAS project id from env, with
+  the current placeholders as fallbacks. `eas init` should write the
+  non-secret project id into `app.json`. EAS commands pin
+  `eas-cli@16.32.0` to match `eas.json`. iOS export compliance, privacy
+  manifests, and phone-only `supportsTablet` are set. `npm run
+  release:check` is a release-time gate and is not in default CI.
+  Store listing drafts, reviewer-account steps, and demo screenshots
+  live under `store/`. No migration. Placeholder bundle IDs, company
+  name, contact email, privacy/support URLs, Apple enrollment, EAS
+  login, and a Google Maps key for standalone Android maps still block
+  store submission. A development client profile stays out until the
+  owner approves `expo-dev-client`.
+  Lint 0 errors, tsc clean, unit 980, integration 173, Playwright 21 live + 29 demo
+  after rebasing onto Q30 main and the review fixes.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.

@@ -176,6 +176,18 @@ describe('AuthContext', () => {
     expect(result.current.user?.display_name).toBe('chosenname');
   });
 
+  it('rejects an objectionable signup username before creating an account', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await expect(
+      result.current.signUp('ada@biteback.test', 'password123', 'kill yourself')
+    ).rejects.toThrow('This text is not allowed');
+    expect(mockAuth.signUp).not.toHaveBeenCalled();
+  });
+
   it('signIn calls signInWithPassword', async () => {
     (mockAuth.signInWithPassword as jest.Mock).mockResolvedValue({
       data: { user: { id: 'u1' }, session: {} },
@@ -324,6 +336,18 @@ describe('AuthContext', () => {
     await emitLink('https://biteback.example/#access_token=attacker&refresh_token=attacker&type=signup');
 
     expect(mockAuth.setSession).not.toHaveBeenCalled();
+  });
+
+  it('ignores a PKCE code that is not from our redirect path', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    (mockAuth.exchangeCodeForSession as jest.Mock).mockClear();
+
+    await emitLink('biteback://scan?code=stolen-code');
+
+    expect(mockAuth.exchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it('creates a neutral profile when the provider name fails the profile text check', async () => {

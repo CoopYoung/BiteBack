@@ -523,7 +523,7 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Text testID="profile-plan-note" style={styles.cityText}>
-              Premium checkout is not available yet.
+              Scan limits follow this plan.
             </Text>
             {signInMethods.length > 0 ? (
               <Text testID="profile-signin-methods" style={styles.cityText}>

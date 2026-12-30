@@ -85,6 +85,10 @@ describe('item tag queries', () => {
     await expect(createItemTag('li-1', '   ')).rejects.toThrow('1 to 24 characters');
   });
 
+  it('rejects an objectionable custom tag', async () => {
+    await expect(createItemTag('li-1', 'kill yourself')).rejects.toThrow('This text is not allowed');
+  });
+
   it('upserts an up vote and deletes a cleared vote', async () => {
     const builder = createQueryBuilder();
     builder._setResponse({ data: null, error: null });

@@ -12,9 +12,11 @@ import {
 } from 'react-native';
 import { Link } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { authErrorMessage } from '@/lib/authErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
+import { AuthLegalLinks } from '@/components/AuthLegalLinks';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -29,7 +31,7 @@ export default function LoginScreen() {
     try {
       await action();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to sign in';
+      const message = authErrorMessage(err, 'Failed to sign in');
       if (message !== 'Sign-in was cancelled.') setError(message);
     } finally {
       setIsLoading(false);
@@ -46,8 +48,8 @@ export default function LoginScreen() {
     setError('');
     try {
       await signIn(email, password);
-    } catch (err: any) {
-      setError(err.message || 'Failed to sign in');
+    } catch (err: unknown) {
+      setError(authErrorMessage(err, 'Failed to sign in'));
     } finally {
       setIsLoading(false);
     }
@@ -78,6 +80,7 @@ export default function LoginScreen() {
               editable={!isLoading}
               autoCapitalize="none"
               keyboardType="email-address"
+              accessibilityLabel="Email"
             />
           </View>
 
@@ -92,6 +95,7 @@ export default function LoginScreen() {
               onChangeText={setPassword}
               editable={!isLoading}
               secureTextEntry
+              accessibilityLabel="Password"
             />
           </View>
 
@@ -108,6 +112,8 @@ export default function LoginScreen() {
             style={[styles.button, isLoading && styles.buttonDisabled]}
             onPress={handleLogin}
             disabled={isLoading}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in"
           >
             {isLoading ? (
               <ActivityIndicator color={COLORS.dark} />
@@ -135,6 +141,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </Link>
         </View>
+        <AuthLegalLinks />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -150,6 +157,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.lg,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   header: {
     marginBottom: THEME.spacing.xl,

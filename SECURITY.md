@@ -50,6 +50,9 @@ rating summaries, not to the stored aggregates.
 - `SECURITY DEFINER` functions set `search_path = public, pg_temp`.
 - Functions that refresh, snapshot, clean up, or administer data are
   executable by `service_role` only, unless a client RPC is required.
+  `refresh_bitter_scores_incremental()` and `refresh_bitter_scores_full()`
+  stay on that list. Clients cannot read `bitter_score_dirty_cities` or
+  the refresh staging tables.
   Moderator RPCs stay executable by `authenticated` and check
   `is_moderator()` in SQL. `user_roles.role` is `moderator` or `admin`.
   `is_moderator()` is true for both.

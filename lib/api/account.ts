@@ -3,6 +3,7 @@ import { runRead } from '@/lib/api/read';
 import { demoDeleteAccount, demoExport, demoMarkOnboarded, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
 import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import { normalizeCountryCode } from '@/lib/countries';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { defaultNotificationPreferences } from '@/lib/notifications';
@@ -119,6 +120,7 @@ export async function updateUserProfile(
       ? { country: normalizeCountryCode(updates.country) }
       : {}),
   };
+  if (bounded.display_name) assertAllowedUserText(bounded.display_name);
   if (isDemoMode()) return demoUpdateProfile(userId, bounded);
   try {
     const { error } = await supabase.from('users').update(bounded).eq('id', userId);
@@ -274,18 +276,23 @@ export async function deleteOwnAccount(): Promise<void> {
   }
   try {
     // Storage rejects SQL deletes. Remove the files through the API first.
-    // A storage failure must not block deleting the account itself.
-    await removeUserReceiptImages().catch(() => undefined);
+    // #91 stops deletion if photos cannot be removed, so Apple revoke waits
+    // until that step succeeds.
+    await removeUserReceiptImages();
     // Apple asks apps to revoke Sign in with Apple tokens on deletion.
-    // Revoke only after the data deletion step above, and before the auth
-    // user (and the stored Apple token) is removed. A missing function or
-    // secret must not block deleting the account.
+    // Revoke only after receipt photos are gone, and before the auth user
+    // (and the stored Apple token) is removed. A missing function or secret
+    // must not block deleting the account.
     await revokeAppleAuthorization().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {
-    throw new Error(
-      `Failed to delete account: ${error instanceof Error ? error.message : String(error)}`
-    );
+    const message =
+      error instanceof Error
+        ? error.message
+        : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : String(error);
+    throw new Error(`Failed to delete account: ${message}`);
   }
 }

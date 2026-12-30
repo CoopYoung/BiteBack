@@ -10,6 +10,7 @@ import {
 } from '@/lib/demo';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { scoreLimitMessage } from '@/lib/scoreLimits';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import {
   emptyVerdictTally,
   isVerdictKind,
@@ -96,6 +97,7 @@ export async function saveRestaurantVerdict(input: {
     throw new Error('Failed to save verdict: pick Go or Avoid');
   }
   const note = verdictNote(input.note);
+  assertAllowedUserText(note);
   if (isDemoMode()) {
     return demoSaveRestaurantVerdict({ ...input, note });
   }

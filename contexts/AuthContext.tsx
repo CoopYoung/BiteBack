@@ -18,8 +18,9 @@ import {
   usernameFromAuthUser,
   usernameWithSuffix,
 } from '@/lib/oauthProfile';
-import { parseAuthCallbackUrl } from '@/lib/oauthRedirect';
+import { isOwnAuthRedirect, parseAuthCallbackUrl } from '@/lib/oauthRedirect';
 import { startOAuthSession, type OAuthProvider } from '@/lib/oauthSession';
+import { assertAllowedUserText, containsObjectionableText } from '@/lib/contentFilter';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -88,8 +89,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const existing = await loadProfile(authUser.id);
     if (existing) return existing;
 
-    const username = usernameFromAuthUser(authUser);
-    const displayName = displayNameFromAuthUser(authUser, username);
+    let username = usernameFromAuthUser(authUser);
+    let displayName = displayNameFromAuthUser(authUser, username);
+    if (containsObjectionableText(username) || containsObjectionableText(displayName)) {
+      username = neutralProfileHandle(authUser.id);
+      displayName = username;
+    }
     const { error: insertError } = await supabase.from('users').insert({
       id: authUser.id,
       username,
@@ -161,6 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!href || handledCallback.current === href) return false;
     const parsed = parseAuthCallbackUrl(href);
     if (!parsed || parsed.kind === 'ignored') return false;
+    if (parsed.code && !isOwnAuthRedirect(href)) return false;
     handledCallback.current = href;
 
     if (parsed.kind === 'cancel') {
@@ -283,6 +289,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (email: string, password: string, username: string) => {
     const boundedUsername = clipText(username, USERNAME_MAX);
     if (!boundedUsername) throw new Error('Username is required');
+    assertAllowedUserText(boundedUsername);
     if (isDemoMode()) {
       setUser(demoSignUp(email, boundedUsername));
       return;
