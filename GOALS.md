@@ -26,6 +26,7 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q29 make score refreshes scale** — see Completed.
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
@@ -142,6 +143,20 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q29 make score refreshes scale** — 2026-12-30
+  Notes: Full refresh at 30k receipts was ~151s, almost all in nested
+  percentile work. Compute is now set-based and upserts score rows.
+  Writes mark dirty cities and refresh when the lock is free.
+  `refresh_bitter_scores_incremental()` catches dirty cities.
+  `refresh_bitter_scores_full()` rebuilds everything. Saved-item alerts
+  still run inside `refresh_bitter_scores()`. Apply
+  `20261230120000_score_refresh_scale.sql`. Hosted: schedule incremental
+  every 5 minutes and a nightly full rebuild.
+  After timings: 30k full ~5.5–7.9s, 100k full ~12–16s.
+  Lint 0 errors, tsc clean, unit 981, integration 177.
+  After merging Q30, apply `20261230149000_ops_health_score_refresh_precheck.sql`
+  so App health keeps both photo pre-check counts and score-refresh fields.
 
 - [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
   Notes: `eas.json` adds preview and production profiles, remote app

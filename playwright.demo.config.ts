@@ -24,6 +24,7 @@ export default defineConfig({
     '**/motion-demo.spec.ts',
     '**/score-dial-demo.spec.ts',
     '**/q27-demo.spec.ts',
+    '**/score-refresh-demo.spec.ts',
     '**/scan-precheck-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
   ],
