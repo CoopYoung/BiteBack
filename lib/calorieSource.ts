@@ -2,6 +2,8 @@ export type CalorieSource = 'estimated' | 'matched' | 'manual';
 
 export const USDA_ESTIMATE_SHORT = 'Estimated from USDA';
 export const USDA_ESTIMATE_FULL = 'Estimated from USDA FoodData Central';
+export const CALORIE_ESTIMATE_NOTICE =
+  'Calorie counts and calories-per-dollar scores are estimates from receipt items, USDA lookups, or values you enter. They are not medical or dietary advice.';
 
 export function calorieSourceLabel(source: CalorieSource): { short: string; full: string } {
   if (source === 'estimated') {

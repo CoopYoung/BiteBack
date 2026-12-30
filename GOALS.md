@@ -26,7 +26,10 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q34 App Store Review Guidelines readiness** — see Completed.
+
 - [x] **Q29 make score refreshes scale** — see Completed.
+
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
@@ -143,6 +146,17 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
+  Notes: Signed-out Privacy and Terms, clearer third-party AI vision
+  disclosure, calorie estimate notices, UGC filtering, report actions on
+  receipt reviews and diner posts, storage-safe account deletion, and
+  removal of premium checkout copy. Guest browse of Discover and
+  leaderboards stays documented: the auth gate still requires sign-in.
+  Apply `20261230160000_ugc_content_filter.sql`. See
+  `docs/app-review-audit.md`.
+  Lint 0 errors, tsc clean, unit 998, integration 179, Playwright 21 live + 31 demo
+  after merging Q29 main.
 
 - [x] **Q29 make score refreshes scale** — 2026-12-30
   Notes: Full refresh at 30k receipts was ~151s, almost all in nested

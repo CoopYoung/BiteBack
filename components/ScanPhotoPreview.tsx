@@ -93,9 +93,14 @@ export function ScanPhotoPreview({
         </GlassSurface>
       ) : (
         <Text testID="scan-preview-ok" style={styles.ok}>
-          Looks readable. Continue to scan, or retake if the top or date is missing.
+          Looks readable. Scanning sends this photo to a third-party AI vision service. Continue to scan, or retake if the top or date is missing.
         </Text>
       )}
+      {warned ? (
+        <Text testID="scan-preview-warning-privacy" style={styles.ok}>
+          Scanning sends this photo to a third-party AI vision service.
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <Button
           testID="scan-preview-retake"

@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, submitContentReport, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import type { ContentReportReason, RestaurantReview } from '@/types';
 import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
 import { isOnline, subscribeConnectivity } from '@/lib/connectivity';
 import { showAlert } from '@/lib/alert';
@@ -35,6 +36,8 @@ import { coalesceAsync } from '@/lib/coalesce';
 import { calculateValueScore, formatCurrency, formatDate, hasUnknownCalories, sumKnownCalories, asNumber } from '@/lib/utils';
 import { ReceiptPhoto } from '@/components/ReceiptPhoto';
 import { RestaurantReviews } from '@/components/RestaurantReviews';
+import { ReportSheet } from '@/components/ReportSheet';
+import { CalorieEstimateNotice } from '@/components/CalorieEstimateNotice';
 import { ItemTags, type ItemTagGroup } from '@/components/ItemTags';
 import { SUGGESTED_ITEM_TAGS } from '@/constants/itemTags';
 import { isValidTag, mergeItemTags, normalizeTag, type TagChip } from '@/lib/tags';
@@ -111,7 +114,6 @@ export default function ResultsScreen() {
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
-  const [scanNeedsPremium, setScanNeedsPremium] = useState(false);
   const [mismatchConfirmed, setMismatchConfirmed] = useState(false);
   const [scanConsistency, setScanConsistency] = useState<string | null>(null);
   const [scanDiscount, setScanDiscount] = useState(0);
@@ -130,6 +132,7 @@ export default function ResultsScreen() {
   const [reviewsHasMore, setReviewsHasMore] = useState(false);
   const reviewCursor = useRef<TimeIdCursor | null>(null);
   const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [reportReview, setReportReview] = useState<RestaurantReview | null>(null);
   const [tagGroups, setTagGroups] = useState<ItemTagGroup[]>([]);
   const [tagError, setTagError] = useState<string | null>(null);
   const [isLoadingTags, setIsLoadingTags] = useState(false);
@@ -184,7 +187,6 @@ export default function ResultsScreen() {
     setItemHint(null);
     setCaloriesEdited(false);
     setScanMessage(null);
-    setScanNeedsPremium(false);
     setScanDiscount(0);
     setExtractionWarning(null);
     setRetakeRecommended(false);
@@ -228,10 +230,8 @@ export default function ResultsScreen() {
         if (cancelled || !parsed) return;
         if (parsed.scanMessage) {
           setScanMessage(parsed.scanMessage);
-          setScanNeedsPremium(parsed.scanError === 'limit' && parsed.scanTier !== 'premium');
         } else {
           setScanMessage(null);
-          setScanNeedsPremium(false);
         }
         if (parsed.restaurantName.trim()) {
           setRestaurantName((current) => current || parsed.restaurantName.trim());
@@ -350,7 +350,6 @@ export default function ResultsScreen() {
           }
           scanAppliedRef.current = true;
           setScanMessage(null);
-          setScanNeedsPremium(false);
           if (parsed.restaurantName.trim()) setRestaurantName((current) => current || parsed.restaurantName.trim());
           if (parsed.city.trim()) setCity((current) => current || parsed.city.trim());
           if (parsed.date) setReceiptDate((current) => current || parsed.date || '');
@@ -1427,17 +1426,6 @@ export default function ResultsScreen() {
             ) : null}
           </View>
         ) : null}
-        {!isViewMode && scanNeedsPremium ? (
-          <TouchableOpacity
-            testID="results-premium-link"
-            onPress={() => router.push('/(tabs)/profile')}
-            accessibilityRole="button"
-            accessibilityLabel="Go premium for more scans"
-            style={styles.premiumLink}
-          >
-            <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
-          </TouchableOpacity>
-        ) : null}
         {editingDraft ? (
           <Text testID="results-draft-banner" style={styles.photoMissing}>
             Unfinished scan. Save it to keep the score, or discard it and its photo.
@@ -1788,6 +1776,7 @@ export default function ResultsScreen() {
                 {valueScore.toFixed(0)}
               </Text>
               <Text style={styles.scoreUnit}>calories per dollar</Text>
+              <CalorieEstimateNotice />
             </View>
           </View>
         )}
@@ -1816,6 +1805,11 @@ export default function ResultsScreen() {
             onLoadMore={loadMoreReviews}
             onSubmit={handleSaveReview}
             onDelete={handleDeleteReview}
+            currentUserId={user?.id}
+            onReport={setReportReview}
+            onOpenAuthor={(userId) =>
+              router.push({ pathname: '/(tabs)/diner', params: { userId } })
+            }
           />
         ) : null}
 
@@ -2004,6 +1998,39 @@ export default function ResultsScreen() {
           ) : null}
         </View>
       </ScrollView>
+      <ReportSheet
+        visible={reportReview != null}
+        title="Report this review"
+        onCancel={() => setReportReview(null)}
+        onSubmit={(reason: ContentReportReason, note: string) => {
+          if (!user?.id || !reportReview) return;
+          const target = reportReview;
+          setReportReview(null);
+          showAlert('Submit report', 'Send this report for review?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Report',
+              onPress: () => {
+                void (async () => {
+                  try {
+                    await submitContentReport({
+                      reporterId: user.id,
+                      targetType: 'review',
+                      targetId: target.id,
+                      reason,
+                      note,
+                    });
+                    showAlert('Report sent', 'Thanks. We will review this.');
+                    setReviewAttempt((attempt) => attempt + 1);
+                  } catch (err) {
+                    showAlert('Error', writeFailureMessage(err, 'Could not send this report'));
+                  }
+                })();
+              },
+            },
+          ]);
+        }}
+      />
     </SafeAreaView>
   );
 }

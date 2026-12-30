@@ -28,6 +28,7 @@ export default defineConfig({
     '**/score-refresh-demo.spec.ts',
     '**/scan-precheck-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
+    '**/app-review-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

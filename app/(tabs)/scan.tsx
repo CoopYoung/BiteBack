@@ -99,17 +99,6 @@ export default function ScanScreen() {
       >
         <Text style={styles.premiumLinkText}>Enter receipt by hand</Text>
       </TouchableOpacity>
-      {scanTier !== 'premium' ? (
-        <TouchableOpacity
-          testID="scan-premium-link"
-          onPress={() => router.push('/(tabs)/profile')}
-          accessibilityRole="button"
-          accessibilityLabel="Go premium for more scans"
-          style={styles.premiumLink}
-        >
-          <Text style={styles.premiumLinkText}>Go premium for more scans</Text>
-        </TouchableOpacity>
-      ) : null}
     </View>
   ) : null;
 
@@ -341,7 +330,7 @@ export default function ScanScreen() {
             ) : null}
             {limitNotice}
             <Text testID="scan-privacy" style={styles.permissionHint}>
-              Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
+              Scanning sends this receipt photo to a third-party AI vision service to read the restaurant, items, and prices. You can enter the details by hand instead.
             </Text>
             <TouchableOpacity
               testID="scan-grant-permission"
@@ -388,7 +377,7 @@ export default function ScanScreen() {
             ) : null}
             {limitNotice}
             <Text testID="scan-privacy" style={styles.subtitle}>
-              Receipt photos are sent to the configured AI provider to read the receipt. You can enter the details by hand if the photo cannot be read.
+              Scanning sends this receipt photo to a third-party AI vision service to read the restaurant, items, and prices. You can enter the details by hand instead.
             </Text>
           </View>
 
@@ -403,6 +392,8 @@ export default function ScanScreen() {
                 style={[styles.button, styles.galleryButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handlePickImage}
                 disabled={isProcessing || atLimit}
+                accessibilityRole="button"
+                accessibilityLabel="Upload receipt from gallery"
               >
                 <Icon name="image" size={24} color={COLORS.gray300} />
                 <Text style={styles.buttonLabel}>Gallery</Text>
@@ -412,6 +403,8 @@ export default function ScanScreen() {
                 style={[styles.button, styles.captureButton, atLimit ? { opacity: 0.4 } : null]}
                 onPress={handleTakePhoto}
                 disabled={isProcessing || atLimit}
+                accessibilityRole="button"
+                accessibilityLabel="Take receipt photo"
               >
                 <Icon name="camera" size={32} color={COLORS.dark} />
               </TouchableOpacity>
@@ -420,6 +413,8 @@ export default function ScanScreen() {
                 style={[styles.button, styles.flipButton]}
                 onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
                 disabled={isProcessing}
+                accessibilityRole="button"
+                accessibilityLabel="Flip camera"
               >
                 <Text style={styles.flipText}>Flip</Text>
               </TouchableOpacity>
