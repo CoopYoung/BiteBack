@@ -564,17 +564,38 @@ export default function ProfileScreen() {
         />
       ) : (
         favorites.map((favorite) => (
-          <ListRow
-            key={favorite.restaurant_key}
-            testID="profile-favorite"
-            title={favorite.restaurant_name}
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/restaurant',
-                params: { name: favorite.restaurant_name },
-              })
-            }
-          />
+          <View key={favorite.restaurant_key} style={styles.favoriteRow}>
+            <View style={styles.favoriteCopy}>
+              <ListRow
+                testID="profile-favorite"
+                title={favorite.restaurant_name}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/restaurant',
+                    params: { name: favorite.restaurant_name },
+                  })
+                }
+              />
+            </View>
+            <TouchableOpacity
+              testID="profile-favorite-compare"
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/compare',
+                  params: {
+                    mode: 'restaurants',
+                    r1: favorite.restaurant_name,
+                    c1: user?.city ?? '',
+                  },
+                })
+              }
+              style={styles.favoriteCompare}
+              accessibilityRole="button"
+              accessibilityLabel={`Compare ${favorite.restaurant_name}`}
+            >
+              <Text style={styles.favoriteCompareText}>Compare</Text>
+            </TouchableOpacity>
+          </View>
         ))
       )}
 
@@ -1076,6 +1097,29 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     marginTop: THEME.spacing.lg,
     marginBottom: THEME.spacing.md,
+  },
+  favoriteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.sm,
+  },
+  favoriteCopy: {
+    flex: 1,
+  },
+  favoriteCompare: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+  },
+  favoriteCompareText: {
+    color: COLORS.white,
+    fontWeight: THEME.weight.semibold,
+    fontSize: THEME.fonts.sm,
   },
   badgesRow: {
     gap: THEME.spacing.sm,

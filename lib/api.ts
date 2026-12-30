@@ -123,6 +123,8 @@ export type {
 export type { DishSearchCursor, DishSearchFilters, DishSearchHit, DishSearchSort } from '@/lib/api/discover';
 export { fetchDishDetail } from '@/lib/api/dish';
 export type { DishDetail } from '@/lib/api/dish';
+export { fetchRestaurantCompare } from '@/lib/api/compare';
+export type { CompareRestaurantRef, RestaurantCompareResult } from '@/lib/api/compare';
 
 export { fetchPriceOutlookData } from '@/lib/api/prices';
 export type { PriceOutlookData } from '@/lib/api/prices';
