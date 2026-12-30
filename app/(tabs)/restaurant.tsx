@@ -441,12 +441,23 @@ export default function RestaurantScreen() {
             ) : (
               <BeTheFirst
                 testID="restaurant-be-first"
-                title={`Be the first to score ${name}`}
+                title={
+                  (ratingSummary.count > 0 || (bitterScore?.sampleCount ?? 0) > 0
+                    ? 'Help score '
+                    : 'Be the first to score ') + name
+                }
                 visitCount={visits.length}
                 ratingCount={ratingSummary.count}
                 sampleCount={bitterScore?.sampleCount ?? crowd?.scanCount ?? 0}
                 onScan={() => router.push('/(tabs)/scan')}
-                onRate={() => router.push('/(tabs)/history')}
+                onRate={() => {
+                  const latest = visits[0];
+                  if (latest) {
+                    router.push({ pathname: '/(tabs)/results', params: { receiptId: latest.id } });
+                  } else {
+                    router.push('/(tabs)/scan');
+                  }
+                }}
               />
             )}
             </SkeletonCrossfade>

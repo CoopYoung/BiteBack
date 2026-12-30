@@ -232,11 +232,14 @@ export default function DishScreen() {
           body="This dish is not in the crowd data for that city yet."
         />
       ) : !dishHasEnoughSamples(detail) ? (
-        <View testID="dish-empty" style={styles.content}>
+        <ScrollView testID="dish-empty" contentContainerStyle={styles.content}>
           <BeTheFirst
             testID="dish-be-first"
-            title={`Be the first to rank ${detail.itemName}`}
-            visitCount={0}
+            title={
+              (detail.ratingCount > 0 || detail.sampleCount > 0
+                ? 'Add a rating for '
+                : 'Be the first to rank ') + detail.itemName
+            }
             ratingCount={detail.ratingCount}
             sampleCount={detail.sampleCount}
             priceMin={detail.priceMin}
@@ -249,7 +252,7 @@ export default function DishScreen() {
               })
             }
           />
-        </View>
+        </ScrollView>
       ) : (
         <ContentReveal visible style={styles.reveal}>
         <ScrollView contentContainerStyle={styles.content}>

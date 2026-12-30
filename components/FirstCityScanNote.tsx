@@ -52,7 +52,7 @@ export function FirstCityScanNote({
     <Animated.View testID={testID} style={motion}>
       <GlassSurface style={styles.glass}>
         <Text style={styles.title} accessibilityRole="header">
-          You started the {label} map
+          Your first scan in {label}
         </Text>
         <Text testID={`${testID}-body`} style={styles.body}>
           This is your first scored scan here. Invite a friend so Go now and Avoid can unlock.

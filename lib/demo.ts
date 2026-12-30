@@ -311,6 +311,7 @@ interface DemoState {
     id: string;
     city: string;
     cityKey: string;
+    country: string;
     restaurantName: string;
     note: string;
   }>;
@@ -973,6 +974,7 @@ function seed(): DemoState {
         id: 'demo-editor-boise-1',
         city: 'Boise',
         cityKey: 'boise',
+        country: 'US',
         restaurantName: 'Local Table (sample)',
         note: 'Ask for the weekday lunch plate. No crowd score yet.',
       },
@@ -4510,6 +4512,7 @@ export function demoFetchCityProgress(city: string): CityProgress {
     dinerCount: diners.size,
     restaurantCount: restaurants.size,
     qualifyingRestaurants: qualifying,
+    goAvoidUnlocked: qualifying > 0,
     fallbackCities: rankFallbackCities(
       [...fallbackPool.entries()].map(([key, row]) => ({
         city: row.city,
@@ -4526,9 +4529,16 @@ export function demoFetchCityProgress(city: string): CityProgress {
 export function demoListEditorPicks(city: string): EditorPick[] {
   const match = cityKey(city);
   if (!match) return [];
+  const country = state.user.country ?? '';
   return state.editorPicks
-    .filter((pick) => pick.cityKey === match)
-    .map((pick) => ({ ...pick }));
+    .filter((pick) => pick.cityKey === match && (pick.country || '') === country)
+    .map((pick) => ({
+      id: pick.id,
+      city: pick.city,
+      cityKey: pick.cityKey,
+      restaurantName: pick.restaurantName,
+      note: pick.note,
+    }));
 }
 
 export function demoUpsertEditorPick(city: string, restaurantName: string, note: string): string {
@@ -4538,8 +4548,12 @@ export function demoUpsertEditorPick(city: string, restaurantName: string, note:
   const clipped = clipEditorNote(note);
   if (!cityName || !name || !clipped) throw new Error('City, restaurant, and note are required');
   const key = cityKey(cityName);
+  const country = state.user.country ?? '';
   const existing = state.editorPicks.find(
-    (pick) => pick.cityKey === key && restaurantKey(pick.restaurantName) === restaurantKey(name),
+    (pick) =>
+      pick.cityKey === key &&
+      (pick.country || '') === country &&
+      restaurantKey(pick.restaurantName) === restaurantKey(name),
   );
   if (existing) {
     existing.city = cityName;
@@ -4553,6 +4567,7 @@ export function demoUpsertEditorPick(city: string, restaurantName: string, note:
     id,
     city: cityName,
     cityKey: key,
+    country,
     restaurantName: name,
     note: clipped,
   });

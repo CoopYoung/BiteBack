@@ -53,3 +53,24 @@ test('shows sparse Boise progress, editor picks, and a first-scan note', async (
   await expect(page.getByTestId('first-city-scan')).toBeVisible();
   await expect(page.getByTestId('first-city-scan-body')).toContainText('first scored scan');
 });
+
+test('keeps the whole cold-start Discover content reachable at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signInDemo(page);
+  await page.getByTestId('home-discover').click();
+  await page.getByTestId('discover-city-boise').click();
+  await expect(page.getByTestId('discover-empty-data')).toBeVisible();
+
+  const global = page.getByTestId('discover-empty-data-global');
+  await global.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect(global).toBeInViewport();
+  const reachable = await global.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return top != null && (element === top || element.contains(top));
+  });
+  expect(reachable).toBe(true);
+
+  await global.click();
+  await expect(page.getByTestId('leaderboard-scope-global')).toBeVisible();
+});

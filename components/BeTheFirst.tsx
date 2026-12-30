@@ -7,7 +7,7 @@ import { formatCurrency } from '@/lib/utils';
 
 interface BeTheFirstProps {
   title?: string;
-  visitCount: number;
+  visitCount?: number;
   ratingCount: number;
   sampleCount: number;
   priceMin?: number | null;
@@ -37,17 +37,19 @@ export function BeTheFirst({
 
   return (
     <GlassSurface testID={testID} style={styles.glass}>
-      <Text style={styles.kicker}>Be the first</Text>
+      <Text style={styles.kicker}>{ratingCount > 0 ? 'Add your rating' : 'Be the first'}</Text>
       <Text testID={`${testID}-title`} style={styles.title} accessibilityRole="header">
         {title}
       </Text>
-      <Text testID={`${testID}-visits`} style={styles.body}>
-        {visitCount === 0
-          ? 'You have not logged a visit here yet.'
-          : visitCount === 1
-            ? 'You have 1 visit here.'
-            : `You have ${visitCount} visits here.`}
-      </Text>
+      {visitCount != null ? (
+        <Text testID={`${testID}-visits`} style={styles.body}>
+          {visitCount === 0
+            ? 'You have not logged a visit here yet.'
+            : visitCount === 1
+              ? 'You have 1 visit here.'
+              : `You have ${visitCount} visits here.`}
+        </Text>
+      ) : null}
       <Text testID={`${testID}-ratings`} style={styles.body}>
         {ratingCount === 1 ? '1 rating so far.' : `${ratingCount} ratings so far.`}
       </Text>
@@ -60,9 +62,6 @@ export function BeTheFirst({
           Typical price stays hidden until this place has enough crowd samples.
         </Text>
       )}
-      <Text style={styles.note}>
-        Crowd scores stay hidden until the usual sample floor is met. A rating from you helps the next diner.
-      </Text>
       <PressableScale
         testID={`${testID}-scan`}
         accessibilityRole="button"

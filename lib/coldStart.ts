@@ -76,10 +76,9 @@ export function cityGoAvoidUnlocked(input: {
   qualifyingRestaurants?: number;
 }): boolean {
   if ((input.qualifyingRestaurants ?? 0) > 0) return true;
-  return (
-    input.backedScanCount >= CITY_GO_AVOID_MIN_SAMPLES &&
-    input.dinerCount >= CITY_GO_AVOID_MIN_DINERS
-  );
+  // City-wide totals are not enough. Go now and Avoid need one restaurant
+  // to meet the sample and diner floors.
+  return false;
 }
 
 export function cityIsSparse(input: CityProgressInput): boolean {
@@ -100,6 +99,7 @@ export function cityProgressFromCounts(input: {
   dinerCount: number;
   restaurantCount?: number;
   qualifyingRestaurants?: number;
+  goAvoidUnlocked?: boolean;
   fallbackCities?: FallbackCity[];
   editorPicks?: EditorPick[];
 }): CityProgress {
@@ -110,11 +110,13 @@ export function cityProgressFromCounts(input: {
     input.unbackedScanCount == null
       ? Math.max(0, scanCount - backedScanCount)
       : Math.max(0, Math.floor(input.unbackedScanCount));
-  const goAvoidUnlocked = cityGoAvoidUnlocked({
-    backedScanCount,
-    dinerCount,
-    qualifyingRestaurants: input.qualifyingRestaurants,
-  });
+  const goAvoidUnlocked =
+    input.goAvoidUnlocked ??
+    cityGoAvoidUnlocked({
+      backedScanCount,
+      dinerCount,
+      qualifyingRestaurants: input.qualifyingRestaurants,
+    });
   const dinerLeaderboardUnlocked = dinerCount >= CITY_DINER_LEADERBOARD_MIN_DINERS;
   const restaurantLeaderboardUnlocked =
     (input.qualifyingRestaurants ?? 0) > 0 ||
@@ -172,7 +174,7 @@ export function cityProgressCopy(progress: CityProgress): { title: string; body:
   if (progress.scanCount === 0) {
     return {
       title: `${city} is just getting started`,
-      body: `No scored scans yet. Go now and Avoid unlock after ${CITY_GO_AVOID_MIN_SAMPLES} backed scans from ${CITY_GO_AVOID_MIN_DINERS} diners. Scan a receipt to put this city on the map.`,
+      body: `No scored scans yet. Be the first to rate a meal here by scanning a receipt. Go now and Avoid unlock after ${CITY_GO_AVOID_MIN_SAMPLES} backed scans from ${CITY_GO_AVOID_MIN_DINERS} diners at the same restaurant.`,
     };
   }
   const scans = progress.scanCount === 1 ? '1 scored scan' : `${progress.scanCount} scored scans`;
@@ -181,9 +183,24 @@ export function cityProgressCopy(progress: CityProgress): { title: string; body:
     progress.unbackedScanCount > 0
       ? ` ${progress.backedScanCount} of those scans are backed.`
       : '';
+  const remaining: string[] = [];
+  if (progress.scansNeeded > 0) {
+    remaining.push(
+      `${progress.scansNeeded} more backed ${progress.scansNeeded === 1 ? 'scan' : 'scans'}`,
+    );
+  }
+  if (progress.dinersNeeded > 0) {
+    remaining.push(
+      `${progress.dinersNeeded} more ${progress.dinersNeeded === 1 ? 'diner' : 'diners'}`,
+    );
+  }
+  const next =
+    remaining.length > 0
+      ? `Add your rating: at least ${remaining.join(' and ')} still needed at the same restaurant.`
+      : 'Add another rating to help one restaurant reach that floor. City-wide totals can already look complete while every restaurant is still below the sample floor.';
   return {
     title: `${city} is still filling in`,
-    body: `${city} has ${scans} from ${diners}.${backed} Go now and Avoid need ${CITY_GO_AVOID_MIN_SAMPLES} backed scans and ${CITY_GO_AVOID_MIN_DINERS} diners. ${progress.scansNeeded} more backed ${progress.scansNeeded === 1 ? 'scan' : 'scans'} and ${progress.dinersNeeded} more ${progress.dinersNeeded === 1 ? 'diner' : 'diners'} to go.`,
+    body: `${city} has ${scans} from ${diners}.${backed} Go now and Avoid need ${CITY_GO_AVOID_MIN_SAMPLES} backed scans and ${CITY_GO_AVOID_MIN_DINERS} diners at the same restaurant. ${next}`,
   };
 }
 

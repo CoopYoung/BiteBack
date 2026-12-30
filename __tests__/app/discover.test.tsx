@@ -1,20 +1,24 @@
 import React from 'react';
+import { FlatList } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ back: jest.fn(), push: mockPush, setParams: jest.fn() }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void | (() => void)) => {
     const ReactLib = require('react') as typeof import('react');
     ReactLib.useEffect(() => effect(), [effect]);
   },
 }));
 
+let mockCity = 'Austin';
+let mockParams: { city?: string } = {};
+
 jest.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
-    user: { id: 'user-1', city: 'Austin' },
+    user: { id: 'user-1', city: mockCity },
   }),
 }));
 
@@ -354,5 +358,68 @@ describe('Discover screen', () => {
     });
     expect(fetchDiscoverLists).toHaveBeenLastCalledWith('');
     expect(screen.queryByTestId('discover-empty-data')).toBeNull();
+  });
+
+  describe('review: cold start states', () => {
+    const base = {
+      city: 'Austin',
+      cityKey: 'austin',
+      country: 'US',
+      scanCount: 0,
+      backedScanCount: 0,
+      unbackedScanCount: 0,
+      dinerCount: 0,
+      restaurantCount: 0,
+      scansNeeded: 5,
+      dinersNeeded: 2,
+      goAvoidUnlocked: false,
+      dinerLeaderboardUnlocked: false,
+      restaurantLeaderboardUnlocked: false,
+      sparse: true,
+      fallbackCities: [{ city: 'Chicago', cityKey: 'chicago', scanCount: 12, dinerCount: 3 }],
+      editorPicks: [
+        { id: 'p1', city: 'Austin', cityKey: 'austin', restaurantName: 'Local Table', note: 'Lunch' },
+      ],
+    };
+
+    afterEach(() => {
+      mockCity = 'Austin';
+      mockParams = {};
+    });
+
+    it('puts a brand-new city inside the scrollable Discover list', async () => {
+      (fetchCityProgress as jest.Mock).mockResolvedValue(base);
+      const screen = render(<DiscoverScreen />);
+      await waitFor(() => expect(screen.getByText('Austin is just getting started')).toBeTruthy());
+      const list = screen.UNSAFE_getByType(FlatList);
+      expect(withinList(list.props.ListHeaderComponent)).toBe(true);
+    });
+
+    function withinList(header: React.ReactElement): boolean {
+      const rendered = render(header);
+      return rendered.queryByTestId('discover-empty-data') != null;
+    }
+
+    it('invites a user without a city to add a first rating', async () => {
+      mockCity = '';
+      (fetchCityProgress as jest.Mock).mockResolvedValue({ ...base, city: '', cityKey: '', editorPicks: [] });
+      const screen = render(<DiscoverScreen />);
+      await waitFor(() => expect(screen.getByTestId('discover-no-city-chicago')).toBeTruthy());
+      expect(fetchCityProgress).toHaveBeenCalledWith('');
+      expect(screen.getByText(/first rating from where you ate/)).toBeTruthy();
+      fireEvent.press(screen.getByTestId('discover-no-city-scan'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/scan');
+      fireEvent.press(screen.getByTestId('discover-no-city-chicago'));
+      await waitFor(() => expect(fetchCityProgress).toHaveBeenCalledWith('Chicago'));
+    });
+
+    it('shows an invited city to a user without a profile city', async () => {
+      mockCity = '';
+      mockParams = { city: 'Austin' };
+      (fetchCityProgress as jest.Mock).mockResolvedValue(base);
+      const screen = render(<DiscoverScreen />);
+      await waitFor(() => expect(screen.getByTestId('discover-empty-data-editors')).toBeTruthy());
+      expect(screen.getByText('Local Table')).toBeTruthy();
+    });
   });
 });

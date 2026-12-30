@@ -115,7 +115,9 @@ export default function PicksScreen() {
               />
             ) : (
               <Text testID="picks-empty" style={styles.emptyText}>
-                No new picks yet
+                {user?.city?.trim()
+                  ? 'No new picks yet. Scan another meal to add your rating.'
+                  : 'Set your city on Profile, or scan a receipt to add your first rating.'}
               </Text>
             )
           }

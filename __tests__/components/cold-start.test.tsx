@@ -92,3 +92,36 @@ describe('cold start UI', () => {
     expect(shown.getByTestId('first-city-scan-body')).toBeTruthy();
   });
 });
+
+describe('cold start honesty', () => {
+  it('does not claim to be first when other diners already contributed', () => {
+    const screen = render(
+      <BeTheFirst title="Add a rating for Potato bowl" ratingCount={2} sampleCount={2} onScan={jest.fn()} />,
+    );
+    expect(screen.queryByText('Be the first')).toBeNull();
+    expect(screen.queryByTestId('be-the-first-visits')).toBeNull();
+    const note = render(<FirstCityScanNote city="Boise" visible />);
+    expect(note.getByText('Your first scan in Boise')).toBeTruthy();
+    expect(note.queryByText('You started the Boise map')).toBeNull();
+  });
+
+  it('does not show a completed fraction while the city is still locked', () => {
+    const locked = cityProgressFromCounts({
+      city: 'Boise',
+      scanCount: 6,
+      backedScanCount: 6,
+      dinerCount: 3,
+      goAvoidUnlocked: false,
+    });
+    const screen = render(
+      <CityColdStart
+        progress={locked}
+        onScan={jest.fn()}
+        onInvite={jest.fn()}
+      />,
+    );
+    expect(screen.queryByText('6 / 6')).toBeNull();
+    expect(screen.getByText('6 backed')).toBeTruthy();
+    expect(screen.getByText(/same restaurant/)).toBeTruthy();
+  });
+});

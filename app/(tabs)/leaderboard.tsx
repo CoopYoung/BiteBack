@@ -238,7 +238,7 @@ export default function LeaderboardScreen() {
   );
 
   const emptyCopy = () => {
-    if (scope === 'city' && !user?.city) return 'Set your city on Profile to see this board';
+    if (scope === 'city' && !user?.city) return 'Set your city on Profile, or scan a receipt to add your first rating.';
     if (scope === 'country' && !user?.country) return 'Set your country on Profile to see this board';
     if (board === 'restaurants') return 'No restaurants on this board yet';
     if (scope === 'city') return 'No users in your city yet';
@@ -262,7 +262,7 @@ export default function LeaderboardScreen() {
     }
     const needsCity = scope === 'city' && !user?.city;
     const needsCountry = scope === 'country' && !user?.country;
-    if (!needsCity && !needsCountry && progress?.sparse && (scope === 'city' || board === 'restaurants')) {
+    if (!needsCity && !needsCountry && progress?.sparse && scope === 'city') {
       return (
         <CityColdStart
           testID="leaderboard-cold-start"
@@ -275,6 +275,9 @@ export default function LeaderboardScreen() {
               showAlert('Share', 'Could not share the invite');
             });
           }}
+          onOpenCity={(city) =>
+            router.push({ pathname: '/(tabs)/discover', params: { city } })
+          }
           onOpenLeaderboard={(next) => setScope(next)}
         />
       );

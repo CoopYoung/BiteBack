@@ -214,8 +214,10 @@ What this suite checks:
   at the per-user cap.
 - City cold start: `get_city_progress` counts visible scored receipts,
   skips hidden authors, blocked diners, drafts, and treats unbacked
-  receipts as scans that do not unlock Go/Avoid. A moderator can write
-  `city_editor_picks`. A diner cannot. Picks drop out of the diner
+  receipts as scans that do not unlock Go/Avoid. Six scans spread across
+  restaurants stay sparse. A moderator can write `city_editor_picks`
+  through the RPCs. A diner cannot read the table or the author ids.
+  Picks are keyed by city and country. Picks drop out of the diner
   progress payload after the city unlocks. Anon cannot call the RPC.
 - Restaurant compare: `compare_restaurants` returns aggregate scores,
   typical price, calories per dollar, and shared dishes for two or three

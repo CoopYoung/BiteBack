@@ -16,6 +16,7 @@ interface CityColdStartProps {
   meals?: ShareMeal[];
   streak?: number | null;
   testID?: string;
+  embedded?: boolean;
   onScan: () => void;
   onInvite: () => void;
   onOpenCity?: (city: string) => void;
@@ -28,6 +29,7 @@ export function CityColdStart({
   meals = [],
   streak = null,
   testID = 'city-cold-start',
+  embedded = false,
   onScan,
   onInvite,
   onOpenCity,
@@ -37,7 +39,7 @@ export function CityColdStart({
   const copy = cityProgressCopy(progress);
 
   return (
-    <View testID={testID} style={styles.wrap}>
+    <View testID={testID} style={[styles.wrap, embedded && styles.embedded]}>
       <GlassSurface testID={`${testID}-glass`} style={styles.glass}>
         <Text testID={`${testID}-title`} style={styles.title} accessibilityRole="header">
           {copy.title}
@@ -49,12 +51,20 @@ export function CityColdStart({
           <Metric
             testID={`${testID}-scans`}
             label="Backed scans"
-            value={`${progress.backedScanCount} / ${progress.backedScanCount + progress.scansNeeded}`}
+            value={
+              !progress.goAvoidUnlocked && progress.scansNeeded === 0
+                ? `${progress.backedScanCount} backed`
+                : `${progress.backedScanCount} / ${progress.backedScanCount + progress.scansNeeded}`
+            }
           />
           <Metric
             testID={`${testID}-diners`}
             label="Diners"
-            value={`${progress.dinerCount} / ${progress.dinerCount + progress.dinersNeeded}`}
+            value={
+              !progress.goAvoidUnlocked && progress.dinersNeeded === 0
+                ? `${progress.dinerCount} diners`
+                : `${progress.dinerCount} / ${progress.dinerCount + progress.dinersNeeded}`
+            }
           />
         </View>
         {progress.unbackedScanCount > 0 ? (
@@ -67,7 +77,7 @@ export function CityColdStart({
         <Text testID={`${testID}-unlock`} style={styles.note}>
           {progress.goAvoidUnlocked
             ? 'Go now and Avoid are open for this city.'
-            : 'Go now, Avoid, and restaurant ranks stay closed until those floors are met.'}
+            : 'Go now, Avoid, and restaurant ranks stay closed until one restaurant meets those floors.'}
         </Text>
         <PressableScale
           testID={`${testID}-scan`}
@@ -109,7 +119,7 @@ export function CityColdStart({
             Cities with more scans
           </Text>
           <Text style={styles.note}>
-            Same country, ranked by backed scan volume. Scores stay on those cities own sample rules.
+            {progress.country ? 'Same country, ranked' : 'All countries, ranked'} by backed scan volume. Each city shows its own scores.
           </Text>
           {progress.fallbackCities.map((city) => (
             <FallbackRow
@@ -246,6 +256,9 @@ const styles = StyleSheet.create({
     gap: THEME.spacing.md,
     paddingHorizontal: THEME.pagePadding,
     paddingBottom: THEME.spacing.md,
+  },
+  embedded: {
+    paddingHorizontal: 0,
   },
   glass: {
     padding: THEME.spacing.md,

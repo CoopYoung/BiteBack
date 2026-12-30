@@ -70,16 +70,24 @@ function asProgress(city: string, value: unknown): CityProgress {
     dinerCount: asInt(row.diner_count),
     restaurantCount: asInt(row.restaurant_count),
     qualifyingRestaurants: row.go_avoid_unlocked === true ? 1 : 0,
+    goAvoidUnlocked:
+      typeof row.go_avoid_unlocked === 'boolean' ? row.go_avoid_unlocked : undefined,
     fallbackCities: asFallback(row.fallback_cities),
     editorPicks: picks,
   });
 }
 
+async function cacheUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id ?? 'anon';
+}
+
 export async function fetchCityProgress(city: string): Promise<CityProgress> {
   const trimmed = clipText(city, CITY_MAX);
   if (isDemoMode()) return demoFetchCityProgress(trimmed);
+  const userId = await cacheUserId();
   return withOfflineCache(
-    `cache:city-progress:${cityKey(trimmed) || 'none'}`,
+    `cache:city-progress:${userId}:${cityKey(trimmed) || 'none'}`,
     async () => {
       const { data, error } = await supabase.rpc('get_city_progress', { p_city: trimmed });
       if (error) throw error;
@@ -93,7 +101,10 @@ export async function fetchCityProgress(city: string): Promise<CityProgress> {
 export async function fetchCityEditorPicks(city: string): Promise<EditorPick[]> {
   const trimmed = clipText(city, CITY_MAX);
   if (isDemoMode()) return demoListEditorPicks(trimmed);
-  const { data, error } = await supabase.rpc('list_city_editor_picks', { p_city: trimmed });
+  const { data, error } = await supabase.rpc('list_city_editor_picks', {
+    p_city: trimmed,
+    p_country: null,
+  });
   if (error) throw new Error(error.message);
   return ((data ?? []) as unknown[]).map(asPick).filter((pick): pick is EditorPick => pick != null);
 }
@@ -111,6 +122,7 @@ export async function saveCityEditorPick(
     p_city: nextCity,
     p_restaurant: nextName,
     p_note: nextNote,
+    p_country: null,
   });
   if (error) throw new Error(error.message);
   return typeof data === 'string' ? data : '';

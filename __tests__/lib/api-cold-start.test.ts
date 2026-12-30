@@ -6,6 +6,7 @@ import {
   fetchCityProgress,
   saveCityEditorPick,
 } from '@/lib/api';
+import { cityProgressCopy } from '@/lib/coldStart';
 
 describe('city cold start API', () => {
   beforeEach(() => {
@@ -58,5 +59,35 @@ describe('city cold start API', () => {
   it('throws when the progress RPC fails', async () => {
     mockSupabase.rpc.mockResolvedValueOnce({ data: null, error: { message: 'nope' } });
     await expect(fetchCityProgress('Boise')).rejects.toThrow('Failed to fetch city progress');
+  });
+
+  it('keeps a city sparse when scans are spread across restaurants', async () => {
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: {
+        city: 'Boise',
+        city_key: 'boise',
+        country: 'US',
+        scan_count: 6,
+        backed_scan_count: 6,
+        unbacked_scan_count: 0,
+        diner_count: 3,
+        restaurant_count: 6,
+        go_avoid_unlocked: false,
+        sparse: true,
+        fallback_cities: [{ city: 'Austin', city_key: 'austin', scan_count: 20, diner_count: 6 }],
+        editor_picks: [
+          { id: 'p1', city: 'Boise', city_key: 'boise', restaurant_name: 'Local Table', note: 'Lunch' },
+        ],
+      },
+      error: null,
+    });
+    const progress = await fetchCityProgress('Boise');
+    expect(progress.goAvoidUnlocked).toBe(false);
+    expect(progress.sparse).toBe(true);
+    expect(progress.editorPicks).toHaveLength(1);
+    expect(progress.fallbackCities).toHaveLength(1);
+    const copy = cityProgressCopy(progress).body;
+    expect(copy).toContain('same restaurant');
+    expect(copy).not.toContain('0 more');
   });
 });
