@@ -108,6 +108,10 @@ export function parseOpsHealth(value: unknown, fallbackDays: OpsHealthPeriod = 7
         : Number(row.estimated_scan_cost_usd);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
     })(),
+    precheck_passed: asInt(row.precheck_passed),
+    precheck_warned: asInt(row.precheck_warned),
+    precheck_overridden: asInt(row.precheck_overridden),
+    precheck_retaken: asInt(row.precheck_retaken),
   };
 }
 

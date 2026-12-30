@@ -1,27 +1,9 @@
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { chooseAndScanGalleryPhoto } from './scan-photo';
 import { skipOnboardingIfShown } from './skip-onboarding';
 
-const receiptImage = path.join(process.cwd(), 'assets/images/icon.png');
-
 async function chooseGalleryPhoto(page: Page) {
-  await page.evaluate(() => {
-    const original = EventTarget.prototype.dispatchEvent;
-    EventTarget.prototype.dispatchEvent = function (event: Event) {
-      if (
-        this instanceof HTMLInputElement &&
-        this.type === 'file' &&
-        event.type === 'click'
-      ) {
-        return true;
-      }
-      return original.call(this, event);
-    };
-  });
-  await page.getByTestId('scan-gallery-fallback').click();
-  const fileInput = page.locator('input[type="file"]');
-  await expect(fileInput).toBeAttached();
-  await fileInput.setInputFiles(receiptImage);
+  await chooseAndScanGalleryPhoto(page);
 }
 
 function nextDialogMessage(page: Page): Promise<string> {

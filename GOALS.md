@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
+
 - [x] **Q31 compare restaurants side by side** — see Completed.
 
 - [x] **Q28 saved restaurant and dish alerts** — see Completed.
@@ -138,6 +140,18 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
+  Notes: Scan shows framing tips and a preview with rotate and crop.
+  On-device checks warn on tiny, blurry, dark, washed-out, or shadowed
+  photos, with Retake or Use anyway. Thresholds follow the PR #81
+  degradation table: warn below 320 px long edge (down300), sharpness
+  under 18 (blur1/blur2), overexposed only when bright and contrast is
+  under 0.3, and no cropped warning because close readable shots fill
+  the frame. Scan, permission, and preview screens scroll on short
+  viewports. Apply `20261230130000_scan_precheck_metrics.sql`.
+  Lint 0 errors, tsc clean, unit 967, integration 173, Playwright 21 live + 29 demo
+  after merging Q31 main and the photo-check review fixes.
 
 - [x] **Q31 compare restaurants side by side** — 2026-12-30
   Notes: Compare keeps the existing meal mode and adds a Restaurants

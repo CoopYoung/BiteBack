@@ -386,6 +386,9 @@ band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
 width, saves a restaurant to raise a glass toast above the tab bar,
 dismisses a notification row, and checks that flexed lists stay inside
 the screen above the tab bar.
+The demo Q30 suite shows scan photo tips, opens a preview of a generated
+receipt, warns on a blurry generated photo, retakes, then scans a sharp
+generated receipt. Gallery scan helpers confirm the preview before review.
 
 ## Receipt eval harness
 
