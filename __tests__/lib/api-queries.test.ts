@@ -309,6 +309,17 @@ describe('fetchUserBadges', () => {
 });
 
 describe('saveReceipt', () => {
+  it('rejects an objectionable restaurant name', async () => {
+    await expect(
+      saveReceipt('r1', 'user-123', {
+        restaurantName: 'kill yourself',
+        subtotal: 8,
+        total: 8,
+        totalCalories: 800,
+      }),
+    ).rejects.toThrow('This text is not allowed');
+  });
+
   function mockReceiptSave(receipt: { id: string; restaurant_name: string }) {
     const userUpdates: Array<Record<string, unknown>> = [];
     const receiptUpdates: Array<Record<string, unknown>> = [];

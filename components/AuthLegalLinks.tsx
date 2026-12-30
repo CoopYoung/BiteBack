@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -7,15 +7,15 @@ export function AuthLegalLinks() {
   return (
     <View style={styles.row}>
       <Link href="/(auth)/privacy" asChild>
-        <Text testID="auth-privacy-link" style={styles.link} accessibilityRole="link">
-          Privacy policy
-        </Text>
+        <Pressable testID="auth-privacy-link" accessibilityRole="link" style={styles.linkHit}>
+          <Text style={styles.link}>Privacy policy</Text>
+        </Pressable>
       </Link>
       <Text style={styles.sep}>·</Text>
       <Link href="/(auth)/terms" asChild>
-        <Text testID="auth-terms-link" style={styles.link} accessibilityRole="link">
-          Terms of use
-        </Text>
+        <Pressable testID="auth-terms-link" accessibilityRole="link" style={styles.linkHit}>
+          <Text style={styles.link}>Terms of use</Text>
+        </Pressable>
       </Link>
     </View>
   );
@@ -28,6 +28,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: THEME.spacing.sm,
     marginTop: THEME.spacing.lg,
+  },
+  linkHit: {
+    minHeight: THEME.minTouch,
+    minWidth: THEME.minTouch,
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.sm,
   },
   link: {
     color: COLORS.link,

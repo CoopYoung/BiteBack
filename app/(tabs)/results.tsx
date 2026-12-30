@@ -1807,6 +1807,9 @@ export default function ResultsScreen() {
             onDelete={handleDeleteReview}
             currentUserId={user?.id}
             onReport={setReportReview}
+            onOpenAuthor={(userId) =>
+              router.push({ pathname: '/(tabs)/diner', params: { userId } })
+            }
           />
         ) : null}
 

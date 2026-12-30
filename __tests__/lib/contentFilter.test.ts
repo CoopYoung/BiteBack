@@ -2,6 +2,7 @@ import {
   OBJECTIONABLE_TEXT_MESSAGE,
   assertAllowedUserText,
   containsObjectionableText,
+  fallbackProfileName,
 } from '@/lib/contentFilter';
 
 describe('content filter', () => {
@@ -20,5 +21,11 @@ describe('content filter', () => {
   it('does not flag a blocked word that is only a substring of another word', () => {
     expect(containsObjectionableText('grape soda')).toBe(false);
     expect(containsObjectionableText('therapist recommended this bowl')).toBe(false);
+    expect(containsObjectionableText('skill yourself with this recipe')).toBe(false);
+  });
+
+  it('builds a safe fallback profile name from email or user id', () => {
+    expect(fallbackProfileName('ada@biteback.test', 'abcd-efgh')).toBe('ada');
+    expect(fallbackProfileName('kill.yourself@biteback.test', 'abcd-efgh-ijkl')).toBe('diner-abcdefgh');
   });
 });

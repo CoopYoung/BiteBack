@@ -113,6 +113,7 @@ export async function saveRestaurantReview(input: {
     throw new Error('Failed to save review: review is too long');
   }
   assertAllowedUserText(body);
+  assertAllowedUserText(input.restaurantName);
 
   try {
     const { data, error } = await supabase

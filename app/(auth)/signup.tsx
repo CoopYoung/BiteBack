@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { authErrorMessage } from '@/lib/authErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { AuthLegalLinks } from '@/components/AuthLegalLinks';
@@ -48,7 +49,7 @@ export default function SignupScreen() {
       await signUp(email, password, username);
       router.replace('/(tabs)');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to sign up');
+      setError(authErrorMessage(err, 'Failed to sign up'));
     } finally {
       setIsLoading(false);
     }

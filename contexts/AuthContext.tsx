@@ -9,6 +9,7 @@ import {
   recoveryTokensFromUrl,
 } from '@/lib/passwordReset';
 import { clipText, USERNAME_MAX } from '@/lib/textLimits';
+import { assertAllowedUserText, fallbackProfileName } from '@/lib/contentFilter';
 import { User } from '@/types';
 
 interface AuthContextType {
@@ -60,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const existing = await loadProfile(authUser.id);
     if (existing) return existing;
 
-    const username = clipText(authUser.email?.split('@')[0] ?? 'user', USERNAME_MAX) || 'user';
+    const username = fallbackProfileName(authUser.email, authUser.id);
     const { error: insertError } = await supabase.from('users').insert({
       id: authUser.id,
       username,
@@ -146,6 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = async (email: string, password: string, username: string) => {
     const boundedUsername = clipText(username, USERNAME_MAX);
     if (!boundedUsername) throw new Error('Username is required');
+    assertAllowedUserText(boundedUsername);
     if (isDemoMode()) {
       setUser(demoSignUp(email, boundedUsername));
       return;

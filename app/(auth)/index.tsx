@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Link } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { authErrorMessage } from '@/lib/authErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { AuthLegalLinks } from '@/components/AuthLegalLinks';
@@ -34,7 +35,7 @@ export default function LoginScreen() {
     try {
       await signIn(email, password);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to sign in');
+      setError(authErrorMessage(err, 'Failed to sign in'));
     } finally {
       setIsLoading(false);
     }

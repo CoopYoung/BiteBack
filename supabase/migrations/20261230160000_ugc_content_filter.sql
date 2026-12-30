@@ -22,7 +22,9 @@ BEGIN
   IF normalized = '' THEN
     RETURN false;
   END IF;
-  IF normalized LIKE '%kill yourself%' OR normalized LIKE '%kill yourselves%' THEN
+  IF normalized ~ '(^| )kill yourself( |$)'
+     OR normalized ~ '(^| )kill yourselves( |$)'
+     OR normalized ~ '(^| )go kill yourself( |$)' THEN
     RETURN true;
   END IF;
   RETURN normalized ~ '(^| )(nigger|nigga|faggot|rape|rapist|kike|spic|chink)( |$)';
@@ -45,11 +47,21 @@ BEGIN
       RAISE EXCEPTION 'This text is not allowed. Remove offensive language and try again.';
     END IF;
   ELSIF TG_TABLE_NAME = 'restaurant_reviews' THEN
-    IF public.contains_objectionable_text(NEW.body) THEN
+    IF public.contains_objectionable_text(NEW.body)
+       OR public.contains_objectionable_text(NEW.restaurant_name) THEN
       RAISE EXCEPTION 'This text is not allowed. Remove offensive language and try again.';
     END IF;
   ELSIF TG_TABLE_NAME = 'users' THEN
-    IF public.contains_objectionable_text(NEW.display_name) THEN
+    IF public.contains_objectionable_text(NEW.display_name)
+       OR public.contains_objectionable_text(NEW.username) THEN
+      RAISE EXCEPTION 'This text is not allowed. Remove offensive language and try again.';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'receipts' THEN
+    IF public.contains_objectionable_text(NEW.restaurant_name) THEN
+      RAISE EXCEPTION 'This text is not allowed. Remove offensive language and try again.';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'item_tags' OR TG_TABLE_NAME = 'item_tag_votes' THEN
+    IF public.contains_objectionable_text(NEW.tag) THEN
       RAISE EXCEPTION 'This text is not allowed. Remove offensive language and try again.';
     END IF;
   END IF;
@@ -71,13 +83,31 @@ CREATE TRIGGER post_comments_reject_objectionable
 
 DROP TRIGGER IF EXISTS restaurant_reviews_reject_objectionable ON public.restaurant_reviews;
 CREATE TRIGGER restaurant_reviews_reject_objectionable
-  BEFORE INSERT OR UPDATE OF body ON public.restaurant_reviews
+  BEFORE INSERT OR UPDATE OF body, restaurant_name ON public.restaurant_reviews
   FOR EACH ROW
   EXECUTE FUNCTION public.reject_objectionable_ugc();
 
 DROP TRIGGER IF EXISTS users_reject_objectionable ON public.users;
 CREATE TRIGGER users_reject_objectionable
-  BEFORE INSERT OR UPDATE OF display_name ON public.users
+  BEFORE INSERT OR UPDATE OF display_name, username ON public.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.reject_objectionable_ugc();
+
+DROP TRIGGER IF EXISTS receipts_reject_objectionable ON public.receipts;
+CREATE TRIGGER receipts_reject_objectionable
+  BEFORE INSERT OR UPDATE OF restaurant_name ON public.receipts
+  FOR EACH ROW
+  EXECUTE FUNCTION public.reject_objectionable_ugc();
+
+DROP TRIGGER IF EXISTS item_tags_reject_objectionable ON public.item_tags;
+CREATE TRIGGER item_tags_reject_objectionable
+  BEFORE INSERT OR UPDATE OF tag ON public.item_tags
+  FOR EACH ROW
+  EXECUTE FUNCTION public.reject_objectionable_ugc();
+
+DROP TRIGGER IF EXISTS item_tag_votes_reject_objectionable ON public.item_tag_votes;
+CREATE TRIGGER item_tag_votes_reject_objectionable
+  BEFORE INSERT OR UPDATE OF tag ON public.item_tag_votes
   FOR EACH ROW
   EXECUTE FUNCTION public.reject_objectionable_ugc();
 

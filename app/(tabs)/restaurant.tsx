@@ -593,6 +593,9 @@ export default function RestaurantScreen() {
           onDelete={handleDeleteReview}
           currentUserId={user?.id}
           onReport={setReportReview}
+          onOpenAuthor={(userId) =>
+            router.push({ pathname: '/(tabs)/diner', params: { userId } })
+          }
           onAppeal={(review) =>
             router.push({
               pathname: '/(tabs)/appeal',

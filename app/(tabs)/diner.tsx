@@ -170,6 +170,7 @@ export default function DinerScreen() {
             testID="diner-post-appeal"
             accessibilityRole="button"
             accessibilityLabel="Appeal hidden post"
+            style={styles.touch}
             onPress={() =>
               router.push({
                 pathname: '/(tabs)/appeal',
@@ -185,6 +186,7 @@ export default function DinerScreen() {
             testID="diner-post-report"
             accessibilityRole="button"
             accessibilityLabel="Report post"
+            style={styles.touch}
             onPress={() => setReportPost(item)}
           >
             <Text style={styles.date}>Report</Text>
@@ -212,7 +214,13 @@ export default function DinerScreen() {
       ) : error || !profile ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error ?? 'Diner not found'}</Text>
-          <TouchableOpacity testID="diner-retry" onPress={() => void load()} style={styles.retry}>
+          <TouchableOpacity
+            testID="diner-retry"
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading diner"
+            onPress={() => void load()}
+            style={styles.retry}
+          >
             <Text style={styles.retryText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -445,6 +453,10 @@ const styles = StyleSheet.create({
     fontSize: THEME.fonts.sm,
     fontWeight: '600',
   },
+  touch: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
   section: {
     color: COLORS.white,
     fontSize: THEME.fonts.base,
@@ -492,6 +504,8 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md,
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
   },
   retryText: {
     color: COLORS.link,

@@ -41,7 +41,13 @@ export function LegalDocument({
       <View style={styles.top}>
         <ScreenHeader
           title={title}
-          onBack={() => router.push(backHref)}
+          onBack={() => {
+            if (backHref === '/' && typeof router.canGoBack === 'function' && router.canGoBack()) {
+              router.back();
+            } else {
+              router.push(backHref);
+            }
+          }}
           backTestID={backTestID}
         />
       </View>

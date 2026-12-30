@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -119,7 +122,10 @@ export function ReportSheet({ visible, title, onCancel, onSubmit }: ReportSheetP
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <Animated.View style={[styles.scrim, backdropStyle]} />
         <GestureDetector gesture={pan}>
           <Animated.View
@@ -130,66 +136,72 @@ export function ReportSheet({ visible, title, onCancel, onSubmit }: ReportSheetP
             }}
           >
             <GlassSurface strong style={styles.sheet}>
-              <View style={styles.handle} />
-              <Text style={styles.title}>{title}</Text>
-              <FlatList
-                data={[...CONTENT_REPORT_REASONS]}
-                keyExtractor={(item) => item}
-                scrollEnabled={false}
-                renderItem={({ item }) => (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.sheetContent}
+              >
+                <View style={styles.handle} />
+                <Text style={styles.title}>{title}</Text>
+                <FlatList
+                  data={[...CONTENT_REPORT_REASONS]}
+                  keyExtractor={(item) => item}
+                  scrollEnabled={false}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      testID={`report-reason-${item}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Report reason ${REPORT_REASON_LABELS[item]}`}
+                      onPress={() => setReason(item)}
+                      style={[styles.reason, reason === item && styles.reasonOn]}
+                    >
+                      <Text style={[styles.reasonText, reason === item && styles.reasonTextOn]}>
+                        {REPORT_REASON_LABELS[item]}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                />
+                <TextInput
+                  testID="report-note"
+                  accessibilityLabel="Optional report note"
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Optional note"
+                  placeholderTextColor={COLORS.gray500}
+                  maxLength={REPORT_NOTE_MAX}
+                  multiline
+                  style={styles.note}
+                />
+                <View style={styles.actions}>
                   <TouchableOpacity
-                    testID={`report-reason-${item}`}
+                    testID="report-cancel"
                     accessibilityRole="button"
-                    accessibilityLabel={`Report reason ${REPORT_REASON_LABELS[item]}`}
-                    onPress={() => setReason(item)}
-                    style={[styles.reason, reason === item && styles.reasonOn]}
+                    accessibilityLabel="Cancel report"
+                    onPress={close}
+                    style={styles.cancel}
                   >
-                    <Text style={[styles.reasonText, reason === item && styles.reasonTextOn]}>
-                      {REPORT_REASON_LABELS[item]}
-                    </Text>
+                    <Text style={styles.cancelText}>Cancel</Text>
                   </TouchableOpacity>
-                )}
-              />
-              <TextInput
-                testID="report-note"
-                accessibilityLabel="Optional report note"
-                value={note}
-                onChangeText={setNote}
-                placeholder="Optional note"
-                placeholderTextColor={COLORS.gray500}
-                maxLength={REPORT_NOTE_MAX}
-                style={styles.note}
-              />
-              <View style={styles.actions}>
-                <TouchableOpacity
-                  testID="report-cancel"
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel report"
-                  onPress={close}
-                  style={styles.cancel}
-                >
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  testID="report-submit"
-                  accessibilityRole="button"
-                  accessibilityLabel="Submit report"
-                  disabled={!reason}
-                  onPress={() => {
-                    if (!reason) return;
-                    onSubmit(reason, note);
-                    setReason(null);
-                    setNote('');
-                  }}
-                  style={[styles.submit, !reason && styles.disabled]}
-                >
-                  <Text style={styles.submitText}>Submit report</Text>
-                </TouchableOpacity>
-              </View>
+                  <TouchableOpacity
+                    testID="report-submit"
+                    accessibilityRole="button"
+                    accessibilityLabel="Submit report"
+                    disabled={!reason}
+                    onPress={() => {
+                      if (!reason) return;
+                      onSubmit(reason, note);
+                      setReason(null);
+                      setNote('');
+                    }}
+                    style={[styles.submit, !reason && styles.disabled]}
+                  >
+                    <Text style={styles.submitText}>Submit report</Text>
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
             </GlassSurface>
           </Animated.View>
         </GestureDetector>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -205,11 +217,16 @@ const styles = StyleSheet.create({
   },
   sheetWrap: {
     padding: THEME.spacing.md,
+    maxHeight: '90%',
   },
   sheet: {
     padding: THEME.spacing.md,
-    gap: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.lg,
+    maxHeight: '100%',
+  },
+  sheetContent: {
+    gap: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.sm,
   },
   handle: {
     alignSelf: 'center',
@@ -252,6 +269,8 @@ const styles = StyleSheet.create({
     paddingVertical: THEME.spacing.sm,
     color: COLORS.white,
     fontSize: THEME.fonts.base,
+    minHeight: THEME.minTouch,
+    textAlignVertical: 'top',
   },
   actions: {
     flexDirection: 'row',

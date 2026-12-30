@@ -27,6 +27,11 @@ test('shows estimate labels, report actions, and no premium checkout copy', asyn
   await page.getByTestId('home-receipt-card').first().click();
   await expect(page.getByTestId('calorie-estimate-notice')).toBeVisible();
   await expect(page.getByTestId('review-report-demo-rev-1')).toBeVisible();
+  await page.getByTestId('review-author-demo-rev-1').click();
+  await expect(page.getByTestId('diner-name')).toHaveText('Sam (sample)');
+  await expect(page.getByTestId('diner-block')).toBeVisible();
+  await page.getByTestId('diner-back').click();
+  await expect(page.getByTestId('review-report-demo-rev-1')).toBeVisible();
 
   await page.getByTestId('tab-profile').click();
   await expect(page.getByTestId('profile-delete')).toBeVisible();
