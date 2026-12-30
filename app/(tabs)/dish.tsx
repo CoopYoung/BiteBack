@@ -20,6 +20,7 @@ import { DishSkeleton } from '@/components/DishSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { StaggeredEntrance } from '@/components/StaggeredEntrance';
 import { PressableScale } from '@/components/PressableScale';
+import { CalorieEstimateNotice } from '@/components/CalorieEstimateNotice';
 import { StatTile } from '@/components/StatTile';
 import { RatingChips } from '@/components/RatingChips';
 import { useAuth } from '@/contexts/AuthContext';
@@ -358,6 +359,7 @@ export default function DishScreen() {
               Range {rangeLabel(detail.caloriesMin, detail.caloriesMax, (value) => `${value} cal`)}
             </Text>
           ) : null}
+          <CalorieEstimateNotice testID="dish-calorie-notice" />
           </GlassSurface>
           </StaggeredEntrance>
 

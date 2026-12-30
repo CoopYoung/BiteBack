@@ -35,4 +35,5 @@ test('shows the redesigned home, profile, and Bitter Scale dial in demo mode', a
   await expect(page.getByTestId('profile-plan-note')).toHaveText(
     'Upgrade to Premium',
   );
+  await expect(page.getByText('Premium checkout is not available yet.')).toHaveCount(0);
 });

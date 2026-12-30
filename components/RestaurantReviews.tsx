@@ -31,6 +31,7 @@ interface RestaurantReviewsProps {
   currentUserId?: string;
   onReport?: (review: RestaurantReview) => void;
   onAppeal?: (review: RestaurantReview) => void;
+  onOpenAuthor?: (userId: string) => void;
 }
 
 const STARS = [1, 2, 3, 4, 5];
@@ -51,6 +52,7 @@ export function RestaurantReviews({
   currentUserId,
   onReport,
   onAppeal,
+  onOpenAuthor,
 }: RestaurantReviewsProps) {
   const [rating, setRating] = useState(mine?.rating ?? 0);
   const [body, setBody] = useState(mine?.body ?? '');
@@ -62,9 +64,20 @@ export function RestaurantReviews({
 
   const renderReview = ({ item }: { item: RestaurantReview }) => (
     <View style={styles.review} testID={`review-${item.id}`}>
-      <Text style={styles.reviewMeta}>
-        {item.display_name || 'Diner'}, {item.rating} of 5
-      </Text>
+      <TouchableOpacity
+        testID={`review-author-${item.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${item.display_name || 'diner'} profile`}
+        disabled={!onOpenAuthor || !item.user_id}
+        onPress={() => {
+          if (item.user_id) onOpenAuthor?.(item.user_id);
+        }}
+        style={styles.author}
+      >
+        <Text style={styles.reviewMeta}>
+          {item.display_name || 'Diner'}, {item.rating} of 5
+        </Text>
+      </TouchableOpacity>
       {item.body ? <Text style={styles.reviewBody}>{item.body}</Text> : null}
       <Text style={styles.reviewDate}>{formatDate(item.created_at)}</Text>
       {isHidden(item.hidden_at) ? <HiddenBadge testID={`review-hidden-${item.id}`} /> : null}
@@ -73,6 +86,7 @@ export function RestaurantReviews({
           testID={`review-appeal-${item.id}`}
           accessibilityRole="button"
           accessibilityLabel="Appeal hidden review"
+          style={styles.author}
           onPress={() => onAppeal(item)}
         >
           <Text style={styles.deleteText}>Appeal</Text>
@@ -83,6 +97,7 @@ export function RestaurantReviews({
           testID={`review-report-${item.id}`}
           accessibilityRole="button"
           accessibilityLabel="Report review"
+          style={styles.author}
           onPress={() => onReport(item)}
         >
           <Text style={styles.deleteText}>Report</Text>
@@ -291,8 +306,12 @@ const styles = StyleSheet.create({
     paddingTop: THEME.spacing.sm,
     gap: THEME.spacing.xs,
   },
+  author: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
   reviewMeta: {
-    color: COLORS.white,
+    color: COLORS.link,
     fontSize: THEME.fonts.base,
     fontWeight: '600',
   },

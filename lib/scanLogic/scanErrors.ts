@@ -28,7 +28,7 @@ export function scanFallbackMessage(
   }
   if (code === 'limit' && tier !== 'premium') {
     const cap = dailyCap != null && Number.isFinite(dailyCap) ? dailyCap : 10;
-    return `You've used today's ${cap} free scans. Enter this one by hand, or go premium for more.`;
+    return `You've used today's ${cap} free scans. Enter this one by hand.`;
   }
   if (code === 'limit') {
     const cap = dailyCap != null && Number.isFinite(dailyCap) ? dailyCap : 100;

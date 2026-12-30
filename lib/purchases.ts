@@ -40,9 +40,13 @@ function isExpoGo(): boolean {
 }
 
 function loadPurchases(): PurchasesModule | null {
+  // Web has no store SDK. Skip the native module so Expo web never crashes.
+  if (platformOS() === 'web') return null;
   try {
     const loaded = require('react-native-purchases') as { default?: PurchasesModule } & PurchasesModule;
-    return loaded.default ?? loaded;
+    const purchases = loaded.default ?? loaded;
+    if (!purchases || typeof purchases.configure !== 'function') return null;
+    return purchases;
   } catch {
     return null;
   }

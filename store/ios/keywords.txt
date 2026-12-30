@@ -1,0 +1,1 @@
+calories,receipt,restaurant,budget,value,leaderboard,scan,meal,price

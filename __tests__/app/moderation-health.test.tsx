@@ -41,10 +41,17 @@ const sample = {
   exports_by_day: [{ day: '2026-12-29', count: 2 }],
   last_cleanup_app_errors: '2026-12-28T03:00:00.000Z',
   last_cleanup_read_notifications: '2026-12-28T03:15:00.000Z',
+  last_refresh_bitter_scores: '2026-12-29T12:00:00.000Z',
+  score_refresh_dirty_cities: 0,
+  score_refresh_stale: false,
   scan_prompt_tokens: 1200,
   scan_completion_tokens: 180,
   scan_total_tokens: 1380,
   estimated_scan_cost_usd: 0.0108,
+  precheck_passed: 11,
+  precheck_warned: 4,
+  precheck_overridden: 1,
+  precheck_retaken: 3,
 };
 
 describe('moderation health screen', () => {
@@ -63,6 +70,8 @@ describe('moderation health screen', () => {
     });
     expect(screen.getByTestId('ops-health-period-7d')).toBeTruthy();
     expect(screen.getByText('412 of 2000')).toBeTruthy();
+    expect(screen.getByTestId('ops-health-precheck')).toBeTruthy();
+    expect(screen.getByText('Retakes saved')).toBeTruthy();
     expect(screen.getByTestId('ops-health-errors-2026-12-29')).toBeTruthy();
     fireEvent.press(screen.getByTestId('ops-health-queue-appeals'));
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/moderation-appeals');

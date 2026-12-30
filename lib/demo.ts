@@ -300,6 +300,7 @@ interface DemoState {
   monthlyBudget: number | null;
   exportEvents: number[];
   demoPremium: boolean;
+  precheck: { pass: number; warn: number; override: number; retake: number };
   seq: number;
 }
 
@@ -950,6 +951,7 @@ function seed(): DemoState {
     },
     monthlyBudget: null,
     exportEvents: [],
+    precheck: { pass: 11, warn: 4, override: 1, retake: 3 },
     itemTags: [
       {
         id: 'demo-tag-1',
@@ -1121,6 +1123,7 @@ function seed(): DemoState {
     badges,
     medians,
     demoPremium: false,
+    precheck: { pass: 11, warn: 4, override: 1, retake: 3 },
     seq: 100,
   };
 }
@@ -3259,11 +3262,22 @@ export function demoGetOpsHealth(days: OpsHealthPeriod = 7): OpsHealth {
     exports_by_day: exports,
     last_cleanup_app_errors: `${utcDayOffset(1)}T03:00:00.000Z`,
     last_cleanup_read_notifications: `${utcDayOffset(1)}T03:15:00.000Z`,
+    last_refresh_bitter_scores: `${utcDayOffset(0)}T12:00:00.000Z`,
+    score_refresh_dirty_cities: 0,
+    score_refresh_stale: false,
     scan_prompt_tokens: 1800 * span,
     scan_completion_tokens: 220 * span,
     scan_total_tokens: 2020 * span,
     estimated_scan_cost_usd: Math.round(0.0006 * 18 * span * 1_000_000) / 1_000_000,
+    precheck_passed: state.precheck.pass,
+    precheck_warned: state.precheck.warn,
+    precheck_overridden: state.precheck.override,
+    precheck_retaken: state.precheck.retake,
   };
+}
+
+export function demoRecordScanPrecheck(outcome: 'pass' | 'warn' | 'override' | 'retake'): void {
+  state.precheck[outcome] += 1;
 }
 
 export function demoListOpenScoreFlags(limit: number, offset: number): OpenScoreFlag[] {

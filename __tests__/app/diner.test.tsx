@@ -87,4 +87,9 @@ describe('diner page', () => {
       expect(screen.getByText('Following')).toBeTruthy();
     });
   });
+
+  it('lets a diner report a shared post', async () => {
+    const screen = render(<DinerScreen />);
+    expect(await screen.findByTestId('diner-post-report')).toBeTruthy();
+  });
 });

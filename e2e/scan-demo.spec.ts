@@ -1,26 +1,8 @@
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-
-const receiptImage = path.join(process.cwd(), 'assets/images/icon.png');
+import { chooseAndScanGalleryPhoto } from './scan-photo';
 
 async function chooseGalleryPhoto(page: Page) {
-  await page.evaluate(() => {
-    const original = EventTarget.prototype.dispatchEvent;
-    EventTarget.prototype.dispatchEvent = function (event: Event) {
-      if (
-        this instanceof HTMLInputElement &&
-        this.type === 'file' &&
-        event.type === 'click'
-      ) {
-        return true;
-      }
-      return original.call(this, event);
-    };
-  });
-  await page.getByTestId('scan-gallery-fallback').click();
-  const fileInput = page.locator('input[type="file"]');
-  await expect(fileInput).toBeAttached();
-  await fileInput.setInputFiles(receiptImage);
+  await chooseAndScanGalleryPhoto(page);
 }
 
 function nextDialogMessage(page: Page): Promise<string> {
@@ -125,6 +107,7 @@ test('blocks a demo scan when no scans remain', async ({ page }) => {
   await page.getByTestId('tab-scan').click();
   await expect(page.getByTestId('scan-remaining')).toContainText('0 scans left today');
   await expect(page.getByTestId('scan-limit')).toBeVisible();
+  await expect(page.getByTestId('scan-manual-entry')).toBeVisible();
   await expect(page.getByTestId('scan-premium-link')).toBeVisible();
   await expect(page.getByTestId('scan-gallery-fallback')).toBeDisabled();
   await expect(page.getByText('Review receipt')).toHaveCount(0);

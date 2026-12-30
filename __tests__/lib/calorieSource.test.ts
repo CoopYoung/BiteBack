@@ -1,4 +1,5 @@
 import {
+  CALORIE_ESTIMATE_NOTICE,
   USDA_ESTIMATE_FULL,
   calorieSourceFromLookup,
   calorieSourceLabel,
@@ -16,5 +17,10 @@ describe('calorie source labels', () => {
     expect(calorieSourceFromLookup(null, true)).toBe('manual');
     expect(calorieSourceLabel('matched').short).toBe('Matched');
     expect(calorieSourceLabel('manual').short).toBe('Manual');
+  });
+
+  it('labels calorie counts as estimates and not medical advice', () => {
+    expect(CALORIE_ESTIMATE_NOTICE).toMatch(/estimates/i);
+    expect(CALORIE_ESTIMATE_NOTICE).toMatch(/not medical or dietary advice/i);
   });
 });

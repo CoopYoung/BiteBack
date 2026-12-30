@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { chooseAndScanGalleryPhoto } from './scan-photo';
 import { skipOnboardingIfShown } from './skip-onboarding';
 
 async function signUp(page: Page, username: string, email: string, password: string) {
@@ -60,19 +61,7 @@ test.describe('content moderation', () => {
   test('reports a post and lets a moderator review the queue', async ({ page }) => {
     await signUp(page, author.username, author.email, password);
     await page.getByTestId('tab-scan').click();
-    await page.evaluate(() => {
-      const original = EventTarget.prototype.dispatchEvent;
-      EventTarget.prototype.dispatchEvent = function (event: Event) {
-        if (this instanceof HTMLInputElement && this.type === 'file' && event.type === 'click') {
-          return true;
-        }
-        return original.call(this, event);
-      };
-    });
-    await page.getByTestId('scan-gallery-fallback').click();
-    const fileInput = page.locator('input[type="file"]');
-    await expect(fileInput).toBeAttached();
-    await fileInput.setInputFiles('assets/images/icon.png');
+    await chooseAndScanGalleryPhoto(page);
     await page.getByTestId('results-restaurant').fill('Moderation Grill');
     await page.getByTestId('results-subtotal').fill('8');
     await page.getByTestId('results-total').fill('8');

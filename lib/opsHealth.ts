@@ -99,6 +99,9 @@ export function parseOpsHealth(value: unknown, fallbackDays: OpsHealthPeriod = 7
     exports_by_day: asDayCounts(row.exports_by_day),
     last_cleanup_app_errors: asIso(row.last_cleanup_app_errors),
     last_cleanup_read_notifications: asIso(row.last_cleanup_read_notifications),
+    last_refresh_bitter_scores: asIso(row.last_refresh_bitter_scores),
+    score_refresh_dirty_cities: asInt(row.score_refresh_dirty_cities),
+    score_refresh_stale: row.score_refresh_stale === true,
     scan_prompt_tokens: asInt(row.scan_prompt_tokens),
     scan_completion_tokens: asInt(row.scan_completion_tokens),
     scan_total_tokens: asInt(row.scan_total_tokens),
@@ -108,6 +111,10 @@ export function parseOpsHealth(value: unknown, fallbackDays: OpsHealthPeriod = 7
         : Number(row.estimated_scan_cost_usd);
       return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
     })(),
+    precheck_passed: asInt(row.precheck_passed),
+    precheck_warned: asInt(row.precheck_warned),
+    precheck_overridden: asInt(row.precheck_overridden),
+    precheck_retaken: asInt(row.precheck_retaken),
   };
 }
 

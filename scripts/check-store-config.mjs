@@ -101,6 +101,36 @@ if (pickerPlugin && pickerPlugin.microphonePermission !== false) {
   failures.push('expo-image-picker must set microphonePermission to false');
 }
 
+if (app.ios?.infoPlist?.ITSAppUsesNonExemptEncryption !== false) {
+  failures.push('ios.infoPlist.ITSAppUsesNonExemptEncryption must be false');
+}
+if (app.ios?.config?.usesNonExemptEncryption !== false) {
+  failures.push('ios.config.usesNonExemptEncryption must be false');
+}
+
+const privacyTypes = Array.isArray(app.ios?.privacyManifests?.NSPrivacyAccessedAPITypes)
+  ? app.ios.privacyManifests.NSPrivacyAccessedAPITypes
+  : [];
+const requiredPrivacyApis = [
+  'NSPrivacyAccessedAPICategoryUserDefaults',
+  'NSPrivacyAccessedAPICategoryFileTimestamp',
+  'NSPrivacyAccessedAPICategoryDiskSpace',
+  'NSPrivacyAccessedAPICategorySystemBootTime',
+];
+for (const api of requiredPrivacyApis) {
+  const entry = privacyTypes.find((item) => item && item.NSPrivacyAccessedAPIType === api);
+  const reasons = Array.isArray(entry?.NSPrivacyAccessedAPITypeReasons)
+    ? entry.NSPrivacyAccessedAPITypeReasons
+    : [];
+  if (reasons.length === 0) {
+    failures.push(`Missing iOS privacy manifest reasons for ${api}`);
+  }
+}
+
+if (app.ios?.supportsTablet !== false) {
+  failures.push('ios.supportsTablet must be false until iPad layouts and screenshots are ready');
+}
+
 const allowedAndroidPermissions = new Set([
   'android.permission.CAMERA',
   'com.android.vending.BILLING',

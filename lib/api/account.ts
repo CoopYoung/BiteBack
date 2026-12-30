@@ -3,6 +3,7 @@ import { runRead } from '@/lib/api/read';
 import { demoDeleteAccount, demoExport, demoMarkOnboarded, demoUpdateProfile, isDemoMode } from '@/lib/demo';
 import { deviceTimeZone } from '@/lib/localDay';
 import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import { normalizeCountryCode } from '@/lib/countries';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { defaultNotificationPreferences } from '@/lib/notifications';
@@ -119,6 +120,7 @@ export async function updateUserProfile(
       ? { country: normalizeCountryCode(updates.country) }
       : {}),
   };
+  if (bounded.display_name) assertAllowedUserText(bounded.display_name);
   if (isDemoMode()) return demoUpdateProfile(userId, bounded);
   try {
     const { error } = await supabase.from('users').update(bounded).eq('id', userId);
@@ -253,8 +255,7 @@ export async function deleteOwnAccount(): Promise<void> {
   }
   try {
     // Storage rejects SQL deletes. Remove the files through the API first.
-    // A storage failure must not block deleting the account itself.
-    await removeUserReceiptImages().catch(() => undefined);
+    await removeUserReceiptImages();
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {
