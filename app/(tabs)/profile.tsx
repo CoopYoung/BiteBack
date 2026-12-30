@@ -740,6 +740,14 @@ export default function ProfileScreen() {
             leading={<Icon name="receipt" size={20} color={COLORS.gray300} />}
             onPress={() => router.push('/(tabs)/moderation-log')}
           />
+          <ListRow
+            inset
+            testID="profile-editor-picks"
+            title="Editor's picks"
+            accessibilityLabel="Open editor picks"
+            leading={<Icon name="star" size={20} color={COLORS.gray300} />}
+            onPress={() => router.push('/(tabs)/editor-picks')}
+          />
         </>
       ) : null}
 

@@ -13,6 +13,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { CityColdStart } from '@/components/CityColdStart';
 import { ListRow } from '@/components/ListRow';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
@@ -22,10 +23,13 @@ import { DiscoverShareCard } from '@/components/DiscoverShareCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import {
+  fetchBestMeals,
+  fetchCityProgress,
   fetchDiscoverCities,
   fetchDiscoverLists,
   fetchFriendsGoPicks,
   fetchFollowing,
+  fetchScanStreak,
   searchCityDishes,
   searchCityRestaurants,
   type DiscoverCity,
@@ -35,7 +39,10 @@ import {
   type DishSearchHit,
   type DishSearchSort,
   type FriendsGoPick,
+  type CityProgress,
 } from '@/lib/api';
+import { shareCityInvite } from '@/lib/cityInvite';
+import type { ShareMeal } from '@/lib/shareCard';
 import {
   DISH_SEARCH_PAGE_SIZE,
   dietUsesVegetarianTags,
@@ -118,6 +125,9 @@ export default function DiscoverScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<CityProgress | null>(null);
+  const [ownMeals, setOwnMeals] = useState<ShareMeal[]>([]);
+  const [ownStreak, setOwnStreak] = useState<number | null>(null);
   const searchOffset = useRef(0);
   const loadRequest = useRef(0);
   const searchRequest = useRef(0);
@@ -139,17 +149,23 @@ export default function DiscoverScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [nextCities, nextLists, nextFriends, following] = await Promise.all([
+      const [nextCities, nextLists, nextFriends, following, nextProgress, meals, streak] = await Promise.all([
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
         fetchFriendsGoPicks(city),
         user?.id ? fetchFollowing(user.id).then((rows: string[]) => rows.length).catch(() => -1) : Promise.resolve(0),
+        city.trim() ? fetchCityProgress(city).catch(() => null) : Promise.resolve(null),
+        user?.id ? fetchBestMeals(user.id).catch(() => [] as ShareMeal[]) : Promise.resolve([] as ShareMeal[]),
+        user?.id ? fetchScanStreak(user.id).catch(() => null) : Promise.resolve(null),
       ]);
       if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
       setFriendsPicks(nextFriends);
       setFollowingCount(following);
+      setProgress(nextProgress);
+      setOwnMeals(meals);
+      setOwnStreak(streak);
     } catch {
       if (request === loadRequest.current) setError('Could not load Discover');
     } finally {
@@ -328,6 +344,31 @@ export default function DiscoverScreen() {
           body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
           ctaLabel="Open Profile"
           onCtaPress={() => router.push('/(tabs)/profile')}
+        />
+      ) : !isLoading && !error && !searching && !showingGlobal && progress?.sparse ? (
+        <CityColdStart
+          testID="discover-empty-data"
+          progress={progress}
+          meals={ownMeals}
+          streak={ownStreak}
+          onScan={() => router.push('/(tabs)/scan')}
+          onInvite={() => {
+            void shareCityInvite(selectedCity).catch(() => {
+              showAlert('Share', 'Could not share the invite');
+            });
+          }}
+          onOpenCity={(city) => {
+            setShowingGlobal(false);
+            setSelectedCity(city);
+            void load(city);
+          }}
+          onOpenLeaderboard={(scope) =>
+            router.push({ pathname: '/(tabs)/leaderboard', params: { scope } })
+          }
+          onShowGlobal={() => {
+            setShowingGlobal(true);
+            setSelectedCity('');
+          }}
         />
       ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
         <EmptyState

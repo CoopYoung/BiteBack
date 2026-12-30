@@ -175,6 +175,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="editor-picks"
+        options={{
+          href: null,
+        }}
+      />
+      <Tabs.Screen
         name="appeal"
         options={{
           href: null,

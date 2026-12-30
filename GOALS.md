@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q38 city cold start** — see Completed.
+
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
@@ -142,6 +144,18 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q38 city cold start** — 2026-12-30
+  Notes: Sparse cities show aggregate scan/diner progress toward the
+  existing 5-sample / 2-diner Go/Avoid floor, a Scan a receipt action,
+  and a biteback:// invite. Empty cities offer same-country fallbacks
+  by backed scan volume, country/global boards, and the diner's own
+  stats. Restaurant and dish pages below the sample floor show Be the
+  first without inventing scores. The first scored scan in a city
+  shows a reduced-motion-aware note. Moderators can add labeled
+  Editor's picks with no scores. Demo city: Boise. Migration:
+  `20261230200000_city_cold_start.sql`.
+  Lint 0 errors, tsc clean, unit 993, integration 175, Playwright 21 live + 30 demo.
 
 - [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
   Notes: `eas.json` adds preview and production profiles, remote app

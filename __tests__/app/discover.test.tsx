@@ -25,6 +25,13 @@ jest.mock('@/lib/api', () => ({
   fetchFollowing: jest.fn(),
   searchCityRestaurants: jest.fn(),
   searchCityDishes: jest.fn(),
+  fetchCityProgress: jest.fn(),
+  fetchBestMeals: jest.fn(),
+  fetchScanStreak: jest.fn(),
+}));
+
+jest.mock('@/lib/cityInvite', () => ({
+  shareCityInvite: jest.fn().mockResolvedValue('copied'),
 }));
 
 jest.mock('@/lib/shareImage', () => ({
@@ -64,7 +71,7 @@ jest.mock('react-native-svg', () => {
 });
 
 import DiscoverScreen from '@/app/(tabs)/discover';
-import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, searchCityDishes, searchCityRestaurants } from '@/lib/api';
+import { fetchBestMeals, fetchCityProgress, fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, fetchScanStreak, searchCityDishes, searchCityRestaurants } from '@/lib/api';
 
 const crowd = {
   restaurantKey: 'crowd kitchen (sample)',
@@ -116,6 +123,26 @@ describe('Discover screen', () => {
       },
     ]);
     (fetchFollowing as jest.Mock).mockResolvedValue(['friend-1']);
+    (fetchBestMeals as jest.Mock).mockResolvedValue([]);
+    (fetchScanStreak as jest.Mock).mockResolvedValue(2);
+    (fetchCityProgress as jest.Mock).mockResolvedValue({
+      city: 'Austin',
+      cityKey: 'austin',
+      country: 'US',
+      scanCount: 20,
+      backedScanCount: 20,
+      unbackedScanCount: 0,
+      dinerCount: 6,
+      restaurantCount: 4,
+      scansNeeded: 0,
+      dinersNeeded: 0,
+      goAvoidUnlocked: true,
+      dinerLeaderboardUnlocked: true,
+      restaurantLeaderboardUnlocked: true,
+      sparse: false,
+      fallbackCities: [],
+      editorPicks: [],
+    });
     (fetchFriendsGoPicks as jest.Mock).mockImplementation(async (city: string) => {
       if (city !== 'Austin') return [];
       return [
@@ -299,11 +326,29 @@ describe('Discover screen', () => {
       slipping: [],
       avoid: [],
     }));
+    (fetchCityProgress as jest.Mock).mockResolvedValue({
+      city: 'Austin',
+      cityKey: 'austin',
+      country: 'US',
+      scanCount: 1,
+      backedScanCount: 1,
+      unbackedScanCount: 0,
+      dinerCount: 1,
+      restaurantCount: 1,
+      scansNeeded: 4,
+      dinersNeeded: 1,
+      goAvoidUnlocked: false,
+      dinerLeaderboardUnlocked: true,
+      restaurantLeaderboardUnlocked: false,
+      sparse: true,
+      fallbackCities: [{ city: 'Chicago', cityKey: 'chicago', scanCount: 12, dinerCount: 3 }],
+      editorPicks: [],
+    });
     const screen = render(<DiscoverScreen />);
     await waitFor(() => {
       expect(screen.getByTestId('discover-empty-data')).toBeTruthy();
     });
-    fireEvent.press(screen.getByTestId('discover-empty-data-cta'));
+    fireEvent.press(screen.getByTestId('discover-empty-data-global-picks'));
     await waitFor(() => {
       expect(screen.getAllByText('Crowd Kitchen (sample)').length).toBeGreaterThan(0);
     });

@@ -11,10 +11,18 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import {
+  fetchBestMeals,
+  fetchCityProgress,
+  fetchScanStreak,
   fetchScopedDinerLeaderboard,
   fetchScopedRestaurantLeaderboard,
   subscribeToLeaderboard,
+  type CityProgress,
 } from '@/lib/api';
+import { CityColdStart } from '@/components/CityColdStart';
+import { shareCityInvite } from '@/lib/cityInvite';
+import { showAlert } from '@/lib/alert';
+import type { ShareMeal } from '@/lib/shareCard';
 import { coalesceAsync } from '@/lib/coalesce';
 import { LeaderboardEntry, RestaurantLeaderboardEntry } from '@/types';
 import { asNumber } from '@/lib/utils';
@@ -56,6 +64,9 @@ export default function LeaderboardScreen() {
   const [board, setBoard] = useState<LeaderboardBoard>(
     params.board === 'restaurants' ? 'restaurants' : 'diners',
   );
+  const [progress, setProgress] = useState<CityProgress | null>(null);
+  const [ownMeals, setOwnMeals] = useState<ShareMeal[]>([]);
+  const [ownStreak, setOwnStreak] = useState<number | null>(null);
   const [scope, setScope] = useState<LeaderboardScope>(() => {
     if (params.scope === 'global' || params.scope === 'country' || params.scope === 'city') {
       return params.scope;
@@ -112,6 +123,19 @@ export default function LeaderboardScreen() {
   useEffect(() => {
     loadLeaderboard();
   }, [loadLeaderboard]);
+
+  useEffect(() => {
+    const city = user?.city?.trim() ?? '';
+    if (!city) {
+      setProgress(null);
+      return;
+    }
+    void fetchCityProgress(city).then(setProgress).catch(() => setProgress(null));
+    if (user?.id) {
+      void fetchBestMeals(user.id).then(setOwnMeals).catch(() => setOwnMeals([]));
+      void fetchScanStreak(user.id).then(setOwnStreak).catch(() => setOwnStreak(null));
+    }
+  }, [user?.city, user?.id]);
 
   useEffect(() => {
     router.setParams({ scope, board, period });
@@ -238,6 +262,23 @@ export default function LeaderboardScreen() {
     }
     const needsCity = scope === 'city' && !user?.city;
     const needsCountry = scope === 'country' && !user?.country;
+    if (!needsCity && !needsCountry && progress?.sparse && (scope === 'city' || board === 'restaurants')) {
+      return (
+        <CityColdStart
+          testID="leaderboard-cold-start"
+          progress={progress}
+          meals={ownMeals}
+          streak={ownStreak}
+          onScan={() => router.push('/(tabs)/scan')}
+          onInvite={() => {
+            void shareCityInvite(user?.city ?? '').catch(() => {
+              showAlert('Share', 'Could not share the invite');
+            });
+          }}
+          onOpenLeaderboard={(next) => setScope(next)}
+        />
+      );
+    }
     return (
       <EmptyState
         testID="leaderboard-empty"
