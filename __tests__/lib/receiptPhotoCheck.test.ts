@@ -144,7 +144,9 @@ describe('receipt photo pre-check', () => {
     }
   });
 
-  it('warns when the receipt paper runs into the photo edge', () => {
+  it('does not warn as cropped when the receipt paper runs to the photo edge', () => {
+    // Close, readable shots routinely fill the frame, so edge contact alone
+    // must not ask the diner to retake.
     const cropped = receiptPhoto(320, 480);
     const data = cropped.data;
     for (let y = 0; y < cropped.height; y += 1) {
@@ -158,7 +160,34 @@ describe('receipt photo pre-check', () => {
       }
     }
     const result = checkReceiptPhotoRgb(cropped);
-    expect(result.issues.some((issue) => issue.code === 'cropped')).toBe(true);
+    expect(result.issues.map((issue) => issue.code)).not.toContain('cropped');
+  });
+
+  it('lets a sharp 348 px receipt through, like the owner Whataburger photo', () => {
+    const small = downscaleNearest(clean, 348);
+    const result = checkReceiptPhotoRgb(small);
+    expect(result.metrics?.longEdge).toBe(348);
+    expect(result.issues.map((issue) => issue.code)).not.toContain('too_small');
+  });
+
+  it('does not call a bright, sharp receipt washed out', () => {
+    // White paper on a light background: bright overall, but the text is sharp.
+    // Paper fills the whole frame, as in close scans of white receipts.
+    const full = receiptPhoto(320, 480, 250);
+    const data = new Uint8Array(full.data.length);
+    for (let y = 0; y < full.height; y += 1) {
+      for (let x = 0; x < full.width; x += 1) {
+        const o = (y * full.width + x) * 3;
+        const ink = y % 28 < 5 && x > 24 && x < full.width - 24;
+        const value = ink ? 30 : 252;
+        data[o] = value;
+        data[o + 1] = value;
+        data[o + 2] = value;
+      }
+    }
+    const result = checkReceiptPhotoRgb({ width: full.width, height: full.height, data });
+    expect(result.metrics?.contrast ?? 0).toBeGreaterThanOrEqual(0.3);
+    expect(result.issues.map((issue) => issue.code)).not.toContain('overexposed');
   });
 
   it('rotates and crops a synthetic receipt without a third-party photo', () => {

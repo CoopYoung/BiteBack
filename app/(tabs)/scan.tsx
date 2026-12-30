@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Platform,
   SafeAreaView,
+  ScrollView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
@@ -302,7 +303,10 @@ export default function ScanScreen() {
   if (!permission.granted) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.permissionScreen}>
+        <ScrollView
+          style={styles.permissionScroll}
+          contentContainerStyle={styles.permissionScreen}
+        >
           <EmptyState
             testID="scan-permission-denied"
             icon={<Icon name="camera" size={32} color={COLORS.gray300} />}
@@ -363,7 +367,7 @@ export default function ScanScreen() {
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -371,7 +375,10 @@ export default function ScanScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <CameraView style={styles.camera} facing={facing} ref={cameraRef}>
-        <View style={styles.overlay}>
+        <ScrollView
+          style={styles.overlayScroll}
+          contentContainerStyle={styles.overlay}
+        >
           <View style={styles.header}>
             <Text style={styles.headerText}>Scan receipt</Text>
             {scansLeft != null ? (
@@ -418,7 +425,7 @@ export default function ScanScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </CameraView>
     </SafeAreaView>
   );
@@ -432,8 +439,11 @@ const styles = StyleSheet.create({
   camera: {
     flex: 1,
   },
-  overlay: {
+  overlayScroll: {
     flex: 1,
+  },
+  overlay: {
+    flexGrow: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'space-between',
     paddingVertical: THEME.spacing.lg,
@@ -443,8 +453,11 @@ const styles = StyleSheet.create({
     color: COLORS.white,
     fontSize: THEME.fonts.base,
   },
-  permissionScreen: {
+  permissionScroll: {
     flex: 1,
+  },
+  permissionScreen: {
+    flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: THEME.pagePadding,
     gap: THEME.spacing.md,

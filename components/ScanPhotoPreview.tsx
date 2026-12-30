@@ -1,4 +1,4 @@
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { GlassSurface } from '@/components/GlassSurface';
 import { PressableScale } from '@/components/PressableScale';
@@ -35,9 +35,10 @@ export function ScanPhotoPreview({
   const warned = issues.length > 0;
 
   return (
-    <View
+    <ScrollView
       testID="scan-photo-preview"
       style={[styles.screen, reduceMotion ? styles.screenStill : null]}
+      contentContainerStyle={styles.content}
     >
       <Text style={styles.title}>{warned ? 'Retake this photo?' : 'Check the photo'}</Text>
       <Image
@@ -121,7 +122,7 @@ export function ScanPhotoPreview({
           />
         )}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -129,6 +130,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: COLORS.bg,
+  },
+  content: {
+    flexGrow: 1,
     paddingHorizontal: THEME.pagePadding,
     paddingVertical: THEME.spacing.lg,
     gap: THEME.spacing.md,
@@ -143,8 +147,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   image: {
-    flex: 1,
-    minHeight: 240,
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 160,
+    height: 320,
     width: '100%',
     backgroundColor: COLORS.surface,
     borderRadius: THEME.borderRadius.lg,

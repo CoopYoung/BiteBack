@@ -141,11 +141,13 @@ Competitive gaps that stay inside the approved packages, in order:
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.
-  On-device checks warn on tiny, blurry, dark, washed-out, shadowed, or
-  cropped photos, with Retake or Use anyway. Thresholds follow the PR #81
-  degradation table: warn below 480 px long edge (down300), sharpness
-  under 18 (blur1/blur2), and skip a contrast-only warning so faded
-  copies still pass. Apply `20261230130000_scan_precheck_metrics.sql`.
+  On-device checks warn on tiny, blurry, dark, washed-out, or shadowed
+  photos, with Retake or Use anyway. Thresholds follow the PR #81
+  degradation table: warn below 320 px long edge (down300), sharpness
+  under 18 (blur1/blur2), overexposed only when bright and contrast is
+  under 0.3, and no cropped warning because close readable shots fill
+  the frame. Scan, permission, and preview screens scroll on short
+  viewports. Apply `20261230130000_scan_precheck_metrics.sql`.
   Lint 0 errors, tsc clean, unit 956, integration 171, Playwright 21 live + 28 demo
   after merging Q28 main.
 

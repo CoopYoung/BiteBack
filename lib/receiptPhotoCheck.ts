@@ -7,8 +7,9 @@ import { measureContrast, measureSharpness } from '@/lib/scanLogic/scanImagePrep
  * Thresholds come from the PR #81 degradation table:
  * - faded and JPEG-15 copies read as well as clean photos, so low contrast
  *   alone does not warn.
- * - down300 (long edge 300) dropped dates to 3/7. Warn below 480 so a
- *   300–400 px photo is caught, while a typical phone photo still passes.
+ * - down300 (long edge 300) dropped dates to 3/7. Warn below 320 so the
+ *   down300 set is caught, while a readable 348 px photo (the owner's
+ *   Whataburger receipt) still passes.
  * - blur1 hurt line prices (23/36) and dates (5/7). blur2 was unreadably
  *   blurry and often returned not_receipt after spending a call.
  * - shadow dropped full passes to 4/8, mostly from shifted line prices.
@@ -18,15 +19,20 @@ import { measureContrast, measureSharpness } from '@/lib/scanLogic/scanImagePrep
  * usable so a good scan is never blocked by the pre-check itself.
  */
 
-export const PRECHECK_MIN_LONG_EDGE = 480;
+export const PRECHECK_MIN_LONG_EDGE = 320;
 export const PRECHECK_BLUR_SHARPNESS = 18;
 export const PRECHECK_HEAVY_BLUR_SHARPNESS = 8;
 export const PRECHECK_DARK_MEAN = 52;
 export const PRECHECK_DARK_RECEIPT_MEAN = 78;
 export const PRECHECK_BRIGHT_MEAN = 228;
 export const PRECHECK_OVEREXPOSE_FRACTION = 0.42;
+/**
+ * White receipt paper that fills the frame is bright but still readable, and
+ * those clean photos keep normal contrast. Only call a bright photo washed
+ * out when its contrast has also collapsed.
+ */
+export const PRECHECK_GLARE_MAX_CONTRAST = 0.3;
 export const PRECHECK_SHADOW_TILE_RATIO = 0.34;
-export const PRECHECK_CROP_MARGIN = 0.018;
 export const PRECHECK_PAPER_MIN = 0.18;
 export const PRECHECK_PAPER_MAX = 0.94;
 
@@ -225,20 +231,6 @@ function shadowCoverage(image: RgbImage, paper: PaperRegion): number {
   return tiles === 0 ? 0 : darkTiles / tiles;
 }
 
-function paperTouchesEdge(image: RgbImage, paper: PaperRegion): boolean {
-  const marginX = Math.max(2, Math.round(image.width * PRECHECK_CROP_MARGIN));
-  const marginY = Math.max(2, Math.round(image.height * PRECHECK_CROP_MARGIN));
-  const touches =
-    (paper.minX <= marginX ? 1 : 0) +
-    (paper.minY <= marginY ? 1 : 0) +
-    (paper.maxX >= image.width - 1 - marginX ? 1 : 0) +
-    (paper.maxY >= image.height - 1 - marginY ? 1 : 0);
-  const paperWidth = paper.maxX - paper.minX;
-  const paperHeight = paper.maxY - paper.minY;
-  const fillsFrame = paperWidth >= image.width * 0.92 && paperHeight >= image.height * 0.92;
-  return touches >= 2 || (touches >= 1 && fillsFrame);
-}
-
 export function checkReceiptPhotoRgb(image: RgbImage): ReceiptPhotoCheck {
   const sample = analysisImage(image);
   const longEdge = Math.max(image.width, image.height);
@@ -264,15 +256,17 @@ export function checkReceiptPhotoRgb(image: RgbImage): ReceiptPhotoCheck {
   if (light.mean < PRECHECK_DARK_MEAN || darkReceipt) {
     issues.push({ code: 'too_dark', reason: ISSUE_COPY.too_dark });
   }
-  if (light.mean > PRECHECK_BRIGHT_MEAN || light.overexposed >= PRECHECK_OVEREXPOSE_FRACTION) {
+  const bright = light.mean > PRECHECK_BRIGHT_MEAN || light.overexposed >= PRECHECK_OVEREXPOSE_FRACTION;
+  if (bright && contrast < PRECHECK_GLARE_MAX_CONTRAST) {
     issues.push({ code: 'overexposed', reason: ISSUE_COPY.overexposed });
   }
   if (paper && shadowCoverage(sample, paper) >= PRECHECK_SHADOW_TILE_RATIO) {
     issues.push({ code: 'shadow', reason: ISSUE_COPY.shadow });
   }
-  if (paper && paperTouchesEdge(sample, paper)) {
-    issues.push({ code: 'cropped', reason: ISSUE_COPY.cropped });
-  }
+  // No cropped warning: on the benchmark, a receipt that runs to the photo
+  // edge is normal for close, readable shots (12 of 22 clean receipts, and
+  // the owner's readable Whataburger photo), so edge contact cannot tell a
+  // cut-off receipt apart from a well-framed one.
 
   return {
     ok: issues.length === 0,
