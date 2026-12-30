@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q31 compare restaurants side by side** — see Completed.
+
 - [x] **Q28 saved restaurant and dish alerts** — see Completed.
 
 - [x] **Q26 receipt extraction across restaurants and poor photos** — see Completed.
@@ -136,6 +138,19 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q31 compare restaurants side by side** — 2026-12-30
+  Notes: Compare keeps the existing meal mode and adds a Restaurants
+  switch. Diners pick two or three places from saved restaurants,
+  history, or city search. The restaurant page and Profile saved list
+  can start a comparison. The screen shows score, taste, quality, value,
+  typical price, calories per dollar, trend, sample size, confidence,
+  and shared dishes. A deterministic recommendation marks ties and
+  withholds a confident winner when data is missing or low-confidence.
+  Same-name restaurants stay distinct by city. Web keeps mode and picks
+  in the URL. Apply `20261230140000_compare_restaurants.sql`. No new
+  hosted schedule. No personal-data table was added.
+  Lint 0 errors, tsc clean, unit 951, integration 171, Playwright 21 live + 28 demo.
 
 - [x] **Q28 saved restaurant and dish alerts** — 2026-12-29
   Notes: Diners can save a dish from its page. A saved restaurant or

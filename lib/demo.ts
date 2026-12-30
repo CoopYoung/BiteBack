@@ -117,6 +117,7 @@ import type { BitterScore } from '@/lib/bitterScale';
 import {
   DISCOVER_SEARCH_PAGE_SIZE,
   buildDiscoverLists,
+  sparklineFromSnapshots,
   sparklineWeekStarts,
   utcWeekStart,
   type BitterWeekSnapshot,
@@ -124,6 +125,15 @@ import {
   type DiscoverListKind,
   type DiscoverRestaurant,
 } from '@/lib/discover';
+import {
+  COMPARE_SHARED_DISH_LIMIT,
+  compareRestaurantId,
+  type CompareRestaurantRef,
+  type ComparedDishSpot,
+  type ComparedRestaurant,
+  type ComparedSharedDish,
+  type RestaurantCompareResult,
+} from '@/lib/compareRestaurants';
 import {
   aggregateDishSearchHits,
   dietUsesVegetarianTags,
@@ -3805,6 +3815,142 @@ export function demoFetchRestaurantBitterWeeks(
   return demoBitterWeeks().filter(
     (row) => row.restaurantKey === key && (!cityMatch || row.cityKey === cityMatch),
   );
+}
+
+function demoMedian(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
+  }
+  return sorted[mid] ?? null;
+}
+
+function demoVisibleReceipts(restaurantName: string, city: string): Receipt[] {
+  const key = restaurantKey(restaurantName);
+  const cityMatch = cityKey(city);
+  const newest = state.receipts
+    .filter((receipt) => {
+      if (!(Number(receipt.total) > 0)) return false;
+      if (restaurantKey(receipt.restaurant_name) !== key) return false;
+      if (cityKey(receipt.location_city) !== cityMatch) return false;
+      if (demoAuthorHidden(receipt.user_id) || demoBlocked(receipt.user_id)) return false;
+      return true;
+    })
+    .sort((left, right) => right.created_at.localeCompare(left.created_at) || right.id.localeCompare(left.id));
+  const kept: Receipt[] = [];
+  const perUser = new Map<string, number>();
+  for (const receipt of newest) {
+    const count = (perUser.get(receipt.user_id) ?? 0) + 1;
+    if (count > BITTER_USER_RECEIPT_CAP) continue;
+    perUser.set(receipt.user_id, count);
+    kept.push(receipt);
+  }
+  return kept;
+}
+
+export function demoCompareRestaurants(refs: CompareRestaurantRef[]): RestaurantCompareResult {
+  const restaurants: ComparedRestaurant[] = [];
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const id = compareRestaurantId(ref.restaurantName, ref.city);
+    if (seen.has(id) || !restaurantKey(ref.restaurantName) || !cityKey(ref.city)) continue;
+    seen.add(id);
+    const score = demoFetchRestaurantBitterScore(ref.restaurantName, ref.city);
+    const receipts = demoVisibleReceipts(ref.restaurantName, ref.city);
+    const totals = receipts.map((receipt) => Number(receipt.total)).filter((value) => value > 0);
+    const calories = receipts.reduce((sum, receipt) => sum + (Number(receipt.total_calories) || 0), 0);
+    const spend = totals.reduce((sum, value) => sum + value, 0);
+    const weeks = demoFetchRestaurantBitterWeeks(ref.restaurantName, ref.city);
+    const sparkline = sparklineFromSnapshots(
+      weeks,
+      restaurantKey(ref.restaurantName),
+      cityKey(ref.city),
+      new Date(),
+    );
+    const fourWeeksAgo = weeks.find((week) => week.weekStart === sparklineWeekStarts()[3]);
+    restaurants.push({
+      restaurantKey: restaurantKey(ref.restaurantName),
+      cityKey: cityKey(ref.city),
+      restaurantName: score?.restaurantName ?? ref.restaurantName,
+      city: score?.city || ref.city,
+      score: score?.score ?? null,
+      band: score?.band ?? null,
+      bandLabel: score?.bandLabel ?? null,
+      confidence: score?.confidence ?? null,
+      sampleCount: score?.sampleCount ?? 0,
+      tasteScore: score?.components.taste ?? null,
+      qualityScore: score?.components.quality ?? null,
+      valueScore: score?.components.value ?? null,
+      typicalPrice: demoMedian(totals),
+      caloriesPerDollar: spend > 0 ? Math.round((calories / spend) * 10) / 10 : null,
+      pricedSampleCount: receipts.length,
+      scoreDelta:
+        score?.score != null && fourWeeksAgo
+          ? Math.round((score.score - fourWeeksAgo.score) * 10) / 10
+          : null,
+      sparkline,
+    });
+    if (restaurants.length >= 3) break;
+  }
+
+  const dishMap = new Map<string, ComparedSharedDish>();
+  for (const restaurant of restaurants) {
+    const receipts = demoVisibleReceipts(restaurant.restaurantName, restaurant.city);
+    const receiptIds = new Set(receipts.map((receipt) => receipt.id));
+    const lines = state.lineItems.filter((line) => receiptIds.has(line.receipt_id));
+    const grouped = new Map<string, { name: string; prices: number[]; calories: number[] }>();
+    const perUserItem = new Map<string, number>();
+    for (const line of lines) {
+      const receipt = receipts.find((row) => row.id === line.receipt_id);
+      if (!receipt) continue;
+      const dish = itemKey(line.item_name);
+      if (!dish) continue;
+      const capKey = `${receipt.user_id}|${dish}`;
+      const count = (perUserItem.get(capKey) ?? 0) + 1;
+      if (count > BITTER_USER_RECEIPT_CAP) continue;
+      perUserItem.set(capKey, count);
+      const current = grouped.get(dish) ?? { name: line.item_name, prices: [], calories: [] };
+      if (Number(line.price) > 0) current.prices.push(Number(line.price));
+      if (line.calories != null) current.calories.push(line.calories);
+      grouped.set(dish, current);
+    }
+    for (const [dish, sample] of grouped) {
+      if (sample.prices.length < 2) continue;
+      const typicalPrice = demoMedian(sample.prices);
+      const typicalCalories =
+        sample.calories.length === 0 ? null : Math.round(demoMedian(sample.calories) ?? 0);
+      const itemScore = demoFetchItemBitterScores(restaurant.restaurantName, restaurant.city).find(
+        (row) => row.itemKey === dish,
+      );
+      const spot: ComparedDishSpot = {
+        restaurantKey: restaurant.restaurantKey,
+        cityKey: restaurant.cityKey,
+        typicalPrice,
+        typicalCalories,
+        caloriesPerDollar:
+          typicalPrice != null && typicalPrice > 0 && typicalCalories != null
+            ? Math.round((typicalCalories / typicalPrice) * 10) / 10
+            : null,
+        score: itemScore?.score ?? null,
+        band: itemScore?.band ?? null,
+        bandLabel: itemScore?.bandLabel ?? null,
+        confidence: itemScore?.confidence ?? null,
+        sampleCount: sample.prices.length,
+      };
+      const existing = dishMap.get(dish);
+      if (existing) existing.spots.push(spot);
+      else dishMap.set(dish, { itemKey: dish, itemName: sample.name, spots: [spot] });
+    }
+  }
+
+  const sharedDishes = [...dishMap.values()]
+    .filter((dish) => dish.spots.length >= 2)
+    .sort((left, right) => right.spots.length - left.spots.length || left.itemName.localeCompare(right.itemName))
+    .slice(0, COMPARE_SHARED_DISH_LIMIT);
+
+  return { restaurants, sharedDishes };
 }
 
 export function demoFetchItemRatingSummaries(

@@ -38,6 +38,7 @@ project, in filename order. Current latest on this branch's base:
 12. `20261229223000_notification_review_fixes.sql`
 13. `20261230110000_saved_item_alerts.sql`
 14. `20261230111000_export_saved_items.sql`
+15. `20261230140000_compare_restaurants.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
