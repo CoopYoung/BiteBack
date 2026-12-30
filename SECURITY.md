@@ -12,6 +12,13 @@ session, or both. They can call PostgREST, Auth, and Storage directly.
 They cannot be trusted to send honest profile stats, hide flags, or
 another diner's ids.
 
+Location privacy:
+
+- Foreground location is requested only from Discover Near me or Map, after an in-app rationale. The app does not request background location.
+- The precise fix stays on the device. Nearby search sends coordinates rounded to about 1 km. The server rounds again and does not store the query point or write it to logs.
+- Reverse geocoding runs on the device. The app may keep the resulting city name on the device, and the diner can change the city on Profile.
+- `list_nearby_restaurants` is executable by `authenticated` only.
+
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly

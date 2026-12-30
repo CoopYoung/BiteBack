@@ -6,16 +6,18 @@ import {
   FlatList,
   TouchableOpacity,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
+import { fetchCityBitterScores, fetchNearbyRestaurants, fetchRestaurantSpots } from '@/lib/api';
+import type { NearbyRestaurant } from '@/lib/api';
 import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Screen } from '@/components/Screen';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
+import { LocationRationale } from '@/components/LocationRationale';
 import { restaurantKey, cityKey } from '@/lib/restaurantKeys';
-import { bitterBandColor, type BitterScore } from '@/lib/bitterScale';
+import { bitterBandColor, formatBitterScore, type BitterScore } from '@/lib/bitterScale';
 import {
   nearbyRestaurantSpots,
   restaurantSpotKey,
@@ -23,39 +25,91 @@ import {
 } from '@/lib/restaurants';
 import { RestaurantMap } from '@/components/RestaurantMap';
 import { formatCaloriesPerDollar } from '@/lib/utils';
+import { formatDistanceKm } from '@/lib/location';
+import { useForegroundLocation } from '@/hooks/useForegroundLocation';
 import { COLORS, THEME } from '@/constants/colors';
+
+interface MapListItem extends RestaurantSpot {
+  score?: number | null;
+  distanceKm?: number | null;
+  signal?: 'go' | 'avoid' | null;
+}
 
 export default function MapScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const location = useForegroundLocation();
   const [spots, setSpots] = useState<RestaurantSpot[]>([]);
+  const [nearbyRows, setNearbyRows] = useState<NearbyRestaurant[]>([]);
   const [bitterScores, setBitterScores] = useState<BitterScore[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const cityLabel = location.location?.city?.trim()
+    || user?.city?.trim()
+    || 'All cities';
 
   const loadSpots = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
+      const city = location.location?.city?.trim() || user?.city;
       const [nextSpots, nextScores] = await Promise.all([
-        fetchRestaurantSpots({ city: user?.city }),
-        fetchCityBitterScores(user?.city).catch(() => [] as BitterScore[]),
+        fetchRestaurantSpots({ city }),
+        fetchCityBitterScores(city).catch(() => [] as BitterScore[]),
       ]);
       setSpots(nextSpots);
       setBitterScores(nextScores);
+      if (location.location) {
+        const rows = await fetchNearbyRestaurants(
+          location.location.latitude,
+          location.location.longitude,
+        );
+        setNearbyRows(rows);
+      } else {
+        setNearbyRows([]);
+      }
     } catch {
       setError('Could not load restaurants. Check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
-  }, [user?.city]);
+  }, [location.location, user?.city]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void location.begin();
+    }, [location.begin]),
+  );
 
   useEffect(() => {
     void loadSpots();
   }, [loadSpots]);
 
-  const nearby = useMemo(() => nearbyRestaurantSpots(spots, user?.city), [spots, user?.city]);
-  const cityLabel = user?.city?.trim() ? user.city : 'All cities';
+  const nearby = useMemo((): MapListItem[] => {
+    if (nearbyRows.length > 0) {
+      return nearbyRows.map((row) => ({
+        restaurantName: row.restaurantName,
+        city: row.city,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        bestScore: row.score ?? 0,
+        scanCount: row.sampleCount,
+        score: row.score,
+        distanceKm: row.distanceKm,
+        signal: row.signal,
+      }));
+    }
+    return nearbyRestaurantSpots(spots, location.location?.city || user?.city).map((spot) => {
+      const bitter =
+        bitterScores.find(
+          (row) =>
+            row.restaurantKey === restaurantKey(spot.restaurantName) &&
+            row.cityKey === cityKey(spot.city),
+        ) ?? null;
+      return { ...spot, score: bitter?.score ?? null };
+    });
+  }, [bitterScores, location.location?.city, nearbyRows, spots, user?.city]);
 
   const openRestaurant = useCallback(
     (spot: RestaurantSpot) => {
@@ -67,13 +121,14 @@ export default function MapScreen() {
     [router],
   );
 
-  const renderSpot = useCallback(({ item }: { item: RestaurantSpot }) => {
+  const renderSpot = useCallback(({ item }: { item: MapListItem }) => {
     const bitter =
       bitterScores.find(
         (row) =>
           row.restaurantKey === restaurantKey(item.restaurantName) &&
           row.cityKey === cityKey(item.city),
       ) ?? null;
+    const score = item.score ?? bitter?.score ?? null;
     return (
       <TouchableOpacity
         testID="restaurant-spot"
@@ -88,9 +143,16 @@ export default function MapScreen() {
           </Text>
           <Text style={styles.meta}>
             {item.city || 'City not set'}
+            {item.distanceKm != null ? ` · ${formatDistanceKm(item.distanceKm)}` : ''}
+            {item.signal === 'go' ? ' · Go' : ''}
+            {item.signal === 'avoid' ? ' · Avoid' : ''}
           </Text>
           <Text style={styles.metric}>{formatCaloriesPerDollar(item.bestScore)}</Text>
-          {bitter ? (
+          {score != null ? (
+            <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(score) }]}>
+              {formatBitterScore(score)} {bitter?.bandLabel ?? ''}
+            </Text>
+          ) : bitter ? (
             <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(bitter.score) }]}>
               {Math.round(bitter.score)} {bitter.bandLabel}
             </Text>
@@ -120,7 +182,7 @@ export default function MapScreen() {
   return (
     <Screen>
       <SkeletonCrossfade
-        loading={isLoading && spots.length === 0}
+        loading={isLoading && spots.length === 0 && nearbyRows.length === 0}
         skeleton={<ListSkeleton testID="map-skeleton" accessibilityLabel="Loading restaurants" />}
         style={styles.flex}
       >
@@ -130,7 +192,19 @@ export default function MapScreen() {
           {cityLabel}
         </Text>
       </View>
-      <RestaurantMap spots={nearby} />
+      <LocationRationale
+        phase={location.phase}
+        cityLabel={user?.city?.trim() || 'your chosen city'}
+        onContinue={() => { void location.confirmRationale(); }}
+        onDismiss={location.dismissRationale}
+        onOpenSettings={() => { void location.openSettings(); }}
+      />
+      <RestaurantMap
+        spots={nearby}
+        userLatitude={location.location?.latitude}
+        userLongitude={location.location?.longitude}
+        onPressSpot={openRestaurant}
+      />
       {nearby.length === 0 ? (
         <EmptyState
           testID="map-empty"

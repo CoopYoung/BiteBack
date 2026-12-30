@@ -5,6 +5,10 @@ const mockRouter = { push: jest.fn() };
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    const ReactLib = require('react') as typeof import('react');
+    ReactLib.useEffect(() => effect(), [effect]);
+  },
 }));
 
 jest.mock('react-native-maps', () => {
@@ -12,7 +16,9 @@ jest.mock('react-native-maps', () => {
   const { View } = require('react-native') as typeof import('react-native');
   const MapView = ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
     React.createElement(View, { testID }, children);
-  return { __esModule: true, default: MapView, Marker: () => null };
+  const Marker = ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
+    React.createElement(View, { testID }, children);
+  return { __esModule: true, default: MapView, Marker };
 });
 
 jest.mock('@/contexts/AuthContext', () => ({
@@ -24,10 +30,11 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchRestaurantSpots: jest.fn(),
   fetchCityBitterScores: jest.fn(),
+  fetchNearbyRestaurants: jest.fn(),
 }));
 
 import MapScreen from '@/app/(tabs)/map';
-import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
+import { fetchCityBitterScores, fetchNearbyRestaurants, fetchRestaurantSpots } from '@/lib/api';
 
 const spots = [
   {
@@ -51,6 +58,8 @@ const spots = [
 describe('MapScreen', () => {
   beforeEach(() => {
     (fetchRestaurantSpots as jest.Mock).mockReset();
+    (fetchNearbyRestaurants as jest.Mock).mockReset();
+    (fetchNearbyRestaurants as jest.Mock).mockResolvedValue([]);
     (fetchCityBitterScores as jest.Mock).mockResolvedValue([
       {
         restaurantKey: 'taco stand',

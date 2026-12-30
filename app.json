@@ -19,7 +19,8 @@
       "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "BiteBack uses the camera to scan receipts.",
-        "NSPhotoLibraryUsageDescription": "BiteBack uses your photo library to pick a receipt photo."
+        "NSPhotoLibraryUsageDescription": "BiteBack uses your photo library to pick a receipt photo.",
+        "NSLocationWhenInUseUsageDescription": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city."
       }
     },
     "android": {
@@ -30,7 +31,9 @@
         "backgroundColor": "#0F0F0F"
       },
       "permissions": [
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -42,6 +45,14 @@
       "expo-router",
       "expo-font",
       "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
       [
         "expo-camera",
         {

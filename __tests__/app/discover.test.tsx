@@ -25,6 +25,7 @@ jest.mock('@/lib/api', () => ({
   fetchFollowing: jest.fn(),
   searchCityRestaurants: jest.fn(),
   searchCityDishes: jest.fn(),
+  fetchNearbyRestaurants: jest.fn(),
 }));
 
 jest.mock('@/lib/shareImage', () => ({
@@ -64,7 +65,7 @@ jest.mock('react-native-svg', () => {
 });
 
 import DiscoverScreen from '@/app/(tabs)/discover';
-import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, searchCityDishes, searchCityRestaurants } from '@/lib/api';
+import { fetchDiscoverCities, fetchDiscoverLists, fetchFollowing, fetchFriendsGoPicks, fetchNearbyRestaurants, searchCityDishes, searchCityRestaurants } from '@/lib/api';
 
 const crowd = {
   restaurantKey: 'crowd kitchen (sample)',
@@ -116,6 +117,22 @@ describe('Discover screen', () => {
       },
     ]);
     (fetchFollowing as jest.Mock).mockResolvedValue(['friend-1']);
+    (fetchNearbyRestaurants as jest.Mock).mockResolvedValue([
+      {
+        restaurantKey: 'crowd kitchen (sample)',
+        cityKey: 'austin',
+        restaurantName: 'Crowd Kitchen (sample)',
+        city: 'Austin',
+        latitude: 30.27,
+        longitude: -97.74,
+        distanceKm: 0.3,
+        score: 88,
+        band: 'sweet',
+        confidence: 'med',
+        sampleCount: 8,
+        signal: 'go',
+      },
+    ]);
     (fetchFriendsGoPicks as jest.Mock).mockImplementation(async (city: string) => {
       if (city !== 'Austin') return [];
       return [
@@ -310,4 +327,27 @@ describe('Discover screen', () => {
     expect(fetchDiscoverLists).toHaveBeenLastCalledWith('');
     expect(screen.queryByTestId('discover-empty-data')).toBeNull();
   });
+
+  it('shows a Near me rationale before asking for location', async () => {
+    const Location = require('expo-location') as typeof import('expo-location');
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({
+      status: 'undetermined',
+      granted: false,
+    });
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-near-me')).toBeTruthy();
+    });
+    fireEvent.press(screen.getByTestId('discover-near-me'));
+    await waitFor(() => {
+      expect(screen.getByTestId('location-rationale')).toBeTruthy();
+    });
+    expect(Location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('location-allow'));
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-nearby-row')).toBeTruthy();
+    });
+    expect(screen.getByTestId('discover-nearby-distance')).toBeTruthy();
+  });
 });
+

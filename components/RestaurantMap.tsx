@@ -1,40 +1,105 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import { bitterBandColor, formatBitterScore } from '@/lib/bitterScale';
 import { pinnedRestaurantSpots, restaurantSpotKey, type RestaurantSpot } from '@/lib/restaurants';
 import { COLORS, THEME } from '@/constants/colors';
+import { useReduceMotion } from '@/lib/motion';
+
+export interface MapPinSpot extends RestaurantSpot {
+  score?: number | null;
+}
 
 interface RestaurantMapProps {
-  spots: RestaurantSpot[];
+  spots: MapPinSpot[];
+  userLatitude?: number | null;
+  userLongitude?: number | null;
+  onPressSpot?: (spot: MapPinSpot) => void;
 }
 
 const MAP_HEIGHT = 240;
 const SINGLE_PIN_DELTA = 0.08;
 
-export function RestaurantMap({ spots }: RestaurantMapProps) {
+export function RestaurantMap({
+  spots,
+  userLatitude,
+  userLongitude,
+  onPressSpot,
+}: RestaurantMapProps) {
+  const reduceMotion = useReduceMotion();
   const pinned = pinnedRestaurantSpots(spots);
+  const hasUser =
+    userLatitude != null
+    && userLongitude != null
+    && Number.isFinite(userLatitude)
+    && Number.isFinite(userLongitude);
   const first = pinned[0];
-  if (!first) return null;
+  if (!first && !hasUser) return null;
+
+  const latitude = hasUser ? (userLatitude as number) : (first as (typeof pinned)[number]).latitude;
+  const longitude = hasUser ? (userLongitude as number) : (first as (typeof pinned)[number]).longitude;
 
   return (
     <MapView
       testID="restaurant-map"
       style={styles.map}
       initialRegion={{
-        latitude: first.latitude,
-        longitude: first.longitude,
+        latitude,
+        longitude,
         latitudeDelta: SINGLE_PIN_DELTA,
         longitudeDelta: SINGLE_PIN_DELTA,
       }}
+      region={
+        reduceMotion
+          ? undefined
+          : {
+              latitude,
+              longitude,
+              latitudeDelta: SINGLE_PIN_DELTA,
+              longitudeDelta: SINGLE_PIN_DELTA,
+            }
+      }
     >
-      {pinned.map((spot) => (
+      {hasUser ? (
         <Marker
-          key={restaurantSpotKey(spot)}
-          coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
-          title={spot.restaurantName}
-          description={`${spot.bestScore.toFixed(0)} cal/$`}
-          pinColor={COLORS.primary}
-        />
-      ))}
+          testID="map-you-are-here"
+          coordinate={{ latitude: userLatitude as number, longitude: userLongitude as number }}
+          title="You are here"
+          pinColor={COLORS.info}
+        >
+          <View testID="map-you-are-here" style={styles.youAreHere} accessibilityLabel="You are here" />
+        </Marker>
+      ) : null}
+      {pinned.map((spot) => {
+        const score = spots.find(
+          (row) =>
+            row.restaurantName === spot.restaurantName
+            && row.city === spot.city
+            && row.latitude === spot.latitude
+            && row.longitude === spot.longitude,
+        )?.score ?? null;
+        const color = score == null ? COLORS.primary : bitterBandColor(score);
+        return (
+          <Marker
+            key={restaurantSpotKey(spot)}
+            coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
+            title={spot.restaurantName}
+            description={score == null ? undefined : formatBitterScore(score)}
+            onPress={() => onPressSpot?.(spot)}
+          >
+            <View
+              testID="map-score-pin"
+              style={[styles.pin, { backgroundColor: color }]}
+              accessibilityLabel={
+                score == null
+                  ? spot.restaurantName
+                  : `${spot.restaurantName}, score ${formatBitterScore(score)}`
+              }
+            >
+              <Text style={styles.pinScore}>{score == null ? '·' : formatBitterScore(score)}</Text>
+            </View>
+          </Marker>
+        );
+      })}
     </MapView>
   );
 }
@@ -44,5 +109,29 @@ const styles = StyleSheet.create({
     height: MAP_HEIGHT,
     marginBottom: THEME.spacing.md,
     borderRadius: THEME.borderRadius.lg,
+  },
+  pin: {
+    minWidth: THEME.minTouch,
+    minHeight: THEME.minTouch,
+    borderRadius: THEME.borderRadius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.sm,
+    borderWidth: 2,
+    borderColor: COLORS.white,
+  },
+  pinScore: {
+    color: COLORS.dark,
+    fontSize: THEME.fonts.sm,
+    fontWeight: THEME.weight.semibold,
+    fontVariant: ['tabular-nums'],
+  },
+  youAreHere: {
+    width: THEME.spacing.md,
+    height: THEME.spacing.md,
+    borderRadius: THEME.borderRadius.full,
+    backgroundColor: COLORS.info,
+    borderWidth: 2,
+    borderColor: COLORS.white,
   },
 });

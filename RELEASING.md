@@ -38,7 +38,9 @@ project, in filename order. Current latest on this branch's base:
 12. `20261229223000_notification_review_fixes.sql`
 13. `20261230110000_saved_item_alerts.sql`
 14. `20261230111000_export_saved_items.sql`
-15. `20261230140000_compare_restaurants.sql`
+15. `20261230130000_scan_precheck_metrics.sql`
+16. `20261230140000_compare_restaurants.sql`
+17. `20261230180000_nearby_restaurants.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
@@ -116,7 +118,7 @@ client only needs:
 - Replace `[Company name]` and `[contact email]` in the privacy, terms, and About drafts.
 - Remove the "Draft - owner must review before launch" banner only after that review.
 - Replace placeholder bundle IDs `com.example.biteback` with the real iOS and Android IDs.
-- Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider and item names sent to USDA FoodData Central when those lookups are on.
+- Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider, item names sent to USDA FoodData Central when those lookups are on, and foreground location used for nearby restaurants.
 
 ## 6. Smoke tests
 
@@ -146,4 +148,5 @@ Manual checks:
 - Name: BiteBack
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
-- No GPS, microphone, or unused permission prompts
+- Foreground location: used while the app is open to find nearby restaurants and preselect a city. No background location.
+- No microphone or unused permission prompts

@@ -63,13 +63,14 @@ if (!photosTexts.every((value) => typeof value === 'string' && value.includes('t
 }
 
 const unusedNeedles = [
-  'LOCATION',
   'MICROPHONE',
   'RECORD_AUDIO',
   'CONTACTS',
   'CALENDAR',
   'BLUETOOTH',
   'MOTION',
+  'BACKGROUND_LOCATION',
+  'LOCATION_ALWAYS',
 ];
 const androidPermissions = Array.isArray(app.android?.permissions) ? app.android.permissions : [];
 for (const permission of androidPermissions) {
@@ -81,14 +82,29 @@ for (const permission of androidPermissions) {
   }
 }
 
+const locationPlugin = pluginOptions('expo-location');
+const locationTexts = [
+  app.ios?.infoPlist?.NSLocationWhenInUseUsageDescription,
+  locationPlugin?.locationWhenInUsePermission,
+];
+if (!locationTexts.every((value) => typeof value === 'string' && value.includes('nearby restaurants'))) {
+  failures.push('Every location permission string must mention nearby restaurants');
+}
+if (app.ios?.infoPlist?.NSLocationAlwaysAndWhenInUseUsageDescription) {
+  failures.push('Background location purpose string is not allowed');
+}
+if (app.ios?.infoPlist?.NSLocationAlwaysUsageDescription) {
+  failures.push('Always location purpose string is not allowed');
+}
+
 const infoPlist = app.ios?.infoPlist ?? {};
 for (const key of Object.keys(infoPlist)) {
   const upper = key.toUpperCase();
   if (
-    upper.includes('LOCATION') ||
     upper.includes('MICROPHONE') ||
     upper.includes('CONTACTS') ||
-    upper.includes('MOTION')
+    upper.includes('MOTION') ||
+    (upper.includes('LOCATION') && key !== 'NSLocationWhenInUseUsageDescription')
   ) {
     failures.push(`Unused iOS permission key: ${key}`);
   }
@@ -101,7 +117,11 @@ if (pickerPlugin && pickerPlugin.microphonePermission !== false) {
   failures.push('expo-image-picker must set microphonePermission to false');
 }
 
-const allowedAndroidPermissions = new Set(['android.permission.CAMERA']);
+const allowedAndroidPermissions = new Set([
+  'android.permission.CAMERA',
+  'android.permission.ACCESS_COARSE_LOCATION',
+  'android.permission.ACCESS_FINE_LOCATION',
+]);
 for (const permission of androidPermissions) {
   if (!allowedAndroidPermissions.has(String(permission))) {
     failures.push(`Unexpected Android permission: ${permission}`);

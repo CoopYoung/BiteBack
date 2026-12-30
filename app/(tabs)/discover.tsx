@@ -28,6 +28,7 @@ import {
   fetchFollowing,
   searchCityDishes,
   searchCityRestaurants,
+  fetchNearbyRestaurants,
   type DiscoverCity,
   type DiscoverListKind,
   type DiscoverRestaurant,
@@ -35,6 +36,7 @@ import {
   type DishSearchHit,
   type DishSearchSort,
   type FriendsGoPick,
+  type NearbyRestaurant,
 } from '@/lib/api';
 import {
   DISH_SEARCH_PAGE_SIZE,
@@ -59,6 +61,10 @@ import {
 } from '@/lib/shareImage';
 import { showAlert } from '@/lib/alert';
 import { cityKey } from '@/lib/restaurantKeys';
+import { formatDistanceKm } from '@/lib/location';
+import { useForegroundLocation } from '@/hooks/useForegroundLocation';
+import { LocationRationale } from '@/components/LocationRationale';
+import { Chip } from '@/components/Chip';
 import {
   bitterBandColor,
   bitterBandLabel,
@@ -87,7 +93,10 @@ export default function DiscoverScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ city?: string; q?: string; global?: string; mode?: string }>();
   const { user } = useAuth();
+  const location = useForegroundLocation();
   const cardRef = useRef<View | null>(null);
+  const [nearMe, setNearMe] = useState(false);
+  const [nearbyRows, setNearbyRows] = useState<NearbyRestaurant[]>([]);
   const [cities, setCities] = useState<DiscoverCity[]>([]);
   const [selectedCity, setSelectedCity] = useState(
     (typeof params.city === 'string' && params.city) || user?.city?.trim() || '',
@@ -123,7 +132,7 @@ export default function DiscoverScreen() {
   const searchRequest = useRef(0);
   const searchPending = useRef(false);
 
-  const cityLabel = selectedCity.trim() || 'every city';
+  const cityLabel = selectedCity.trim() || location.location?.city?.trim() || 'every city';
 
   useEffect(() => {
     router.setParams({
@@ -164,6 +173,36 @@ export default function DiscoverScreen() {
       void load(city);
     }, [load, selectedCity, showingGlobal, user?.city]),
   );
+
+  useEffect(() => {
+    const detected = location.location?.city?.trim();
+    if (!detected) return;
+    if (!selectedCity.trim()) {
+      setSelectedCity(detected);
+      void load(detected);
+    }
+  }, [load, location.location?.city, selectedCity]);
+
+  const loadNearby = useCallback(async () => {
+    if (!location.location) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const rows = await fetchNearbyRestaurants(
+        location.location.latitude,
+        location.location.longitude,
+      );
+      setNearbyRows(rows);
+    } catch {
+      setError('Could not load nearby restaurants');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [location.location]);
+
+  useEffect(() => {
+    if (nearMe && location.phase === 'ready') void loadNearby();
+  }, [loadNearby, location.phase, nearMe]);
 
   const runSearch = useCallback(
     async (nextQuery: string, offset: number, append: boolean) => {
@@ -318,8 +357,44 @@ export default function DiscoverScreen() {
         <ScreenHeader title="Discover" onBack={() => router.back()} backTestID="discover-back" />
       </View>
       <Text testID="discover-city-label" style={styles.note}>
-        Nearby Go and Avoid lists for {cityLabel}. No live GPS.
+        {nearMe
+          ? `Near you${location.location?.city ? ` in ${location.location.city}` : ''}. Distances use a rounded location.`
+          : `Nearby Go and Avoid lists for ${cityLabel}.`}
       </Text>
+      <View style={styles.nearMeRow}>
+        <Chip
+          testID="discover-near-me"
+          label="Near me"
+          selected={nearMe}
+          accessibilityLabel="Near me"
+          onPress={() => {
+            setNearMe(true);
+            void location.begin();
+          }}
+        />
+        {nearMe ? (
+          <Chip
+            testID="discover-near-me-off"
+            label="City lists"
+            selected={false}
+            accessibilityLabel="Show city lists"
+            onPress={() => {
+              setNearMe(false);
+              location.dismissRationale();
+            }}
+          />
+        ) : null}
+      </View>
+      <LocationRationale
+        phase={nearMe ? location.phase : 'idle'}
+        cityLabel={selectedCity.trim() || user?.city?.trim() || 'your chosen city'}
+        onContinue={() => { void location.confirmRationale(); }}
+        onDismiss={() => {
+          location.dismissRationale();
+          setNearMe(false);
+        }}
+        onOpenSettings={() => { void location.openSettings(); }}
+      />
       {!user?.city?.trim() ? (
         <EmptyState
           testID="discover-empty-city"
@@ -357,6 +432,7 @@ export default function DiscoverScreen() {
                 setIsSearching(false);
                 setSearchHasMore(false);
                 setShowingGlobal(false);
+                setNearMe(false);
                 setSelectedCity(city.city);
                 setQuery('');
                 setSearchRows([]);
@@ -548,6 +624,68 @@ export default function DiscoverScreen() {
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
+      ) : nearMe && !searching ? (
+        <FlatList
+          data={nearbyRows}
+          keyExtractor={(item) => `${item.cityKey}-${item.restaurantKey}`}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <Text testID="discover-empty-nearby" style={styles.emptyText}>
+              {location.phase === 'denied' || location.phase === 'unavailable'
+                ? `No live location. Showing ${cityLabel} after you pick a city.`
+                : isLoading
+                  ? 'Finding restaurants near you…'
+                  : 'No restaurants with a map pin near you yet.'}
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <TouchableOpacity
+              testID="discover-nearby-row"
+              style={styles.row}
+              onPress={() =>
+                openRestaurant({
+                  restaurantKey: item.restaurantKey,
+                  cityKey: item.cityKey,
+                  restaurantName: item.restaurantName,
+                  city: item.city,
+                  score: item.score ?? 0,
+                  band: item.band ?? 'meh',
+                  confidence: item.confidence ?? 'low',
+                  sampleCount: item.sampleCount,
+                  reviewCount: 0,
+                  scoreDelta: null,
+                  sparkline: [],
+                })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${item.restaurantName}, ${formatDistanceKm(item.distanceKm)}`}
+            >
+              <View style={styles.rowCopy}>
+                <Text style={styles.name}>{item.restaurantName}</Text>
+                <Text testID="discover-nearby-distance" style={styles.meta}>
+                  {item.city || 'City unknown'}
+                  {` · ${formatDistanceKm(item.distanceKm)}`}
+                  {item.signal === 'go' ? ' · Go' : ''}
+                  {item.signal === 'avoid' ? ' · Avoid' : ''}
+                  {item.confidence ? ` · ${item.confidence} confidence` : ''}
+                </Text>
+              </View>
+              {item.score != null ? (
+                <View style={styles.scoreBlock}>
+                  <Text
+                    testID="discover-nearby-score"
+                    style={[styles.score, { color: bitterBandColor(item.score) }]}
+                  >
+                    {formatBitterScore(item.score)}
+                  </Text>
+                  <Text style={[styles.scoreLabel, { color: bitterBandColor(item.score) }]}>
+                    {bitterBandLabel(item.score)}
+                  </Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          )}
+        />
       ) : searchMode === 'dishes' && searching ? (
         <FlatList
           data={dishRows}
@@ -779,6 +917,13 @@ const styles = StyleSheet.create({
   note: {
     color: COLORS.gray400,
     fontSize: THEME.fonts.sm,
+    paddingHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+  },
+  nearMeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
   },

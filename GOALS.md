@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q36 live location for nearby restaurants and the map** — see Completed.
+
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
 
 - [x] **Q31 compare restaurants side by side** — see Completed.
@@ -140,6 +142,15 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q36 live location for nearby restaurants and the map** — 2026-12-30
+  Notes: Discover Near me and Map ask for foreground location after a
+  rationale. Precise coordinates stay on device. Nearby search sends a
+  point rounded to about 1 km. Reverse geocoding preselects a city that
+  the diner can change. Denied permission falls back to the chosen city
+  and offers Settings. Apply `20261230180000_nearby_restaurants.sql`.
+  Owner approved `expo-location`. No precise location is stored.
+  Lint 0 errors, tsc clean, unit 994, integration 175, Playwright 21 live + 30 demo.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.
