@@ -380,6 +380,7 @@ export default function RestaurantScreen() {
               loading={isLoadingBitter}
               skeleton={<ListSkeleton rows={2} testID="restaurant-score-skeleton" accessibilityLabel="Loading score" />}
               style={styles.scoreReveal}
+              contentStyle={styles.scoreRevealContent}
             >
             {bitterError ? (
               <View style={styles.errorBlock}>
@@ -693,9 +694,12 @@ const styles = StyleSheet.create({
   scoreReveal: {
     alignSelf: 'stretch',
   },
+  scoreRevealContent: {
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+  },
   sparklineWrap: {
     alignItems: 'center',
-    marginLeft: -THEME.spacing.sm,
   },
   valueBlock: {
     alignItems: 'center',

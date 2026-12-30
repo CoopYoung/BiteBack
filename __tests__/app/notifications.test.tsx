@@ -25,6 +25,11 @@ jest.mock('@/lib/api', () => ({
   timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 
+jest.mock('@/lib/notificationDismissals', () => ({
+  readDismissedNotificationIds: jest.fn().mockResolvedValue([]),
+  writeDismissedNotificationIds: jest.fn().mockResolvedValue(undefined),
+}));
+
 import NotificationsScreen from '@/app/(tabs)/notifications';
 import {
   fetchNotifications,
@@ -32,6 +37,10 @@ import {
   markAllNotificationsRead,
   markNotificationsRead,
 } from '@/lib/api';
+import {
+  readDismissedNotificationIds,
+  writeDismissedNotificationIds,
+} from '@/lib/notificationDismissals';
 
 describe('notifications screen', () => {
   beforeEach(() => {
@@ -40,6 +49,9 @@ describe('notifications screen', () => {
     (markNotificationsRead as jest.Mock).mockResolvedValue(undefined);
     (markAllNotificationsRead as jest.Mock).mockClear();
     (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(1);
+    (readDismissedNotificationIds as jest.Mock).mockResolvedValue([]);
+    (writeDismissedNotificationIds as jest.Mock).mockClear();
+    (writeDismissedNotificationIds as jest.Mock).mockResolvedValue(undefined);
   });
 
   it('shows grouped likes, marks the group read, and opens the receipt', async () => {
@@ -155,6 +167,52 @@ describe('notifications screen', () => {
       expect(screen.queryByText('Sam followed you')).toBeNull();
     });
     expect(markNotificationsRead).toHaveBeenCalledWith('user-1', ['n1']);
+    expect(writeDismissedNotificationIds).toHaveBeenCalledWith('user-1', ['n1']);
+  });
+
+  it('keeps a dismissed notification hidden after the screen remounts', async () => {
+    (fetchNotifications as jest.Mock).mockResolvedValue([
+      {
+        id: 'n1',
+        user_id: 'user-1',
+        actor_id: 'user-2',
+        kind: 'follow',
+        post_id: null,
+        created_at: '2026-12-18T00:00:00.000Z',
+        read_at: '2026-12-18T00:01:00.000Z',
+        actor_name: 'Sam',
+      },
+    ]);
+    (readDismissedNotificationIds as jest.Mock).mockResolvedValue(['n1']);
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('notifications-empty')).toBeTruthy();
+    });
+    expect(screen.queryByText('Sam followed you')).toBeNull();
+  });
+
+  it('dismisses two notifications together and updates the unread count', async () => {
+    const grouped = fetchNotifications as jest.Mock;
+    const rows = [
+      { id: 'n1', kind: 'follow', actor_name: 'First' },
+      { id: 'n2', kind: 'comment', actor_name: 'Second' },
+    ];
+    grouped.mockResolvedValue(rows.map((row) => ({
+      ...row,
+      user_id: 'user-1',
+      actor_id: 'user-2',
+      post_id: null,
+      created_at: '2026-12-18T00:00:00.000Z',
+      read_at: null,
+    })));
+    (fetchUnreadNotificationCount as jest.Mock).mockResolvedValue(3);
+    const screen = render(<NotificationsScreen />);
+    await waitFor(() => expect(screen.getAllByTestId('notification-dismiss')).toHaveLength(2));
+    const buttons = screen.getAllByTestId('notification-dismiss');
+    fireEvent.press(buttons[0]);
+    fireEvent.press(buttons[1]);
+    await waitFor(() => expect(screen.queryAllByTestId('notification-row')).toHaveLength(0));
+    expect(screen.getByTestId('notifications-unread-count').props.children).toBe(1);
   });
 
   it('opens notification settings', async () => {

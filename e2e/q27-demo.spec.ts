@@ -62,3 +62,38 @@ test('shows a glass toast after saving a restaurant and dismissing a notificatio
   await page.getByTestId('notification-dismiss').first().click();
   await expect(page.getByTestId('notification-row')).toHaveCount(before - 1);
 });
+
+test('keeps scrolling lists inside the screen above the tab bar', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('tab-scan')).toHaveAttribute('href', /scan/);
+
+  const checkList = async () => {
+    const list = page.getByTestId('skeleton-crossfade').filter({ visible: true }).last();
+    await expect(list).toBeVisible();
+    await expect
+      .poll(async () =>
+        list.evaluate((el) => {
+          const content = el.firstElementChild?.getBoundingClientRect().height ?? 0;
+          return Math.round(content - el.getBoundingClientRect().height);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
+  };
+
+  await checkList();
+  await page.getByTestId('tab-leaderboard').click();
+  await expect(page.getByRole('tab', { name: 'Leaderboard' })).toHaveAttribute('aria-selected', 'true');
+  await checkList();
+
+  await page.getByTestId('tab-home').click();
+  await page.getByTestId('home-discover').click();
+  await page.getByTestId('discover-search-mode-dishes').click();
+  await page.getByTestId('discover-search').fill('burrito');
+  await page.getByTestId('discover-dish-row').first().click();
+  await expect(page.getByTestId('dish-bitter-history')).toBeVisible();
+  await checkList();
+  await page.mouse.move(195, 400);
+  await page.mouse.wheel(0, 500);
+  await expect(page.getByTestId('dish-page-name')).toBeInViewport();
+});

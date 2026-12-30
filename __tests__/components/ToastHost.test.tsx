@@ -1,6 +1,6 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   useSegments: () => ['(tabs)'],
@@ -16,11 +16,27 @@ describe('ToastHost', () => {
   });
 
   it('shows a stacked glass toast and announces it', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios');
     const screen = render(<ToastHost />);
     showToast('success', 'Saved restaurant');
     expect(await screen.findByTestId('toast-success')).toBeTruthy();
     expect(screen.getByText('Saved restaurant')).toBeTruthy();
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith('Saved restaurant');
+    const message = screen.getByLabelText('Saved restaurant');
+    expect(within(message).queryByLabelText('Dismiss notification')).toBeNull();
+    expect(screen.getByLabelText('Dismiss notification')).toBeTruthy();
+    platform.restore();
+  });
+
+  it('announces Android toasts through a live region', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
+    const screen = render(<ToastHost />);
+    showToast('error', 'Could not save');
+    const message = await screen.findByLabelText('Could not save');
+    expect(message.props.accessibilityLiveRegion).toBe('assertive');
+    expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+    platform.restore();
   });
 
   it('dismisses a toast from the close button', async () => {

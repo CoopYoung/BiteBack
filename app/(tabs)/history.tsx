@@ -39,6 +39,7 @@ import { Icon } from '@/components/Icon';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { RowMotion } from '@/components/RowMotion';
+import { useRowExits } from '@/hooks/useRowExits';
 import { showToast } from '@/lib/toast';
 
 const PAGE_SIZE = 20;
@@ -65,8 +66,8 @@ export default function HistoryScreen() {
   const sortRef = useRef<HistorySort>('newest');
   const cursorRef = useRef<HistoryCursor | null>(null);
   const generation = useRef(0);
-  const [exitingReceiptId, setExitingReceiptId] = useState<string | null>(null);
-  const [exitingPendingId, setExitingPendingId] = useState<string | null>(null);
+  const receiptExits = useRowExits();
+  const pendingExits = useRowExits();
 
   const loadPending = useCallback(async () => {
     if (!user?.id) {
@@ -206,12 +207,20 @@ export default function HistoryScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            setExitingPendingId(clientRequestId);
+            pendingExits.start(clientRequestId, async () => {
+              try {
+                await deleteQueuedScan(user.id, clientRequestId);
+                await loadPending();
+                showToast('success', 'Deleted pending receipt');
+              } catch {
+                showToast('error', 'Could not delete this pending receipt');
+              }
+            });
           },
         },
       ]);
     },
-    [user?.id],
+    [loadPending, pendingExits, user?.id],
   );
 
   const handleDiscard = useCallback(
@@ -222,12 +231,20 @@ export default function HistoryScreen() {
           text: 'Discard',
           style: 'destructive',
           onPress: () => {
-            setExitingReceiptId(receiptId);
+            receiptExits.start(receiptId, async () => {
+              try {
+                await deleteOwnReceipt(receiptId);
+                await loadPage(activeQueryRef.current, null);
+                showToast('success', 'Discarded unfinished scan');
+              } catch {
+                showToast('error', 'Could not discard this scan');
+              }
+            });
           },
         },
       ]);
     },
-    [],
+    [loadPage, receiptExits],
   );
 
   const visiblePending = pending.filter((entry) => {
@@ -241,21 +258,7 @@ export default function HistoryScreen() {
       return (
         <RowMotion
           key={entry.clientRequestId}
-          exiting={exitingPendingId === entry.clientRequestId}
-          onExited={() => {
-            if (!user?.id) return;
-            void (async () => {
-              try {
-                await deleteQueuedScan(user.id, entry.clientRequestId);
-                await loadPending();
-                showToast('success', 'Deleted pending receipt');
-              } catch {
-                showToast('error', 'Could not delete this pending receipt');
-              } finally {
-                setExitingPendingId(null);
-              }
-            })();
-          }}
+          exiting={pendingExits.ids.includes(entry.clientRequestId)}
         >
         <View
           testID="history-pending-card"
@@ -339,7 +342,7 @@ export default function HistoryScreen() {
         </RowMotion>
       );
     },
-    [exitingPendingId, handleDeletePending, handleRetryPending, loadPending, router, user?.id],
+    [pendingExits.ids, handleDeletePending, handleRetryPending, loadPending, router, user?.id],
   );
 
   const renderReceiptItem = useCallback(
@@ -347,20 +350,7 @@ export default function HistoryScreen() {
       const unfinished = isUnfinishedDraft(item);
       return (
         <RowMotion
-          exiting={exitingReceiptId === item.id}
-          onExited={() => {
-            void (async () => {
-              try {
-                await deleteOwnReceipt(item.id);
-                await loadPage(activeQueryRef.current, null);
-                showToast('success', 'Discarded unfinished scan');
-              } catch {
-                showToast('error', 'Could not discard this scan');
-              } finally {
-                setExitingReceiptId(null);
-              }
-            })();
-          }}
+          exiting={receiptExits.ids.includes(item.id)}
         >
         <View style={[styles.receiptCard, unfinished && styles.draftCard]}>
           <TouchableOpacity
@@ -404,7 +394,7 @@ export default function HistoryScreen() {
         </RowMotion>
       );
     },
-    [exitingReceiptId, handleDiscard, handleReceiptPress, loadPage],
+    [receiptExits.ids, handleDiscard, handleReceiptPress],
   );
 
   const renderEmpty = () => {

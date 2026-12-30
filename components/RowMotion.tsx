@@ -54,7 +54,13 @@ export function RowMotion({
   }));
 
   return (
-    <Animated.View testID={testID} style={[style, animated]}>
+    <Animated.View
+      testID={testID}
+      style={[style, animated]}
+      pointerEvents={exiting ? 'none' : 'auto'}
+      accessibilityElementsHidden={exiting}
+      importantForAccessibility={exiting ? 'no-hide-descendants' : 'auto'}
+    >
       {children}
     </Animated.View>
   );

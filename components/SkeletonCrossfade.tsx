@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Animated, {
   ReduceMotion,
@@ -13,6 +13,7 @@ interface SkeletonCrossfadeProps {
   skeleton: ReactNode;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
@@ -22,17 +23,21 @@ export function SkeletonCrossfade({
   skeleton,
   children,
   style,
+  contentStyle,
   testID = 'skeleton-crossfade',
 }: SkeletonCrossfadeProps) {
   const reduceMotion = useReduceMotion();
   const skip = reduceMotion || isTestEnv();
   const [showSkeleton, setShowSkeleton] = useState(loading);
   const [showContent, setShowContent] = useState(!loading);
+  const wasLoading = useRef(loading);
+  const fills = Boolean(StyleSheet.flatten(style)?.flex);
   const skeletonOpacity = useSharedValue(loading ? 1 : 0);
   const contentOpacity = useSharedValue(loading ? 0 : 1);
 
   useEffect(() => {
     if (loading) {
+      wasLoading.current = true;
       setShowSkeleton(true);
       setShowContent(false);
       skeletonOpacity.set(1);
@@ -41,7 +46,9 @@ export function SkeletonCrossfade({
     }
 
     setShowContent(true);
-    if (skip) {
+    const transitioned = wasLoading.current;
+    wasLoading.current = false;
+    if (skip || !transitioned) {
       skeletonOpacity.set(0);
       contentOpacity.set(1);
       setShowSkeleton(false);
@@ -62,14 +69,19 @@ export function SkeletonCrossfade({
   }, [contentOpacity, loading, skeletonOpacity, skip]);
 
   const skeletonStyle = useAnimatedStyle(() => ({ opacity: skeletonOpacity.get() }));
-  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.get() }));
+  const contentOpacityStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.get() }));
 
   return (
     <View testID={testID} style={[styles.wrap, style]}>
-      {showContent ? <Animated.View style={[styles.content, contentStyle]}>{children}</Animated.View> : null}
+      {showContent ? (
+        <Animated.View style={[styles.content, fills && styles.fill, contentStyle, contentOpacityStyle]}>{children}</Animated.View>
+      ) : null}
       {showSkeleton ? (
         <Animated.View
           pointerEvents={loading ? 'auto' : 'none'}
+          accessibilityElementsHidden={!loading}
+          importantForAccessibility={loading ? 'auto' : 'no-hide-descendants'}
+          aria-hidden={!loading}
           style={[showContent ? styles.overlay : null, skeletonStyle]}
         >
           {skeleton}
@@ -82,9 +94,14 @@ export function SkeletonCrossfade({
 const styles = StyleSheet.create({
   wrap: {
     alignSelf: 'stretch',
+    minHeight: 0,
   },
   content: {
     alignSelf: 'stretch',
+  },
+  fill: {
+    flex: 1,
+    minHeight: 0,
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,

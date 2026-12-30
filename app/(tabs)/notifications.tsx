@@ -13,6 +13,7 @@ import { Icon } from '@/components/Icon';
 import { ListRow } from '@/components/ListRow';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { RowMotion } from '@/components/RowMotion';
+import { useRowExits } from '@/hooks/useRowExits';
 import { Screen } from '@/components/Screen';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
@@ -34,6 +35,10 @@ import {
   type NotificationGroup,
 } from '@/lib/notifications';
 import { formatDate } from '@/lib/utils';
+import {
+  readDismissedNotificationIds,
+  writeDismissedNotificationIds,
+} from '@/lib/notificationDismissals';
 import { showToast } from '@/lib/toast';
 import type { AppNotification } from '@/types';
 import { COLORS, THEME } from '@/constants/colors';
@@ -95,7 +100,8 @@ export default function NotificationsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [missingMessage, setMissingMessage] = useState<string | null>(null);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [exitingId, setExitingId] = useState<string | null>(null);
+  const dismissedRef = useRef<string[]>([]);
+  const notificationExits = useRowExits();
   const cursorRef = useRef<TimeIdCursor | null>(null);
   const groups = groupNotifications(notes).filter(
     (group) => !group.ids.every((id) => dismissedIds.includes(id)),
@@ -106,10 +112,13 @@ export default function NotificationsScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [rows, unread] = await Promise.all([
+      const [rows, unread, dismissed] = await Promise.all([
         fetchNotifications(user.id, PAGE_SIZE),
         fetchUnreadNotificationCount(user.id),
+        readDismissedNotificationIds(user.id),
       ]);
+      dismissedRef.current = dismissed;
+      setDismissedIds(dismissed);
       setNotes(rows);
       setUnreadCount(unread);
       setHasMore(rows.length === PAGE_SIZE);
@@ -300,40 +309,54 @@ export default function NotificationsScreen() {
             const subtitle = `${formatDate(item.created_at)} · ${item.read_at == null ? 'Unread' : 'Read'}`;
             return (
               <RowMotion
-                exiting={exitingId === item.id}
-                onExited={() => {
-                  setDismissedIds((current) => [...current, ...item.ids]);
-                  setExitingId(null);
-                }}
+                exiting={notificationExits.ids.includes(item.id)}
               >
-              <View style={styles.rowWrap}>
+              <View style={[styles.rowWrap, item.read_at == null && styles.rowUnread]}>
+              <View style={styles.flex}>
               <ListRow
                 testID="notification-row"
                 title={title}
                 subtitle={subtitle}
                 selected={item.read_at == null}
                 onPress={() => handleOpen(item)}
+                showChevron={false}
+                embedded
                 accessibilityLabel={`${title}. ${subtitle}`}
               />
+              </View>
               <TouchableOpacity
                 testID="notification-dismiss"
                 onPress={() => {
                   if (!user?.id) return;
-                  void markNotificationsRead(user.id, item.ids).catch(() => undefined);
+                  const count = item.ids.filter((id) => {
+                    const note = notes.find((entry) => entry.id === id);
+                    return note != null && note.read_at == null;
+                  }).length;
+                  const readAt = new Date().toISOString();
                   setNotes((current) =>
                     current.map((note) =>
                       item.ids.includes(note.id) && note.read_at == null
-                        ? { ...note, read_at: new Date().toISOString() }
+                        ? { ...note, read_at: readAt }
                         : note,
                     ),
                   );
-                  setExitingId(item.id);
+                  setUnreadCount((current) => Math.max(0, current - count));
+                  void markNotificationsRead(user.id, item.ids).catch(() => {
+                    showToast('error', 'Could not mark this notification read');
+                    void load();
+                  });
+                  notificationExits.start(item.id, () => {
+                    const next = [...new Set([...dismissedRef.current, ...item.ids])];
+                    dismissedRef.current = next;
+                    setDismissedIds(next);
+                    void writeDismissedNotificationIds(user.id, next);
+                  });
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss notification"
                 style={styles.dismiss}
               >
-                <Text style={styles.link}>Dismiss</Text>
+                <Icon name="close" size={18} color={COLORS.gray400} />
               </TouchableOpacity>
               </View>
               </RowMotion>
@@ -383,12 +406,21 @@ const styles = StyleSheet.create({
   loader: { marginTop: THEME.spacing.xl },
   flex: { flex: 1 },
   list: { paddingVertical: THEME.spacing.md, gap: THEME.spacing.sm },
-  rowWrap: { gap: THEME.spacing.xs },
+  rowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: COLORS.hairline,
+    paddingRight: THEME.spacing.xs,
+  },
+  rowUnread: { backgroundColor: COLORS.surfaceRaised },
   dismiss: {
     minHeight: THEME.minTouch,
-    alignSelf: 'flex-end',
+    minWidth: THEME.minTouch,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: THEME.spacing.sm,
   },
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },

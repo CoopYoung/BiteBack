@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { useLinkBuilder } from '@react-navigation/native';
 import Animated, {
   ReduceMotion,
   useAnimatedStyle,
@@ -8,7 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { GlassTabBarBackground } from '@/components/GlassTabBarBackground';
-import { COLORS, GLASS, THEME } from '@/constants/colors';
+import { COLORS, THEME } from '@/constants/colors';
 import { EASE_IN_OUT, TAB_MS, hapticSelection, useReduceMotion } from '@/lib/motion';
 
 interface LayoutBox {
@@ -34,11 +35,13 @@ function isHiddenTab(
 
 /** Glass tab bar with a sliding active mark. Scene content still switches instantly. */
 export function GlassTabBar({ state, descriptors, navigation, height }: GlassTabBarProps) {
+  const { buildHref } = useLinkBuilder();
   const reduceMotion = useReduceMotion();
   const [layouts, setLayouts] = useState<Record<string, LayoutBox>>({});
   const x = useSharedValue(0);
   const w = useSharedValue(16);
   const opacity = useSharedValue(0);
+  const positioned = useRef(false);
 
   const visibleRoutes = useMemo(
     () =>
@@ -59,7 +62,8 @@ export function GlassTabBar({ state, descriptors, navigation, height }: GlassTab
     if (!box) return;
     const nextX = box.x + (box.width - 16) / 2;
     opacity.set(1);
-    if (reduceMotion) {
+    if (reduceMotion || !positioned.current) {
+      positioned.current = true;
       x.set(nextX);
       w.set(16);
       return;
@@ -86,23 +90,53 @@ export function GlassTabBar({ state, descriptors, navigation, height }: GlassTab
   return (
     <View style={[styles.bar, { height, paddingBottom: Math.max(height - 72, 6) }]}>
       <GlassTabBarBackground />
-      <Animated.View pointerEvents="none" testID="tab-bar-indicator" style={[styles.indicator, indicatorStyle]} />
-      <View style={styles.row}>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
+        testID="tab-bar-indicator"
+        style={[styles.indicator, indicatorStyle]}
+      />
+      <View style={styles.row} accessibilityRole="tablist">
         {visibleRoutes.map((route) => {
           const options = descriptors[route.key]?.options ?? {};
           const focused = route.key === focusedKey;
           const color = focused ? COLORS.white : COLORS.gray500;
           const label = typeof options.title === 'string' ? options.title : route.name;
           const accessibilityLabel = options.tabBarAccessibilityLabel ?? label;
+          const href = Platform.OS === 'web' ? buildHref(route.name, route.params) : undefined;
           return (
             <Pressable
               key={route.key}
               testID={options.tabBarButtonTestID}
-              accessibilityRole="button"
+              accessibilityRole={Platform.OS === 'ios' ? 'button' : 'tab'}
               accessibilityState={{ selected: focused }}
+              aria-selected={focused}
               accessibilityLabel={accessibilityLabel}
+              {...(href ? { href } : {})}
               onLayout={handleLayout(route.key)}
-              onPress={() => {
+              onPress={(pressEvent) => {
+                if (Platform.OS === 'web') {
+                  const mouse = pressEvent as typeof pressEvent & {
+                    metaKey?: boolean;
+                    altKey?: boolean;
+                    ctrlKey?: boolean;
+                    shiftKey?: boolean;
+                    button?: number;
+                    preventDefault?: () => void;
+                  };
+                  if (
+                    mouse.metaKey ||
+                    mouse.altKey ||
+                    mouse.ctrlKey ||
+                    mouse.shiftKey ||
+                    (mouse.button != null && mouse.button !== 0)
+                  ) {
+                    return;
+                  }
+                  mouse.preventDefault?.();
+                }
                 const event = navigation.emit({
                   type: 'tabPress',
                   target: route.key,
@@ -112,6 +146,9 @@ export function GlassTabBar({ state, descriptors, navigation, height }: GlassTab
                   hapticSelection();
                   navigation.navigate(route.name, route.params);
                 }
+              }}
+              onLongPress={() => {
+                navigation.emit({ type: 'tabLongPress', target: route.key });
               }}
               style={styles.item}
             >
@@ -140,8 +177,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopColor: GLASS.hairline,
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 6,
     elevation: 0,
     backgroundColor: 'transparent',

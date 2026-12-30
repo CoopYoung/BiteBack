@@ -11,7 +11,8 @@ describe('RowMotion', () => {
         <Text>Draft scan</Text>
       </RowMotion>,
     );
-    expect(screen.getByText('Draft scan')).toBeTruthy();
+    expect(screen.getByText('Draft scan', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('Draft scan')).toBeNull();
     expect(onExited).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSegments } from 'expo-router';
 import Animated, {
@@ -29,7 +29,8 @@ const KIND_COLOR: Record<ToastKind, string> = {
 
 function announce(toast: ToastMessage): void {
   const text = toast.body ? `${toast.title}. ${toast.body}` : toast.title;
-  AccessibilityInfo.announceForAccessibility(text);
+  // Android and web announce through the live region below.
+  if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
 }
 
 function ToastCard({ toast }: { toast: ToastMessage }) {
@@ -80,17 +81,20 @@ function ToastCard({ toast }: { toast: ToastMessage }) {
   return (
     <Animated.View style={animated}>
       <GlassSurface testID={`toast-${toast.kind}`} strong style={styles.card}>
-        <View
-          accessible
-          accessibilityRole="alert"
-          accessibilityLiveRegion={live}
-          accessibilityLabel={toast.body ? `${toast.title}. ${toast.body}` : toast.title}
-          style={styles.row}
-        >
-          <View style={[styles.dot, { backgroundColor: KIND_COLOR[toast.kind] }]} />
-          <View style={styles.copy}>
-            <Text style={styles.title}>{toast.title}</Text>
-            {toast.body ? <Text style={styles.body}>{toast.body}</Text> : null}
+        <View style={styles.row}>
+          <View
+            accessible
+            accessibilityRole="alert"
+            accessibilityLiveRegion={live}
+            role={toast.kind === 'error' ? 'alert' : 'status'}
+            accessibilityLabel={toast.body ? `${toast.title}. ${toast.body}` : toast.title}
+            style={styles.message}
+          >
+            <View style={[styles.dot, { backgroundColor: KIND_COLOR[toast.kind] }]} />
+            <View style={styles.copy}>
+              <Text style={styles.title}>{toast.title}</Text>
+              {toast.body ? <Text style={styles.body}>{toast.body}</Text> : null}
+            </View>
           </View>
           <Pressable
             testID={`toast-dismiss-${toast.id}`}
@@ -164,6 +168,12 @@ const styles = StyleSheet.create({
   body: {
     color: COLORS.textSecondary,
     fontSize: THEME.fonts.sm,
+  },
+  message: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
   },
   dismiss: {
     minWidth: THEME.minTouch,

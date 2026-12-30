@@ -139,8 +139,11 @@ Competitive gaps that stay inside the approved packages, in order:
   parenthetical together, weekly score bars use the band color, and the
   restaurant calories block and Go/Avoid buttons are tighter. No
   migration. Scan and results screens were left alone.
-  Lint 0 errors, tsc clean, unit 880, integration 160, Playwright 21 live + 23 demo
+  Lint 0 errors, tsc clean, unit 888, integration 160, Playwright 21 live + 24 demo
   after merging receipt scan accuracy main.
+  Review follow-up: flexed skeleton content stays inside the screen, overlapping
+  row exits finish independently, notification dismiss is compact and persisted,
+  and the tab bar keeps tab semantics plus web links.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,

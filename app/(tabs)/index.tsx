@@ -53,6 +53,7 @@ import { COLORS, THEME } from '@/constants/colors';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { RowMotion } from '@/components/RowMotion';
+import { useRowExits } from '@/hooks/useRowExits';
 import { EmptyState } from '@/components/EmptyState';
 import { shouldShowBudgetNudge } from '@/lib/insights';
 import { Icon } from '@/components/Icon';
@@ -109,7 +110,7 @@ export default function HomeScreen() {
   const postsCursor = useRef<TimeIdCursor | null>(null);
   const POST_PAGE = 5;
   const [insights, setInsights] = useState<MonthlyInsights | null>(null);
-  const [exitingReceiptId, setExitingReceiptId] = useState<string | null>(null);
+  const receiptExits = useRowExits();
 
   const loadReceipts = useCallback(async (options?: { silent?: boolean }) => {
     if (!user?.id) return;
@@ -630,13 +631,20 @@ export default function HomeScreen() {
             text: 'Discard',
             style: 'destructive',
             onPress: () => {
-              setExitingReceiptId(receiptId);
+              receiptExits.start(receiptId, async () => {
+                try {
+                  await deleteOwnReceipt(receiptId);
+                  await loadReceipts();
+                } catch {
+                  showAlert('Error', 'Could not discard this scan');
+                }
+              });
             },
           },
         ]
       );
     },
-    []
+    [loadReceipts, receiptExits]
   );
 
   const renderReceiptItem = useCallback(
@@ -644,19 +652,7 @@ export default function HomeScreen() {
       const unfinished = isUnfinishedDraft(item);
       return (
         <RowMotion
-          exiting={exitingReceiptId === item.id}
-          onExited={() => {
-            void (async () => {
-              try {
-                await deleteOwnReceipt(item.id);
-                await loadReceipts();
-              } catch {
-                showAlert('Error', 'Could not discard this scan');
-              } finally {
-                setExitingReceiptId(null);
-              }
-            })();
-          }}
+          exiting={receiptExits.ids.includes(item.id)}
         >
         <View style={[styles.receiptCard, unfinished && styles.draftCard]}>
           <TouchableOpacity
@@ -708,7 +704,7 @@ export default function HomeScreen() {
         </RowMotion>
       );
     },
-    [exitingReceiptId, handleDiscard, handleReceiptPress, loadReceipts]
+    [receiptExits.ids, handleDiscard, handleReceiptPress]
   );
 
   const keyExtractor = useCallback((item: Receipt) => item.id, []);
