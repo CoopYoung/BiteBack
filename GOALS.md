@@ -159,7 +159,10 @@ Competitive gaps that stay inside the approved packages, in order:
   shows a reduced-motion-aware note. Moderators can add labeled
   Editor's picks with no scores. Demo city: Boise. Migration:
   `20261230200000_city_cold_start.sql`.
-  Lint 0 errors, tsc clean, unit 993, integration 175, Playwright 21 live + 30 demo.
+  Review fixes: Discover cold start scrolls inside the list, unlock
+  follows the server, editor picks are RPC-only and keyed by city and
+  country, and the offline cache is per user.
+  Lint 0 errors, tsc clean, unit 1021, integration 184, Playwright 21 live + 34 demo.
 
 - [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
   Notes: Signed-out Privacy and Terms, clearer third-party AI vision
