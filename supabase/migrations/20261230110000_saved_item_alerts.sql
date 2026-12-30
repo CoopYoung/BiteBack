@@ -9,10 +9,14 @@
 
   Generation is idempotent: a watch row stores the last observed band
   and price, a 7-day cooldown applies per diner and item, and each diner
-  gets at most 8 saved-item alerts in 24 hours. Concurrent refreshes
-  serialize on the existing score-refresh advisory lock. Hidden diners
-  are skipped. Alerts never include another diner's receipt or private
-  profile fields.
+  gets at most 8 saved-item alerts in 24 hours. A NULL last_band means
+  there is no baseline yet. The first reliable score sets that baseline
+  without alerting. A change held back by the cooldown or the daily cap
+  keeps the old baseline so a later refresh can deliver it. Restaurant
+  typical price uses the same per-diner receipt cap as the score.
+  Concurrent refreshes serialize on the existing score-refresh advisory
+  lock. Hidden diners are skipped. Alerts never include another diner's
+  receipt or private profile fields.
 
   saved_changes is a new notification preference, on by default.
   Restaurant band alerts still honor bitter_trends as well.
@@ -248,12 +252,21 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY r.total)
-  FROM public.receipts r
-  WHERE r.restaurant_key = p_restaurant_key
-    AND r.city_key = COALESCE(p_city_key, '')
-    AND r.total > 0
-    AND NOT public.is_user_hidden(r.user_id);
+  SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY ranked.total)
+  FROM (
+    SELECT
+      r.total,
+      ROW_NUMBER() OVER (
+        PARTITION BY r.user_id, COALESCE(r.restaurant_key, ''), COALESCE(r.city_key, '')
+        ORDER BY r.created_at DESC, r.id
+      ) AS user_rank
+    FROM public.receipts r
+    WHERE r.restaurant_key = p_restaurant_key
+      AND r.city_key = COALESCE(p_city_key, '')
+      AND r.total > 0
+      AND NOT public.is_user_hidden(r.user_id)
+  ) ranked
+  WHERE ranked.user_rank <= public.bitter_user_receipt_cap();
 $$;
 
 CREATE OR REPLACE FUNCTION public.saved_score_ready(
@@ -528,6 +541,8 @@ AS $$
     AND n.created_at > now() - interval '24 hours';
 $$;
 
+DROP FUNCTION IF EXISTS public.try_saved_item_alert(uuid, text, text, text, text, text, text, text, text, text);
+
 CREATE OR REPLACE FUNCTION public.try_saved_item_alert(
   p_user_id uuid,
   p_kind text,
@@ -540,7 +555,7 @@ CREATE OR REPLACE FUNCTION public.try_saved_item_alert(
   p_city_key text,
   p_item_key text
 )
-RETURNS boolean
+RETURNS text
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
@@ -550,10 +565,10 @@ DECLARE
   inserted boolean := false;
 BEGIN
   IF p_user_id IS NULL OR public.is_user_hidden(p_user_id) THEN
-    RETURN false;
+    RETURN 'skipped';
   END IF;
   IF NOT public.saved_alert_under_cap(p_user_id) THEN
-    RETURN false;
+    RETURN 'deferred';
   END IF;
 
   PERFORM pg_catalog.pg_advisory_xact_lock(
@@ -573,7 +588,7 @@ BEGIN
 
   IF FOUND AND watch.last_alert_at IS NOT NULL
      AND watch.last_alert_at > now() - public.saved_alert_cooldown() THEN
-    RETURN false;
+    RETURN 'deferred';
   END IF;
 
   inserted := public.try_insert_notification(
@@ -588,8 +603,11 @@ BEGIN
       AND restaurant_key = p_restaurant_key
       AND city_key = p_city_key
       AND item_key = COALESCE(p_item_key, '');
+    RETURN 'sent';
   END IF;
-  RETURN inserted;
+  -- Preference off (or another insert rule): the diner opted out, so the
+  -- change is consumed rather than delivered later.
+  RETURN 'skipped';
 END;
 $$;
 
@@ -639,6 +657,7 @@ DECLARE
   price numeric;
   body text;
   ready boolean;
+  outcome text;
 BEGIN
   IF scoped THEN
     SELECT COALESCE(array_agg(DISTINCT COALESCE(c, '')), ARRAY[]::text[])
@@ -665,7 +684,6 @@ BEGIN
       WHERE f.restaurant_key = score.restaurant_key
         AND NOT public.is_user_hidden(f.user_id)
       ORDER BY f.created_at DESC, f.user_id
-      LIMIT 500
     LOOP
       SELECT * INTO watch
       FROM public.saved_item_watch
@@ -675,33 +693,51 @@ BEGIN
         AND city_key = score.city_key
         AND item_key = '';
 
-      IF NOT FOUND THEN
-        PERFORM public.upsert_saved_item_watch(
-          fav.user_id, 'restaurant', score.restaurant_key, score.city_key, '', score.band, price
-        );
+      IF NOT FOUND OR watch.last_band IS NULL THEN
+        -- Baseline only once the score is reliable, so the first
+        -- trustworthy band does not read as a "move" from an early,
+        -- low-confidence one.
+        IF ready THEN
+          PERFORM public.upsert_saved_item_watch(
+            fav.user_id, 'restaurant', score.restaurant_key, score.city_key, '', score.band, price
+          );
+        ELSIF NOT FOUND THEN
+          PERFORM public.upsert_saved_item_watch(
+            fav.user_id, 'restaurant', score.restaurant_key, score.city_key, '', NULL, NULL
+          );
+        END IF;
         CONTINUE;
       END IF;
 
-      IF ready AND watch.last_band IS DISTINCT FROM score.band THEN
+      IF NOT ready THEN
+        CONTINUE;
+      END IF;
+
+      outcome := NULL;
+      IF watch.last_band IS DISTINCT FROM score.band THEN
         body := score.restaurant_name || ' moved to ' || public.saved_band_label(score.band);
-        PERFORM public.try_saved_item_alert(
+        outcome := public.try_saved_item_alert(
           fav.user_id, 'bitter_trend', score.restaurant_name, score.city, NULL, body,
           'restaurant', score.restaurant_key, score.city_key, ''
         );
-      ELSIF ready AND public.saved_price_moved(watch.last_price, price) THEN
+      ELSIF public.saved_price_moved(watch.last_price, price) THEN
         body := CASE
           WHEN price > watch.last_price THEN score.restaurant_name || ' typical price rose to $' || trim(to_char(price, '999990.00'))
           ELSE score.restaurant_name || ' typical price fell to $' || trim(to_char(price, '999990.00'))
         END;
-        PERFORM public.try_saved_item_alert(
+        outcome := public.try_saved_item_alert(
           fav.user_id, 'saved_price_change', score.restaurant_name, score.city, NULL, body,
           'restaurant', score.restaurant_key, score.city_key, ''
         );
       END IF;
 
-      PERFORM public.upsert_saved_item_watch(
-        fav.user_id, 'restaurant', score.restaurant_key, score.city_key, '', score.band, price
-      );
+      -- A change held back by the 7-day cooldown or the daily cap stays
+      -- pending: keep the old band and price so it is delivered later.
+      IF outcome IS DISTINCT FROM 'deferred' THEN
+        PERFORM public.upsert_saved_item_watch(
+          fav.user_id, 'restaurant', score.restaurant_key, score.city_key, '', score.band, price
+        );
+      END IF;
     END LOOP;
   END LOOP;
 
@@ -728,7 +764,6 @@ BEGIN
         AND f.item_key = dish.item_key
         AND NOT public.is_user_hidden(f.user_id)
       ORDER BY f.created_at DESC, f.user_id
-      LIMIT 500
     LOOP
       SELECT * INTO watch
       FROM public.saved_item_watch
@@ -738,35 +773,48 @@ BEGIN
         AND city_key = dish.city_key
         AND item_key = dish.item_key;
 
-      IF NOT FOUND THEN
-        PERFORM public.upsert_saved_item_watch(
-          fav.user_id, 'dish', dish.restaurant_key, dish.city_key, dish.item_key, dish.band, dish.typical_price
-        );
+      IF NOT FOUND OR watch.last_band IS NULL THEN
+        IF ready THEN
+          PERFORM public.upsert_saved_item_watch(
+            fav.user_id, 'dish', dish.restaurant_key, dish.city_key, dish.item_key, dish.band, dish.typical_price
+          );
+        ELSIF NOT FOUND THEN
+          PERFORM public.upsert_saved_item_watch(
+            fav.user_id, 'dish', dish.restaurant_key, dish.city_key, dish.item_key, NULL, NULL
+          );
+        END IF;
         CONTINUE;
       END IF;
 
-      IF ready AND watch.last_band IS DISTINCT FROM dish.band THEN
+      IF NOT ready THEN
+        CONTINUE;
+      END IF;
+
+      outcome := NULL;
+      IF watch.last_band IS DISTINCT FROM dish.band THEN
         body := dish.item_name || ' at ' || dish.restaurant_name || ' moved to ' || public.saved_band_label(dish.band);
-        PERFORM public.try_saved_item_alert(
+        outcome := public.try_saved_item_alert(
           fav.user_id, 'dish_trend', dish.restaurant_name, dish.city, dish.item_name, body,
           'dish', dish.restaurant_key, dish.city_key, dish.item_key
         );
-      ELSIF ready AND public.saved_price_moved(watch.last_price, dish.typical_price) THEN
+      ELSIF public.saved_price_moved(watch.last_price, dish.typical_price) THEN
         body := CASE
           WHEN dish.typical_price > watch.last_price THEN
             dish.item_name || ' at ' || dish.restaurant_name || ' typical price rose to $' || trim(to_char(dish.typical_price, '999990.00'))
           ELSE
             dish.item_name || ' at ' || dish.restaurant_name || ' typical price fell to $' || trim(to_char(dish.typical_price, '999990.00'))
         END;
-        PERFORM public.try_saved_item_alert(
+        outcome := public.try_saved_item_alert(
           fav.user_id, 'saved_price_change', dish.restaurant_name, dish.city, dish.item_name, body,
           'dish', dish.restaurant_key, dish.city_key, dish.item_key
         );
       END IF;
 
-      PERFORM public.upsert_saved_item_watch(
-        fav.user_id, 'dish', dish.restaurant_key, dish.city_key, dish.item_key, dish.band, dish.typical_price
-      );
+      IF outcome IS DISTINCT FROM 'deferred' THEN
+        PERFORM public.upsert_saved_item_watch(
+          fav.user_id, 'dish', dish.restaurant_key, dish.city_key, dish.item_key, dish.band, dish.typical_price
+        );
+      END IF;
     END LOOP;
   END LOOP;
 END;
@@ -784,35 +832,51 @@ DECLARE
 BEGIN
   IF TG_TABLE_NAME = 'restaurant_favorites' THEN
     FOR score IN
-      SELECT s.restaurant_key, s.city_key, s.band
+      SELECT s.restaurant_key, s.city_key, s.band, s.confidence, s.sample_count
       FROM public.restaurant_bitter_scores s
       WHERE s.restaurant_key = NEW.restaurant_key
     LOOP
-      PERFORM public.upsert_saved_item_watch(
-        NEW.user_id,
-        'restaurant',
-        score.restaurant_key,
-        score.city_key,
-        '',
-        score.band,
-        public.restaurant_typical_price(score.restaurant_key, score.city_key)
-      );
+      IF public.saved_score_ready(
+        score.sample_count,
+        score.confidence,
+        public.restaurant_distinct_diners(score.restaurant_key, score.city_key)
+      ) THEN
+        PERFORM public.upsert_saved_item_watch(
+          NEW.user_id,
+          'restaurant',
+          score.restaurant_key,
+          score.city_key,
+          '',
+          score.band,
+          public.restaurant_typical_price(score.restaurant_key, score.city_key)
+        );
+      ELSE
+        PERFORM public.upsert_saved_item_watch(
+          NEW.user_id, 'restaurant', score.restaurant_key, score.city_key, '', NULL, NULL
+        );
+      END IF;
     END LOOP;
   ELSIF TG_TABLE_NAME = 'dish_favorites' THEN
-    SELECT d.band, d.typical_price INTO dish
+    SELECT d.band, d.typical_price, d.confidence, d.sample_count INTO dish
     FROM public.city_dish_scores d
     WHERE d.city_key = NEW.city_key
       AND d.restaurant_key = NEW.restaurant_key
       AND d.item_key = NEW.item_key;
-    PERFORM public.upsert_saved_item_watch(
-      NEW.user_id,
-      'dish',
-      NEW.restaurant_key,
-      NEW.city_key,
-      NEW.item_key,
-      dish.band,
-      dish.typical_price
-    );
+    IF FOUND AND public.saved_score_ready(
+      dish.sample_count,
+      dish.confidence,
+      public.dish_distinct_diners(NEW.restaurant_key, NEW.city_key, NEW.item_key)
+    ) THEN
+      PERFORM public.upsert_saved_item_watch(
+        NEW.user_id, 'dish', NEW.restaurant_key, NEW.city_key, NEW.item_key, dish.band, dish.typical_price
+      );
+    ELSE
+      -- No score yet, or not reliable yet. NULL band marks "no baseline";
+      -- generation sets it the first time the score is ready, without alerting.
+      PERFORM public.upsert_saved_item_watch(
+        NEW.user_id, 'dish', NEW.restaurant_key, NEW.city_key, NEW.item_key, NULL, NULL
+      );
+    END IF;
   END IF;
   RETURN NEW;
 END;

@@ -564,10 +564,13 @@ category is never stored. Moderation and account-security notices are
 always stored. A saved restaurant or dish writes an in-app alert when
 its rating band moves or its typical price rises or falls by at least
 15% and $1. Alerts need 5 samples, 3 distinct visible diners, and
-medium or high confidence. A 7-day cooldown per diner and item, no
+medium or high confidence. The first reliable score sets a baseline
+and does not alert. A 7-day cooldown per diner and item, no
 duplicate refresh, and a cap of 8 saved-item alerts per diner in 24
-hours keep the list quiet. Generation runs after score refresh and is
-safe under the existing refresh lock. A scored receipt that puts projected monthly spend
+hours keep the list quiet. A change held back by the cooldown or the
+cap stays pending until a later refresh can deliver it. Restaurant
+typical price counts at most 4 receipts per diner. Generation runs
+after score refresh and is safe under the existing refresh lock. A scored receipt that puts projected monthly spend
 over the diner's budget writes a budget reminder. The recipient can
 read the row and mark it read. They cannot insert one. The list groups
 similar alerts. Tapping an alert opens the item, or shows that the item
@@ -599,7 +602,9 @@ created_at       timestamptz
 Owner-only SELECT, INSERT, and DELETE. Keys are normalized on insert.
 Account export includes these rows. Deleting the account removes them.
 `saved_item_watch` stores the last observed band and typical price for
-alert generation. Clients cannot read or write that table. Migration:
+alert generation. A NULL `last_band` means the score is not reliable
+yet. Clients cannot read or write that table. Account export includes
+the caller's watch rows. Migration:
 `20261230110000_saved_item_alerts.sql`.
 
 **notification_preferences**
@@ -858,7 +863,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - A saved receipt opens read-only. Edit changes the restaurant, city, date, subtotal, tax, tip, total, calories, and line items. Delete confirms, then `deleteOwnReceipt` removes the photo and the row. Only the owner can update or delete. The sample session replaces items in memory.
 - Before a new scan is scored, results is a review form. `updateDraftReceipt` can store restaurant, city, tax, and `receipt_date` on the draft while `total` stays 0. `saveReceipt` writes the corrected values, including diner-entered tax and `receipt_date`. It never writes `created_at`. Tip is not a separate column: it is the remainder of total after subtotal and tax. A blank date stays null. A filled date must be a real calendar day and not in the future on the device. A date more than 1 year back can still be saved and shows a warning. The saved receipt shows `receipt_date` as Date, or `created_at` when the reviewed date is empty.
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
-- `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. The export includes the caller's own `receipts.score_backed` and `meal_ratings.score_excluded`. It does not include `score_flag_id` or `score_abuse_flags`. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`, `20261230029000_export_score_flags.sql`.
+- `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, dish favorites, saved-item watch rows, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. The export includes the caller's own `receipts.score_backed` and `meal_ratings.score_excluded`. It does not include `score_flag_id` or `score_abuse_flags`. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`, `20261230029000_export_score_flags.sql`.
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
 - `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.

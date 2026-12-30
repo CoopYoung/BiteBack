@@ -65,6 +65,7 @@ const sampleExport = {
   },
   restaurant_favorites: [],
   dish_favorites: [],
+  saved_item_watch: [],
   content_reports: [],
   user_blocks: [],
   meal_ratings: [],

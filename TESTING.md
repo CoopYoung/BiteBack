@@ -115,7 +115,11 @@ What this suite checks:
   Saved restaurant and dish changes default on. A dish favorite is
   owner-only. A saved restaurant or dish alerts only after 5 samples
   from 3 visible diners, and a second refresh does not write another
-  row. One diner cannot trigger the alert.
+  row. One diner cannot trigger the alert. Saving before a reliable
+  score exists does not alert when that score first appears. A change
+  held back by the 7-day cooldown or the daily cap is delivered on a
+  later refresh. Restaurant typical price ignores extra receipts from
+  one diner past the score cap.
   Another diner cannot read the owner's row. An anonymous client cannot
   call the preference RPCs. `cleanup_read_notifications` is denied to a
   diner and deletes read rows older than 90 days for the service role.

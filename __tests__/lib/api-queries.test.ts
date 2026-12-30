@@ -973,6 +973,7 @@ describe('exportUserData', () => {
         },
         restaurant_favorites: [{ restaurant_key: 'taco bell', restaurant_name: 'Taco Bell', created_at: '2026-12-17' }],
         dish_favorites: [],
+        saved_item_watch: [],
         monthly_budget: 250,
         reviews: [{ id: 'rv1', user_id: 'u1' }],
         tag_votes: [{ id: 'tv1', user_id: 'u1' }],

@@ -332,6 +332,17 @@ export interface DishFavorite {
   created_at: string;
 }
 
+export interface SavedItemWatchExport {
+  item_kind: 'restaurant' | 'dish';
+  restaurant_key: string;
+  city_key: string;
+  item_key: string;
+  last_band: string | null;
+  last_price: number | null;
+  last_alert_at: string | null;
+  updated_at: string;
+}
+
 export interface UserDataExport {
   exported_at: string;
   user: User;
@@ -346,6 +357,7 @@ export interface UserDataExport {
   notification_preferences: NotificationPreferences;
   restaurant_favorites: RestaurantFavorite[];
   dish_favorites: DishFavorite[];
+  saved_item_watch: SavedItemWatchExport[];
   content_reports: ContentReport[];
   user_blocks: Array<{
     blocked_id: string;

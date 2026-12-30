@@ -178,6 +178,7 @@ function parseExportPayload(data: unknown, userId: string): UserDataExport {
       row.restaurant_favorites,
     ),
     dish_favorites: asArray<UserDataExport['dish_favorites'][number]>(row.dish_favorites),
+    saved_item_watch: asArray<UserDataExport['saved_item_watch'][number]>(row.saved_item_watch),
     content_reports: asArray<UserDataExport['content_reports'][number]>(row.content_reports),
     user_blocks: asArray<UserDataExport['user_blocks'][number]>(row.user_blocks),
     meal_ratings: asArray<UserDataExport['meal_ratings'][number]>(row.meal_ratings),

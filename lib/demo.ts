@@ -2329,6 +2329,7 @@ export function demoExport(userId: string): UserDataExport {
         city: favorite.city,
         created_at: favorite.created_at,
       })),
+    saved_item_watch: [],
     restaurant_favorites: state.favorites
       .filter((favorite) => favorite.userId === userId)
       .map((favorite) => ({

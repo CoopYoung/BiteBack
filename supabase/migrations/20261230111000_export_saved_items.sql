@@ -162,6 +162,23 @@ BEGIN
       FROM public.dish_favorites f
       WHERE f.user_id = diner
     ), '[]'::jsonb),
+    'saved_item_watch', COALESCE((
+      SELECT jsonb_agg(
+        jsonb_build_object(
+          'item_kind', w.item_kind,
+          'restaurant_key', w.restaurant_key,
+          'city_key', w.city_key,
+          'item_key', w.item_key,
+          'last_band', w.last_band,
+          'last_price', w.last_price,
+          'last_alert_at', w.last_alert_at,
+          'updated_at', w.updated_at
+        )
+        ORDER BY w.updated_at DESC
+      )
+      FROM public.saved_item_watch w
+      WHERE w.user_id = diner
+    ), '[]'::jsonb),
     'tag_votes', COALESCE((
       SELECT jsonb_agg(to_jsonb(v) ORDER BY v.created_at, v.id)
       FROM public.item_tag_votes v
