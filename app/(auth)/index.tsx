@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { authErrorMessage } from '@/lib/authErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
+import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { AuthLegalLinks } from '@/components/AuthLegalLinks';
 
 export default function LoginScreen() {
@@ -22,7 +23,20 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { signIn } = useAuth();
+  const { signIn, signInWithApple, signInWithGoogle } = useAuth();
+
+  const handleSocial = async (action: () => Promise<void>) => {
+    setIsLoading(true);
+    setError('');
+    try {
+      await action();
+    } catch (err: unknown) {
+      const message = authErrorMessage(err, 'Failed to sign in');
+      if (message !== 'Sign-in was cancelled.') setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -91,7 +105,7 @@ export default function LoginScreen() {
             </TouchableOpacity>
           </Link>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text testID="login-error" style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity
             testID="login-submit"
@@ -107,6 +121,16 @@ export default function LoginScreen() {
               <Text style={styles.buttonText}>Sign In</Text>
             )}
           </TouchableOpacity>
+
+          <SocialAuthButtons
+            disabled={isLoading}
+            onApple={() => {
+              void handleSocial(signInWithApple);
+            }}
+            onGoogle={() => {
+              void handleSocial(signInWithGoogle);
+            }}
+          />
         </View>
 
         <View style={styles.footer}>

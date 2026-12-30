@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { authErrorMessage } from '@/lib/authErrors';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
+import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { AuthLegalLinks } from '@/components/AuthLegalLinks';
 
 export default function SignupScreen() {
@@ -25,7 +26,20 @@ export default function SignupScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const { signUp } = useAuth();
+  const { signUp, signInWithApple, signInWithGoogle } = useAuth();
+
+  const handleSocial = async (action: () => Promise<void>) => {
+    setIsLoading(true);
+    setError('');
+    try {
+      await action();
+    } catch (err: unknown) {
+      const message = authErrorMessage(err, 'Failed to sign up');
+      if (message !== 'Sign-in was cancelled.') setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSignup = async () => {
     if (!username || !email || !password || !confirmPassword) {
@@ -126,7 +140,7 @@ export default function SignupScreen() {
             />
           </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Text testID="signup-error" style={styles.error}>{error}</Text> : null}
 
           <TouchableOpacity
             testID="signup-submit"
@@ -140,6 +154,17 @@ export default function SignupScreen() {
               <Text style={styles.buttonText}>Create Account</Text>
             )}
           </TouchableOpacity>
+
+          <SocialAuthButtons
+            scope="signup"
+            disabled={isLoading}
+            onApple={() => {
+              void handleSocial(signInWithApple);
+            }}
+            onGoogle={() => {
+              void handleSocial(signInWithGoogle);
+            }}
+          />
         </View>
 
         <View style={styles.footer}>

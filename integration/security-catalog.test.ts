@@ -28,7 +28,7 @@ function query(sql: string): string {
   return execFileSync('psql', [...args, '-c', sql], { encoding: 'utf8', env }).trim();
 }
 
-const DENYLIST = '^(refresh_|snapshot_|cleanup_|apply_.*grant|sync_|recalculate_|record_|reset_|notify_|lock_|enforce_|normalize_|prepare_|purge_|auto_hide_|set_content_hidden|content_target_owner|require_moderator|bitter_refresh_|delete_receipt_children|check_and_award_badges|meal_rating_visible|consume_receipt_scan|refund_receipt_scan)';
+const DENYLIST = '^(refresh_|snapshot_|cleanup_|apply_.*grant|sync_|recalculate_|record_|reset_|notify_|lock_|enforce_|normalize_|prepare_|purge_|auto_hide_|set_content_hidden|content_target_owner|require_moderator|bitter_refresh_|delete_receipt_children|check_and_award_badges|meal_rating_visible|consume_receipt_scan|refund_receipt_scan|handle_new_auth_user|oauth_username_from_email|oauth_display_name_from_meta)';
 
 describe('security catalog', () => {
   it('enables RLS on every public table', () => {

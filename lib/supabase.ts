@@ -17,7 +17,13 @@ function createSupabaseClient(): SupabaseClient {
       supabaseUrl || 'https://placeholder.supabase.co',
       supabaseAnonKey || 'placeholder-key',
       {
-        auth: { storage: AsyncStorage, autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        auth: {
+          storage: AsyncStorage,
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false,
+          flowType: 'pkce',
+        },
         global: { fetch: trackedFetch },
       }
     );
@@ -29,6 +35,7 @@ function createSupabaseClient(): SupabaseClient {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      flowType: 'pkce',
     },
     global: { fetch: trackedFetch },
   });

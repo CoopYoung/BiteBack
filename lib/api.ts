@@ -150,7 +150,17 @@ export {
   setFollow,
   setPostLike,
 } from '@/lib/api/social';
-export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
+export {
+  fetchOwnProfile,
+  syncOwnTimeZone,
+  updateUserProfile,
+  markOnboarded,
+  exportUserData,
+  deleteOwnAccount,
+  fetchLinkedSignInMethods,
+  storeAppleAuthorization,
+} from '@/lib/api/account';
+export type { SignInMethod } from '@/lib/api/account';
 export {
   deliverUserDataExport,
   receiptsToCsv,

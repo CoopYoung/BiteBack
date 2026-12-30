@@ -27,6 +27,7 @@ export default defineConfig({
     '**/score-refresh-demo.spec.ts',
     '**/scan-precheck-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
+    '**/oauth-demo.spec.ts',
     '**/cold-start-demo.spec.ts',
     '**/app-review-demo.spec.ts',
   ],

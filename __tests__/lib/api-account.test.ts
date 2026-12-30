@@ -1,6 +1,6 @@
 import '../__mocks__/supabase-module-mock';
 import { mockSupabase, resetSupabaseMocks } from '../__mocks__/supabase';
-import { deleteOwnAccount, markOnboarded } from '@/lib/api';
+import { deleteOwnAccount, fetchLinkedSignInMethods, markOnboarded } from '@/lib/api';
 
 beforeEach(() => {
   resetSupabaseMocks();
@@ -23,6 +23,50 @@ describe('deleteOwnAccount', () => {
     await expect(deleteOwnAccount()).rejects.toThrow(
       'Failed to delete account: Not authenticated'
     );
+  });
+});
+
+describe('deleteOwnAccount Apple revoke order', () => {
+  it('revokes Apple access only after receipt photos are removed and before the account row is deleted', async () => {
+    const order: string[] = [];
+    mockSupabase.auth.getUser.mockImplementation(async () => {
+      order.push('photos');
+      return { data: { user: null }, error: null };
+    });
+    mockSupabase.functions.invoke.mockImplementation(async (_name: string, options: { body?: { action?: string } }) => {
+      order.push(`apple:${options?.body?.action ?? ''}`);
+      return { data: null, error: null };
+    });
+    mockSupabase.rpc.mockImplementation(async () => {
+      order.push('delete');
+      return { data: null, error: null };
+    });
+
+    await expect(deleteOwnAccount()).resolves.toBeUndefined();
+    expect(order).toEqual(['photos', 'apple:revoke', 'delete']);
+  });
+});
+
+describe('fetchLinkedSignInMethods', () => {
+  it('returns the providers on the current user', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({
+      data: {
+        user: {
+          email: 'ada@biteback.test',
+          identities: [{ provider: 'email' }, { provider: 'google' }],
+        },
+      },
+      error: null,
+    });
+    await expect(fetchLinkedSignInMethods()).resolves.toEqual(['email', 'google']);
+  });
+
+  it('falls back to email when identities are missing', async () => {
+    mockSupabase.auth.getUser.mockResolvedValue({
+      data: { user: { email: 'ada@biteback.test', identities: [] } },
+      error: null,
+    });
+    await expect(fetchLinkedSignInMethods()).resolves.toEqual(['email']);
   });
 });
 

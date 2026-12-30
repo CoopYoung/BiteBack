@@ -20,7 +20,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'account',
     title: 'Account and profile',
-    body: 'When you create an account we store your email, username, and display name. You can add a bio, dietary preferences and allergies, a city, and a country. We also store your device time zone, badges, scan counts, score stats, premium status, and whether you finished onboarding. Other people, including people who are not signed in, can see your username, display name, city, country, scan count, best calories-per-dollar score, leaderboard rank, and badges. Your bio, dietary preferences and allergies, premium status, time zone, and onboarding status are private to you.',
+    body: 'When you create an account we store your email, username, and display name. You can sign up or sign in with email and password, Sign in with Apple, or Google. Those providers share an email address and, on the first Apple sign-in, a name. You can add a bio, dietary preferences and allergies, a city, and a country. We also store your device time zone, badges, scan counts, score stats, premium status, whether you finished onboarding, and which sign-in methods are linked. Other people, including people who are not signed in, can see your username, display name, city, country, scan count, best calories-per-dollar score, leaderboard rank, and badges. Your bio, dietary preferences and allergies, premium status, time zone, and onboarding status are private to you.',
   },
   {
     id: 'receipts',
@@ -60,7 +60,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'processors',
     title: 'Storage, receipt reading, and calorie lookup',
-    body: 'BiteBack uses Supabase to store account data, receipts, and photos. When you scan a receipt photo, BiteBack sends that photo to a third-party AI vision service, and to a backup AI vision service if the first one cannot read it, so the service can extract the restaurant, items, and prices. That photo is processed to read the receipt. It is not used to identify you. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself, including entering a receipt by hand without sending a photo.',
+    body: 'BiteBack uses Supabase to store account data, receipts, and photos, and to complete Sign in with Apple and Google. Apple or Google receive the sign-in request and return an identity token or authorization result to BiteBack. When you scan a receipt photo, BiteBack sends that photo to a third-party AI vision service, and to a backup AI vision service if the first one cannot read it, so the service can extract the restaurant, items, and prices. That photo is processed to read the receipt. It is not used to identify you. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself, including entering a receipt by hand without sending a photo.',
   },
   {
     id: 'export',

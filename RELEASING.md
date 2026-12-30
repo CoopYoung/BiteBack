@@ -165,6 +165,9 @@ project, in filename order. Current latest on this branch's base:
 16. `20261230130000_scan_precheck_metrics.sql`
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
+19. `20261230160000_ugc_content_filter.sql`
+20. `20261230200000_city_cold_start.sql`
+21. `20261230240000_oauth_profiles.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
@@ -275,7 +278,7 @@ Expo client:
 
 ```bash
 supabase secrets set VISION_API_KEY=... VISION_API_BASE_URL=... VISION_MODEL=... USDA_API_KEY=...
-supabase functions deploy scan-receipt nutrition-lookup
+supabase functions deploy scan-receipt nutrition-lookup apple-auth
 ```
 
 Optional fallback and daily caps, if that scan path is deployed:
@@ -291,12 +294,46 @@ client only needs:
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
 
+## 4a. Sign in with Apple and Google
+
+Keep these values out of the repo.
+
+1. Apple Developer: enable Sign in with Apple on the App ID. Create a
+   Services ID for web and Android, set the domain to
+   `<project-ref>.supabase.co`, and set the return URL to
+   `https://<project-ref>.supabase.co/auth/v1/callback`. Create a Sign
+   in with Apple key and download the `.p8` file.
+2. Supabase Auth → Providers → Apple: enable it. Put the Services ID
+   first in Client IDs, then the iOS bundle ID, then
+   `host.exp.Exponent` if you test native Apple in Expo Go. Paste the
+   generated Apple secret. Rotate that secret at least every 6 months.
+3. Google Cloud: create OAuth client IDs for iOS, Android, and web.
+   The web client is the one Supabase uses for the browser flow.
+4. Supabase Auth → Providers → Google: enable it and paste the web
+   client ID and secret.
+5. Supabase Auth → URL configuration: add
+   `biteback://auth/callback`, the production web origin, and
+   `exp://**` (or the exact Expo Go URL) to Redirect URLs.
+6. Hosted Auth: keep **Confirm email** enabled so an unverified
+   email/password signup cannot take over a later Apple or Google
+   sign-in with the same address. Automatic linking then attaches a
+   verified provider email to the existing confirmed account.
+7. For Apple token revoke on account deletion:
+
+```bash
+supabase secrets set APPLE_TEAM_ID=... APPLE_KEY_ID=... APPLE_CLIENT_ID=com.example.biteback APPLE_PRIVATE_KEY="$(cat AuthKey_XXXX.p8)"
+supabase functions deploy apple-auth
+```
+
+`APPLE_CLIENT_ID` is the iOS bundle ID for native codes. If secrets
+are missing, deletion still removes the BiteBack account.
+
 ## 5. Owner review
 
 - Replace `[Company name]` and `[contact email]` in the privacy, terms, and About drafts.
 - Remove the "Draft - owner must review before launch" banner only after that review.
 - Replace placeholder bundle IDs `com.example.biteback` with the real iOS and Android IDs.
-- Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider and item names sent to USDA FoodData Central when those lookups are on.
+- Confirm Privacy still matches what the app collects, including Sign in with Apple and Google, receipt photos sent to the configured AI vision provider, and item names sent to USDA FoodData Central when those lookups are on.
 - iPhone only: `ios.supportsTablet` is false until iPad layouts and iPad screenshots exist.
 - Export compliance: the app uses standard HTTPS only, so `ITSAppUsesNonExemptEncryption` is false.
 

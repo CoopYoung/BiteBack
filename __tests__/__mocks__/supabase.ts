@@ -73,6 +73,11 @@ const mockAuth = {
       subscription: { unsubscribe: jest.fn() },
     },
   }),
+  signInWithOAuth: jest.fn().mockResolvedValue({ data: { url: null }, error: null }),
+  signInWithIdToken: jest.fn().mockResolvedValue({ data: { user: null, session: null }, error: null }),
+  exchangeCodeForSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+  setSession: jest.fn().mockResolvedValue({ data: { session: null }, error: null }),
+  updateUser: jest.fn().mockResolvedValue({ data: { user: null }, error: null }),
 };
 
 const mockStorage = {
@@ -110,6 +115,12 @@ export function resetSupabaseMocks() {
   mockAuth.signUp.mockResolvedValue({ data: { user: null }, error: null });
   mockAuth.signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: null });
   mockAuth.signOut.mockResolvedValue({ error: null });
+  mockAuth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+  mockAuth.signInWithOAuth.mockResolvedValue({ data: { url: null }, error: null });
+  mockAuth.signInWithIdToken.mockResolvedValue({ data: { user: null, session: null }, error: null });
+  mockAuth.exchangeCodeForSession.mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.setSession.mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.updateUser.mockResolvedValue({ data: { user: null }, error: null });
   mockSupabase.from.mockImplementation(() => createQueryBuilder());
   mockSupabase.rpc.mockReset();
   mockSupabase.rpc.mockResolvedValue({ data: null, error: null });

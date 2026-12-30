@@ -94,6 +94,17 @@ rating summaries, not to the stored aggregates.
   provider. Scan tier comes from `users.is_premium` on the server.
 - Do not read `.env` from app code. `lib/supabase.ts` is the only
   client bootstrap.
+- Apple Sign in secrets stay in Supabase: `APPLE_TEAM_ID`,
+  `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, and `APPLE_CLIENT_ID`. Google
+  and Apple OAuth client secrets stay in the Supabase Auth provider
+  settings. None of those values belong in `EXPO_PUBLIC_*` or git.
+- Automatic identity linking uses a verified provider email. Keep
+  Confirm email enabled on the hosted project so an unverified
+  email/password signup cannot take over a later Apple or Google
+  sign-in. If Auth returns `email_exists`, the app asks the diner to
+  sign in with the original method.
+- `apple_refresh_tokens` is service-role only. Clients cannot select
+  Apple refresh tokens.
 
 ## Reporting a vulnerability
 
