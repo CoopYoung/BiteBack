@@ -12,7 +12,18 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { ListRow } from '@/components/ListRow';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchRestaurantSpots, fetchScannedRestaurantNames } from '@/lib/api';
+import {
+  fetchBestMeals,
+  fetchCityProgress,
+  fetchRestaurantSpots,
+  fetchScanStreak,
+  fetchScannedRestaurantNames,
+  type CityProgress,
+} from '@/lib/api';
+import { CityColdStart } from '@/components/CityColdStart';
+import { shareCityInvite } from '@/lib/cityInvite';
+import { showAlert } from '@/lib/alert';
+import type { ShareMeal } from '@/lib/shareCard';
 import { recommendationLimit } from '@/lib/premium';
 import { crowdPicks } from '@/lib/recommendations';
 import type { RestaurantSpot } from '@/lib/restaurants';
@@ -25,6 +36,9 @@ export default function PicksScreen() {
   const [picks, setPicks] = useState<RestaurantSpot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<CityProgress | null>(null);
+  const [ownMeals, setOwnMeals] = useState<ShareMeal[]>([]);
+  const [ownStreak, setOwnStreak] = useState<number | null>(null);
   const limit = recommendationLimit(user?.is_premium === true);
 
   const load = useCallback(async () => {
@@ -32,11 +46,18 @@ export default function PicksScreen() {
     setIsLoading(true);
     setError(null);
     try {
-      const [spots, scanned] = await Promise.all([
+      const city = user.city?.trim() ?? '';
+      const [spots, scanned, nextProgress, meals, streak] = await Promise.all([
         fetchRestaurantSpots({ city: user.city }),
         fetchScannedRestaurantNames(user.id),
+        city ? fetchCityProgress(city).catch(() => null) : Promise.resolve(null),
+        fetchBestMeals(user.id).catch(() => [] as ShareMeal[]),
+        fetchScanStreak(user.id).catch(() => null),
       ]);
       setPicks(crowdPicks(spots, user.city, scanned, limit));
+      setProgress(nextProgress);
+      setOwnMeals(meals);
+      setOwnStreak(streak);
     } catch {
       setError('Could not load picks');
     } finally {
@@ -76,9 +97,29 @@ export default function PicksScreen() {
           keyExtractor={(item) => `${item.restaurantName}|${item.city}`}
           contentContainerStyle={styles.list}
           ListEmptyComponent={
-            <Text testID="picks-empty" style={styles.emptyText}>
-              No new picks yet
-            </Text>
+            progress?.sparse ? (
+              <CityColdStart
+                testID="picks-empty"
+                progress={progress}
+                meals={ownMeals}
+                streak={ownStreak}
+                onScan={() => router.push('/(tabs)/scan')}
+                onInvite={() => {
+                  void shareCityInvite(user?.city ?? '').catch(() => {
+                    showAlert('Share', 'Could not share the invite');
+                  });
+                }}
+                onOpenLeaderboard={(scope) =>
+                  router.push({ pathname: '/(tabs)/leaderboard', params: { scope } })
+                }
+              />
+            ) : (
+              <Text testID="picks-empty" style={styles.emptyText}>
+                {user?.city?.trim()
+                  ? 'No new picks yet. Scan another meal to add your rating.'
+                  : 'Set your city on Profile, or scan a receipt to add your first rating.'}
+              </Text>
+            )
           }
           renderItem={({ item }) => (
             <ListRow

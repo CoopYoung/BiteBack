@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +14,8 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Icon } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { EmptyState } from '@/components/EmptyState';
+import { Button } from '@/components/Button';
+import { CityColdStart } from '@/components/CityColdStart';
 import { ListRow } from '@/components/ListRow';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
@@ -22,10 +25,13 @@ import { DiscoverShareCard } from '@/components/DiscoverShareCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import {
+  fetchBestMeals,
+  fetchCityProgress,
   fetchDiscoverCities,
   fetchDiscoverLists,
   fetchFriendsGoPicks,
   fetchFollowing,
+  fetchScanStreak,
   searchCityDishes,
   searchCityRestaurants,
   type DiscoverCity,
@@ -35,7 +41,10 @@ import {
   type DishSearchHit,
   type DishSearchSort,
   type FriendsGoPick,
+  type CityProgress,
 } from '@/lib/api';
+import { shareCityInvite } from '@/lib/cityInvite';
+import type { ShareMeal } from '@/lib/shareCard';
 import {
   DISH_SEARCH_PAGE_SIZE,
   dietUsesVegetarianTags,
@@ -118,6 +127,9 @@ export default function DiscoverScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<CityProgress | null>(null);
+  const [ownMeals, setOwnMeals] = useState<ShareMeal[]>([]);
+  const [ownStreak, setOwnStreak] = useState<number | null>(null);
   const searchOffset = useRef(0);
   const loadRequest = useRef(0);
   const searchRequest = useRef(0);
@@ -134,28 +146,40 @@ export default function DiscoverScreen() {
     });
   }, [query, router, searchMode, selectedCity, showingGlobal]);
 
+  const needsCityChoice = !user?.city?.trim();
+
   const load = useCallback(async (city: string) => {
     const request = ++loadRequest.current;
     setIsLoading(true);
     setError(null);
     try {
-      const [nextCities, nextLists, nextFriends, following] = await Promise.all([
+      const [nextCities, nextLists, nextFriends, following, nextProgress, meals, streak] = await Promise.all([
         fetchDiscoverCities(),
         fetchDiscoverLists(city),
         fetchFriendsGoPicks(city),
         user?.id ? fetchFollowing(user.id).then((rows: string[]) => rows.length).catch(() => -1) : Promise.resolve(0),
+        city.trim()
+          ? fetchCityProgress(city).catch(() => null)
+          : needsCityChoice
+            ? fetchCityProgress('').catch(() => null)
+            : Promise.resolve(null),
+        user?.id ? fetchBestMeals(user.id).catch(() => [] as ShareMeal[]) : Promise.resolve([] as ShareMeal[]),
+        user?.id ? fetchScanStreak(user.id).catch(() => null) : Promise.resolve(null),
       ]);
       if (request !== loadRequest.current) return;
       setCities(nextCities);
       setLists(nextLists);
       setFriendsPicks(nextFriends);
       setFollowingCount(following);
+      setProgress(nextProgress);
+      setOwnMeals(meals);
+      setOwnStreak(streak);
     } catch {
       if (request === loadRequest.current) setError('Could not load Discover');
     } finally {
       if (request === loadRequest.current) setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, needsCityChoice]);
 
   useFocusEffect(
     useCallback(() => {
@@ -320,16 +344,13 @@ export default function DiscoverScreen() {
       <Text testID="discover-city-label" style={styles.note}>
         Nearby Go and Avoid lists for {cityLabel}. No live GPS.
       </Text>
-      {!user?.city?.trim() ? (
-        <EmptyState
-          testID="discover-empty-city"
-          icon={<Icon name="map" size={32} color={COLORS.gray300} />}
-          title="Set your city"
-          body="Discover uses your city for Go now and Avoid lists. Until then, global top picks are shown."
-          ctaLabel="Open Profile"
-          onCtaPress={() => router.push('/(tabs)/profile')}
-        />
-      ) : !isLoading && !error && !searching && !showingGlobal && !hasDiscoverRows ? (
+      {user?.city?.trim() &&
+      !isLoading &&
+      !error &&
+      !searching &&
+      !showingGlobal &&
+      !progress?.sparse &&
+      !hasDiscoverRows ? (
         <EmptyState
           testID="discover-empty-data"
           icon={<Icon name="map" size={32} color={COLORS.gray300} />}
@@ -342,7 +363,12 @@ export default function DiscoverScreen() {
           }}
         />
       ) : null}
-      <View style={styles.cityRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.cityRow}
+        testID="discover-city-chips"
+      >
         {cities.map((city) => {
           const active = cityKey(city.city) === cityKey(selectedCity);
           return (
@@ -371,7 +397,7 @@ export default function DiscoverScreen() {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
       <SegmentedControl
         testID="discover-search-mode"
         value={searchMode}
@@ -622,6 +648,87 @@ export default function DiscoverScreen() {
           ListHeaderComponent={
             searching ? null : (
               <View>
+                {!user?.city?.trim() && !selectedCity.trim() ? (
+                  <View style={styles.noCity}>
+                    <EmptyState
+                      testID="discover-empty-city"
+                      icon={<Icon name="map" size={32} color={COLORS.gray300} />}
+                      title="Set your city"
+                      body="Set your city on Profile, or scan a receipt to add the first rating from where you ate. You can also explore another city below."
+                      ctaLabel="Open Profile"
+                      onCtaPress={() => router.push('/(tabs)/profile')}
+                    />
+                    <Button
+                      testID="discover-no-city-scan"
+                      title="Scan a receipt"
+                      variant="secondary"
+                      onPress={() => router.push('/(tabs)/scan')}
+                    />
+                    {progress && progress.fallbackCities.length > 0 ? (
+                      <>
+                        <Text style={styles.sectionTitle} accessibilityRole="header">
+                          Explore other cities
+                        </Text>
+                        {progress.fallbackCities.map((fallback) => (
+                          <ListRow
+                            key={fallback.cityKey}
+                            testID={'discover-no-city-' + fallback.cityKey}
+                            title={fallback.city}
+                            subtitle={
+                              String(fallback.scanCount) +
+                              (fallback.scanCount === 1 ? ' backed scan · ' : ' backed scans · ') +
+                              String(fallback.dinerCount) +
+                              (fallback.dinerCount === 1 ? ' diner' : ' diners')
+                            }
+                            onPress={() => {
+                              setShowingGlobal(false);
+                              setSelectedCity(fallback.city);
+                            }}
+                          />
+                        ))}
+                      </>
+                    ) : null}
+                  </View>
+                ) : null}
+                {!user?.city?.trim() && selectedCity.trim() ? (
+                  <ListRow
+                    testID="discover-save-city"
+                    title="Set your home city"
+                    subtitle="Save a city on your Profile to see it first."
+                    onPress={() => router.push('/(tabs)/profile')}
+                  />
+                ) : null}
+                {!isLoading &&
+                !error &&
+                !showingGlobal &&
+                progress?.sparse &&
+                selectedCity.trim() ? (
+                  <CityColdStart
+                    embedded
+                    testID="discover-empty-data"
+                    progress={progress}
+                    meals={ownMeals}
+                    streak={ownStreak}
+                    onScan={() => router.push('/(tabs)/scan')}
+                    onInvite={() => {
+                      void shareCityInvite(selectedCity).catch(() => {
+                        showAlert('Share', 'Could not share the invite');
+                      });
+                    }}
+                    onOpenCity={(city) => {
+                      setShowingGlobal(false);
+                      setSelectedCity(city);
+                      void load(city);
+                    }}
+                    onOpenLeaderboard={(scope) =>
+                      router.push({ pathname: '/(tabs)/leaderboard', params: { scope } })
+                    }
+                    onShowGlobal={() => {
+                      setShowingGlobal(true);
+                      setSelectedCity('');
+                    }}
+                  />
+                ) : null}
                 <View
                   ref={cardRef}
                   collapsable={false}
@@ -784,7 +891,7 @@ const styles = StyleSheet.create({
   },
   cityRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: THEME.spacing.sm,
     paddingHorizontal: THEME.spacing.md,
     marginBottom: THEME.spacing.sm,
@@ -882,6 +989,10 @@ const styles = StyleSheet.create({
   },
   loader: { marginTop: THEME.spacing.xl },
   list: { padding: THEME.spacing.md, gap: THEME.spacing.md },
+  noCity: {
+    gap: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.md,
+  },
   section: { gap: THEME.spacing.sm, marginBottom: THEME.spacing.md },
   sectionTitle: { color: COLORS.white, fontSize: THEME.fonts.base, fontWeight: '600' },
   row: {
