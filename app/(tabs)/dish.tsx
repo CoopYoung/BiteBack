@@ -25,8 +25,8 @@ import { RatingChips } from '@/components/RatingChips';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchDishDetail,
-  fetchRestaurantFavorites,
-  setRestaurantFavorite,
+  fetchDishFavorites,
+  setDishFavorite,
   type DishDetail,
 } from '@/lib/api';
 import {
@@ -36,7 +36,8 @@ import {
 } from '@/lib/dishDetail';
 import { bitterBandColor, emptyBitterComponents } from '@/lib/bitterScale';
 import { showToast } from '@/lib/toast';
-import { restaurantKey } from '@/lib/restaurantKeys';
+import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { itemKey } from '@/lib/ratings';
 import { formatCaloriesPerDollar, formatCurrency } from '@/lib/utils';
 import { COLORS, THEME } from '@/constants/colors';
 
@@ -128,37 +129,46 @@ export default function DishScreen() {
   }, [load, attempt]);
 
   const loadFavorite = useCallback(async () => {
-    if (!user?.id || !detail?.restaurantName) return;
+    if (!user?.id || !detail?.restaurantName || !detail.itemName || !detail.city) return;
     try {
-      const favorites = await fetchRestaurantFavorites(user.id);
+      const favorites = await fetchDishFavorites(user.id);
       setIsFavorite(
-        favorites.some((favorite) => favorite.restaurant_key === restaurantKey(detail.restaurantName)),
+        favorites.some(
+          (favorite) =>
+            favorite.restaurant_key === restaurantKey(detail.restaurantName) &&
+            favorite.item_key === itemKey(detail.itemName) &&
+            favorite.city_key === cityKey(detail.city),
+        ),
       );
     } catch {
       setIsFavorite(false);
     }
-  }, [detail?.restaurantName, user?.id]);
+  }, [detail?.city, detail?.itemName, detail?.restaurantName, user?.id]);
 
   useEffect(() => {
     void loadFavorite();
   }, [loadFavorite]);
 
   const handleFavorite = useCallback(() => {
-    if (!user?.id || !detail?.restaurantName || isSavingFavorite) return;
+    if (!user?.id || !detail?.restaurantName || !detail.itemName || !detail.city || isSavingFavorite) return;
     const next = !isFavorite;
     setIsSavingFavorite(true);
     void (async () => {
       try {
-        await setRestaurantFavorite(user.id, detail.restaurantName, next);
+        await setDishFavorite(
+          user.id,
+          { itemName: detail.itemName, restaurantName: detail.restaurantName, city: detail.city },
+          next,
+        );
         setIsFavorite(next);
-        showToast('success', next ? 'Saved restaurant' : 'Removed saved restaurant');
+        showToast('success', next ? 'Saved dish' : 'Removed saved dish');
       } catch {
-        showToast('error', 'Could not update this favorite');
+        showToast('error', 'Could not update this saved dish');
       } finally {
         setIsSavingFavorite(false);
       }
     })();
-  }, [detail?.restaurantName, isFavorite, isSavingFavorite, user?.id]);
+  }, [detail?.city, detail?.itemName, detail?.restaurantName, isFavorite, isSavingFavorite, user?.id]);
 
   const openRestaurant = useCallback(() => {
     if (!detail) return;
@@ -183,7 +193,7 @@ export default function DishScreen() {
               testID="dish-favorite"
               onPress={handleFavorite}
               accessibilityRole="button"
-              accessibilityLabel={isFavorite ? 'Saved restaurant' : 'Save restaurant'}
+              accessibilityLabel={isFavorite ? 'Saved dish' : 'Save dish'}
               haptic="selection"
               style={styles.favorite}
             >

@@ -15,9 +15,9 @@ another diner's ids.
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly
-  budgets, monthly insights, personal data exports, and private profile
-  columns (`bio`, `dietary_preferences`, `is_premium`, `time_zone`,
-  `onboarded_at`)
+  budgets, monthly insights, personal data exports, saved dishes, and
+  private profile columns (`bio`, `dietary_preferences`, `is_premium`,
+  `time_zone`, `onboarded_at`)
 - Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows, write-rate records, and score-write records

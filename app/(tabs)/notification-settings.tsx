@@ -20,6 +20,7 @@ const TOGGLES: {
   { key: 'follows', label: 'Follows', testID: 'notify-pref-follows' },
   { key: 'go_verdicts', label: "Friends' Go verdicts", testID: 'notify-pref-go' },
   { key: 'bitter_trends', label: 'Score and restaurant trends', testID: 'notify-pref-bitter' },
+  { key: 'saved_changes', label: 'Saved restaurant and dish changes', testID: 'notify-pref-saved' },
   { key: 'budget_reminders', label: 'Budget reminders', testID: 'notify-pref-budget' },
 ];
 
@@ -67,6 +68,7 @@ export default function NotificationSettingsScreen() {
             go_verdicts: next.go_verdicts,
             bitter_trends: next.bitter_trends,
             budget_reminders: next.budget_reminders,
+            saved_changes: next.saved_changes,
           });
           setPrefs(saved);
           setError(null);
