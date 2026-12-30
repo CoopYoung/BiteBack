@@ -83,11 +83,29 @@ select cron.schedule(
 
 ## 3b. Schedule score refresh on hosted Supabase
 
-Receipt writes still refresh scores when the lock is free. If two
-refreshes overlap, the later write leaves the city dirty. Schedule
-incremental catch-up and a nightly full rebuild. Both functions are
-executable only by `service_role`. Saved-item alerts still run inside
-`refresh_bitter_scores()`.
+`refresh_bitter_scores()` with no city list is still a full refresh.
+Receipt writes still refresh scores when the lock is free, so scores
+do not go stale just because the new cron jobs are missing. If two
+refreshes overlap, the later write leaves the city dirty. App health
+shows the last score refresh and flags a stale refresh when dirty
+cities remain.
+
+If an older job already calls `refresh_bitter_scores()`, unschedule or
+replace it so refreshes are not doubled:
+
+```sql
+select cron.unschedule(jobid)
+from cron.job
+where command ilike '%refresh_bitter_scores%'
+  and jobname not in (
+    'biteback-refresh-bitter-scores-incremental',
+    'biteback-refresh-bitter-scores-full'
+  );
+```
+
+Then schedule incremental catch-up and a nightly full rebuild. Both
+functions are executable only by `service_role`. Saved-item alerts
+still run inside `refresh_bitter_scores()`.
 
 ```sql
 select cron.schedule(
@@ -112,6 +130,8 @@ select cron.schedule(
 To rebuild scores by hand after a restore:
 
 ```sql
+select public.refresh_bitter_scores();
+-- or
 select public.refresh_bitter_scores_full();
 ```
 

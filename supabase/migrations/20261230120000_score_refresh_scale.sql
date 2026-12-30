@@ -30,6 +30,10 @@ CREATE INDEX IF NOT EXISTS receipts_user_scored_idx
   ON public.receipts (user_id)
   WHERE total > 0;
 
+CREATE INDEX IF NOT EXISTS receipts_city_scored_idx
+  ON public.receipts (city_key)
+  WHERE total > 0;
+
 CREATE INDEX IF NOT EXISTS meal_ratings_city_visible_idx
   ON public.meal_ratings (city_key, restaurant_key)
   WHERE NOT score_excluded;
@@ -118,10 +122,10 @@ BEGIN
   END IF;
 
   INSERT INTO public.bitter_score_dirty_cities (city_key, marked_at)
-  SELECT DISTINCT COALESCE(c, ''), now()
+  SELECT DISTINCT COALESCE(c, ''), clock_timestamp()
   FROM unnest(p_city_keys) AS c
   ON CONFLICT (city_key) DO UPDATE
-    SET marked_at = EXCLUDED.marked_at;
+    SET marked_at = GREATEST(public.bitter_score_dirty_cities.marked_at, EXCLUDED.marked_at);
 END;
 $$;
 
@@ -933,17 +937,27 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   cities text[];
+  started timestamptz := clock_timestamp();
 BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(872314, 1);
 
+  PERFORM public.refresh_bitter_scores_compute(p_city_keys);
+
   IF p_city_keys IS NOT NULL THEN
-    SELECT COALESCE(array_agg(DISTINCT COALESCE(c, '')), ARRAY[]::text[])
+    SELECT COALESCE(array_agg(DISTINCT c), ARRAY[]::text[])
       INTO cities
-    FROM unnest(p_city_keys) AS c;
+    FROM (
+      SELECT COALESCE(x, '') AS c FROM unnest(p_city_keys) AS x
+      UNION
+      SELECT s.city_key FROM public.restaurant_bitter_scores s
+      WHERE s.updated_at = now()
+      UNION
+      SELECT s.city_key FROM public.item_bitter_scores s
+      WHERE s.updated_at = now()
+    ) u;
   END IF;
 
-  PERFORM public.refresh_bitter_scores_compute(p_city_keys);
-  PERFORM public.snapshot_bitter_score_weeks(p_city_keys);
+  PERFORM public.snapshot_bitter_score_weeks(cities);
 
   DELETE FROM public.item_bitter_score_weeks w
   WHERE (p_city_keys IS NULL OR w.city_key = ANY (cities))
@@ -953,8 +967,31 @@ BEGIN
         AND s.city_key = w.city_key
         AND s.item_key = w.item_key
     );
-  PERFORM public.refresh_city_dish_scores(p_city_keys);
-  PERFORM public.generate_saved_item_alerts(p_city_keys);
+  PERFORM public.refresh_city_dish_scores(cities);
+  PERFORM public.generate_saved_item_alerts(cities);
+
+  IF p_city_keys IS NULL THEN
+    DELETE FROM public.bitter_score_dirty_cities
+    WHERE marked_at <= started;
+  ELSE
+    -- Sparse cities pulled in only because global_mean moved were not
+    -- recomputed. Leave their dirty marks so a later refresh rebuilds them.
+    DELETE FROM public.bitter_score_dirty_cities d
+    WHERE d.city_key = ANY (
+      SELECT DISTINCT COALESCE(x, '') FROM unnest(p_city_keys) AS x
+    )
+      AND d.marked_at <= started;
+  END IF;
+
+  INSERT INTO public.ops_job_runs (job_name, ran_at, rows_affected)
+  VALUES (
+    'refresh_bitter_scores',
+    clock_timestamp(),
+    COALESCE((SELECT COUNT(*)::integer FROM public.bitter_score_dirty_cities), 0)
+  )
+  ON CONFLICT (job_name) DO UPDATE
+  SET ran_at = EXCLUDED.ran_at,
+      rows_affected = EXCLUDED.rows_affected;
 END;
 $$;
 
@@ -1008,6 +1045,8 @@ BEGIN
     PERFORM public.sync_bitter_score_dirty(aging);
   END IF;
 
+  started := clock_timestamp();
+
   SELECT COALESCE(array_agg(d.city_key ORDER BY d.city_key), ARRAY[]::text[])
     INTO cities
   FROM public.bitter_score_dirty_cities d
@@ -1042,10 +1081,10 @@ BEGIN
   IF p_city_keys IS NULL OR COALESCE(array_length(p_city_keys, 1), 0) = 0 THEN
     RETURN;
   END IF;
-  PERFORM public.sync_bitter_score_dirty(p_city_keys);
   -- Prefer an immediate refresh so a saved receipt still updates scores
-  -- in the same request. If another refresh holds the lock, leave the
-  -- city dirty for the in-flight run or the scheduled incremental job.
+  -- in the same request. Try the advisory lock before touching the dirty
+  -- table so concurrent writes to the same city never block on a row lock;
+  -- if another refresh holds the lock, record the city dirty and return.
   IF pg_catalog.pg_try_advisory_xact_lock(872314, 1) THEN
     started := clock_timestamp();
     PERFORM public.refresh_bitter_scores(p_city_keys);
@@ -1054,6 +1093,8 @@ BEGIN
       SELECT DISTINCT COALESCE(c, '') FROM unnest(p_city_keys) AS c
     )
       AND d.marked_at <= started;
+  ELSE
+    PERFORM public.sync_bitter_score_dirty(p_city_keys);
   END IF;
 END;
 $$;
@@ -1099,13 +1140,14 @@ BEGIN
   WHERE NOT EXISTS (SELECT 1 FROM public.receipts r WHERE r.id = rid);
 
   IF missing > 0 THEN
-    PERFORM public.sync_bitter_score_dirty(
-      COALESCE(cities, ARRAY[]::text[]) || ARRAY(
-        SELECT DISTINCT city_key FROM public.restaurant_bitter_scores
-      )
-    );
     IF pg_catalog.pg_try_advisory_xact_lock(872314, 1) THEN
-      PERFORM public.refresh_bitter_scores();
+      PERFORM public.refresh_bitter_scores_full();
+    ELSE
+      PERFORM public.sync_bitter_score_dirty(
+        COALESCE(cities, ARRAY[]::text[]) || ARRAY(
+          SELECT DISTINCT city_key FROM public.restaurant_bitter_scores
+        )
+      );
     END IF;
   ELSE
     PERFORM public.bitter_refresh_cities(cities);
@@ -1126,10 +1168,17 @@ AS $$
 DECLARE
   cities text[];
 BEGIN
-  SELECT COALESCE(array_agg(DISTINCT COALESCE(r.city_key, '')), ARRAY[]::text[])
+  SELECT COALESCE(array_agg(DISTINCT city_key), ARRAY[]::text[])
     INTO cities
-  FROM public.receipts r
-  WHERE r.user_id = COALESCE(NEW.id, OLD.id);
+  FROM (
+    SELECT COALESCE(r.city_key, '') AS city_key
+    FROM public.receipts r
+    WHERE r.user_id = COALESCE(NEW.id, OLD.id)
+    UNION
+    SELECT COALESCE(mr.city_key, '') AS city_key
+    FROM public.meal_ratings mr
+    WHERE mr.user_id = COALESCE(NEW.id, OLD.id)
+  ) user_cities;
 
   IF COALESCE(array_length(cities, 1), 0) = 0 THEN
     SELECT COALESCE(array_agg(DISTINCT city_key), ARRAY[]::text[])
@@ -1402,6 +1451,244 @@ $$;
 REVOKE ALL ON FUNCTION public.refresh_city_dish_scores(text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.refresh_city_dish_scores(text[]) TO service_role;
 
+CREATE OR REPLACE FUNCTION public.get_ops_health(p_days integer DEFAULT 7)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  days integer;
+  window_start timestamptz;
+  today date;
+  settings public.scan_quota_settings;
+  global_used integer;
+  errors_by_day jsonb;
+  top_errors jsonb;
+  scans_by_day jsonb;
+  exports_by_day jsonb;
+  last_error_cleanup timestamptz;
+  last_notification_cleanup timestamptz;
+  last_score_refresh timestamptz;
+  dirty_cities integer;
+  scan_prompt_tokens bigint;
+  scan_completion_tokens bigint;
+  scan_total_tokens bigint;
+  estimated_scan_cost_usd numeric;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_moderator() THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE = '42501';
+  END IF;
+
+  days := CASE
+    WHEN p_days IN (1, 7, 30) THEN p_days
+    ELSE 7
+  END;
+
+  today := (timezone('utc', now()))::date;
+  IF days = 1 THEN
+    window_start := now() - interval '24 hours';
+  ELSE
+    window_start := ((today - (days - 1))::timestamp AT TIME ZONE 'utc');
+  END IF;
+
+  SELECT * INTO settings FROM public.scan_quota_caps();
+  IF settings.id IS NULL THEN
+    settings.free_daily_cap := 10;
+    settings.premium_daily_cap := 100;
+    settings.global_daily_cap := 2000;
+  END IF;
+
+  SELECT COALESCE(scan_count, 0) INTO global_used
+  FROM public.receipt_scan_global_daily
+  WHERE day = today;
+  IF global_used IS NULL THEN
+    global_used := 0;
+  END IF;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(daily)::jsonb ORDER BY daily.day), '[]'::jsonb)
+  INTO errors_by_day
+  FROM (
+    SELECT
+      to_char(series.day, 'YYYY-MM-DD') AS day,
+      COALESCE(err.count, 0)::integer AS count
+    FROM generate_series(
+      (window_start AT TIME ZONE 'utc')::date,
+      today,
+      interval '1 day'
+    ) AS series(day)
+    LEFT JOIN (
+      SELECT (created_at AT TIME ZONE 'utc')::date AS day, COUNT(*) AS count
+      FROM public.app_errors
+      WHERE created_at >= window_start
+      GROUP BY 1
+    ) err ON err.day = series.day::date
+  ) daily;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(top)::jsonb ORDER BY top.count DESC, top.fingerprint), '[]'::jsonb)
+  INTO top_errors
+  FROM (
+    SELECT
+      md5(public.ops_health_redact(err.message)) AS fingerprint,
+      public.ops_health_redact(err.message) AS message,
+      COUNT(*)::integer AS count
+    FROM public.app_errors err
+    WHERE err.created_at >= window_start
+    GROUP BY 1, 2
+    ORDER BY COUNT(*) DESC, 1
+    LIMIT 10
+  ) top;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(daily)::jsonb ORDER BY daily.day), '[]'::jsonb)
+  INTO scans_by_day
+  FROM (
+    SELECT
+      to_char(series.day, 'YYYY-MM-DD') AS day,
+      COALESCE(fresh.fresh_scans, 0)::integer AS fresh_scans,
+      COALESCE(cached.cached_scans, 0)::integer AS cached_scans,
+      COALESCE(refunded.refunded_scans, 0)::integer AS refunded_scans,
+      COALESCE(limited.users_at_limit, 0)::integer AS users_at_limit
+    FROM generate_series(
+      (window_start AT TIME ZONE 'utc')::date,
+      today,
+      interval '1 day'
+    ) AS series(day)
+    LEFT JOIN (
+      SELECT (created_at AT TIME ZONE 'utc')::date AS day, COUNT(*)::integer AS fresh_scans
+      FROM public.receipt_scan_events
+      WHERE created_at >= window_start
+      GROUP BY 1
+    ) fresh ON fresh.day = series.day::date
+    LEFT JOIN (
+      SELECT (created_at AT TIME ZONE 'utc')::date AS day, COUNT(*)::integer AS cached_scans
+      FROM public.ops_metric_events
+      WHERE kind = 'cached_scan'
+        AND created_at >= window_start
+      GROUP BY 1
+    ) cached ON cached.day = series.day::date
+    LEFT JOIN (
+      SELECT (created_at AT TIME ZONE 'utc')::date AS day, COUNT(*)::integer AS refunded_scans
+      FROM public.receipt_scan_refunds
+      WHERE created_at >= window_start
+      GROUP BY 1
+    ) refunded ON refunded.day = series.day::date
+    LEFT JOIN (
+      SELECT usage.day, COUNT(*)::integer AS users_at_limit
+      FROM (
+        SELECT
+          (e.created_at AT TIME ZONE 'utc')::date AS day,
+          e.user_id,
+          COUNT(*)::integer AS used
+        FROM public.receipt_scan_events e
+        WHERE e.created_at >= window_start
+        GROUP BY 1, 2
+      ) usage
+      JOIN public.users u ON u.id = usage.user_id
+      WHERE usage.used >= CASE
+        WHEN COALESCE(u.is_premium, false) THEN settings.premium_daily_cap
+        ELSE settings.free_daily_cap
+      END
+      GROUP BY usage.day
+    ) limited ON limited.day = series.day::date
+  ) daily;
+
+  SELECT COALESCE(jsonb_agg(row_to_json(daily)::jsonb ORDER BY daily.day), '[]'::jsonb)
+  INTO exports_by_day
+  FROM (
+    SELECT
+      to_char(series.day, 'YYYY-MM-DD') AS day,
+      COALESCE(evt.count, 0)::integer AS count
+    FROM generate_series(
+      (window_start AT TIME ZONE 'utc')::date,
+      today,
+      interval '1 day'
+    ) AS series(day)
+    LEFT JOIN (
+      SELECT (created_at AT TIME ZONE 'utc')::date AS day, COUNT(*) AS count
+      FROM public.ops_metric_events
+      WHERE kind = 'export'
+        AND created_at >= window_start
+      GROUP BY 1
+    ) evt ON evt.day = series.day::date
+  ) daily;
+
+  SELECT ran_at INTO last_error_cleanup
+  FROM public.ops_job_runs
+  WHERE job_name = 'cleanup_app_errors';
+
+  SELECT ran_at INTO last_notification_cleanup
+  FROM public.ops_job_runs
+  WHERE job_name = 'cleanup_read_notifications';
+
+  SELECT ran_at INTO last_score_refresh
+  FROM public.ops_job_runs
+  WHERE job_name = 'refresh_bitter_scores';
+
+  SELECT COUNT(*)::integer INTO dirty_cities
+  FROM public.bitter_score_dirty_cities;
+
+  SELECT
+    COALESCE(SUM(prompt_tokens), 0),
+    COALESCE(SUM(completion_tokens), 0),
+    COALESCE(SUM(total_tokens), 0),
+    COALESCE(SUM(estimated_cost_usd), 0)
+  INTO scan_prompt_tokens, scan_completion_tokens, scan_total_tokens, estimated_scan_cost_usd
+  FROM public.receipt_scan_usage
+  WHERE created_at >= window_start;
+
+  RETURN jsonb_build_object(
+    'days', days,
+    'errors_by_day', errors_by_day,
+    'top_errors', top_errors,
+    'scans_by_day', scans_by_day,
+    'global_scans_today', global_used,
+    'global_scan_cap', settings.global_daily_cap,
+    'open_reports', (
+      SELECT COUNT(*)::integer
+      FROM (
+        SELECT 1
+        FROM public.content_reports
+        WHERE status = 'open'
+        GROUP BY target_type, target_id
+      ) grouped
+    ),
+    'pending_appeals', (
+      SELECT COUNT(*)::integer
+      FROM public.content_appeals
+      WHERE status = 'open'
+    ),
+    'pending_score_flags', (
+      SELECT COUNT(*)::integer
+      FROM public.score_abuse_flags
+      WHERE status = 'pending'
+    ),
+    'auto_hidden_items', (
+      SELECT (
+        (SELECT COUNT(*) FROM public.posts WHERE hidden_at IS NOT NULL)
+        + (SELECT COUNT(*) FROM public.post_comments WHERE hidden_at IS NOT NULL)
+        + (SELECT COUNT(*) FROM public.restaurant_reviews WHERE hidden_at IS NOT NULL)
+        + (SELECT COUNT(*) FROM public.users WHERE hidden_at IS NOT NULL)
+      )::integer
+    ),
+    'exports_by_day', exports_by_day,
+    'last_cleanup_app_errors', last_error_cleanup,
+    'last_cleanup_read_notifications', last_notification_cleanup,
+    'last_refresh_bitter_scores', last_score_refresh,
+    'score_refresh_dirty_cities', COALESCE(dirty_cities, 0),
+    'score_refresh_stale', COALESCE(dirty_cities, 0) > 0 OR last_score_refresh IS NULL,
+    'scan_prompt_tokens', scan_prompt_tokens,
+    'scan_completion_tokens', scan_completion_tokens,
+    'scan_total_tokens', scan_total_tokens,
+    'estimated_scan_cost_usd', estimated_scan_cost_usd
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_ops_health(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_ops_health(integer) TO authenticated, service_role;
+
 SELECT public.refresh_bitter_scores_full();
+
 
 

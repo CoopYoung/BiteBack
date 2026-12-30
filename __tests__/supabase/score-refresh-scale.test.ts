@@ -13,7 +13,11 @@ describe('score refresh scale migration', () => {
     expect(migration).toMatch(/refresh_bitter_scores_full/);
     expect(migration).toMatch(/refresh_bitter_scores_incremental/);
     expect(migration).toMatch(/generate_saved_item_alerts/);
+    expect(migration).toMatch(/clock_timestamp\(\)/);
+    expect(migration).toMatch(/pg_try_advisory_xact_lock\(872314, 1\)/);
+    expect(migration).toMatch(/last_refresh_bitter_scores/);
     expect(migration).toMatch(/bitter_percentile_rank/);
+    expect(migration).toMatch(/Leave their dirty marks so a later refresh rebuilds them/);
     expect(migration).toMatch(/search_path = public, pg_temp/);
     expect(migration).toMatch(/GRANT EXECUTE ON FUNCTION public.refresh_bitter_scores_full\(\) TO service_role/);
     expect(migration).toMatch(

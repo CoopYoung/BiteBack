@@ -42,6 +42,9 @@ describe('opsHealth helpers', () => {
       exports_by_day: [{ day: '2026-12-29', count: 2 }],
       last_cleanup_app_errors: '2026-12-28T03:00:00.000Z',
       last_cleanup_read_notifications: null,
+      last_refresh_bitter_scores: '2026-12-29T12:00:00.000Z',
+      score_refresh_dirty_cities: 2,
+      score_refresh_stale: true,
       user_id: 'should-not-appear',
     });
     expect(parsed.days).toBe(1);
@@ -49,6 +52,9 @@ describe('opsHealth helpers', () => {
     expect(parsed.top_errors[0]?.message.length).toBeLessThanOrEqual(80);
     expect(parsed.scans_by_day[0]?.fresh_scans).toBe(3);
     expect(parsed.last_cleanup_read_notifications).toBeNull();
+    expect(parsed.last_refresh_bitter_scores).toBe('2026-12-29T12:00:00.000Z');
+    expect(parsed.score_refresh_dirty_cities).toBe(2);
+    expect(parsed.score_refresh_stale).toBe(true);
     expect(parsed).not.toHaveProperty('user_id');
   });
 

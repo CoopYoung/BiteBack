@@ -208,6 +208,9 @@ What this suite checks:
   the stored sample count. A diner cannot call
   `refresh_bitter_scores_incremental` or `refresh_bitter_scores_full`.
   Saved-item alerts still generate from `refresh_bitter_scores`.
+  A scoped refresh also updates weekly history and `city_dish_scores`
+  for sparse cities whose global prior changed. A concurrent receipt
+  write in the same city returns without waiting on the dirty-city row.
 - City dish search: `search_city_dishes` matches normalized item names in
   one city, pages with a keyset cursor, and returns dish, restaurant,
   typical price, calories, and Bitter Scale aggregates. Hidden and
@@ -238,7 +241,8 @@ What this suite checks:
   read `ops_job_runs` or `receipt_scan_refunds`. A moderator and an
   admin receive aggregate counts. The payload does not include another
   diner's id, email, stack, or cache payload. Cleanup jobs record the
-  last run. A refunded scan increments the refunded count once.
+  last run. Score refresh records the last run, dirty city count, and
+  a stale flag. A refunded scan increments the refunded count once.
   Diners and moderators cannot grant themselves admin. Actual cache hits and
   retained export history are counted, and error messages redact tokens.
 - `app_errors`: a signed-in diner and an anonymous client can insert.

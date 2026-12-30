@@ -68,6 +68,14 @@ function scoreFingerprint(): string {
              raw_score::text || ':' || sample_count::text || ':' ||
              COALESCE(consistency_score::text, '')
       FROM public.item_bitter_scores
+      UNION ALL
+      SELECT 'rw:' || restaurant_key || ':' || city_key || ':' || week_start::text || ':' ||
+             score::text || ':' || band || ':' || sample_count::text
+      FROM public.restaurant_bitter_score_weeks
+      UNION ALL
+      SELECT 'cds:' || city_key || ':' || restaurant_key || ':' || item_key || ':' ||
+             score::text || ':' || band || ':' || sample_count::text
+      FROM public.city_dish_scores
     ) s
   `);
 }
@@ -151,5 +159,87 @@ describe('score refresh scale', () => {
     expect(anon.error).not.toBeNull();
     const full = await ada.client.rpc('refresh_bitter_scores_full');
     expect(full.error).not.toBeNull();
+  });
+
+  it('propagates sparse-city global_mean changes to weekly history and city_dish_scores', async () => {
+    const tag = Date.now().toString(36);
+    const sparseCity = `Sparse ${tag}`;
+    const denseCity = `Dense ${tag}`;
+    const ada = await createTestUser(sparseCity);
+    const nia = await createTestUser(denseCity);
+    created.push(ada, nia);
+
+    const sparseMeal = await saveScoredReceipt(ada, 'Sparse Cafe', sparseCity, 1100);
+    await ada.client.from('line_items').insert({
+      receipt_id: sparseMeal,
+      item_name: 'Sparse Bowl',
+      price: 10,
+      quantity: 1,
+      calories: 1100,
+    });
+    query(`SELECT public.refresh_bitter_scores_full()`);
+
+    // Insert a receipt + dish in another city to shift global_mean during a scoped refresh.
+    const denseMeal = await saveScoredReceipt(nia, 'Dense Grill', denseCity, 4500);
+    await nia.client.from('line_items').insert({
+      receipt_id: denseMeal,
+      item_name: 'Dense Plate',
+      price: 10,
+      quantity: 1,
+      calories: 4500,
+    });
+
+    const afterScoped = scoreFingerprint();
+    query(`SELECT public.refresh_bitter_scores_full()`);
+    expect(afterScoped).toBe(scoreFingerprint());
+  });
+
+  it('does not block concurrent receipt writes to the same city while a refresh holds the lock', async () => {
+    const city = `Conc ${Date.now().toString(36)}`;
+    const cityKey = city.toLowerCase();
+    const ada = await createTestUser(city);
+    const nia = await createTestUser(city);
+    created.push(ada, nia);
+
+    const { args, env } = connectionArgs();
+    const { spawn } = await import('node:child_process');
+    const holder = spawn(
+      'psql',
+      [
+        ...args,
+        '-c',
+        `BEGIN; SELECT public.bitter_refresh_cities(ARRAY['${cityKey}']); SELECT pg_sleep(1.5); COMMIT;`,
+      ],
+      { env },
+    );
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const started = Date.now();
+      await saveScoredReceipt(nia, 'Conc Grill', city, 950);
+      const elapsedMs = Date.now() - started;
+      // Should return quickly without waiting for the 1.5s holder transaction.
+      expect(elapsedMs).toBeLessThan(1200);
+
+      const dirty = query(
+        `SELECT COUNT(*)::text FROM public.bitter_score_dirty_cities WHERE city_key = '${cityKey}'`,
+      );
+      expect(Number(dirty)).toBe(1);
+    } finally {
+      await new Promise<void>((resolve) => {
+        holder.on('close', () => resolve());
+      });
+    }
+
+    // Holder commits; dirty mark must survive because its clock_timestamp() > holder's started.
+    const dirtyAfter = query(
+      `SELECT COUNT(*)::text FROM public.bitter_score_dirty_cities WHERE city_key = '${cityKey}'`,
+    );
+    expect(Number(dirtyAfter)).toBe(1);
+
+    query(`SELECT public.refresh_bitter_scores_incremental()`);
+    const afterInc = scoreFingerprint();
+    query(`SELECT public.refresh_bitter_scores_full()`);
+    expect(afterInc).toBe(scoreFingerprint());
   });
 });
