@@ -20,6 +20,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Omit<NotificationPreferences, 'us
   go_verdicts: true,
   bitter_trends: true,
   budget_reminders: true,
+  saved_changes: true,
 };
 
 export const NOTIFICATION_UNAVAILABLE = 'This item is no longer available.';
@@ -35,6 +36,7 @@ export interface NotificationGroup {
   receipt_id: string | null;
   restaurant_name: string | null;
   city: string | null;
+  item_name: string | null;
   created_at: string;
   read_at: string | null;
   post_hidden: boolean;
@@ -61,7 +63,8 @@ export function notificationKindEnabled(
   if (kind === 'comment') return prefs.comments;
   if (kind === 'follow') return prefs.follows;
   if (kind === 'go_verdict') return prefs.go_verdicts;
-  if (kind === 'bitter_trend') return prefs.bitter_trends;
+  if (kind === 'bitter_trend') return prefs.bitter_trends && prefs.saved_changes;
+  if (kind === 'dish_trend' || kind === 'saved_price_change') return prefs.saved_changes;
   if (kind === 'budget_reminder') return prefs.budget_reminders;
   return false;
 }
@@ -102,8 +105,12 @@ export function notificationText(
     return place ? `${who} said Go at ${place}` : `${who} said Go`;
   }
   if (kind === 'follow') return `${who} followed you`;
-  if (kind === 'bitter_trend') {
+  if (kind === 'bitter_trend' || kind === 'dish_trend' || kind === 'saved_price_change') {
+    const text = typeof actorCountOrBody === 'string' ? actorCountOrBody.trim() : '';
+    if (text) return text;
     const place = restaurantName?.trim();
+    if (kind === 'dish_trend') return place ? `Score changed for a saved dish at ${place}` : 'Score changed for a saved dish';
+    if (kind === 'saved_price_change') return place ? `Typical price changed at ${place}` : 'Typical price changed for a saved item';
     return place ? `Score changed at ${place}` : 'Score changed at a saved restaurant';
   }
   if (kind === 'budget_reminder') return 'You may go over your monthly budget';
@@ -145,6 +152,7 @@ export function groupNotifications(notes: AppNotification[]): NotificationGroup[
         receipt_id: note.receipt_id ?? null,
         restaurant_name: note.restaurant_name ?? null,
         city: note.city ?? null,
+        item_name: note.item_name ?? null,
         created_at: note.created_at,
         read_at: note.read_at,
         post_hidden: Boolean(note.post_hidden),
@@ -174,6 +182,11 @@ export function notificationTargetUnavailable(group: NotificationGroup): boolean
   if (group.kind === 'like' || group.kind === 'comment' || group.kind === 'go_verdict') {
     return group.post_missing || group.post_hidden || !group.post_id;
   }
-  if (group.kind === 'bitter_trend') return !group.restaurant_name?.trim();
+  if (group.kind === 'bitter_trend' || group.kind === 'saved_price_change') {
+    return !group.restaurant_name?.trim();
+  }
+  if (group.kind === 'dish_trend') {
+    return !group.restaurant_name?.trim() || !group.item_name?.trim();
+  }
   return false;
 }

@@ -152,6 +152,8 @@ export type NotificationKind =
   | 'appeal_upheld'
   | 'appeal_restored'
   | 'bitter_trend'
+  | 'dish_trend'
+  | 'saved_price_change'
   | 'budget_reminder'
   | 'moderation'
   | 'account_security';
@@ -171,6 +173,7 @@ export interface AppNotification {
   target_id?: string | null;
   reason?: 'spam' | 'harassment' | 'inappropriate' | 'false_info' | 'other' | null;
   city?: string | null;
+  item_name?: string | null;
   receipt_id?: string | null;
   post_hidden?: boolean;
   post_missing?: boolean;
@@ -184,6 +187,7 @@ export interface NotificationPreferences {
   go_verdicts: boolean;
   bitter_trends: boolean;
   budget_reminders: boolean;
+  saved_changes: boolean;
   updated_at: string;
 }
 
@@ -318,6 +322,27 @@ export interface RestaurantFavorite {
   created_at: string;
 }
 
+export interface DishFavorite {
+  city_key: string;
+  restaurant_key: string;
+  item_key: string;
+  item_name: string;
+  restaurant_name: string;
+  city: string;
+  created_at: string;
+}
+
+export interface SavedItemWatchExport {
+  item_kind: 'restaurant' | 'dish';
+  restaurant_key: string;
+  city_key: string;
+  item_key: string;
+  last_band: string | null;
+  last_price: number | null;
+  last_alert_at: string | null;
+  updated_at: string;
+}
+
 export interface UserDataExport {
   exported_at: string;
   user: User;
@@ -331,6 +356,8 @@ export interface UserDataExport {
   notifications: AppNotification[];
   notification_preferences: NotificationPreferences;
   restaurant_favorites: RestaurantFavorite[];
+  dish_favorites: DishFavorite[];
+  saved_item_watch: SavedItemWatchExport[];
   content_reports: ContentReport[];
   user_blocks: Array<{
     blocked_id: string;

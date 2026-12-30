@@ -36,9 +36,16 @@ project, in filename order. Current latest on this branch's base:
 10. `20261229221000_notification_delivery.sql`
 11. `20261229222000_notification_retention.sql`
 12. `20261229223000_notification_review_fixes.sql`
+13. `20261230110000_saved_item_alerts.sql`
+14. `20261230111000_export_saved_items.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
+
+Saved-item alerts are generated inside `refresh_bitter_scores()` after
+a receipt, rating, or hidden-author change. Hosted Supabase does not
+need a separate cron job for those alerts. Keep the existing cleanup
+schedules below.
 
 ## 3a. Schedule cleanup on hosted Supabase
 

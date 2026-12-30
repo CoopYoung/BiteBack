@@ -39,6 +39,7 @@ const defaults = {
   go_verdicts: true,
   bitter_trends: true,
   budget_reminders: true,
+  saved_changes: true,
   updated_at: '2026-12-29T00:00:00.000Z',
 };
 
