@@ -10,10 +10,16 @@ export interface ScanConsistency {
   subtotalDelta: number | null;
   totalDelta: number | null;
   score: number;
+  retryRecommended: boolean;
+  columnShift: boolean;
 }
 
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+function near(left: number, right: number): boolean {
+  return Math.abs(left - right) <= SCAN_ARITHMETIC_TOLERANCE;
 }
 
 export function scanLineTotal(item: { price: number; quantity: number; unitPrice?: number }): number {
@@ -27,31 +33,97 @@ export function sumScanLineTotals(items: Array<{ price: number; quantity: number
   return roundMoney(items.reduce((sum, item) => sum + scanLineTotal(item), 0));
 }
 
+function summaryAmounts(receipt: ValidatedScan): number[] {
+  return [receipt.subtotal, receipt.tax, receipt.tip, receipt.total].filter(
+    (value): value is number => value != null && value > 1,
+  );
+}
+
+/** Line prices that equal later summary figures usually mean the price column slipped. */
+export function detectColumnShift(receipt: ValidatedScan): boolean {
+  const markers = summaryAmounts(receipt);
+  if (markers.length === 0 || receipt.items.length === 0) return false;
+  const hits = receipt.items.filter((item) => markers.some((marker) => near(item.price, marker)));
+  return hits.length >= 2;
+}
+
+function itemsNet(receipt: ValidatedScan): number {
+  const itemsTotal = sumScanLineTotals(receipt.items);
+  const discount = receipt.discount ?? 0;
+  return roundMoney(Math.max(0, itemsTotal - discount));
+}
+
+function matchesAny(value: number, candidates: Array<number | null>): boolean {
+  return candidates.some((candidate) => candidate != null && near(value, candidate));
+}
+
 /**
- * Line totals should match the printed subtotal, and subtotal + tax + tip
- * should match the printed total. Missing printed figures stay unknown
- * instead of being treated as a mismatch.
+ * Accept exclusive US tax, tax-inclusive VAT/GST, optional handwritten tips,
+ * and surcharges that sit inside the printed subtotal. Still flag real misses
+ * and price-column shifts.
  */
 export function checkScanConsistency(receipt: ValidatedScan): ScanConsistency {
   const itemsTotal = sumScanLineTotals(receipt.items);
+  const netItems = itemsNet(receipt);
   const tax = receipt.tax ?? 0;
   const tip = receipt.tip ?? 0;
   const subtotal = receipt.subtotal;
   const total = receipt.total;
+  const columnShift = detectColumnShift(receipt);
 
+  const subtotalCandidates = [subtotal, subtotal != null ? roundMoney(subtotal - tax) : null];
   const subtotalDelta =
-    subtotal != null && receipt.items.length > 0 ? roundMoney(Math.abs(itemsTotal - subtotal)) : null;
-  const expectedTotal =
-    subtotal != null ? roundMoney(subtotal + tax + tip) : receipt.items.length > 0 ? roundMoney(itemsTotal + tax + tip) : null;
-  const totalDelta = total != null && expectedTotal != null ? roundMoney(Math.abs(expectedTotal - total)) : null;
+    subtotal != null && receipt.items.length > 0
+      ? roundMoney(Math.min(Math.abs(netItems - subtotal), Math.abs(itemsTotal - subtotal), Math.abs(netItems - (subtotal - tax))))
+      : null;
 
-  const subtotalOk = subtotalDelta == null || subtotalDelta <= SCAN_ARITHMETIC_TOLERANCE;
-  const totalOk = totalDelta == null || totalDelta <= SCAN_ARITHMETIC_TOLERANCE;
-  const measured = subtotalDelta != null || totalDelta != null;
-  const flag: ScanConsistencyFlag = !measured ? 'unknown' : subtotalOk && totalOk ? 'consistent' : 'inconsistent';
-  const score = (subtotalDelta ?? 0) + (totalDelta ?? 0);
+  const totalCandidates: number[] = [];
+  if (subtotal != null) {
+    totalCandidates.push(roundMoney(subtotal + tax + tip));
+    totalCandidates.push(roundMoney(subtotal + tax));
+    totalCandidates.push(roundMoney(subtotal + tip));
+    totalCandidates.push(subtotal);
+  }
+  if (receipt.items.length > 0) {
+    totalCandidates.push(roundMoney(netItems + tax + tip));
+    totalCandidates.push(roundMoney(netItems + tax));
+    totalCandidates.push(roundMoney(netItems + tip));
+    totalCandidates.push(netItems);
+    totalCandidates.push(roundMoney(itemsTotal + tax + tip));
+    totalCandidates.push(roundMoney(itemsTotal + tax));
+    totalCandidates.push(itemsTotal);
+  }
 
-  return { flag, itemsTotal, subtotalDelta, totalDelta, score };
+  const expectedTotal = totalCandidates[0] ?? null;
+  const totalDelta =
+    total != null && expectedTotal != null
+      ? roundMoney(Math.min(...totalCandidates.map((candidate) => Math.abs(candidate - total))))
+      : total != null && receipt.items.length > 0
+        ? roundMoney(Math.abs(netItems - total))
+        : null;
+
+  const itemsMatchSubtotal =
+    subtotal == null ||
+    receipt.items.length === 0 ||
+    matchesAny(netItems, subtotalCandidates) ||
+    matchesAny(itemsTotal, [subtotal]) ||
+    (receipt.taxIncluded && tax > 0 && near(netItems, roundMoney(subtotal - tax)));
+
+  const totalOk = total == null || totalCandidates.length === 0 || matchesAny(total, totalCandidates);
+  const measured = (subtotal != null && receipt.items.length > 0) || (total != null && totalCandidates.length > 0);
+  const arithmeticOk = itemsMatchSubtotal && totalOk && !columnShift;
+  const flag: ScanConsistencyFlag = !measured ? 'unknown' : arithmeticOk ? 'consistent' : 'inconsistent';
+  const score = (subtotalDelta ?? 0) + (totalDelta ?? 0) + (columnShift ? 1 : 0);
+
+  return {
+    flag,
+    itemsTotal,
+    subtotalDelta,
+    totalDelta,
+    score,
+    retryRecommended: flag === 'inconsistent',
+    columnShift,
+  };
 }
 
 export function pickBetterScan<T extends { consistency: ScanConsistency }>(first: T, second: T): T {

@@ -1,18 +1,19 @@
+import { assessExtractionConfidence, type ExtractionAssessment } from './scanConfidence.ts';
 import { checkScanConsistency, pickBetterScan, type ScanConsistency } from './scanConsistency.ts';
 import {
   extractJsonObject,
   validateVisionReceipt,
   type ValidatedScan,
 } from './scanSchema.ts';
-import { prepareScanImage } from './scanImagePrep.ts';
+import { prepareScanImage, type ScanImageQuality } from './scanImagePrep.ts';
 import { readScanTimeouts } from './scanTimeouts.ts';
 import {
   callVisionOnce,
   callVisionWithFallback,
   estimateScanCostUsd,
   readVisionProviders,
+  VISION_RETRY_HINT,
   type VisionOutcome,
-  type VisionProvider,
   type VisionUsage,
 } from './visionClient.ts';
 
@@ -28,12 +29,15 @@ export interface SuccessfulScanPipeline {
   ok: true;
   receipt: ValidatedScan;
   consistency: ScanConsistency;
+  extraction: ExtractionAssessment;
+  imageQuality: ScanImageQuality | null;
   winningAttempt: 1 | 2;
   attempts: ScanAttemptRecord[];
   usage: VisionUsage;
   model: string;
   provider: 'primary' | 'fallback';
   estimatedCostUsd: number;
+  rawResponses: string[];
 }
 
 export interface FailedScanPipeline {
@@ -109,6 +113,7 @@ export async function runReceiptScanPipeline(
   };
 
   const attempts: ScanAttemptRecord[] = [];
+  const rawResponses: string[] = [];
   let usage = emptyUsage();
 
   const first = await callVisionWithFallback(providers, imageBase64, mimeType, clientOptions);
@@ -116,6 +121,7 @@ export async function runReceiptScanPipeline(
     return { ok: false, reason: first.reason, status: first.status, attempts, usage };
   }
   usage = addUsage(usage, first.usage);
+  rawResponses.push(first.text);
   const firstParsed = parseVision(first);
   if ('reason' in firstParsed) {
     return { ok: false, reason: firstParsed.reason, attempts, usage };
@@ -136,26 +142,28 @@ export async function runReceiptScanPipeline(
     provider: first.provider,
   };
 
-  if (firstParsed.consistency.flag === 'inconsistent') {
+  // Retry only a real arithmetic miss. Tax-inclusive and optional-tip receipts
+  // stay on the first read so a second paid vision call is not spent.
+  if (firstParsed.consistency.retryRecommended) {
     const remaining = totalBudgetMs - (now() - startedAt);
     if (remaining > 0) {
-      const retryProvider: VisionProvider = providers.fallback ?? providers.primary;
-      const retryLabel: 'primary' | 'fallback' = providers.fallback ? 'fallback' : 'primary';
       const second = await callVisionOnce(
-        retryProvider,
+        providers.primary,
         imageBase64,
         mimeType,
         {
           ...clientOptions,
           retries: 0,
-          timeoutMs: retryLabel === 'fallback' ? fallbackTimeoutMs : timeoutMs,
+          timeoutMs,
           totalBudgetMs: remaining,
           startedAt: now(),
+          retryHint: VISION_RETRY_HINT,
         },
-        retryLabel,
+        'primary',
       );
       if (second.ok) {
         usage = addUsage(usage, second.usage);
+        rawResponses.push(second.text);
         const secondParsed = parseVision(second);
         if (!('reason' in secondParsed)) {
           attempts.push({
@@ -179,6 +187,8 @@ export async function runReceiptScanPipeline(
     ok: true,
     receipt: winner.receipt,
     consistency: winner.consistency,
+    extraction: assessExtractionConfidence(winner.consistency, prepared.quality, winner.receipt),
+    imageQuality: prepared.quality,
     winningAttempt: winner.attempt,
     attempts,
     usage,
@@ -188,5 +198,6 @@ export async function runReceiptScanPipeline(
       (sum, attempt) => sum + estimateScanCostUsd(attempt.model, attempt.usage),
       0,
     ),
+    rawResponses,
   };
 }

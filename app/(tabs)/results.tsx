@@ -114,6 +114,13 @@ export default function ResultsScreen() {
   const [scanNeedsPremium, setScanNeedsPremium] = useState(false);
   const [mismatchConfirmed, setMismatchConfirmed] = useState(false);
   const [scanConsistency, setScanConsistency] = useState<string | null>(null);
+  const [scanDiscount, setScanDiscount] = useState(0);
+  const [extractionWarning, setExtractionWarning] = useState<string | null>(null);
+  const [retakeRecommended, setRetakeRecommended] = useState(false);
+  const [dateNeedsConfirm, setDateNeedsConfirm] = useState(false);
+  const [dateConfirmed, setDateConfirmed] = useState(false);
+  const [isScanningReceipt, setIsScanningReceipt] = useState(false);
+  const [scanAttempt, setScanAttempt] = useState(0);
   const scanAppliedRef = useRef(false);
   const [reviewBundle, setReviewBundle] = useState<RestaurantReviewBundle | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -178,6 +185,10 @@ export default function ResultsScreen() {
     setCaloriesEdited(false);
     setScanMessage(null);
     setScanNeedsPremium(false);
+    setScanDiscount(0);
+    setExtractionWarning(null);
+    setRetakeRecommended(false);
+    setIsScanningReceipt(false);
     scanAppliedRef.current = false;
     // Reset only when a new manual receipt is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,6 +203,7 @@ export default function ResultsScreen() {
   useEffect(() => {
     if (isViewMode || typeof receiptId !== 'string' || !imageUri) return;
     let cancelled = false;
+    setIsScanningReceipt(true);
     void (async () => {
       try {
         const data = await fetchReceipt(receiptId);
@@ -231,6 +243,11 @@ export default function ResultsScreen() {
         if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
         if (parsed.total != null) setTotal((current) => current || String(parsed.total));
         if (parsed.consistency) setScanConsistency(parsed.consistency);
+        if (parsed.discount != null && parsed.discount > 0) setScanDiscount(parsed.discount);
+        if (parsed.extractionWarning) setExtractionWarning(parsed.extractionWarning);
+        setRetakeRecommended(parsed.retakeRecommended === true);
+        setDateNeedsConfirm(parsed.dateNeedsConfirm === true);
+        setDateConfirmed(false);
         if (parsed.items.length > 0) {
           scanAppliedRef.current = true;
           setDraftItems((current) =>
@@ -305,12 +322,14 @@ export default function ResultsScreen() {
         if (!cancelled) {
           setScanMessage('This receipt could not be read. Enter the details below.');
         }
+      } finally {
+        if (!cancelled) setIsScanningReceipt(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [isViewMode, receiptId, imageUri, imagePath, storedPath, user?.city, user?.id]);
+  }, [isViewMode, receiptId, imageUri, imagePath, storedPath, user?.city, user?.id, scanAttempt]);
 
   useEffect(() => {
     if (isViewMode || typeof imageUri !== 'string' || !imageUri) return;
@@ -339,6 +358,8 @@ export default function ResultsScreen() {
           if (parsed.tax != null) setTax((current) => current || String(parsed.tax));
           if (parsed.tip != null) setTip((current) => current || String(parsed.tip));
           if (parsed.total != null) setTotal((current) => current || String(parsed.total));
+          setDateNeedsConfirm(parsed.dateNeedsConfirm === true);
+          setDateConfirmed(false);
           if (parsed.items.length > 0) {
             setDraftItems((current) =>
               current.length > 0
@@ -987,12 +1008,12 @@ export default function ResultsScreen() {
   const taxAmount = parseFloat(tax) || 0;
   const tipAmount = parseFloat(tip) || 0;
   const enteredTotal = parseFloat(total);
-  const totals = computedReceiptTotal(draftItems, taxAmount, tipAmount);
+  const totals = computedReceiptTotal(draftItems, taxAmount, tipAmount, scanDiscount);
   const showMismatch =
     !isViewMode &&
     draftItems.length > 0 &&
     Number.isFinite(enteredTotal) &&
-    totalsMismatch(draftItems, taxAmount, tipAmount, enteredTotal);
+    totalsMismatch(draftItems, taxAmount, tipAmount, enteredTotal, scanDiscount);
   const dateError = !isViewMode ? validateReceiptDate(receiptDate) : null;
   const dateWarning = !isViewMode ? receiptDateWarning(receiptDate) : null;
 
@@ -1021,6 +1042,10 @@ export default function ResultsScreen() {
     }
     if (showMismatch && !mismatchConfirmed) {
       showAlert('Error', 'Items do not add up to the printed total. Confirm the printed total before saving.');
+      return;
+    }
+    if (dateNeedsConfirm && !dateConfirmed) {
+      showAlert('Error', 'Check the date before saving.');
       return;
     }
 
@@ -1361,10 +1386,46 @@ export default function ResultsScreen() {
             Check the receipt before saving. Scores and crowd prices wait until you confirm.
           </Text>
         ) : null}
+        {!isViewMode && isScanningReceipt ? (
+          <View testID="results-scan-loading" style={styles.scanStatus}>
+            <ActivityIndicator color={COLORS.white} />
+            <Text style={styles.photoMissing}>Reading receipt...</Text>
+          </View>
+        ) : null}
         {!isViewMode && scanMessage ? (
-          <Text testID="results-scan-fallback" style={styles.photoMissing}>
-            {scanMessage}
-          </Text>
+          <View>
+            <Text testID="results-scan-fallback" style={styles.photoMissing}>
+              {scanMessage}
+            </Text>
+            <TouchableOpacity
+              testID="results-scan-retry"
+              onPress={() => {
+                scanAppliedRef.current = false;
+                setScanMessage(null);
+                setScanAttempt((value) => value + 1);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Retry reading receipt"
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryText}>Retry scan</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+        {!isViewMode && extractionWarning ? (
+          <View testID="results-extraction-warning" style={styles.mismatchCard}>
+            <Text style={styles.mismatchText}>{extractionWarning}</Text>
+            {retakeRecommended ? (
+              <TouchableOpacity
+                testID="results-retake-photo"
+                onPress={() => router.push('/(tabs)/scan')}
+                accessibilityRole="button"
+                accessibilityLabel="Retake receipt photo"
+              >
+                <Text style={styles.useComputedText}>Retake photo</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         ) : null}
         {!isViewMode && scanNeedsPremium ? (
           <TouchableOpacity
@@ -1492,13 +1553,29 @@ export default function ResultsScreen() {
                   placeholder="YYYY-MM-DD"
                   placeholderTextColor={COLORS.gray400}
                   value={receiptDate}
-                  onChangeText={setReceiptDate}
+                  onChangeText={(value) => {
+                    setReceiptDate(value);
+                    if (dateNeedsConfirm) setDateConfirmed(true);
+                  }}
                   editable={!isLoading}
                 />
                 {dateError ? (
                   <Text testID="results-date-error" style={styles.dateError}>
                     {dateError}
                   </Text>
+                ) : dateNeedsConfirm && !dateConfirmed ? (
+                  <View>
+                    <Text testID="results-date-check" style={styles.dateWarning}>
+                      Check the date. The scan could not confirm it.
+                    </Text>
+                    <TouchableOpacity
+                      testID="results-confirm-date"
+                      accessibilityLabel="Confirm receipt date"
+                      onPress={() => setDateConfirmed(true)}
+                    >
+                      <Text style={styles.useComputedText}>Date looks right</Text>
+                    </TouchableOpacity>
+                  </View>
                 ) : dateWarning ? (
                   <Text testID="results-date-warning" style={styles.dateWarning}>
                     {dateWarning}
@@ -1569,7 +1646,13 @@ export default function ResultsScreen() {
               </View>
             </View>
 
-            {scanConsistency === 'inconsistent' ? (
+            {scanDiscount > 0 ? (
+              <Text testID="results-scan-discount" style={styles.dateWarning}>
+                Discount {formatCurrency(scanDiscount)} is included in the printed total.
+              </Text>
+            ) : null}
+
+            {scanConsistency === 'inconsistent' && !extractionWarning ? (
               <Text testID="results-scan-consistency" style={styles.dateWarning}>
                 The scan totals did not add up. Check each item before saving. The printed total is kept.
               </Text>
@@ -2105,6 +2188,12 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: THEME.fonts.sm,
     marginTop: THEME.spacing.xs,
+  },
+  scanStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.sm,
   },
   dateWarning: {
     color: COLORS.warning,

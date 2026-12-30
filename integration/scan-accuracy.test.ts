@@ -61,6 +61,30 @@ describe('receipt scan accuracy saves', () => {
     expect(freeMedian ?? []).toHaveLength(0);
   });
 
+  it('saves a discounted receipt total with the original item prices', async () => {
+    const user = await createTestUser('Austin');
+    created.push(user);
+    await useApiAs(user);
+
+    const receiptId = await createDraftReceipt(user.id, 'file:///discount.jpg');
+    const saved = await saveReceipt(receiptId, user.id, {
+      restaurantName: 'Discount Grill',
+      subtotal: 20,
+      tax: 1.6,
+      total: 16.6,
+      totalCalories: 900,
+      receiptDate: '2026-12-20',
+    });
+    expect(Number(saved.total)).toBeCloseTo(16.6, 2);
+
+    const items = await replaceReceiptLineItems(receiptId, [
+      { item_name: 'Pasta', price: 16, quantity: 1, calories: 600 },
+      { item_name: 'Salad', price: 9, quantity: 1, calories: 300 },
+    ]);
+    expect(items).toHaveLength(2);
+    expect(items.every((row) => Number(row.price) > 0)).toBe(true);
+  });
+
   it('saves a receipt older than one year', async () => {
     const user = await createTestUser('Callaway');
     created.push(user);

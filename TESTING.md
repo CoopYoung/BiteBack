@@ -366,7 +366,8 @@ The demo saved-item suite opens a dish score alert, lands on the dish
 page, and checks the saved-changes toggle.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
-and blocks a scan when the demo quota is used up.
+warns when extraction confidence is low, and blocks a scan when the demo
+quota is used up.
 
 ## Receipt eval harness
 
@@ -383,7 +384,9 @@ node --import ./scripts/eval-ts-loader.mjs scripts/eval-receipt.mjs \
 ```
 
 The script prints a field-by-field diff, pass/fail counts, latency, and token
-usage. Do not commit receipt photos. `USDA_API_KEY` defaults to `DEMO_KEY`.
+usage. It also writes the raw model JSON to `eval-runs/` (gitignored) so a
+failed read can be checked offline. Do not commit receipt photos or those
+dumps. `USDA_API_KEY` defaults to `DEMO_KEY`.
 
 ## CI
 

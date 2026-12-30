@@ -28,6 +28,8 @@ When writing goals, be specific about:
 
 - [x] **Q28 saved restaurant and dish alerts** — see Completed.
 
+- [x] **Q26 receipt extraction across restaurants and poor photos** — see Completed.
+
 - [x] **Q24 receipt scan accuracy hardening** — see Completed.
 
 - [x] **Q25 center score dial and trim Bitter Scale wording** — see Completed.
@@ -147,6 +149,26 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230111000_export_saved_items.sql`. No extra hosted schedule:
   generation runs after score refresh.
   Lint 0 errors, tsc clean, unit 875, integration 164, Playwright 21 live + 22 demo.
+
+- [x] **Q26 receipt extraction across restaurants and poor photos** — 2026-12-29
+  Notes: Scan validation keeps purchased food items, attaches modifiers,
+  preserves discounts, and drops payment, deposit, and running-subtotal
+  lines. Arithmetic accepts tax-inclusive totals and optional tips, and
+  retries only a real miss on the primary model. Printed dates stay null
+  when none is printed, and day-first receipts are not forced through a
+  US month/day parse. Faded JPEGs are contrast-stretched; low confidence
+  asks the diner to check items or retake the photo. USDA rejects Combo
+  and sauce-to-wrap misses. No migration. Redeploy `scan-receipt` and
+  `nutrition-lookup`. Built on #79, now merged to main as `dd250a4`.
+  Lint 0 errors, tsc clean, unit 923, integration 161, Playwright 21 live + 23 demo.
+  Review follow-up: deskew is off, faded quality is measured before contrast
+  stretch, comps stay on the item prices and are not also folded, top-level
+  discount is read, cash and glass-deposit lines are dropped, and cached
+  scans are filtered again. The eval script writes raw model JSON to
+  gitignored `eval-runs/`. Payment words drop a line only when the rest
+  is a payment description or amount, so Tender Chicken and Bar Nuts stay.
+  Review asks the diner to confirm the date when the model marks it
+  illegible or the normalized date disagrees with dateAsPrinted.
 
 - [x] **Q24 receipt scan accuracy hardening** — 2026-12-29
   Notes: Vision extraction asks for printed restaurant names, ISO dates,
@@ -1203,6 +1225,14 @@ home, the leaderboard, and the open receipt starts one refetch and, if
 more events arrived while it was in flight, one trailing refetch. A
 single event still refetches immediately. Profile badge alerts are
 unchanged.
+
+[2026-12-29] — **Q26 review follow-up.** Deskew rotated readable receipts and
+made the Whataburger read worse, so it is disabled. Faded-photo quality is
+judged before contrast stretch. Cached `scan-receipt` results previously
+skipped item filtering; they now drop lane, cash, and deposit lines. The
+fresh pipeline already ran `validateVisionReceipt`. `LANE Ave` is dropped
+offline; a coke line named `SM COKE, EASY ICE` was also being treated as a
+modifier because the modifier pattern matched `easy ice` anywhere.
 
 [2026-12-29] — **Legacy Test workflow.** `Test / test` failed on Node 20
 because `shareImage.test.ts` called `Object.defineProperty(navigator, ...)`.

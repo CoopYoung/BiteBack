@@ -31,6 +31,9 @@ yarn-error.*
 .env*.local
 .env
 
+# local eval dumps of raw vision JSON; never commit receipt reads
+eval-runs/
+
 # test coverage and e2e artifacts
 coverage/
 dist/

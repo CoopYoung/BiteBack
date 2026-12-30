@@ -40,7 +40,7 @@ describe('small receipt image upscale', () => {
 
     const large = encodeJpeg(pattern(800, 640), 85);
     const largeB64 = Buffer.from(large).toString('base64');
-    expect(prepareScanImage(largeB64, 'image/jpeg')).toEqual({
+    expect(prepareScanImage(largeB64, 'image/jpeg')).toMatchObject({
       imageBase64: largeB64,
       mimeType: 'image/jpeg',
       upscaled: false,
