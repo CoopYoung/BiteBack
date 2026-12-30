@@ -166,14 +166,14 @@ project, in filename order. Current latest on this branch's base:
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
 19. `20261230180000_nearby_restaurants.sql`
+20. `20261230181000_receipt_pin_privacy.sql`
 
 Nearby pins come from receipt coordinates. After this release, saving a
 receipt while foreground location is already granted stores a point
-rounded to about 1 km on that private receipt. Nearby and the map
-aggregate those pins per restaurant and never return a diner id or a
-precise location. Receipts saved without location permission stay on
-city lists and do not create a pin. Existing seeded receipts keep the
-coordinates already stored on them.
+rounded to about 1 km on that private receipt. The server rounds every stored pin. Nearby and the map
+return a restaurant coordinate to signed-in diners only when at least three
+distinct diners support that location, and never return a diner id. Receipts saved without location permission stay on
+city lists and do not create a pin. Existing stored coordinates are rounded when the privacy migration runs.
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.

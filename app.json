@@ -24,7 +24,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "BiteBack uses the camera to scan receipts.",
         "NSPhotoLibraryUsageDescription": "BiteBack uses your photo library to pick a receipt photo.",
-        "NSLocationWhenInUseUsageDescription": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city."
+        "NSLocationWhenInUseUsageDescription": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city. When you save a receipt, it stores a rounded location to help place restaurants on the map."
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,
@@ -74,7 +74,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city.",
+          "locationWhenInUsePermission": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city. When you save a receipt, it stores a rounded location to help place restaurants on the map.",
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false,
           "isIosBackgroundLocationEnabled": false,

@@ -1079,7 +1079,10 @@ export default function ResultsScreen() {
         quantity: item.quantity,
         calories: item.calories,
       }));
-      const receiptPin = await readGrantedRoundedCoordinates().catch(() => null);
+      // Capture a pin only for the first save; editing keeps the original location.
+      const receiptPin = editingSaved
+        ? null
+        : await readGrantedRoundedCoordinates().catch(() => null);
       const queuePayload = {
         clientRequestId: clientRequestIdRef.current,
         userId: user.id,

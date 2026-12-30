@@ -79,13 +79,44 @@ async function savePinnedReceipt(
     .update({ location_lat: lat, location_lng: lng })
     .eq('id', receiptId);
   if (updated.error) throw new Error(updated.error.message);
+  corroborate("r.id = '" + receiptId + "'");
   return receiptId;
+}
+
+
+const corroborators = [
+  '33333333-3333-4333-8333-333333333331',
+  '33333333-3333-4333-8333-333333333332',
+];
+
+// Query tests for radius, limits, and ordering need the minimum number of diners.
+function corroborate(condition: string, bulk = false): void {
+  const copies = corroborators.map((id) => "('" + id + "'::uuid)").join(', ');
+  const users =
+    "INSERT INTO public.users (id, username, display_name, city, country) VALUES "
+    + "('" + corroborators[0] + "', 'pin_test_one', 'Pin Test One', 'Austin', 'US'), "
+    + "('" + corroborators[1] + "', 'pin_test_two', 'Pin Test Two', 'Austin', 'US') "
+    + "ON CONFLICT (id) DO NOTHING; ";
+  const copy =
+    "INSERT INTO public.receipts (user_id, restaurant_name, location_city, location_lat, location_lng, "
+    + "subtotal, total, total_calories, calories_per_dollar, value_score) "
+    + "SELECT c.id, r.restaurant_name, r.location_city, r.location_lat, r.location_lng, "
+    + "r.subtotal, r.total, r.total_calories, r.calories_per_dollar, r.value_score "
+    + "FROM public.receipts r CROSS JOIN (VALUES " + copies + ") c(id) "
+    + "WHERE r.location_lat IS NOT NULL AND " + condition + ";";
+  queryFile(users + (bulk
+    ? "SET session_replication_role = replica; " + copy
+      + "SET session_replication_role = origin; ANALYZE public.receipts;"
+    : copy));
 }
 
 describe('nearby restaurants RPC', () => {
   const created: TestUser[] = [];
 
   afterEach(async () => {
+    query(
+      "DELETE FROM public.users WHERE id IN ('" + corroborators[0] + "', '" + corroborators[1] + "')"
+    );
     await signOutApi();
     await Promise.all(created.splice(0).map((user) => removeUser(user.id)));
   });
@@ -189,8 +220,8 @@ describe('nearby restaurants RPC', () => {
 
     const values: string[] = [];
     for (let index = 0; index < 2500; index += 1) {
-      const lat = 30.2 + (index % 50) * 0.002;
-      const lng = -97.8 + Math.floor(index / 50) * 0.002;
+      const lat = (30.2 + (index % 50) * 0.002).toFixed(2);
+      const lng = (-97.8 + Math.floor(index / 50) * 0.002).toFixed(2);
       values.push(
         `('${owner.id}', 'Bulk ${index}', 'Bulkville', ${lat}, ${lng}, 10, 10, 1000, 100, 100)`,
       );
@@ -216,6 +247,8 @@ describe('nearby restaurants RPC', () => {
         AND restaurant_key <> ''
     `);
     expect(plan.toLowerCase()).toMatch(/idx_receipts_scored_location|index/);
+
+    corroborate("r.user_id = '" + owner.id + "'", true);
 
     await useApiAs(owner);
     const started = Date.now();
@@ -251,6 +284,8 @@ describe('nearby restaurants RPC', () => {
       .single();
     expect(Number(stored.data?.location_lat)).toBeCloseTo(30.27);
     expect(Number(stored.data?.location_lng)).toBeCloseTo(-97.74);
+
+    corroborate("r.id = '" + receiptId + "'");
 
     await useApiAs(stranger);
     const hidden = await stranger.client
@@ -289,6 +324,7 @@ describe('nearby restaurants RPC', () => {
       + "SELECT '" + viewer.id + "', 'Limit ' || i, 'Limitcity', -30, 40, 10, 10, 1000, 100, 100 "
       + "FROM generate_series(1, 55) i;"
     );
+    corroborate("r.user_id = '" + viewer.id + "' AND r.location_city = 'Limitcity'");
     const capped = await viewer.client.rpc('list_nearby_restaurants', {
       p_lat: -30, p_lng: 40, p_radius_km: 1000, p_limit: 1000,
     });

@@ -62,7 +62,9 @@ describe('restaurant spot reads', () => {
     const names = spotRows(spots).map((spot) => spot.restaurant_name);
     expect(names).toEqual(expect.arrayContaining(['Taco Stand', 'Salad Bar', 'Private Tacos']));
     const taco = spotRows(spots).find((spot) => spot.restaurant_name === 'Taco Stand');
-    expect(Number(taco?.location_lat)).toBeCloseTo(30.2672);
+    expect(Number(taco?.location_lat)).toBeCloseTo(30.27);
+    const privateSpot = spotRows(spots).find((spot) => spot.restaurant_name === 'Private Tacos');
+    expect(privateSpot?.location_lat).toBeNull();
     expect(taco).not.toHaveProperty('image_url');
     expect(taco).not.toHaveProperty('raw_ocr_text');
     expect(taco).not.toHaveProperty('user_id');
@@ -81,5 +83,6 @@ describe('restaurant spot reads', () => {
     const { data: publicSpots, error: anonError } = await anon.rpc('list_restaurant_spots');
     expect(anonError).toBeNull();
     expect((spotRows(publicSpots)).map((spot) => spot.restaurant_name)).toContain('Taco Stand');
+    expect(spotRows(publicSpots).every((spot) => spot.location_lat === null)).toBe(true);
   });
 });

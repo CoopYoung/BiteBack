@@ -83,7 +83,8 @@ What this suite checks:
   and leaves other accounts alone. Anonymous calls are rejected.
 - `list_nearby_restaurants`: a signed-in diner can read restaurants within a radius, sorted by distance, with score and Go/Avoid signals. Hidden authors and blocked diners stay out of the pin. Anonymous clients cannot call the RPC. A bounding-box lookup uses `idx_receipts_scored_location`. A few thousand pinned restaurants still return a sorted page. Saving a receipt with a rounded coordinate makes that restaurant show up nearby. Another diner cannot read the receipt row that stored the pin.
 - `list_restaurant_spots`: authenticated and anonymous clients can read
-  aggregate restaurant scores and coordinates. The rows do not include
+  aggregate restaurant scores. Signed-in clients receive coordinates only for
+locations supported by at least three distinct diners. The rows do not include
   receipt photos, OCR text, or user ids. A user still cannot select another
   user's receipt. Name variants group into one spot. A city argument, including
   a different case, returns that city only. Limit and offset page the list.

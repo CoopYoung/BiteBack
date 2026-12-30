@@ -30,7 +30,7 @@ export function LocationRationale({
       (Platform.OS === 'web'
         ? 'You can allow location in your browser settings.'
         : 'You can turn on foreground location in Settings.')
-    : 'BiteBack uses your location while the app is open to sort nearby restaurants and preselect your city. The precise fix stays on this device. Nearby search sends a rounded point, about 1 km.';
+    : 'BiteBack uses your location while the app is open to sort nearby restaurants and preselect your city. The precise fix stays on this device. Nearby search sends a rounded point, about 1 km. Saving a receipt also stores a rounded point. A restaurant appears on the map only after at least three diners contribute to that location.';
 
   return (
     <GlassSurface testID="location-rationale" style={styles.card} strong>

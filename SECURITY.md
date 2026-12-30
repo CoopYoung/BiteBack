@@ -19,6 +19,9 @@ Location privacy:
 - Reverse geocoding runs on the device. The app may keep the resulting city name on the device, and the diner can change the city on Profile.
 - `list_nearby_restaurants` is executable by `authenticated` only.
 
+- Saving a receipt stores rounded coordinates only if foreground permission is already granted. Saving does not ask for permission. The database rounds every receipt coordinate and removes invalid ones.
+- A restaurant coordinate requires at least three distinct visible diners in the same rounded grid cell. This applies to nearby search and the city map. Anonymous callers of the city map receive restaurants without coordinates.
+
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly
