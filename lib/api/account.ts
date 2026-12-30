@@ -273,12 +273,14 @@ export async function deleteOwnAccount(): Promise<void> {
     return;
   }
   try {
-    // Apple asks apps to revoke Sign in with Apple tokens on deletion.
-    // A missing function or secret must not block deleting the account.
-    await revokeAppleAuthorization().catch(() => undefined);
     // Storage rejects SQL deletes. Remove the files through the API first.
     // A storage failure must not block deleting the account itself.
     await removeUserReceiptImages().catch(() => undefined);
+    // Apple asks apps to revoke Sign in with Apple tokens on deletion.
+    // Revoke only after the data deletion step above, and before the auth
+    // user (and the stored Apple token) is removed. A missing function or
+    // secret must not block deleting the account.
+    await revokeAppleAuthorization().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {

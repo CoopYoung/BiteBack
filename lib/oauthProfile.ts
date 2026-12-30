@@ -17,7 +17,20 @@ function metadataName(metadata: Record<string, unknown> | null | undefined): str
   return null;
 }
 
+/** Apple Hide My Email relay domain. Its local part is a random relay id. */
+const APPLE_RELAY_DOMAIN = 'privaterelay.appleid.com';
+
+export function isAppleRelayEmail(email: string | null | undefined): boolean {
+  const domain = email?.split('@')[1]?.trim().toLowerCase() ?? '';
+  return domain === APPLE_RELAY_DOMAIN;
+}
+
 export function usernameFromAuthUser(user: AuthProfileSeed): string {
+  // Do not publish the relay id as the public handle.
+  if (isAppleRelayEmail(user.email)) {
+    const suffix = user.id.replace(/-/g, '').slice(0, 8) || 'user';
+    return clipText(`diner_${suffix}`, USERNAME_MAX);
+  }
   const fromEmail = user.email?.split('@')[0]?.trim() ?? '';
   const clipped = clipText(fromEmail || 'user', USERNAME_MAX);
   return clipped || 'user';

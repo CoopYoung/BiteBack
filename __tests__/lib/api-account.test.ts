@@ -26,6 +26,27 @@ describe('deleteOwnAccount', () => {
   });
 });
 
+describe('deleteOwnAccount Apple revoke order', () => {
+  it('revokes Apple access only after receipt photos are removed and before the account row is deleted', async () => {
+    const order: string[] = [];
+    mockSupabase.auth.getUser.mockImplementation(async () => {
+      order.push('photos');
+      return { data: { user: null }, error: null };
+    });
+    mockSupabase.functions.invoke.mockImplementation(async (_name: string, options: { body?: { action?: string } }) => {
+      order.push(`apple:${options?.body?.action ?? ''}`);
+      return { data: null, error: null };
+    });
+    mockSupabase.rpc.mockImplementation(async () => {
+      order.push('delete');
+      return { data: null, error: null };
+    });
+
+    await expect(deleteOwnAccount()).resolves.toBeUndefined();
+    expect(order).toEqual(['photos', 'apple:revoke', 'delete']);
+  });
+});
+
 describe('fetchLinkedSignInMethods', () => {
   it('returns the providers on the current user', async () => {
     mockSupabase.auth.getUser.mockResolvedValue({

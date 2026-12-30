@@ -43,6 +43,15 @@ function isDuplicateProfile(error: { code?: string; message?: string } | null): 
   return error?.code === '23505' || (error?.message ?? '').includes('duplicate key');
 }
 
+function isRejectedProfileText(error: { message?: string } | null): boolean {
+  return (error?.message ?? '').toLowerCase().includes('not allowed');
+}
+
+function neutralProfileHandle(userId: string): string {
+  const suffix = userId.replace(/-/g, '').slice(0, 8) || 'user';
+  return `diner_${suffix}`;
+}
+
 function isUsernameConflict(error: { message?: string } | null): boolean {
   return (error?.message ?? '').toLowerCase().includes('username');
 }
@@ -92,6 +101,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         id: authUser.id,
         username: usernameWithSuffix(username, authUser.id),
         display_name: displayName,
+      });
+      if (retry.error && !isDuplicateProfile(retry.error)) {
+        console.error('Failed to create user profile:', retry.error.message);
+        return null;
+      }
+    } else if (insertError && isRejectedProfileText(insertError)) {
+      // A provider name or email local part failed the profile text check.
+      // Use a neutral handle, which always passes, so the diner still gets a profile.
+      const neutral = neutralProfileHandle(authUser.id);
+      const retry = await supabase.from('users').insert({
+        id: authUser.id,
+        username: neutral,
+        display_name: neutral,
       });
       if (retry.error && !isDuplicateProfile(retry.error)) {
         console.error('Failed to create user profile:', retry.error.message);
@@ -147,16 +169,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (parsed.kind === 'error') {
       throw new Error(parsed.message || 'Sign-in failed. Try again.');
     }
-    if (parsed.kind === 'recovery' || parsed.isRecovery) {
-      setNeedsPasswordReset(true);
-    }
     if (parsed.code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(parsed.code);
+      const { data, error } = await supabase.auth.exchangeCodeForSession(parsed.code);
       if (error) throw error;
+      // PKCE recovery links carry only ?code=. Supabase records that the
+      // stored verifier came from resetPasswordForEmail and reports it as
+      // redirectType PASSWORD_RECOVERY, which is not in the public types.
+      const redirectType =
+        data && typeof data === 'object' && 'redirectType' in data
+          ? (data as { redirectType?: unknown }).redirectType
+          : null;
+      if (parsed.kind === 'recovery' || parsed.isRecovery || redirectType === 'PASSWORD_RECOVERY') {
+        setNeedsPasswordReset(true);
+      }
       if (Platform.OS === 'web') clearAuthHash();
       return true;
     }
-    if (parsed.accessToken && parsed.refreshToken) {
+    // Implicit tokens are only trusted from a recovery link (type=recovery).
+    // With PKCE, OAuth never returns tokens in the URL, so any other link
+    // carrying tokens could sign the diner into someone else's account.
+    if (
+      parsed.accessToken &&
+      parsed.refreshToken &&
+      (parsed.kind === 'recovery' || parsed.isRecovery)
+    ) {
       const { error } = await supabase.auth.setSession({
         access_token: parsed.accessToken,
         refresh_token: parsed.refreshToken,

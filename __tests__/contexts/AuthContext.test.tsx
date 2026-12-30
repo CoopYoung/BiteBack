@@ -270,6 +270,96 @@ describe('AuthContext', () => {
     }
   });
 
+  const emitLink = async (url: string) => {
+    const Linking = require('expo-linking') as { addEventListener: jest.Mock };
+    const calls = Linking.addEventListener.mock.calls;
+    const handler = calls[calls.length - 1][1] as (event: { url: string }) => void;
+    await act(async () => {
+      handler({ url });
+    });
+  };
+
+  it('holds a PKCE password recovery code on the new-password screen', async () => {
+    (mockAuth.exchangeCodeForSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id: 'u1', email: 'ada@biteback.test' } }, redirectType: 'PASSWORD_RECOVERY' },
+      error: null,
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await emitLink('https://biteback.example/?code=recovery-code');
+
+    expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('recovery-code');
+    await waitFor(() => {
+      expect(result.current.needsPasswordReset).toBe(true);
+    });
+  });
+
+  it('does not treat an OAuth PKCE code as password recovery', async () => {
+    (mockAuth.exchangeCodeForSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id: 'u1', email: 'ada@biteback.test' } }, redirectType: null },
+      error: null,
+    });
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await emitLink('biteback://auth/callback?code=oauth-code');
+
+    expect(mockAuth.exchangeCodeForSession).toHaveBeenCalledWith('oauth-code');
+    expect(result.current.needsPasswordReset).toBe(false);
+  });
+
+  it('ignores implicit session tokens that are not from a recovery link', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+    (mockAuth.setSession as jest.Mock).mockClear();
+
+    await emitLink('biteback://auth/callback#access_token=attacker&refresh_token=attacker');
+    await emitLink('https://biteback.example/#access_token=attacker&refresh_token=attacker&type=signup');
+
+    expect(mockAuth.setSession).not.toHaveBeenCalled();
+  });
+
+  it('creates a neutral profile when the provider name fails the profile text check', async () => {
+    (mockAuth.getSession as jest.Mock).mockResolvedValue({
+      data: { session: { user: { id: 'abcdef12-3456-7890-abcd-ef1234567890', email: 'x@biteback.test' } } },
+      error: null,
+    });
+    const insert = jest
+      .fn()
+      .mockResolvedValueOnce({ error: { code: 'P0001', message: 'This text is not allowed. Remove offensive language and try again.' } })
+      .mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ insert });
+    let reads = 0;
+    mockRpc.mockImplementation(async () => {
+      reads += 1;
+      if (reads === 1) return { data: null, error: null };
+      return {
+        data: { id: 'abcdef12-3456-7890-abcd-ef1234567890', username: 'diner_abcdef12', display_name: 'diner_abcdef12' },
+        error: null,
+      };
+    });
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    expect(insert).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenLastCalledWith({
+      id: 'abcdef12-3456-7890-abcd-ef1234567890',
+      username: 'diner_abcdef12',
+      display_name: 'diner_abcdef12',
+    });
+    expect(result.current.user?.username).toBe('diner_abcdef12');
+  });
+
   it('saves a new password after a recovery link', async () => {
     let onAuthChange: (event: string, session: null) => void = () => {};
     (mockAuth.onAuthStateChange as jest.Mock).mockImplementation((callback) => {

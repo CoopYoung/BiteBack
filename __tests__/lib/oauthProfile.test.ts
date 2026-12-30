@@ -19,6 +19,15 @@ describe('oauth profile names', () => {
     ).toBe('Ada Lovelace');
   });
 
+  it('does not use an Apple Hide My Email relay id as the username', () => {
+    expect(
+      usernameFromAuthUser({
+        id: 'abcdef12-3456-7890-abcd-ef1234567890',
+        email: 'x7k2p9qrst@privaterelay.appleid.com',
+      }),
+    ).toBe('diner_abcdef12');
+  });
+
   it('adds an id suffix when a username collides', () => {
     expect(usernameWithSuffix('ada', 'abcdef12-3456-7890-abcd-ef1234567890')).toBe('ada_abcdef12');
   });
