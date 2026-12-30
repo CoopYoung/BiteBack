@@ -31,6 +31,7 @@ What is public by product design:
 - Community posts, comments, follows, restaurant reviews, crowd prices,
   Bitter Scale aggregates, and Discover lists
 - Leaderboard pages from `list_leaderboard` and the scoped diner and restaurant boards
+- Restaurant comparison aggregates from `compare_restaurants`
 
 The weekly leaderboard window, crowd price weeks, and stored Bitter
 Scale scores stay global. Blocks are per viewer and apply to live

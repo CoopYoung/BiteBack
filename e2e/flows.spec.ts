@@ -332,6 +332,18 @@ test.describe('signed-in diner', () => {
     await expect(salad.getByTestId('compare-winner')).toHaveCount(0);
     await expect(page.getByTestId('compare-gap')).toHaveText('160 more cal/$');
     await expect(page.getByTestId('compare-bitter-scale').first()).toBeVisible();
+
+    await page.getByTestId('compare-mode-restaurants').click();
+    await expect(page.getByTestId('compare-restaurant-hint')).toBeVisible();
+    await page.getByTestId('compare-source-history').click();
+    await expect(page.getByTestId('compare-restaurant-pick').filter({ hasText: 'Gallery Grill' })).toBeVisible();
+    await page.getByTestId('compare-restaurant-pick').filter({ hasText: 'Gallery Grill' }).click();
+    await page.getByTestId('compare-restaurant-pick').filter({ hasText: 'Salad Stop' }).click();
+    await expect(page.getByTestId('compare-restaurant-result')).toBeVisible();
+    await expect(page).toHaveURL(/mode=restaurants/);
+    await page.reload();
+    await expect(page.getByTestId('compare-restaurant-result')).toBeVisible();
+    await expect(page).toHaveURL(/mode=restaurants/);
   });
 
   test('resumes an unfinished draft and discards another', async ({ page }) => {

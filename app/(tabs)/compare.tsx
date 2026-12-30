@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,10 +8,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 import { Icon } from '@/components/Icon';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { RestaurantComparePanel } from '@/components/RestaurantComparePanel';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchCityBitterScores,
@@ -25,6 +27,13 @@ import { EmptyState } from '@/components/EmptyState';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { showAlert } from '@/lib/alert';
 import { compareMeals, type MealComparison } from '@/lib/compare';
+import {
+  compareRestaurantParams,
+  parseCompareMode,
+  parseCompareRestaurantParams,
+  type CompareMode,
+  type CompareRestaurantRef,
+} from '@/lib/compareRestaurants';
 import { isUnfinishedDraft } from '@/lib/drafts';
 import { asNumber, formatCurrency, formatDate, getScoreColor } from '@/lib/utils';
 import type { Receipt } from '@/types';
@@ -35,6 +44,19 @@ const PAGE_SIZE = 20;
 export default function CompareScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const params = useLocalSearchParams<{
+    mode?: string;
+    r1?: string;
+    c1?: string;
+    r2?: string;
+    c2?: string;
+    r3?: string;
+    c3?: string;
+  }>();
+  const [mode, setMode] = useState<CompareMode>(parseCompareMode(params.mode));
+  const [restaurantPicks, setRestaurantPicks] = useState<CompareRestaurantRef[]>(
+    parseCompareRestaurantParams(params),
+  );
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [bitterScores, setBitterScores] = useState<BitterScore[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -86,6 +108,29 @@ export default function CompareScreen() {
       void loadPage(null);
     }, [loadPage]),
   );
+
+  const paramKey = [
+    params.mode,
+    params.r1,
+    params.c1,
+    params.r2,
+    params.c2,
+    params.r3,
+    params.c3,
+  ]
+    .map((value) => (Array.isArray(value) ? value[0] : value) ?? '')
+    .join('|');
+
+  useEffect(() => {
+    setMode(parseCompareMode(params.mode));
+    setRestaurantPicks(parseCompareRestaurantParams(params));
+    // paramKey changes only when a compare query value changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramKey]);
+
+  useEffect(() => {
+    router.setParams(compareRestaurantParams(mode, restaurantPicks));
+  }, [mode, restaurantPicks, router]);
 
   const scored = receipts.filter((receipt) => !isUnfinishedDraft(receipt));
   const chosen = selectedIds
@@ -150,11 +195,44 @@ export default function CompareScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <ScreenHeader title="Compare meals" onBack={() => router.back()} backTestID="compare-back" />
-        <Text testID="compare-hint" style={styles.hint}>
-          {comparison ? 'The higher calories per dollar is the better deal.' : 'Pick two scored meals.'}
-        </Text>
+        <ScreenHeader title="Compare" onBack={() => router.back()} backTestID="compare-back" />
+        <SegmentedControl
+          testID="compare-mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: 'meals', label: 'Meals', testID: 'compare-mode-meals', accessibilityLabel: 'Compare meals' },
+            {
+              id: 'restaurants',
+              label: 'Restaurants',
+              testID: 'compare-mode-restaurants',
+              accessibilityLabel: 'Compare restaurants',
+            },
+          ]}
+        />
+        {mode === 'meals' ? (
+          <Text testID="compare-hint" style={styles.hint}>
+            {comparison ? 'The higher calories per dollar is the better deal.' : 'Pick two scored meals.'}
+          </Text>
+        ) : null}
       </View>
+      {mode === 'restaurants' ? (
+        <FlatList
+          data={[]}
+          renderItem={() => null}
+          ListHeaderComponent={
+            user?.id ? (
+              <RestaurantComparePanel
+                userId={user.id}
+                city={user.city ?? ''}
+                selected={restaurantPicks}
+                onChangeSelected={setRestaurantPicks}
+              />
+            ) : null
+          }
+          contentContainerStyle={styles.content}
+        />
+      ) : (
       <FlatList
         data={scored}
         renderItem={renderMeal}
@@ -216,6 +294,7 @@ export default function CompareScreen() {
         }
         contentContainerStyle={styles.content}
       />
+      )}
     </SafeAreaView>
   );
 }
