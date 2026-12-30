@@ -16,7 +16,7 @@ test('opens sample notifications, settings, and mark all as read in demo mode', 
   await page.getByTestId('notifications-settings').click();
   await expect(page.getByText('Notification settings')).toBeVisible();
   const likes = page.getByTestId('notify-pref-likes-row');
-  const likesSwitch = page.getByRole('switch', { name: 'Likes' }).and(page.locator('input'));
+  const likesSwitch = page.getByRole('switch', { name: 'Likes', exact: true }).and(page.locator('input'));
   await expect(likesSwitch).toBeChecked();
   await likes.click({ position: { x: 30, y: 30 } });
   await expect(likesSwitch).not.toBeChecked();

@@ -2040,10 +2040,14 @@ export function demoGetNotificationPreferences(userId: string): NotificationPref
 
 export function demoSetNotificationPreferences(
   userId: string,
-  prefs: Omit<NotificationPreferences, 'user_id' | 'updated_at'>,
+  prefs: Pick<
+    NotificationPreferences,
+    'likes' | 'comments' | 'follows' | 'go_verdicts' | 'bitter_trends' | 'budget_reminders' | 'saved_changes'
+  >,
 ): NotificationPreferences {
   if (userId !== state.user.id) throw new Error('Failed to save notification settings: not signed in');
   state.notificationPreferences = {
+    ...state.notificationPreferences,
     user_id: userId,
     likes: prefs.likes,
     comments: prefs.comments,
@@ -2052,6 +2056,37 @@ export function demoSetNotificationPreferences(
     bitter_trends: prefs.bitter_trends,
     budget_reminders: prefs.budget_reminders,
     saved_changes: prefs.saved_changes,
+    updated_at: new Date().toISOString(),
+  };
+  return { ...state.notificationPreferences };
+}
+
+export function demoSetPushPreferences(
+  userId: string,
+  prefs: Pick<
+    NotificationPreferences,
+    | 'push_likes'
+    | 'push_comments'
+    | 'push_follows'
+    | 'push_go_verdicts'
+    | 'push_bitter_trends'
+    | 'push_budget_reminders'
+    | 'push_saved_changes'
+    | 'quiet_hours_enabled'
+  >,
+): NotificationPreferences {
+  if (userId !== state.user.id) throw new Error('Failed to save notification settings: not signed in');
+  state.notificationPreferences = {
+    ...state.notificationPreferences,
+    user_id: userId,
+    push_likes: prefs.push_likes,
+    push_comments: prefs.push_comments,
+    push_follows: prefs.push_follows,
+    push_go_verdicts: prefs.push_go_verdicts,
+    push_bitter_trends: prefs.push_bitter_trends,
+    push_budget_reminders: prefs.push_budget_reminders,
+    push_saved_changes: prefs.push_saved_changes,
+    quiet_hours_enabled: prefs.quiet_hours_enabled,
     updated_at: new Date().toISOString(),
   };
   return { ...state.notificationPreferences };
@@ -2313,6 +2348,7 @@ export function demoExport(userId: string): UserDataExport {
       .map((like) => ({ post_id: like.postId })),
     notifications,
     notification_preferences: demoGetNotificationPreferences(userId),
+    push_tokens: [],
     user_follows: state.follows
       .filter((follow) => follow.followerId === userId)
       .map((follow) => ({

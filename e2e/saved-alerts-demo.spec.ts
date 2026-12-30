@@ -20,6 +20,6 @@ test('opens saved-item alerts and the saved dishes list in demo mode', async ({ 
   await page.getByTestId('profile-notification-settings').click();
   await expect(page.getByTestId('notify-pref-saved')).toBeVisible();
   await expect(
-    page.getByRole('switch', { name: 'Saved restaurant and dish changes' }).and(page.locator('input')),
+    page.getByRole('switch', { name: 'Saved restaurant and dish changes', exact: true }).and(page.locator('input')),
   ).toBeChecked();
 });

@@ -22,6 +22,9 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchNotificationPreferences: jest.fn(),
   setNotificationPreferences: jest.fn(),
+  setPushPreferences: jest.fn(),
+  fetchPushPermissionState: jest.fn().mockResolvedValue('unavailable'),
+  enablePushNotifications: jest.fn().mockResolvedValue('unavailable'),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -29,7 +32,12 @@ jest.mock('lucide-react-native', () => ({
 }));
 
 import NotificationSettingsScreen from '@/app/(tabs)/notification-settings';
-import { fetchNotificationPreferences, setNotificationPreferences } from '@/lib/api';
+import {
+  fetchNotificationPreferences,
+  fetchPushPermissionState,
+  setNotificationPreferences,
+  setPushPreferences,
+} from '@/lib/api';
 
 const defaults = {
   user_id: 'user-1',
@@ -40,6 +48,16 @@ const defaults = {
   bitter_trends: true,
   budget_reminders: true,
   saved_changes: true,
+  push_likes: false,
+  push_comments: false,
+  push_follows: false,
+  push_go_verdicts: true,
+  push_bitter_trends: false,
+  push_budget_reminders: false,
+  push_saved_changes: true,
+  quiet_hours_enabled: true,
+  quiet_hours_start: '22:00:00',
+  quiet_hours_end: '08:00:00',
   updated_at: '2026-12-29T00:00:00.000Z',
 };
 
@@ -98,5 +116,24 @@ describe('notification settings screen', () => {
     fireEvent.press(screen.getByTestId('notification-settings-back'));
     expect(mockNavigate).toHaveBeenCalledWith('/(tabs)/profile');
     mockFrom = undefined;
+  });
+
+  it('shows push permission state and saves a push toggle', async () => {
+    (fetchNotificationPreferences as jest.Mock).mockResolvedValue(defaults);
+    (fetchPushPermissionState as jest.Mock).mockResolvedValue('unavailable');
+    (setPushPreferences as jest.Mock).mockResolvedValue({ ...defaults, push_saved_changes: false });
+
+    const screen = render(<NotificationSettingsScreen />);
+    await waitFor(() => {
+      expect(screen.getByTestId('push-permission-state')).toBeTruthy();
+    });
+    expect(screen.queryByText('Bitter Scale')).toBeNull();
+    fireEvent(screen.getByTestId('notify-push-saved'), 'valueChange', false);
+    await waitFor(() => {
+      expect(setPushPreferences).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ push_saved_changes: false, push_go_verdicts: true }),
+      );
+    });
   });
 });

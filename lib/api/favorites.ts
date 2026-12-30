@@ -11,6 +11,7 @@ import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
 import { itemKey } from '@/lib/ratings';
 import { CITY_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import type { DishFavorite, RestaurantFavorite } from '@/types';
+import { maybeAskPushAfterSave } from '@/lib/api/push';
 
 export type { DishFavorite, RestaurantFavorite };
 
@@ -48,6 +49,7 @@ export async function setRestaurantFavorite(
 ): Promise<void> {
   if (isDemoMode()) {
     demoSetRestaurantFavorite(userId, restaurantName, saved);
+    if (saved) void maybeAskPushAfterSave(userId);
     return;
   }
   const key = restaurantKey(restaurantName);
@@ -63,6 +65,7 @@ export async function setRestaurantFavorite(
       });
       const duplicate = (error as { code?: string } | null)?.code === '23505';
       if (error && !duplicate) throw error;
+      void maybeAskPushAfterSave(userId);
       return;
     }
     const { error } = await supabase
@@ -109,6 +112,7 @@ export async function setDishFavorite(
 ): Promise<void> {
   if (isDemoMode()) {
     demoSetDishFavorite(userId, dish, saved);
+    if (saved) void maybeAskPushAfterSave(userId);
     return;
   }
   const item = itemKey(dish.itemName);
@@ -130,6 +134,7 @@ export async function setDishFavorite(
       });
       const duplicate = (error as { code?: string } | null)?.code === '23505';
       if (error && !duplicate) throw error;
+      void maybeAskPushAfterSave(userId);
       return;
     }
     const { error } = await supabase

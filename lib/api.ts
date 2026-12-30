@@ -147,9 +147,19 @@ export {
   markAllNotificationsRead,
   markNotificationsRead,
   setNotificationPreferences,
+  setPushPreferences,
   setFollow,
   setPostLike,
 } from '@/lib/api/social';
+export {
+  enablePushNotifications,
+  fetchPushPermissionState,
+  maybeAskPushAfterSave,
+  refreshPushRegistration,
+  registerPushToken,
+  syncPushBadge,
+  unregisterPushToken,
+} from '@/lib/api/push';
 export { fetchOwnProfile, syncOwnTimeZone, updateUserProfile, markOnboarded, exportUserData, deleteOwnAccount } from '@/lib/api/account';
 export {
   deliverUserDataExport,

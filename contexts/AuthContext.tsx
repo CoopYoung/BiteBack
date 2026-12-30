@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { fetchOwnProfile, syncOwnTimeZone } from '@/lib/api/account';
+import { unregisterPushToken } from '@/lib/api/push';
 import { demoCurrentUser, demoSignIn, demoSignUp, isDemoMode } from '@/lib/demo';
 import {
   clearAuthHash,
@@ -251,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Keep the navigator mounted. Toggling the root loading flag unmounts it
     // and crashes Expo Router on web (reading `stale` from an empty state).
+    await unregisterPushToken().catch(() => undefined);
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     setUser(null);

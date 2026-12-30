@@ -12,6 +12,7 @@ import {
   demoMarkNotificationsRead,
   demoNotifications,
   demoSetNotificationPreferences,
+  demoSetPushPreferences,
   demoUnreadNotificationCount,
   demoFollowing,
   demoMyPostLikes,
@@ -469,6 +470,16 @@ function asPreferences(userId: string, value: unknown): NotificationPreferences 
     bitter_trends: row.bitter_trends !== false,
     budget_reminders: row.budget_reminders !== false,
     saved_changes: row.saved_changes !== false,
+    push_likes: row.push_likes === true,
+    push_comments: row.push_comments === true,
+    push_follows: row.push_follows === true,
+    push_go_verdicts: row.push_go_verdicts !== false,
+    push_bitter_trends: row.push_bitter_trends === true,
+    push_budget_reminders: row.push_budget_reminders === true,
+    push_saved_changes: row.push_saved_changes !== false,
+    quiet_hours_enabled: row.quiet_hours_enabled !== false,
+    quiet_hours_start: typeof row.quiet_hours_start === 'string' ? row.quiet_hours_start : fallback.quiet_hours_start,
+    quiet_hours_end: typeof row.quiet_hours_end === 'string' ? row.quiet_hours_end : fallback.quiet_hours_end,
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : fallback.updated_at,
   };
 }
@@ -574,10 +585,27 @@ export async function fetchNotificationPreferences(userId: string): Promise<Noti
   }
 }
 
+type InAppPreferencePatch = Pick<
+  NotificationPreferences,
+  'likes' | 'comments' | 'follows' | 'go_verdicts' | 'bitter_trends' | 'budget_reminders' | 'saved_changes'
+>;
+
+type PushPreferencePatch = Pick<
+  NotificationPreferences,
+  | 'push_likes'
+  | 'push_comments'
+  | 'push_follows'
+  | 'push_go_verdicts'
+  | 'push_bitter_trends'
+  | 'push_budget_reminders'
+  | 'push_saved_changes'
+  | 'quiet_hours_enabled'
+>;
+
 /** Save category toggles. Moderation and account-security notices stay on. */
 export async function setNotificationPreferences(
   userId: string,
-  prefs: Omit<NotificationPreferences, 'user_id' | 'updated_at'>,
+  prefs: InAppPreferencePatch,
 ): Promise<NotificationPreferences> {
   if (isDemoMode()) return demoSetNotificationPreferences(userId, prefs);
   try {
@@ -589,6 +617,32 @@ export async function setNotificationPreferences(
       p_bitter_trends: prefs.bitter_trends,
       p_budget_reminders: prefs.budget_reminders,
       p_saved_changes: prefs.saved_changes,
+    });
+    if (error) throw error;
+    return asPreferences(userId, data);
+  } catch (error) {
+    throw new Error(
+      `Failed to save notification settings: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
+/** Save push toggles and quiet hours. In-app category toggles stay unchanged. */
+export async function setPushPreferences(
+  userId: string,
+  prefs: PushPreferencePatch,
+): Promise<NotificationPreferences> {
+  if (isDemoMode()) return demoSetPushPreferences(userId, prefs);
+  try {
+    const { data, error } = await supabase.rpc('set_my_push_preferences', {
+      p_push_likes: prefs.push_likes,
+      p_push_comments: prefs.push_comments,
+      p_push_follows: prefs.push_follows,
+      p_push_go_verdicts: prefs.push_go_verdicts,
+      p_push_bitter_trends: prefs.push_bitter_trends,
+      p_push_budget_reminders: prefs.push_budget_reminders,
+      p_push_saved_changes: prefs.push_saved_changes,
+      p_quiet_hours_enabled: prefs.quiet_hours_enabled,
     });
     if (error) throw error;
     return asPreferences(userId, data);

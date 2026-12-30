@@ -188,7 +188,26 @@ export interface NotificationPreferences {
   bitter_trends: boolean;
   budget_reminders: boolean;
   saved_changes: boolean;
+  push_likes: boolean;
+  push_comments: boolean;
+  push_follows: boolean;
+  push_go_verdicts: boolean;
+  push_bitter_trends: boolean;
+  push_budget_reminders: boolean;
+  push_saved_changes: boolean;
+  quiet_hours_enabled: boolean;
+  quiet_hours_start: string;
+  quiet_hours_end: string;
   updated_at: string;
+}
+
+export interface PushTokenExport {
+  id: string;
+  token: string;
+  platform: 'ios' | 'android';
+  last_seen: string;
+  enabled: boolean;
+  created_at: string;
 }
 
 export interface UserFollow {
@@ -355,6 +374,7 @@ export interface UserDataExport {
   user_follows: UserFollow[];
   notifications: AppNotification[];
   notification_preferences: NotificationPreferences;
+  push_tokens: PushTokenExport[];
   restaurant_favorites: RestaurantFavorite[];
   dish_favorites: DishFavorite[];
   saved_item_watch: SavedItemWatchExport[];

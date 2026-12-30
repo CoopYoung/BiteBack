@@ -249,7 +249,11 @@ it redirects to `(auth)`. A recovery link signs the diner in and sets
 password is saved. Never replicate this logic in individual screens —
 one source of truth only.
 
-**Deep links:** Not yet configured. When added, document here.
+**Deep links:** The app scheme is `biteback`. A push tap reads the
+notification payload and opens the restaurant, dish, appeal, diner,
+insights, or notifications screen through Expo Router, including a
+cold start. Opening a push marks that notification read and updates
+the app badge to the unread count.
 
 ---
 
@@ -620,10 +624,56 @@ go_verdicts        boolean default true
 bitter_trends      boolean default true
 budget_reminders   boolean default true
 saved_changes      boolean default true
+push_likes         boolean default false
+push_comments      boolean default false
+push_follows       boolean default false
+push_go_verdicts   boolean default true
+push_bitter_trends boolean default false
+push_budget_reminders boolean default false
+push_saved_changes boolean default true
+quiet_hours_enabled boolean default true
+quiet_hours_start  time default 22:00
+quiet_hours_end    time default 08:00
 updated_at         timestamptz
 ```
-Owner-only SELECT. Writes go through `set_my_notification_preferences()`.
-A missing row means every category is on.
+Owner-only SELECT. In-app writes go through `set_my_notification_preferences()`.
+Push writes go through `set_my_push_preferences()`. A missing row means
+every in-app category is on. Push defaults on for saved changes and
+friends' Go verdicts, and off for likes, comments, follows, score
+trends, and budget reminders. Quiet hours use `users.time_zone`.
+
+**push_tokens**
+```
+id            uuid  PK
+user_id       uuid  FK → users.id
+token         text  unique Expo push token
+platform      text  ios or android
+last_seen     timestamptz
+enabled       boolean default true
+created_at    timestamptz
+```
+Owner-only SELECT. Register and unregister go through
+`register_push_token` and `unregister_push_token`. Sign-out and account
+deletion remove the device token. Account export includes these rows.
+
+**notification_push_queue**
+```
+id               uuid  PK
+notification_id  uuid  unique FK → notifications.id
+user_id          uuid  FK → users.id
+status           text  pending, sending, sent, failed, or skipped
+attempts         int
+next_attempt_at  timestamptz
+last_error       text
+ticket_ids       text[]
+sent_at          timestamptz
+```
+Clients cannot read or write the queue. An insert on `notifications`
+enqueues at most one job when the diner opted into that push kind and
+has an enabled token. Quiet hours delay `next_attempt_at` until the
+local window ends. `send-push` claims due jobs, calls the Expo Push
+API, retries with backoff, and disables a token after
+`DeviceNotRegistered`. A notification is pushed at most once.
 
 **post_likes**
 ```
@@ -858,7 +908,7 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `get_dish_detail(city, restaurant, item)` returns one aggregate for that dish: names, typical price and calories with ranges, calories per dollar, Bitter Scale score, band, and confidence from `item_bitter_scores`, weekly Bitter history from `item_bitter_score_weeks` when snapshots exist, weekly median price history from capped line items, taste/quality/portion averages, would-order-again rate, top tags, sample count, and up to 5 cheaper or better-value similar dishes in the same city. Hidden authors stay out. Blocked diners are removed for the viewer, and typical price, calories, sample count, and calories per dollar are recomputed the same way `search_city_dishes` does. `score_excluded` ratings stay out. One diner contributes at most `bitter_user_receipt_cap()` receipts and `bitter_user_rating_cap()` ratings. EXECUTE is granted to `authenticated`, not `anon`. Discover dish rows and restaurant item rows open `/(tabs)/dish` with `city_key`, `restaurant_key`, and `item_key`. Migration: `20261230050000_dish_detail.sql`. Migration `20261230051000_dish_detail_review_fixes.sql` prevents clients from reading `item_bitter_score_weeks` directly and removes a dish's history in the affected city when no visible score remains. A viewer who blocked every contributor gets no dish.
 - `city_dish_scores` stores one public dish aggregate per city, restaurant, and `item_key`: display names, typical price, typical calories, calories per dollar, Bitter Scale score, band, confidence, sample count, last seen time, and vegetarian tag tallies. Hidden authors are excluded. One diner contributes at most 4 receipts and 4 non-excluded ratings to one dish. Ratings with `score_excluded` stay out of the sample. Clients cannot write the table. `refresh_city_dish_scores(city_keys)` rebuilds only the requested cities after `refresh_bitter_scores`. Migration `20261230028000_city_dish_search_anti_gaming.sql` restores that hook after the anti-gaming score functions. `search_city_dishes` is a SECURITY DEFINER read granted to `authenticated`, not `anon`. It matches `item_key` case-insensitively, bounds query length at 80 and page size at 50, filters max price, min calories, last 30 or 90 days, and vegetarian tags when the signed-in profile is vegetarian or vegan, and pages with a keyset cursor. Dishes with fewer than 2 samples stay off the list. Rows with at least 5 samples rank above sparser dishes. Blocked authors are removed for the viewer. Results never include receipt ids or user ids. Discover has a Restaurants / Dishes switch on the existing search. Migration: `20261230000000_city_dish_search.sql`.
 - `get_ops_health(p_days)` returns aggregate operations counts for a moderator or admin: app errors per day, top redacted error fingerprints, receipt scan usage (fresh charged scans, actual cache hits, refunded provider failures, users at the daily limit), today's global scan cap, open reports, pending appeals, pending score-burst flags, currently hidden items, data exports per day, on-device photo pre-check counts (passed, warned, overridden, retaken), and the last cleanup timestamps. `p_days` is 1, 7, or 30. The RPC does not return user ids, stacks, cache payloads, or private profile columns. Apply `20261230040000_ops_health.sql`. Also apply `20261230041000_ops_health_review_fixes.sql` and redeploy `scan-receipt`. That migration adds `ops_metric_events`, an anonymous server-only record of cache hits and export requests, retained for 31 days by the error cleanup job. Apply `20261230130000_scan_precheck_metrics.sql` so a signed-in diner can call `log_scan_precheck` with pass, warn, override, or retake. The RPC stores no photo, hash, or user id on `ops_metric_events`.
-- `get_my_notification_preferences()` and `set_my_notification_preferences(...)` read and write the signed-in diner's category toggles. `list_my_notifications` and `unread_notification_count` skip hidden authors and blocks. `mark_all_notifications_read` marks the caller's unread rows. `try_insert_notification` is the server insert path and is not a client RPC. `cleanup_read_notifications()` is granted only to `service_role`.
+- `get_my_notification_preferences()` and `set_my_notification_preferences(...)` read and write the signed-in diner's category toggles. `set_my_push_preferences(...)` writes push toggles and quiet hours. `register_push_token` and `unregister_push_token` store the device Expo token. `list_my_notifications` and `unread_notification_count` skip hidden authors and blocks. `mark_all_notifications_read` marks the caller's unread rows. `try_insert_notification` is the server insert path and is not a client RPC. `cleanup_read_notifications()` is granted only to `service_role`. `claim_push_jobs`, `complete_push_job`, and `disable_push_token` are granted only to `service_role`.
 - Public functions, including `SECURITY DEFINER` ones, set a `search_path` that includes `pg_temp` last.
 - `check_and_award_badges` runs after that stats trigger on insert, update, and delete. First Bite is 1 scan, Deal Hunter is a best score of 150+, Value Wolf is 10 scans. A badge is removed when the user no longer qualifies.
 - Crowd prices are rebuilt from line items on receipts with `total > 0`. Inserting, editing, or deleting a line item, renaming the restaurant, or deleting the receipt refreshes `item_medians` and `item_price_history` for the affected item. A line item on an unfinished draft does not count until that receipt is saved. Migration: `20261218020000_receipt_edits_refresh_crowd.sql`.
@@ -926,6 +976,8 @@ VISION_FREE_DAILY_CAP          default 10
 VISION_PREMIUM_DAILY_CAP       default 100
 VISION_DAILY_GLOBAL_CAP        default 2000
 USDA_API_KEY                   FoodData Central key; DEMO_KEY works locally
+EXPO_ACCESS_TOKEN              optional Expo push access token for send-push
+PUSH_DRAIN_SECRET              optional bearer secret for the hosted drain cron
 ```
 
 Example primary endpoints: xAI `https://api.x.ai/v1`, OpenAI
@@ -1000,6 +1052,7 @@ and Storage. See TESTING.md.
 expo-constants                 app config access
 expo-status-bar                status bar control
 expo-sharing                   native share sheet for the score card
+expo-notifications             device push permission, Expo token, badge, and tap handling
 ```
 
 ### Sharing
