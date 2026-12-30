@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,6 +128,36 @@ if (pickerPlugin && pickerPlugin.microphonePermission !== false) {
   failures.push('expo-image-picker must set microphonePermission to false');
 }
 
+if (app.ios?.infoPlist?.ITSAppUsesNonExemptEncryption !== false) {
+  failures.push('ios.infoPlist.ITSAppUsesNonExemptEncryption must be false');
+}
+if (app.ios?.config?.usesNonExemptEncryption !== false) {
+  failures.push('ios.config.usesNonExemptEncryption must be false');
+}
+
+const privacyTypes = Array.isArray(app.ios?.privacyManifests?.NSPrivacyAccessedAPITypes)
+  ? app.ios.privacyManifests.NSPrivacyAccessedAPITypes
+  : [];
+const requiredPrivacyApis = [
+  'NSPrivacyAccessedAPICategoryUserDefaults',
+  'NSPrivacyAccessedAPICategoryFileTimestamp',
+  'NSPrivacyAccessedAPICategoryDiskSpace',
+  'NSPrivacyAccessedAPICategorySystemBootTime',
+];
+for (const api of requiredPrivacyApis) {
+  const entry = privacyTypes.find((item) => item && item.NSPrivacyAccessedAPIType === api);
+  const reasons = Array.isArray(entry?.NSPrivacyAccessedAPITypeReasons)
+    ? entry.NSPrivacyAccessedAPITypeReasons
+    : [];
+  if (reasons.length === 0) {
+    failures.push(`Missing iOS privacy manifest reasons for ${api}`);
+  }
+}
+
+if (app.ios?.supportsTablet !== false) {
+  failures.push('ios.supportsTablet must be false until iPad layouts and screenshots are ready');
+}
+
 const allowedAndroidPermissions = new Set([
   'android.permission.CAMERA',
   'android.permission.ACCESS_COARSE_LOCATION',
@@ -135,6 +166,41 @@ const allowedAndroidPermissions = new Set([
 for (const permission of androidPermissions) {
   if (!allowedAndroidPermissions.has(String(permission))) {
     failures.push(`Unexpected Android permission: ${permission}`);
+  }
+}
+
+const expoCli = join(root, 'node_modules/expo/bin/cli');
+const hasAppConfig = existsSync(join(root, 'app.config.ts')) || existsSync(join(root, 'app.config.js'));
+if (existsSync(expoCli) && hasAppConfig) {
+  const resolved = spawnSync(process.execPath, [expoCli, 'config', '--type', 'introspect', '--json'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, CI: '1', EXPO_NO_TELEMETRY: '1' },
+  });
+  if (resolved.status !== 0) {
+    failures.push('Could not resolve Expo config for the location permission check');
+  } else {
+    try {
+      const config = JSON.parse(resolved.stdout);
+      const plist = config.ios?.infoPlist ?? {};
+      const locationKeys = Object.keys(plist).filter((key) => /location/i.test(key));
+      if (locationKeys.length !== 1 || locationKeys[0] !== 'NSLocationWhenInUseUsageDescription') {
+        failures.push('Resolved iOS config must contain only NSLocationWhenInUseUsageDescription');
+      }
+      if (typeof plist.NSLocationWhenInUseUsageDescription !== 'string'
+        || !plist.NSLocationWhenInUseUsageDescription.includes('nearby restaurants')) {
+        failures.push('Resolved location permission string must mention nearby restaurants');
+      }
+      if ((plist.UIBackgroundModes ?? []).includes('location')) {
+        failures.push('Resolved iOS config must not enable background location');
+      }
+      const android = Array.isArray(config.android?.permissions) ? config.android.permissions : [];
+      if (android.includes('android.permission.ACCESS_BACKGROUND_LOCATION')) {
+        failures.push('Resolved Android config must not request background location');
+      }
+    } catch {
+      failures.push('Resolved Expo config was not valid JSON');
+    }
   }
 }
 

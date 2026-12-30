@@ -1,0 +1,1 @@
+Scan a restaurant receipt, see calories per dollar, and find the meals that give you more for what you spend.

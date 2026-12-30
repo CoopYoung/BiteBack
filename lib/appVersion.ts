@@ -22,7 +22,7 @@ function fallbackBuild(): string {
 }
 
 /**
- * Version and build come from app.json, which app.config.js spreads into
+ * Version and build come from app.json, which app.config.ts spreads into
  * the Expo config. The git commit is injected into extra.gitCommit at
  * config evaluation time.
  */
