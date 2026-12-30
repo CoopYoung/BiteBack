@@ -13,7 +13,7 @@ test('posts a Go verdict in demo mode and shows the restaurant tally', async ({ 
   await expect(page.getByTestId('discover-friends-row')).toBeVisible();
   await page.getByTestId('discover-friends-row').click();
 
-  await expect(page.getByTestId('restaurant-page-name')).toHaveText('Crowd Kitchen (sample)');
+  await expect(page.getByTestId('restaurant-page-name')).toHaveText(/Crowd Kitchen\s+\(sample\)/);
   await expect(page.getByTestId('verdict-tally')).toHaveText('1 Go, 1 Avoid, 50% Go');
   await page.getByTestId('verdict-note').fill('Back again');
   await page.getByTestId('verdict-go').click();

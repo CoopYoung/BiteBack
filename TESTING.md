@@ -362,6 +362,11 @@ The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo
 quota is used up.
+The demo Q27 suite slides the tab indicator, checks the dish title and
+band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
+width, saves a restaurant to raise a glass toast above the tab bar,
+dismisses a notification row, and checks that flexed lists stay inside
+the screen above the tab bar.
 
 ## Receipt eval harness
 

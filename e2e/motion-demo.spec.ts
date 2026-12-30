@@ -11,7 +11,8 @@ test('shows glass chrome, count-up hero stats, and the Discover segmented switch
   await expect(page.getByTestId('home-hero-spend')).toBeVisible();
   await expect(page.getByTestId('aurora-backdrop')).toBeVisible();
   await expect(page.getByTestId('tab-bar-glass')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Scan receipt' })).toBeVisible();
+  await expect(page.getByTestId('tab-scan')).toBeVisible();
+  await expect(page.getByTestId('home-hero').getByRole('button', { name: 'Scan receipt' })).toBeVisible();
 
   await page.getByTestId('home-discover').click();
   await expect(page.getByTestId('discover-search-mode-restaurants')).toBeVisible();

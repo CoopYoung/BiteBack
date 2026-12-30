@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   ScrollView,
   StyleSheet,
@@ -17,6 +16,8 @@ import { BitterScaleDial } from '@/components/BitterScaleDial';
 import { GlassSurface } from '@/components/GlassSurface';
 import { GrowBar } from '@/components/GrowBar';
 import { ContentReveal } from '@/components/ContentReveal';
+import { DishSkeleton } from '@/components/DishSkeleton';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { StaggeredEntrance } from '@/components/StaggeredEntrance';
 import { PressableScale } from '@/components/PressableScale';
 import { StatTile } from '@/components/StatTile';
@@ -33,10 +34,10 @@ import {
   dishHasEnoughSamples,
   priceBarHeights,
 } from '@/lib/dishDetail';
-import { emptyBitterComponents } from '@/lib/bitterScale';
+import { bitterBandColor, emptyBitterComponents } from '@/lib/bitterScale';
+import { showToast } from '@/lib/toast';
 import { restaurantKey } from '@/lib/restaurantKeys';
 import { formatCaloriesPerDollar, formatCurrency } from '@/lib/utils';
-import { showAlert } from '@/lib/alert';
 import { COLORS, THEME } from '@/constants/colors';
 
 const PRICE_BAR_MAX = 48;
@@ -150,8 +151,9 @@ export default function DishScreen() {
       try {
         await setRestaurantFavorite(user.id, detail.restaurantName, next);
         setIsFavorite(next);
+        showToast('success', next ? 'Saved restaurant' : 'Removed saved restaurant');
       } catch {
-        showAlert('Error', 'Could not update this favorite');
+        showToast('error', 'Could not update this favorite');
       } finally {
         setIsSavingFavorite(false);
       }
@@ -192,14 +194,12 @@ export default function DishScreen() {
           )
         }
       />
-      {isLoading ? (
-        <ActivityIndicator
-          testID="dish-loading"
-          color={COLORS.primary}
-          style={styles.loader}
-          accessibilityLabel="Loading dish"
-        />
-      ) : error ? (
+      <SkeletonCrossfade
+        loading={isLoading}
+        skeleton={<DishSkeleton />}
+        style={styles.reveal}
+      >
+      {error ? (
         <View style={styles.errorBlock}>
           <Text testID="dish-error" style={styles.error}>
             {error}
@@ -288,10 +288,13 @@ export default function DishScreen() {
                     <Text style={styles.historyWeek}>{week.weekStart.slice(5)}</Text>
                     <GrowBar
                       progress={Math.max(0, Math.min(1, week.score / 100))}
+                      color={bitterBandColor(week.score)}
                       appearanceKey={`dish-bitter-${week.weekStart}`}
                       style={styles.historyBar}
                     />
-                    <Text style={styles.historyScore}>{Math.round(week.score)}</Text>
+                    <Text style={[styles.historyScore, { color: bitterBandColor(week.score) }]}>
+                      {Math.round(week.score)}
+                    </Text>
                   </View>
                 )}
               />
@@ -463,6 +466,7 @@ export default function DishScreen() {
         </ScrollView>
         </ContentReveal>
       )}
+      </SkeletonCrossfade>
     </Screen>
   );
 }
@@ -477,7 +481,7 @@ const styles = StyleSheet.create({
   favorite: {
     minHeight: THEME.minTouch,
     minWidth: THEME.minTouch,
-    paddingHorizontal: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.sm,
     borderRadius: THEME.borderRadius.md,
     backgroundColor: COLORS.primary,
     alignItems: 'center',

@@ -135,6 +135,18 @@ Competitive gaps that stay inside the approved packages, in order:
 
 ## Completed ✓
 
+- [x] **Q27 motion and layout polish** — 2026-12-29
+  Notes: Stacked frosted toasts, skeleton cross-fades, row exit motion,
+  and a sliding tab-bar indicator. Dish titles keep a trailing
+  parenthetical together, weekly score bars use the band color, and the
+  restaurant calories block and Go/Avoid buttons are tighter. No
+  migration. Scan and results screens were left alone.
+  Lint 0 errors, tsc clean, unit 939, integration 161, Playwright 21 live + 26 demo
+  after merging receipt extraction main.
+  Review follow-up: flexed skeleton content stays inside the screen, overlapping
+  row exits finish independently, notification dismiss is compact and persisted,
+  and the tab bar keeps tab semantics plus web links.
+
 - [x] **Q26 receipt extraction across restaurants and poor photos** — 2026-12-29
   Notes: Scan validation keeps purchased food items, attaches modifiers,
   preserves discounts, and drops payment, deposit, and running-subtotal

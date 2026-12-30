@@ -22,6 +22,7 @@ import { COLORS, THEME } from '@/constants/colors';
 import { Icon } from '@/components/Icon';
 import { EmptyState } from '@/components/EmptyState';
 import { ListSkeleton } from '@/components/ListSkeleton';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import {
   LEADERBOARD_PAGE_SIZE,
   defaultLeaderboardScope,
@@ -290,6 +291,11 @@ export default function LeaderboardScreen() {
         ) : null}
       </View>
 
+      <SkeletonCrossfade
+        loading={isLoading && dinerEntries.length === 0 && restaurantEntries.length === 0}
+        skeleton={<ListSkeleton testID="leaderboard-skeleton" accessibilityLabel="Loading leaderboard" />}
+        style={styles.list}
+      >
       {board === 'diners' ? (
         <FlatList
           data={dinerEntries}
@@ -323,6 +329,7 @@ export default function LeaderboardScreen() {
           }
         />
       )}
+      </SkeletonCrossfade>
     </SafeAreaView>
   );
 }
