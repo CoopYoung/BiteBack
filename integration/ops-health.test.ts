@@ -86,6 +86,8 @@ describe('ops health', () => {
     expect(health.last_cleanup_read_notifications).toBeTruthy();
     expect(health.last_refresh_bitter_scores).toBeTruthy();
     expect(health.score_refresh_stale).toBe(false);
+    expect(health.precheck_passed).toBeGreaterThanOrEqual(0);
+    expect(health.precheck_warned).toBeGreaterThanOrEqual(0);
     const payload = JSON.stringify(health);
     expect(payload).not.toContain(diner.id);
     expect(payload).not.toContain(diner.email);

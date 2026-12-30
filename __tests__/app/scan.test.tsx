@@ -35,12 +35,23 @@ jest.mock('@/lib/api', () => ({
   storeReceiptPhoto: jest.fn(),
   isQueueableReceiptSaveFailure: jest.fn(() => false),
   createClientRequestId: jest.fn(() => 'local-draft-1'),
+  recordScanPrecheck: jest.fn().mockResolvedValue(undefined),
   fetchScanQuota: jest.fn().mockResolvedValue({
     scansUsed: 2,
     scansRemaining: 8,
     dailyCap: 10,
     tier: 'free',
   }),
+}));
+
+jest.mock('@/lib/receiptPhotoLoad', () => ({
+  inspectReceiptPhotoUri: jest.fn(),
+}));
+
+jest.mock('@/lib/receiptPhotoEdit', () => ({
+  receiptPhotoCanEdit: jest.fn(),
+  rotateReceiptPhotoUri: jest.fn(),
+  cropReceiptPhotoUri: jest.fn(),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -56,7 +67,9 @@ jest.mock('@/lib/alert', () => ({
 }));
 
 import ScanScreen from '@/app/(tabs)/scan';
-import { fetchScanQuota, storeReceiptPhoto } from '@/lib/api';
+import { fetchScanQuota, recordScanPrecheck, storeReceiptPhoto } from '@/lib/api';
+import { inspectReceiptPhotoUri } from '@/lib/receiptPhotoLoad';
+import { cropReceiptPhotoUri, receiptPhotoCanEdit, rotateReceiptPhotoUri } from '@/lib/receiptPhotoEdit';
 import * as ImagePicker from 'expo-image-picker';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
@@ -68,6 +81,15 @@ describe('ScanScreen camera permission', () => {
       canceled: true,
       assets: [],
     });
+    (inspectReceiptPhotoUri as jest.Mock).mockResolvedValue({
+      ok: true,
+      skipped: false,
+      issues: [],
+      metrics: null,
+    });
+    (receiptPhotoCanEdit as jest.Mock).mockResolvedValue(true);
+    (rotateReceiptPhotoUri as jest.Mock).mockImplementation(async (uri: string) => uri);
+    (cropReceiptPhotoUri as jest.Mock).mockImplementation(async (uri: string) => uri);
   });
 
   it('offers a gallery upload when camera permission is denied', async () => {
@@ -77,6 +99,8 @@ describe('ScanScreen camera permission', () => {
     expect(screen.getByTestId('scan-grant-permission')).toBeTruthy();
     expect(await screen.findByText('8 scans left today')).toBeTruthy();
     expect(screen.getByTestId('scan-privacy')).toBeTruthy();
+    expect(screen.getByTestId('scan-photo-tips')).toBeTruthy();
+    expect(screen.getByText('Include the top and date')).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
 
@@ -98,9 +122,13 @@ describe('ScanScreen camera permission', () => {
     const screen = render(<ScanScreen />);
     fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
 
+    expect(await screen.findByTestId('scan-photo-preview')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('scan-preview-continue'));
+
     await waitFor(() => {
       expect(storeReceiptPhoto).toHaveBeenCalledWith('user-1', 'file:///receipt.jpg');
     });
+    expect(recordScanPrecheck).toHaveBeenCalledWith('pass');
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(tabs)/results',
       params: {
@@ -109,6 +137,56 @@ describe('ScanScreen camera permission', () => {
         imagePath: 'user-1/r1/original.jpg',
       },
     });
+  });
+
+  it('asks to retake a blurry photo and can still use it', async () => {
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///blurry.jpg' }],
+    });
+    (inspectReceiptPhotoUri as jest.Mock).mockResolvedValue({
+      ok: false,
+      skipped: false,
+      issues: [{ code: 'blurry', reason: 'This photo looks blurry. Hold still and retake it.' }],
+      metrics: null,
+    });
+    (storeReceiptPhoto as jest.Mock).mockResolvedValue({
+      receiptId: 'r2',
+      imagePath: 'user-1/r2/original.jpg',
+    });
+
+    const screen = render(<ScanScreen />);
+    fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
+    expect(await screen.findByTestId('scan-precheck-warning')).toBeTruthy();
+    expect(screen.getByTestId('scan-precheck-blurry')).toBeTruthy();
+    expect(recordScanPrecheck).toHaveBeenCalledWith('warn');
+    fireEvent.press(screen.getByTestId('scan-preview-use-anyway'));
+    await waitFor(() => {
+      expect(storeReceiptPhoto).toHaveBeenCalledWith('user-1', 'file:///blurry.jpg');
+    });
+    expect(recordScanPrecheck).toHaveBeenCalledWith('override');
+  });
+
+  it('records a retake after a pre-check warning', async () => {
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///dark.jpg' }],
+    });
+    (inspectReceiptPhotoUri as jest.Mock).mockResolvedValue({
+      ok: false,
+      skipped: false,
+      issues: [{ code: 'too_dark', reason: 'This photo is too dark. Use better light and retake it.' }],
+      metrics: null,
+    });
+    (storeReceiptPhoto as jest.Mock).mockClear();
+
+    const screen = render(<ScanScreen />);
+    fireEvent.press(screen.getByTestId('scan-gallery-fallback'));
+    expect(await screen.findByTestId('scan-precheck-too_dark')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('scan-preview-retake'));
+    expect(recordScanPrecheck).toHaveBeenCalledWith('retake');
+    expect(storeReceiptPhoto).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('scan-gallery-fallback')).toBeTruthy();
   });
 
   it('opens device settings on mobile and reports a failure', async () => {

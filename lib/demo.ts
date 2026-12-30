@@ -299,6 +299,7 @@ interface DemoState {
   medians: ItemMedian[];
   monthlyBudget: number | null;
   exportEvents: number[];
+  precheck: { pass: number; warn: number; override: number; retake: number };
   seq: number;
 }
 
@@ -949,6 +950,7 @@ function seed(): DemoState {
     },
     monthlyBudget: null,
     exportEvents: [],
+    precheck: { pass: 11, warn: 4, override: 1, retake: 3 },
     itemTags: [
       {
         id: 'demo-tag-1',
@@ -3218,7 +3220,15 @@ export function demoGetOpsHealth(days: OpsHealthPeriod = 7): OpsHealth {
     scan_completion_tokens: 220 * span,
     scan_total_tokens: 2020 * span,
     estimated_scan_cost_usd: Math.round(0.0006 * 18 * span * 1_000_000) / 1_000_000,
+    precheck_passed: state.precheck.pass,
+    precheck_warned: state.precheck.warn,
+    precheck_overridden: state.precheck.override,
+    precheck_retaken: state.precheck.retake,
   };
+}
+
+export function demoRecordScanPrecheck(outcome: 'pass' | 'warn' | 'override' | 'retake'): void {
+  state.precheck[outcome] += 1;
 }
 
 export function demoListOpenScoreFlags(limit: number, offset: number): OpenScoreFlag[] {

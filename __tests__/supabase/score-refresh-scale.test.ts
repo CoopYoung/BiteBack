@@ -18,6 +18,13 @@ describe('score refresh scale migration', () => {
     expect(migration).toMatch(/last_refresh_bitter_scores/);
     expect(migration).toMatch(/bitter_percentile_rank/);
     expect(migration).toMatch(/Leave their dirty marks so a later refresh rebuilds them/);
+    const combined = readFileSync(
+      path.join(__dirname, '../../supabase/migrations/20261230150000_ops_health_score_refresh_precheck.sql'),
+      'utf8',
+    );
+    expect(combined).toMatch(/last_refresh_bitter_scores/);
+    expect(combined).toMatch(/precheck_passed/);
+    expect(combined).toMatch(/score_refresh_stale/);
     expect(migration).toMatch(/search_path = public, pg_temp/);
     expect(migration).toMatch(/GRANT EXECUTE ON FUNCTION public.refresh_bitter_scores_full\(\) TO service_role/);
     expect(migration).toMatch(

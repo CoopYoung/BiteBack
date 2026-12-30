@@ -7,6 +7,7 @@ All notable changes to BiteBack are documented here. The format follows
 
 ### Added
 - Faster Bitter Scale refresh: set-based score math, dirty-city incremental rebuilds, and a full rebuild for recovery. Saved-item alerts still generate after refresh.
+- On-device receipt photo checks before a paid scan: framing tips, preview with rotate and crop, retake or use-anyway, and anonymous App health counts.
 - Compare can switch from two of your meals to two or three restaurants side by side, with scores, prices, shared dishes, and a short recommendation.
 - Saved dishes, plus in-app alerts when a saved restaurant or dish changes rating band or typical price. Alerts need enough samples from enough diners, honor a new default-on toggle, and stay inside a cooldown and daily cap.
 - Notification settings, unread badge, mark all as read, grouped alerts, 24-hour dedupe, and 90-day cleanup of read notifications.

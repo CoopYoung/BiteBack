@@ -397,6 +397,9 @@ dismisses a notification row, and checks that flexed lists stay inside
 the screen above the tab bar.
 The demo score-refresh suite opens Discover and checks that scored
 restaurants still render.
+The demo Q30 suite shows scan photo tips, opens a preview of a generated
+receipt, warns on a blurry generated photo, retakes, then scans a sharp
+generated receipt. Gallery scan helpers confirm the preview before review.
 
 ## Score refresh benchmark
 

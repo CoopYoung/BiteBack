@@ -275,6 +275,15 @@ export default function ModerationHealthScreen() {
                   <StatTile grouped value={String(health.scan_total_tokens)} label="Scan tokens" />
                 </View>
               </Card>
+              <Card padded={false} testID="ops-health-precheck">
+                <View style={styles.statsGrid}>
+                  <StatTile grouped value={String(health.precheck_warned)} label="Photo warnings" />
+                  <View style={styles.statsDivider} />
+                  <StatTile grouped value={String(health.precheck_retaken)} label="Retakes saved" />
+                  <View style={styles.statsDivider} />
+                  <StatTile grouped value={String(health.precheck_overridden)} label="Used anyway" />
+                </View>
+              </Card>
               <Card>
                 <Text style={styles.cleanupLabel}>Error cleanup</Text>
                 <Text style={styles.cleanupValue}>

@@ -18,6 +18,7 @@ describe('demo ops health', () => {
     expect(week.errors_by_day).toHaveLength(7);
     expect(week.scans_by_day[0]?.fresh_scans).toBeGreaterThan(0);
     expect(week.global_scan_cap).toBe(2000);
+    expect(week.precheck_retaken).toBeGreaterThan(0);
     expect(week.top_errors[0]?.message).toBe('Network request failed');
 
     demoSignIn('admin@sample.test');

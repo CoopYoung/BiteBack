@@ -563,4 +563,8 @@ export interface OpsHealth {
   scan_completion_tokens: number;
   scan_total_tokens: number;
   estimated_scan_cost_usd: number;
+  precheck_passed: number;
+  precheck_warned: number;
+  precheck_overridden: number;
+  precheck_retaken: number;
 }

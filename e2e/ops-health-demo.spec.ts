@@ -27,6 +27,8 @@ test('lets a demo moderator open app health and keeps it off a regular diner', a
   await page.getByTestId('moderation-health-link').click();
   await expect(page.getByTestId('ops-health-list')).toBeVisible();
   await expect(page.getByText('412 of 2000')).toBeVisible();
+  await expect(page.getByTestId('ops-health-precheck')).toBeVisible();
+  await expect(page.getByText('Retakes saved')).toBeVisible();
   await page.getByTestId('ops-health-period-24h').click();
   await expect(page.getByTestId('ops-health-list')).toBeVisible();
   await page.getByTestId('ops-health-queue-appeals').click();
