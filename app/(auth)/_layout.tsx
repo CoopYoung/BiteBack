@@ -13,6 +13,8 @@ export default function AuthLayout() {
       <Stack.Screen name="signup" />
       <Stack.Screen name="reset" />
       <Stack.Screen name="new-password" />
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="terms" />
     </Stack>
   );
 }

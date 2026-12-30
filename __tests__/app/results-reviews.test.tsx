@@ -41,6 +41,7 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchOwnRestaurantVerdict: jest.fn().mockResolvedValue(null),
   fetchRestaurantVerdictTally: jest.fn().mockResolvedValue({ goCount: 0, avoidCount: 0, totalCount: 0, goPct: null }),
   saveRestaurantVerdict: jest.fn(),
+  submitContentReport: jest.fn(),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

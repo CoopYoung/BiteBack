@@ -38,7 +38,7 @@ describe('scan fallbacks', () => {
     const parsed = await scanReceiptPhoto({ imageUri: 'data:image/jpeg;base64,abc' });
     expect(parsed.scanError).toBe('limit');
     expect(parsed.scanMessage).toBe(
-      "You've used today's 10 free scans. Enter this one by hand, or go premium for more.",
+      "You've used today's 10 free scans. Enter this one by hand.",
     );
   });
 

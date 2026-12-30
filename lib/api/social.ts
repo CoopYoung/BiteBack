@@ -23,6 +23,7 @@ import {
 } from '@/lib/demo';
 import { commentBody } from '@/lib/comments';
 import { CAPTION_MAX } from '@/lib/textLimits';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import { asNumber } from '@/lib/utils';
 import {
   AppNotification,
@@ -58,6 +59,7 @@ export async function createPost(
   params: { receiptId?: string; caption: string; imageUrl?: string }
 ): Promise<Post> {
   const caption = params.caption.trim().slice(0, CAPTION_MAX);
+  assertAllowedUserText(caption);
   if (isDemoMode()) return demoCreatePost(userId, { ...params, caption });
   try {
     const { data, error } = await supabase
@@ -276,6 +278,7 @@ export async function createPostComment(
 ): Promise<PostComment> {
   const text = commentBody(body);
   if (!text) throw new Error('Failed to create comment: comment body required');
+  assertAllowedUserText(text);
   if (isDemoMode()) return demoCreatePostComment(userId, postId, text);
   try {
     const { data, error } = await supabase

@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { COLORS, THEME } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
+import { AuthLegalLinks } from '@/components/AuthLegalLinks';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -46,8 +47,8 @@ export default function SignupScreen() {
     try {
       await signUp(email, password, username);
       router.replace('/(tabs)');
-    } catch (err: any) {
-      setError(err.message || 'Failed to sign up');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to sign up');
     } finally {
       setIsLoading(false);
     }
@@ -146,6 +147,7 @@ export default function SignupScreen() {
             <Text style={styles.link}>Sign in</Text>
           </TouchableOpacity>
         </View>
+        <AuthLegalLinks />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -161,6 +163,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.lg,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   header: {
     marginBottom: THEME.spacing.xl,

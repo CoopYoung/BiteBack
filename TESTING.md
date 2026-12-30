@@ -365,6 +365,9 @@ count to appeals. A regular demo diner does not see the review queue.
 Legal screens: Profile opens Privacy, Terms, About, and Open-source
 licenses. About shows version, build, and git commit. Delete Account
 stays on Profile. Demo mode covers the same About and Privacy path.
+Signed-out Login also opens Privacy and Terms. Demo App Review checks
+cover the calorie estimate notice, review reporting, and the absence of
+premium checkout copy.
 `npm run check:store` fails if a camera or photo permission string is
 missing.
 The demo insights suite sets a monthly budget, checks spend and the

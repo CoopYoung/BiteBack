@@ -10,6 +10,7 @@ interface LegalDocumentProps {
   sections: LegalSection[];
   testID: string;
   backTestID: string;
+  backHref?: '/(tabs)/profile' | '/';
   header?: ReactNode;
   footer?: ReactNode;
 }
@@ -19,6 +20,7 @@ export function LegalDocument({
   sections,
   testID,
   backTestID,
+  backHref = '/(tabs)/profile',
   header,
   footer,
 }: LegalDocumentProps) {
@@ -39,7 +41,7 @@ export function LegalDocument({
       <View style={styles.top}>
         <ScreenHeader
           title={title}
-          onBack={() => router.push('/(tabs)/profile')}
+          onBack={() => router.push(backHref)}
           backTestID={backTestID}
         />
       </View>

@@ -26,6 +26,7 @@ export default defineConfig({
     '**/q27-demo.spec.ts',
     '**/scan-precheck-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
+    '**/app-review-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

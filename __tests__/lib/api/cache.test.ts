@@ -57,6 +57,20 @@ describe('withOfflineCache', () => {
     ).rejects.toThrow('Failed to load: offline');
   });
 
+  it('ignores an unreadable cache even when skip is not set', async () => {
+    (AsyncStorage.getItem as jest.Mock).mockResolvedValue('not-json');
+
+    await expect(
+      withOfflineCache(
+        'cache:demo',
+        async () => {
+          throw new Error('offline');
+        },
+        'Failed to load',
+      ),
+    ).rejects.toThrow('Failed to load: offline');
+  });
+
   it('throws when there is nothing cached', async () => {
     await expect(
       withOfflineCache(

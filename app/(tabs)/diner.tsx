@@ -58,6 +58,7 @@ export default function DinerScreen() {
   const [following, setFollowing] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reportPost, setReportPost] = useState<Post | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -177,6 +178,16 @@ export default function DinerScreen() {
             }
           >
             <Text style={styles.date}>Appeal</Text>
+          </TouchableOpacity>
+        ) : null}
+        {item.user_id && item.user_id !== user?.id ? (
+          <TouchableOpacity
+            testID="diner-post-report"
+            accessibilityRole="button"
+            accessibilityLabel="Report post"
+            onPress={() => setReportPost(item)}
+          >
+            <Text style={styles.date}>Report</Text>
           </TouchableOpacity>
         ) : null}
         <View style={styles.postFooter}>
@@ -313,6 +324,38 @@ export default function DinerScreen() {
         title="Report this diner"
         onCancel={() => setReportOpen(false)}
         onSubmit={handleReportSubmit}
+      />
+      <ReportSheet
+        visible={reportPost != null}
+        title="Report this post"
+        onCancel={() => setReportPost(null)}
+        onSubmit={(reason: ContentReportReason, note: string) => {
+          if (!user?.id || !reportPost) return;
+          const target = reportPost;
+          setReportPost(null);
+          showAlert('Submit report', 'Send this report for review?', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Report',
+              onPress: () => {
+                void (async () => {
+                  try {
+                    await submitContentReport({
+                      reporterId: user.id,
+                      targetType: 'post',
+                      targetId: target.id,
+                      reason,
+                      note,
+                    });
+                    showAlert('Report sent', 'Thanks. We will review this.');
+                  } catch (err) {
+                    showAlert('Error', writeFailureMessage(err, 'Could not send this report'));
+                  }
+                })();
+              },
+            },
+          ]);
+        }}
       />
     </SafeAreaView>
   );

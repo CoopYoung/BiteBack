@@ -197,7 +197,9 @@ app/_layout.tsx  ←  Root layout
 │   ├── index            → /  — Login screen
 │   ├── signup           → /signup — Registration screen
 │   ├── reset            → /reset — Request a password reset email
-│   └── new-password     → /new-password — Set a password from the recovery link
+│   ├── new-password     → /new-password — Set a password from the recovery link
+│   ├── privacy          → /privacy — Privacy policy before sign-in
+│   └── terms            → /terms — Terms of use before sign-in
 │
 └── (tabs)/              ← Bottom tab navigator, shown when logged in
     ├── index            → / (home tab) — Dashboard

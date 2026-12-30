@@ -68,7 +68,7 @@ describe('vision receipt schema', () => {
 describe('scan fallback copy and caps', () => {
   it('uses a premium message only for free diners at the cap', () => {
     expect(scanFallbackMessage('limit', 'free', 10)).toBe(
-      "You've used today's 10 free scans. Enter this one by hand, or go premium for more.",
+      "You've used today's 10 free scans. Enter this one by hand.",
     );
     expect(scanFallbackMessage('limit', 'premium', 100)).toBe(
       "You've used today's 100 scans. Enter this one by hand.",

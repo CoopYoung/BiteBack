@@ -648,6 +648,12 @@ describe('createPost', () => {
 
     await expect(createPost('u1', { caption: 'hi' })).rejects.toThrow('Failed to create post');
   });
+
+  it('rejects an objectionable caption before insert', async () => {
+    await expect(createPost('u1', { caption: 'kill yourself' })).rejects.toThrow(
+      'This text is not allowed',
+    );
+  });
 });
 
 describe('fetchRecentPosts', () => {

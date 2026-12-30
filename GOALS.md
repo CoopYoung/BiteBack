@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q34 App Store Review Guidelines readiness** — see Completed.
+
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
 
 - [x] **Q31 compare restaurants side by side** — see Completed.
@@ -140,6 +142,16 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
+  Notes: Signed-out Privacy and Terms, clearer third-party AI vision
+  disclosure, calorie estimate notices, UGC filtering, report actions on
+  receipt reviews and diner posts, storage-safe account deletion, and
+  removal of premium checkout copy. Guest browse of Discover and
+  leaderboards stays documented: the auth gate still requires sign-in.
+  Apply `20261230160000_ugc_content_filter.sql`. See
+  `docs/app-review-audit.md`.
+  Lint 0 errors, tsc clean, unit 974, integration 174, Playwright 21 live + 31 demo.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.
