@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q38 city cold start** — see Completed.
+
 - [x] **Q34 App Store Review Guidelines readiness** — see Completed.
 
 - [x] **Q29 make score refreshes scale** — see Completed.
@@ -146,6 +148,21 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q38 city cold start** — 2026-12-30
+  Notes: Sparse cities show aggregate scan/diner progress toward the
+  existing 5-sample / 2-diner Go/Avoid floor, a Scan a receipt action,
+  and a biteback:// invite. Empty cities offer same-country fallbacks
+  by backed scan volume, country/global boards, and the diner's own
+  stats. Restaurant and dish pages below the sample floor show Be the
+  first without inventing scores. The first scored scan in a city
+  shows a reduced-motion-aware note. Moderators can add labeled
+  Editor's picks with no scores. Demo city: Boise. Migration:
+  `20261230200000_city_cold_start.sql`.
+  Review fixes: Discover cold start scrolls inside the list, unlock
+  follows the server, editor picks are RPC-only and keyed by city and
+  country, and the offline cache is per user.
+  Lint 0 errors, tsc clean, unit 1021, integration 184, Playwright 21 live + 34 demo.
 
 - [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
   Notes: Signed-out Privacy and Terms, clearer third-party AI vision

@@ -17,6 +17,11 @@ test('shows the Bitter Scale badge in demo mode', async ({ page }) => {
   await expect(page.getByText('Excellent Deal')).toHaveCount(0);
 
   await page.getByTestId('results-restaurant-page').click();
+  await expect(page.getByTestId('restaurant-be-first')).toBeVisible();
+
+  await page.getByTestId('tab-home').click();
+  await page.getByTestId('home-discover').click();
+  await page.getByTestId('discover-row').first().click();
   await expect(page.getByTestId('restaurant-bitter-scale')).toBeVisible();
   await expect(page.getByTestId('restaurant-bitter-scale-score')).toBeVisible();
   await expect(page.getByTestId('restaurant-bitter-breakdown')).toBeVisible();
