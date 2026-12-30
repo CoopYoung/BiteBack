@@ -152,7 +152,9 @@ Competitive gaps that stay inside the approved packages, in order:
   `20261230120000_score_refresh_scale.sql`. Hosted: schedule incremental
   every 5 minutes and a nightly full rebuild.
   After timings: 30k full ~5.5–7.9s, 100k full ~12–16s.
-  Lint 0 errors, tsc clean, unit 952, integration 176, Playwright 21 live + 29 demo.
+  Lint 0 errors, tsc clean, unit 968, integration 177, Playwright 21 live + 30 demo.
+  After merging Q30, apply `20261230150000_ops_health_score_refresh_precheck.sql`
+  so App health keeps both photo pre-check counts and score-refresh fields.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.
