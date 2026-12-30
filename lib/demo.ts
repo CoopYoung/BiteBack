@@ -135,6 +135,7 @@ import {
   type RestaurantCompareResult,
 } from '@/lib/compareRestaurants';
 import {
+  DISH_SEARCH_MIN_SAMPLES,
   aggregateDishSearchHits,
   dietUsesVegetarianTags,
   pageDishSearchHits,
@@ -3883,8 +3884,11 @@ export function demoCompareRestaurants(refs: CompareRestaurantRef[]): Restaurant
       tasteScore: score?.components.taste ?? null,
       qualityScore: score?.components.quality ?? null,
       valueScore: score?.components.value ?? null,
-      typicalPrice: demoMedian(totals),
-      caloriesPerDollar: spend > 0 ? Math.round((calories / spend) * 10) / 10 : null,
+      typicalPrice: receipts.length >= DISH_SEARCH_MIN_SAMPLES ? demoMedian(totals) : null,
+      caloriesPerDollar:
+        receipts.length >= DISH_SEARCH_MIN_SAMPLES && spend > 0
+          ? Math.round((calories / spend) * 10) / 10
+          : null,
       pricedSampleCount: receipts.length,
       scoreDelta:
         score?.score != null && fourWeeksAgo

@@ -4,6 +4,10 @@
   hidden authors, the viewer's blocks, and the per-diner receipt cap.
   Stored scores stay the same public aggregates the restaurant page uses.
   The payload never includes receipt ids, user ids, or private profile columns.
+  Restaurant typical price and calories per dollar stay hidden until the
+  priced sample reaches dish_search_min_samples(), so one receipt cannot
+  reveal one diner's spend. Receipt lookups compare restaurant_key and
+  city_key directly so the restaurant/city index is used.
 */
 
 CREATE OR REPLACE FUNCTION public.compare_restaurant_limit()
@@ -93,18 +97,18 @@ BEGIN
         ranked.total_calories
       FROM (
         SELECT
-          COALESCE(r.restaurant_key, '') AS restaurant_key,
-          COALESCE(r.city_key, '') AS city_key,
+          r.restaurant_key AS restaurant_key,
+          r.city_key AS city_key,
           r.total,
           r.total_calories,
           ROW_NUMBER() OVER (
-            PARTITION BY r.user_id, COALESCE(r.restaurant_key, ''), COALESCE(r.city_key, '')
+            PARTITION BY r.user_id, r.restaurant_key, r.city_key
             ORDER BY r.created_at DESC, r.id
           ) AS user_rank
         FROM public.receipts r
         JOIN picked p
-          ON p.restaurant_key = COALESCE(r.restaurant_key, '')
-         AND p.city_key = COALESCE(r.city_key, '')
+          ON p.restaurant_key = r.restaurant_key
+         AND p.city_key = r.city_key
         WHERE r.total > 0
           AND NOT public.is_user_hidden(r.user_id)
           AND NOT (r.user_id = ANY (v_blocked))
@@ -115,9 +119,13 @@ BEGIN
       SELECT
         cr.restaurant_key,
         cr.city_key,
-        percentile_cont(0.5) WITHIN GROUP (ORDER BY cr.total) AS typical_price,
         CASE
-          WHEN COALESCE(SUM(cr.total), 0) > 0
+          WHEN COUNT(*) >= public.dish_search_min_samples()
+            THEN percentile_cont(0.5) WITHIN GROUP (ORDER BY cr.total)
+          ELSE NULL
+        END AS typical_price,
+        CASE
+          WHEN COUNT(*) >= public.dish_search_min_samples() AND COALESCE(SUM(cr.total), 0) > 0
             THEN ROUND((SUM(COALESCE(cr.total_calories, 0))::numeric / SUM(cr.total)), 1)
           ELSE NULL
         END AS calories_per_dollar,
@@ -183,8 +191,8 @@ BEGIN
         ranked.calories
       FROM (
         SELECT
-          COALESCE(r.restaurant_key, '') AS restaurant_key,
-          COALESCE(r.city_key, '') AS city_key,
+          r.restaurant_key AS restaurant_key,
+          r.city_key AS city_key,
           public.item_key(li.item_name) AS item_key,
           li.item_name,
           li.price,
@@ -192,16 +200,16 @@ BEGIN
           ROW_NUMBER() OVER (
             PARTITION BY
               r.user_id,
-              COALESCE(r.restaurant_key, ''),
-              COALESCE(r.city_key, ''),
+              r.restaurant_key,
+              r.city_key,
               public.item_key(li.item_name)
             ORDER BY r.created_at DESC, r.id, li.id
           ) AS user_rank
         FROM public.line_items li
         JOIN public.receipts r ON r.id = li.receipt_id
         JOIN picked p
-          ON p.restaurant_key = COALESCE(r.restaurant_key, '')
-         AND p.city_key = COALESCE(r.city_key, '')
+          ON p.restaurant_key = r.restaurant_key
+         AND p.city_key = r.city_key
         WHERE r.total > 0
           AND NOT public.is_user_hidden(r.user_id)
           AND NOT (r.user_id = ANY (v_blocked))

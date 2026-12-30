@@ -337,11 +337,15 @@ export function RestaurantComparePanel({
               ? 'No saved restaurants'
               : source === 'history'
                 ? 'No restaurants in history'
-                : 'Search a city'
+                : query.trim()
+                  ? 'No restaurants found'
+                  : 'Search a city'
           }
           body={
             source === 'search'
-              ? 'Enter a city and a restaurant name to find a place to compare.'
+              ? query.trim()
+                ? 'Try a different name or city.'
+                : 'Enter a city and a restaurant name to find a place to compare.'
               : 'Save a restaurant or scan a receipt, then pick it here.'
           }
         />

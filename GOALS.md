@@ -150,7 +150,11 @@ Competitive gaps that stay inside the approved packages, in order:
   Same-name restaurants stay distinct by city. Web keeps mode and picks
   in the URL. Apply `20261230140000_compare_restaurants.sql`. No new
   hosted schedule. No personal-data table was added.
-  Lint 0 errors, tsc clean, unit 951, integration 171, Playwright 21 live + 28 demo.
+  Lint 0 errors, tsc clean, unit 951, integration 172, Playwright 21 live + 28 demo.
+  Review follow-up: typical price and calories per dollar stay hidden
+  until two priced receipts exist, receipt lookups use the restaurant
+  and city keys directly, and an empty city search says no restaurants
+  were found.
 
 - [x] **Q28 saved restaurant and dish alerts** — 2026-12-29
   Notes: Diners can save a dish from its page. A saved restaurant or

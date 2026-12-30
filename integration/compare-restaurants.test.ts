@@ -119,4 +119,27 @@ describe('compare restaurants', () => {
     });
     expect(denied.error).toBeTruthy();
   });
+
+  it('hides typical price and calories per dollar until two priced receipts exist', async () => {
+    const city = `Soloville ${Date.now().toString(36)}`;
+    const diners = await Promise.all([createTestUser(city), createTestUser(city)]);
+    created.push(...diners);
+    await saveDish(diners[0], 'Solo Grill', city, 'Solo Bowl', 23.45, 800);
+    await saveDish(diners[0], 'Pair Grill', city, 'Pair Bowl', 12, 600);
+    await saveDish(diners[1], 'Pair Grill', city, 'Pair Bowl', 14, 700);
+
+    await useApiAs(diners[1]);
+    const result = await fetchRestaurantCompare([
+      { restaurantName: 'Solo Grill', city },
+      { restaurantName: 'Pair Grill', city },
+    ]);
+    const solo = result.restaurants.find((row) => row.restaurantKey === 'solo grill');
+    const pair = result.restaurants.find((row) => row.restaurantKey === 'pair grill');
+    expect(solo?.pricedSampleCount).toBe(1);
+    expect(solo?.typicalPrice).toBeNull();
+    expect(solo?.caloriesPerDollar).toBeNull();
+    expect(pair?.pricedSampleCount).toBe(2);
+    expect(pair?.typicalPrice).toBe(13);
+    expect(pair?.caloriesPerDollar).not.toBeNull();
+  });
 });
