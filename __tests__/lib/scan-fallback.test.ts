@@ -108,4 +108,67 @@ describe('scan fallbacks', () => {
       }),
     );
   });
+
+  it('drops a LANE Ave line that a live scan response still included', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        receipt: {
+          restaurantName: 'WHATABURGER',
+          city: 'Callaway',
+          date: '2023-02-04',
+          items: [
+            { name: 'LANE Ave', price: 7.58, quantity: 1, calories: null },
+            { name: 'SM COKE, EASY ICE', price: 2.19, quantity: 1, calories: null },
+          ],
+          subtotal: 9.77,
+          tax: 0.68,
+          total: 10.45,
+        },
+      },
+      error: null,
+    });
+    const parsed = await scanReceiptPhoto({ imageUri: 'data:image/jpeg;base64,abc' });
+    expect(parsed.items.map((item) => item.name)).toEqual(['SM COKE, EASY ICE']);
+  });
+
+  it('keeps Tender Chicken from a live scan response', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        receipt: {
+          restaurantName: 'Cafe',
+          city: 'Austin',
+          date: '2026-12-28',
+          items: [
+            { name: 'Tender Chicken', price: 8, quantity: 1, calories: null },
+            { name: 'Cash 50.00', price: 50, quantity: 1, calories: null },
+          ],
+          total: 8,
+        },
+      },
+      error: null,
+    });
+    const parsed = await scanReceiptPhoto({ imageUri: 'data:image/jpeg;base64,abc' });
+    expect(parsed.items.map((item) => item.name)).toEqual(['Tender Chicken']);
+  });
+
+  it('passes through a date that needs confirmation', async () => {
+    mockSupabase.functions.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        receipt: {
+          restaurantName: 'WHATABURGER',
+          city: 'Callaway',
+          date: '2023-02-04',
+          dateNeedsConfirm: true,
+          items: [{ name: 'Taco', price: 3, quantity: 1, calories: null }],
+          total: 3,
+        },
+      },
+      error: null,
+    });
+    const parsed = await scanReceiptPhoto({ imageUri: 'data:image/jpeg;base64,abc' });
+    expect(parsed.dateNeedsConfirm).toBe(true);
+  });
 });

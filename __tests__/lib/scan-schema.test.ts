@@ -33,6 +33,7 @@ describe('vision receipt schema', () => {
     expect(result.receipt.items[0]?.price).toBe(18);
     expect(result.receipt.items[0]?.unitPrice).toBe(9);
     expect(result.receipt.currency).toBe('USD');
+    expect(result.receipt.date).toBeNull();
   });
 
   it('rejects a non-receipt and unreadable payload', () => {

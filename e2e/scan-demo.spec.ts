@@ -96,6 +96,29 @@ test('falls back to manual entry when a demo scan cannot read the photo', async 
   expect(await saved).toContain('Receipt saved');
 });
 
+test('asks the diner to confirm a date the demo scan could not verify', async ({ page }) => {
+  await signInDemo(page);
+  await page.evaluate(() => sessionStorage.setItem('biteback-demo-scan-date-check', '1'));
+  await page.getByTestId('tab-scan').click();
+  await chooseGalleryPhoto(page);
+
+  await expect(page.getByText('Review receipt')).toBeVisible();
+  await expect(page.getByTestId('results-date-check')).toContainText('Check the date');
+  await page.getByTestId('results-confirm-date').click();
+  await expect(page.getByTestId('results-date-check')).toHaveCount(0);
+});
+
+test('warns when a demo scan has low extraction confidence', async ({ page }) => {
+  await signInDemo(page);
+  await page.evaluate(() => sessionStorage.setItem('biteback-demo-scan-low-confidence', '1'));
+  await page.getByTestId('tab-scan').click();
+  await chooseGalleryPhoto(page);
+
+  await expect(page.getByText('Review receipt')).toBeVisible();
+  await expect(page.getByTestId('results-extraction-warning')).toContainText('Check the items, or retake the photo');
+  await expect(page.getByTestId('results-retake-photo')).toBeVisible();
+});
+
 test('blocks a demo scan when no scans remain', async ({ page }) => {
   await signInDemo(page);
   await page.evaluate(() => sessionStorage.setItem('biteback-demo-scans-used', '10'));

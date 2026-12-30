@@ -33,6 +33,11 @@ describe('receipt review totals', () => {
     expect(totalsMismatch([], 1, 0, 8)).toBe(false);
   });
 
+  it('subtracts a preserved discount from the computed total', () => {
+    expect(computedReceiptTotal(items, 1, 0, 2).computedTotal).toBe(10);
+    expect(totalsMismatch(items, 1, 0, 10, 2)).toBe(false);
+  });
+
   it('reconstructs tip from subtotal, tax, and total', () => {
     expect(impliedTip(7, 1, 10)).toBe(2);
   });
