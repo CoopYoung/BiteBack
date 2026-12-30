@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ receiptId: 'r1' }),
-  useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), replace: jest.fn(), push: jest.fn() }),
 }));
 
 jest.mock('@/contexts/AuthContext', () => ({
@@ -41,6 +41,7 @@ jest.mock('@/lib/api', () => ({ ...jest.requireMock('@/lib/services/realtime'),
   fetchOwnRestaurantVerdict: jest.fn().mockResolvedValue(null),
   fetchRestaurantVerdictTally: jest.fn().mockResolvedValue({ goCount: 0, avoidCount: 0, totalCount: 0, goPct: null }),
   saveRestaurantVerdict: jest.fn(),
+  submitContentReport: jest.fn(),
 }));
 
 jest.mock('@/lib/services/receipt', () => ({

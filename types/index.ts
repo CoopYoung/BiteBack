@@ -556,6 +556,9 @@ export interface OpsHealth {
   exports_by_day: OpsHealthDayCount[];
   last_cleanup_app_errors: string | null;
   last_cleanup_read_notifications: string | null;
+  last_refresh_bitter_scores: string | null;
+  score_refresh_dirty_cities: number;
+  score_refresh_stale: boolean;
   scan_prompt_tokens: number;
   scan_completion_tokens: number;
   scan_total_tokens: number;

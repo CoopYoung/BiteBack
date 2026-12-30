@@ -76,6 +76,7 @@ describe('ops health', () => {
     const notices = await service.rpc('cleanup_read_notifications');
     expect(notices.error).toBeNull();
 
+    await service.rpc('refresh_bitter_scores_full');
     await useApiAs(moderator);
     const health = await fetchOpsHealth(7);
     expect(health.days).toBe(7);
@@ -83,6 +84,10 @@ describe('ops health', () => {
     expect(health.global_scan_cap).toBeGreaterThan(0);
     expect(health.last_cleanup_app_errors).toBeTruthy();
     expect(health.last_cleanup_read_notifications).toBeTruthy();
+    expect(health.last_refresh_bitter_scores).toBeTruthy();
+    expect(health.score_refresh_stale).toBe(false);
+    expect(health.precheck_passed).toBeGreaterThanOrEqual(0);
+    expect(health.precheck_warned).toBeGreaterThanOrEqual(0);
     const payload = JSON.stringify(health);
     expect(payload).not.toContain(diner.id);
     expect(payload).not.toContain(diner.email);

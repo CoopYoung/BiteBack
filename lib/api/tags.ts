@@ -3,6 +3,7 @@ import { ItemTag, ItemTagTally, ItemTagVote } from '@/types';
 import { withOfflineCache } from '@/lib/api/cache';
 import { isValidTag, normalizeTag, type TagVoteValue } from '@/lib/tags';
 import { restaurantKey } from '@/lib/restaurantKeys';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import {
   demoCreateItemTag,
   demoFetchItemTagContext,
@@ -83,6 +84,7 @@ export async function createItemTag(lineItemId: string, tag: string): Promise<It
   if (!isValidTag(normalized)) {
     throw new Error('Failed to add tag: use 1 to 24 characters');
   }
+  assertAllowedUserText(normalized);
   if (isDemoMode()) return demoCreateItemTag(lineItemId, normalized);
 
   try {
@@ -134,6 +136,7 @@ export async function setItemTagVote(input: {
   if (!itemName || !isValidTag(tag)) {
     throw new Error('Failed to save tag vote: use 1 to 24 characters');
   }
+  assertAllowedUserText(tag);
   if (isDemoMode()) {
     demoSetItemTagVote({ ...input, itemName, restaurantName, tag });
     return;

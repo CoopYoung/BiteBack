@@ -172,6 +172,18 @@ describe('AuthContext', () => {
     expect(result.current.user?.display_name).toBe('chosenname');
   });
 
+  it('rejects an objectionable signup username before creating an account', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    await expect(
+      result.current.signUp('ada@biteback.test', 'password123', 'kill yourself')
+    ).rejects.toThrow('This text is not allowed');
+    expect(mockAuth.signUp).not.toHaveBeenCalled();
+  });
+
   it('signIn calls signInWithPassword', async () => {
     (mockAuth.signInWithPassword as jest.Mock).mockResolvedValue({
       data: { user: { id: 'u1' }, session: {} },

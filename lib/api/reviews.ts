@@ -4,6 +4,7 @@ import { demoRestaurantReviews, isDemoMode } from '@/lib/demo';
 import { RestaurantReview } from '@/types';
 import { dropCached, withOfflineCache } from '@/lib/api/cache';
 import { scoreLimitMessage } from '@/lib/scoreLimits';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import { applyNewestPage, pageLimit, type TimeIdCursor } from '@/lib/paging';
 import {
   parseRating,
@@ -111,6 +112,8 @@ export async function saveRestaurantReview(input: {
   if (body.length > REVIEW_BODY_MAX) {
     throw new Error('Failed to save review: review is too long');
   }
+  assertAllowedUserText(body);
+  assertAllowedUserText(input.restaurantName);
 
   try {
     const { data, error } = await supabase

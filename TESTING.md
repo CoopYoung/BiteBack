@@ -203,6 +203,14 @@ What this suite checks:
   classify Go now, hidden gems, slipping, and Avoid from aggregates.
   City search matches `ILIKE` within one city and pages with limit and
   offset.
+- Score refresh scale: an incremental city refresh matches a full
+  rebuild for restaurant and item scores. Hidden authors drop out of
+  the stored sample count. A diner cannot call
+  `refresh_bitter_scores_incremental` or `refresh_bitter_scores_full`.
+  Saved-item alerts still generate from `refresh_bitter_scores`.
+  A scoped refresh also updates weekly history and `city_dish_scores`
+  for sparse cities whose global prior changed. A concurrent receipt
+  write in the same city returns without waiting on the dirty-city row.
 - City dish search: `search_city_dishes` matches normalized item names in
   one city, pages with a keyset cursor, and returns dish, restaurant,
   typical price, calories, and Bitter Scale aggregates. Hidden and
@@ -246,7 +254,8 @@ What this suite checks:
   read `ops_job_runs` or `receipt_scan_refunds`. A moderator and an
   admin receive aggregate counts. The payload does not include another
   diner's id, email, stack, or cache payload. Cleanup jobs record the
-  last run. A refunded scan increments the refunded count once.
+  last run. Score refresh records the last run, dirty city count, and
+  a stale flag. A refunded scan increments the refunded count once.
   Diners and moderators cannot grant themselves admin. Actual cache hits and
   retained export history are counted, and error messages redact tokens.
 - `app_errors`: a signed-in diner and an anonymous client can insert.
@@ -372,6 +381,9 @@ count to appeals. A regular demo diner does not see the review queue.
 Legal screens: Profile opens Privacy, Terms, About, and Open-source
 licenses. About shows version, build, and git commit. Delete Account
 stays on Profile. Demo mode covers the same About and Privacy path.
+Signed-out Login also opens Privacy and Terms. Demo App Review checks
+cover the calorie estimate notice, review reporting, and the absence of
+premium checkout copy.
 `npm run check:store` fails if a camera or photo permission string is
 missing, if the iOS privacy manifest is incomplete, or if unused
 permissions appear. `npm run release:check` is a separate release-time
@@ -399,9 +411,23 @@ band-colored weekly bars, confirms Go/Avoid buttons are 44pt and equal
 width, saves a restaurant to raise a glass toast above the tab bar,
 dismisses a notification row, and checks that flexed lists stay inside
 the screen above the tab bar.
+The demo score-refresh suite opens Discover and checks that scored
+restaurants still render.
 The demo Q30 suite shows scan photo tips, opens a preview of a generated
 receipt, warns on a blurry generated photo, retakes, then scans a sharp
 generated receipt. Gallery scan helpers confirm the preview before review.
+
+## Score refresh benchmark
+
+Not run in CI. After `npx supabase start`:
+
+```bash
+node scripts/benchmark-score-refresh.mjs --receipts=30000,100000
+```
+
+The seed writes `bench_*` profiles, receipts, line items, ratings, and
+saved restaurants/dishes. The script prints full and incremental refresh
+timings.
 
 ## Receipt eval harness
 

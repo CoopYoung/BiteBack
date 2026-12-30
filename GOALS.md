@@ -28,6 +28,10 @@ When writing goals, be specific about:
 
 - [x] **Q38 city cold start** — see Completed.
 
+- [x] **Q34 App Store Review Guidelines readiness** — see Completed.
+
+- [x] **Q29 make score refreshes scale** — see Completed.
+
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
@@ -156,6 +160,31 @@ Competitive gaps that stay inside the approved packages, in order:
   Editor's picks with no scores. Demo city: Boise. Migration:
   `20261230200000_city_cold_start.sql`.
   Lint 0 errors, tsc clean, unit 993, integration 175, Playwright 21 live + 30 demo.
+
+- [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
+  Notes: Signed-out Privacy and Terms, clearer third-party AI vision
+  disclosure, calorie estimate notices, UGC filtering, report actions on
+  receipt reviews and diner posts, storage-safe account deletion, and
+  removal of premium checkout copy. Guest browse of Discover and
+  leaderboards stays documented: the auth gate still requires sign-in.
+  Apply `20261230160000_ugc_content_filter.sql`. See
+  `docs/app-review-audit.md`.
+  Lint 0 errors, tsc clean, unit 998, integration 179, Playwright 21 live + 31 demo
+  after merging Q29 main.
+
+- [x] **Q29 make score refreshes scale** — 2026-12-30
+  Notes: Full refresh at 30k receipts was ~151s, almost all in nested
+  percentile work. Compute is now set-based and upserts score rows.
+  Writes mark dirty cities and refresh when the lock is free.
+  `refresh_bitter_scores_incremental()` catches dirty cities.
+  `refresh_bitter_scores_full()` rebuilds everything. Saved-item alerts
+  still run inside `refresh_bitter_scores()`. Apply
+  `20261230120000_score_refresh_scale.sql`. Hosted: schedule incremental
+  every 5 minutes and a nightly full rebuild.
+  After timings: 30k full ~5.5–7.9s, 100k full ~12–16s.
+  Lint 0 errors, tsc clean, unit 981, integration 177.
+  After merging Q30, apply `20261230149000_ops_health_score_refresh_precheck.sql`
+  so App health keeps both photo pre-check counts and score-refresh fields.
 
 - [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
   Notes: `eas.json` adds preview and production profiles, remote app

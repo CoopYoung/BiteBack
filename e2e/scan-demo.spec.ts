@@ -107,7 +107,8 @@ test('blocks a demo scan when no scans remain', async ({ page }) => {
   await page.getByTestId('tab-scan').click();
   await expect(page.getByTestId('scan-remaining')).toContainText('0 scans left today');
   await expect(page.getByTestId('scan-limit')).toBeVisible();
-  await expect(page.getByTestId('scan-premium-link')).toBeVisible();
+  await expect(page.getByTestId('scan-manual-entry')).toBeVisible();
+  await expect(page.getByTestId('scan-premium-link')).toHaveCount(0);
   await expect(page.getByTestId('scan-gallery-fallback')).toBeDisabled();
   await expect(page.getByText('Review receipt')).toHaveCount(0);
   await expect(page.getByTestId('scan-limit')).toBeVisible();

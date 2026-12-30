@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
@@ -12,7 +12,9 @@ import { GlassTabBar } from '@/components/GlassTabBar';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const tabBarHeight = 72 + insets.bottom;
+  const wide = width >= 768;
 
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
@@ -23,7 +25,25 @@ export default function TabLayout() {
       <Tabs
         screenLayout={({ children, route }) => (
           <ErrorBoundary screen={route.name}>
-            <View style={{ flex: 1, paddingBottom: tabBarHeight }}>{children}</View>
+            <View
+              style={{
+                flex: 1,
+                paddingBottom: tabBarHeight,
+                alignItems: wide ? 'center' : undefined,
+                backgroundColor: COLORS.bg,
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  width: '100%',
+                  maxWidth: wide ? 768 : undefined,
+                  backgroundColor: COLORS.bg,
+                }}
+              >
+                {children}
+              </View>
+            </View>
           </ErrorBoundary>
         )}
         tabBar={(props) => <GlassTabBar {...props} height={tabBarHeight} />}
