@@ -16,7 +16,7 @@ test('opens a sample chicken burrito dish from Discover and the restaurant page'
   await expect(page.getByTestId('discover-dish-row').first()).toBeVisible();
   await page.getByTestId('discover-dish-row').first().click();
 
-  await expect(page.getByTestId('dish-page-name')).toHaveText('Chicken burrito (sample)');
+  await expect(page.getByTestId('dish-page-name')).toHaveText(/Chicken burrito\s+\(sample\)/);
   await expect(page.getByTestId('dish-bitter-scale')).toBeVisible();
   await expect(page.getByTestId('dish-bitter-scale-band')).toBeVisible();
   await expect(page.getByTestId('dish-bitter-scale')).toHaveAttribute(
@@ -36,7 +36,7 @@ test('opens a sample chicken burrito dish from Discover and the restaurant page'
   await page.getByTestId('dish-restaurant-link').click();
   await expect(page.getByTestId('restaurant-page-name')).toBeVisible();
   await page.getByTestId('restaurant-item-chicken burrito (sample)').click();
-  await expect(page.getByTestId('dish-page-name')).toHaveText('Chicken burrito (sample)');
+  await expect(page.getByTestId('dish-page-name')).toHaveText(/Chicken burrito\s+\(sample\)/);
   await page.getByTestId('dish-back').click();
   await expect(page.getByTestId('restaurant-page-name')).toBeVisible();
   await expect(page).toHaveURL(/\/restaurant/);

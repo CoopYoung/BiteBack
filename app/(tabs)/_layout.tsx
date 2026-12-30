@@ -1,14 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
-import { COLORS, GLASS, THEME } from '@/constants/colors';
+import { COLORS } from '@/constants/colors';
 import { DemoBanner } from '@/components/DemoBanner';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PendingSyncBanner } from '@/components/PendingSyncBanner';
 import { ScanQueueSync } from '@/components/ScanQueueSync';
 import { OnboardingGate } from '@/components/OnboardingGate';
-import { GlassTabBarBackground } from '@/components/GlassTabBarBackground';
+import { GlassTabBar } from '@/components/GlassTabBar';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -26,30 +26,15 @@ export default function TabLayout() {
             <View style={{ flex: 1, paddingBottom: tabBarHeight }}>{children}</View>
           </ErrorBoundary>
         )}
+        tabBar={(props) => <GlassTabBar {...props} height={tabBarHeight} />}
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: COLORS.white,
           tabBarInactiveTintColor: COLORS.gray500,
-          tabBarLabel: ({ color, focused, children }) => (
-            <View style={styles.tabItem}>
-              <View style={[styles.tabIndicator, focused ? styles.tabIndicatorOn : null]} />
-              <Text
-                testID={`tab-label-${String(children).toLowerCase()}`}
-                numberOfLines={1}
-                style={[styles.tabLabel, { color }]}
-              >
-                {children}
-              </Text>
-            </View>
-          ),
-          tabBarBackground: () => <GlassTabBarBackground />,
           tabBarStyle: {
             backgroundColor: 'transparent',
-            borderTopColor: GLASS.hairline,
             position: 'absolute',
             height: tabBarHeight,
-            paddingTop: 6,
-            paddingBottom: Math.max(insets.bottom, 6),
             elevation: 0,
           },
         }}
@@ -224,28 +209,3 @@ export default function TabLayout() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  tabItem: {
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    gap: THEME.spacing.xs,
-  },
-  tabIndicator: {
-    width: 16,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: 'transparent',
-  },
-  tabIndicatorOn: {
-    backgroundColor: COLORS.white,
-  },
-  tabLabel: {
-    fontSize: 11,
-    lineHeight: 14,
-    marginBottom: 4,
-    textAlign: 'center',
-    alignSelf: 'stretch',
-    fontWeight: THEME.weight.medium,
-  },
-});

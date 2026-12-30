@@ -16,6 +16,7 @@ interface ListRowProps {
   showChevron?: boolean;
   tone?: 'default' | 'danger';
   inset?: boolean;
+  embedded?: boolean;
 }
 
 /** Full-row press target with a chevron and a pressed highlight. */
@@ -32,6 +33,7 @@ export function ListRow({
   showChevron = true,
   tone = 'default',
   inset = false,
+  embedded = false,
 }: ListRowProps) {
   const label = accessibilityLabel ?? (subtitle ? `${title}. ${subtitle}` : title);
   const canPress = Boolean(onPress) && !disabled;
@@ -50,6 +52,7 @@ export function ListRow({
       style={({ pressed }) => [
         styles.row,
         inset ? styles.inset : null,
+        embedded ? styles.embedded : null,
         selected ? styles.selected : null,
         disabled ? styles.disabled : null,
         pressed && canPress ? styles.pressed : null,
@@ -84,6 +87,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: THEME.spacing.md,
     paddingVertical: THEME.spacing.sm,
     gap: THEME.spacing.sm,
+  },
+  embedded: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingRight: THEME.spacing.xs,
   },
   inset: {
     borderRadius: 0,

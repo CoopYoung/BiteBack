@@ -89,7 +89,7 @@ describe('Dish screen', () => {
   it('shows dish stats and opens the restaurant and a similar dish', async () => {
     const screen = render(<DishScreen />);
     await waitFor(() => {
-      expect(screen.getByTestId('dish-page-name')).toBeTruthy();
+      expect(screen.getByTestId('dish-page-name').props.children).toBe('Chicken burrito\u00A0(sample)');
     });
     expect(screen.getByTestId('dish-bitter-scale')).toBeTruthy();
     expect(screen.getByTestId('dish-bitter-scale').props.accessibilityLabel).toBe(

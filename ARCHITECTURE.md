@@ -83,6 +83,11 @@ BiteBack/
 │   ├── BitterScaleDial.tsx      ← Signature score ring
 │   ├── ScoreInfoSheet.tsx       ← Short explanation of the 0–100 score
 │   ├── GlassSurface.tsx         ← Frosted glass with web fallback
+│   ├── GlassTabBar.tsx          ← Glass tab bar with a sliding active mark
+│   ├── ToastHost.tsx            ← Stacked frosted toasts above the tab bar
+│   ├── SkeletonCrossfade.tsx    ← Cross-fade from a skeleton to loaded content
+│   ├── RowMotion.tsx            ← Exit motion for a dismissed or deleted row
+│   ├── DishSkeleton.tsx         ← Dish-page loading placeholder
 │   ├── PressableScale.tsx       ← Press dip with optional haptic
 │   ├── SegmentedControl.tsx     ← Sliding pill for segmented switches
 │   ├── Card.tsx                 ← Elevated surface with hairline border

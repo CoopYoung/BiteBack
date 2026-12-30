@@ -104,8 +104,10 @@ describe('HistoryScreen', () => {
         sort: 'newest',
       });
     });
-    expect(screen.queryByText('Unfinished scan')).toBeNull();
-    expect(screen.getByText('Gallery Grill')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByText('Unfinished scan')).toBeNull();
+      expect(screen.getByText('Gallery Grill')).toBeTruthy();
+    });
   });
 
   it('discards an unfinished scan', async () => {

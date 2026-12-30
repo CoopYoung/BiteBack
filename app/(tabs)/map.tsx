@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Icon } from '@/components/Icon';
 import { ListSkeleton } from '@/components/ListSkeleton';
 import { Screen } from '@/components/Screen';
+import { SkeletonCrossfade } from '@/components/SkeletonCrossfade';
 import { restaurantKey, cityKey } from '@/lib/restaurantKeys';
 import { bitterBandColor, type BitterScore } from '@/lib/bitterScale';
 import {
@@ -100,15 +101,7 @@ export default function MapScreen() {
     );
   }, [bitterScores, openRestaurant]);
 
-  if (isLoading) {
-    return (
-      <Screen>
-        <ListSkeleton testID="map-skeleton" accessibilityLabel="Loading restaurants" />
-      </Screen>
-    );
-  }
-
-  if (error) {
+  if (error && !isLoading) {
     return (
       <Screen>
         <EmptyState
@@ -126,6 +119,11 @@ export default function MapScreen() {
 
   return (
     <Screen>
+      <SkeletonCrossfade
+        loading={isLoading && spots.length === 0}
+        skeleton={<ListSkeleton testID="map-skeleton" accessibilityLabel="Loading restaurants" />}
+        style={styles.flex}
+      >
       <View style={styles.header}>
         <Text style={styles.title}>Nearby restaurants</Text>
         <Text testID="map-city" style={styles.subtitle}>
@@ -152,11 +150,15 @@ export default function MapScreen() {
           contentContainerStyle={styles.list}
         />
       )}
+      </SkeletonCrossfade>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   header: {
     paddingTop: THEME.spacing.md,
     marginBottom: THEME.spacing.md,

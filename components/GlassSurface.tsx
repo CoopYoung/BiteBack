@@ -9,6 +9,7 @@ interface GlassSurfaceProps {
   style?: ViewStyle;
   intensity?: number;
   strong?: boolean;
+  hairline?: boolean;
 }
 
 function blurSupported(): boolean {
@@ -25,6 +26,7 @@ export function GlassSurface({
   style,
   intensity = GLASS.blurIntensity,
   strong = false,
+  hairline = true,
 }: GlassSurfaceProps) {
   const canBlur = blurSupported();
   const fill = strong ? GLASS.fillStrong : GLASS.fill;
@@ -40,7 +42,7 @@ export function GlassSurface({
         />
       ) : null}
       <View pointerEvents="none" style={[styles.fill, { backgroundColor: fill }]} />
-      <View pointerEvents="none" style={styles.hairline} />
+      {hairline ? <View pointerEvents="none" style={styles.hairline} /> : null}
       {children}
     </View>
   );
