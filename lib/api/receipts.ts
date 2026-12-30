@@ -19,6 +19,7 @@ import {
   isDemoMode,
 } from '@/lib/demo';
 import { getReceiptImageUrl } from '@/lib/receiptImageStore';
+import { assertAllowedUserText } from '@/lib/contentFilter';
 import { bestMeals, SHARE_CARD_MEAL_LIMIT, type ShareMeal } from '@/lib/shareCard';
 import {
   DuplicateReceiptQuery,
@@ -272,6 +273,7 @@ export async function saveReceipt(
   const rounded = isFiniteCoordinate(rawLat, rawLng) && rawLat != null && rawLng != null
     ? roundCoordinate(rawLat, rawLng)
     : null;
+  assertAllowedUserText(params.restaurantName);
   if (isDemoMode()) {
     return demoSaveReceipt(receiptId, userId, {
       ...params,
@@ -410,6 +412,7 @@ export async function updateDraftReceipt(
     rawOcrText?: string;
   },
 ): Promise<void> {
+  if (params.restaurantName) assertAllowedUserText(params.restaurantName);
   if (isDemoMode()) {
     demoUpdateDraftReceipt(receiptId, userId, params);
     return;

@@ -28,14 +28,10 @@ export async function withOfflineCache<T>(
   } catch (error) {
     const cached = await AsyncStorage.getItem(cacheKey).catch(() => null);
     if (cached) {
-      if (options?.skipUnreadableCache) {
-        try {
-          return JSON.parse(cached) as T;
-        } catch {
-          // Unreadable cache. Surface the original failure.
-        }
-      } else {
+      try {
         return JSON.parse(cached) as T;
+      } catch {
+        // Unreadable cache. Surface the original failure.
       }
     }
     throw new Error(`${failureMessage}: ${failureDetail(error)}`);

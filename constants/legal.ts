@@ -60,7 +60,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'processors',
     title: 'Storage, receipt reading, and calorie lookup',
-    body: 'BiteBack uses Supabase to store account data, receipts, and photos. Receipt reading sends the receipt photo to the configured AI vision provider, or to a configured backup provider if needed, to read the restaurant, items, and prices. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself.',
+    body: 'BiteBack uses Supabase to store account data, receipts, and photos. When you scan a receipt photo, BiteBack sends that photo to a third-party AI vision service, and to a backup AI vision service if the first one cannot read it, so the service can extract the restaurant, items, and prices. That photo is processed to read the receipt. It is not used to identify you. Calorie lookup sends item names to USDA FoodData Central. The built-in food list is used when that lookup has no match. You can type or correct the values yourself, including entering a receipt by hand without sending a photo.',
   },
   {
     id: 'export',
@@ -98,7 +98,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     id: 'scores',
     title: 'Scores and crowd data',
-    body: 'Calories-per-dollar scores, restaurant scores, and crowd prices are estimates from diner-entered or looked-up data. They are not medical, dietary, or financial advice.',
+    body: 'Calories-per-dollar scores, restaurant scores, calorie counts, and crowd prices are estimates from diner-entered or looked-up data. They are not medical, dietary, or financial advice. Check with a qualified professional before making health decisions.',
   },
   {
     id: 'deletion',

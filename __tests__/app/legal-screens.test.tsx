@@ -37,7 +37,7 @@ describe('legal and info screens', () => {
     expect(screen.getByTestId('legal-draft-notice').props.children).toBe(DRAFT_NOTICE);
     expect(screen.getByText('Account and profile')).toBeTruthy();
     expect(screen.getByText(/foreground location/i)).toBeTruthy();
-    expect(screen.getByText(/AI vision provider/i)).toBeTruthy();
+    expect(screen.getByText(/third-party AI vision service/i)).toBeTruthy();
     expect(screen.getByText(/USDA FoodData Central/i)).toBeTruthy();
     expect(screen.getByTestId('privacy-export-link')).toBeTruthy();
     expect(screen.getByTestId('privacy-delete-link')).toBeTruthy();

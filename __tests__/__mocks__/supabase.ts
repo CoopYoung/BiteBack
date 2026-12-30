@@ -55,6 +55,10 @@ const mockAuth = {
     data: { session: null },
     error: null,
   }),
+  getUser: jest.fn().mockResolvedValue({
+    data: { user: null },
+    error: null,
+  }),
   signUp: jest.fn().mockResolvedValue({
     data: { user: null },
     error: null,
@@ -78,6 +82,7 @@ const mockStorage = {
       data: { publicUrl: 'https://example.com/test-image.jpg' },
     }),
     remove: jest.fn().mockResolvedValue({ error: null }),
+    list: jest.fn().mockResolvedValue({ data: [], error: null }),
   }),
 };
 
@@ -101,6 +106,7 @@ export const mockSupabase = {
 // Reset all mocks between tests
 export function resetSupabaseMocks() {
   mockAuth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  mockAuth.getUser.mockResolvedValue({ data: { user: null }, error: null });
   mockAuth.signUp.mockResolvedValue({ data: { user: null }, error: null });
   mockAuth.signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: null });
   mockAuth.signOut.mockResolvedValue({ error: null });

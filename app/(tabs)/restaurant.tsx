@@ -43,6 +43,7 @@ import { VerdictCard } from '@/components/VerdictCard';
 import { ScoreSparkline } from '@/components/ScoreSparkline';
 import { emptyRatingSummary } from '@/lib/ratings';
 import { ReportSheet } from '@/components/ReportSheet';
+import { CalorieEstimateNotice } from '@/components/CalorieEstimateNotice';
 import { showAlert } from '@/lib/alert';
 import { showToast } from '@/lib/toast';
 import { ListSkeleton } from '@/components/ListSkeleton';
@@ -458,6 +459,7 @@ export default function RestaurantScreen() {
                   {crowd.bestScore.toFixed(0)}
                 </Text>
                 <Text style={styles.scoreLabel}>calories per dollar</Text>
+                <CalorieEstimateNotice testID="restaurant-calorie-notice" />
                 <Text testID="restaurant-scan-count" style={styles.meta}>
                   {crowd.scanCount === 1 ? '1 scored scan' : `${crowd.scanCount} scored scans`}
                 </Text>
@@ -591,6 +593,9 @@ export default function RestaurantScreen() {
           onDelete={handleDeleteReview}
           currentUserId={user?.id}
           onReport={setReportReview}
+          onOpenAuthor={(userId) =>
+            router.push({ pathname: '/(tabs)/diner', params: { userId } })
+          }
           onAppeal={(review) =>
             router.push({
               pathname: '/(tabs)/appeal',

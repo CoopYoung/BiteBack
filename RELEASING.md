@@ -165,8 +165,9 @@ project, in filename order. Current latest on this branch's base:
 16. `20261230130000_scan_precheck_metrics.sql`
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
-19. `20261230180000_nearby_restaurants.sql`
-20. `20261230181000_receipt_pin_privacy.sql`
+19. `20261230160000_ugc_content_filter.sql`
+20. `20261230180000_nearby_restaurants.sql`
+21. `20261230181000_receipt_pin_privacy.sql`
 
 Nearby pins come from receipt coordinates. After this release, saving a
 receipt while foreground location is already granted stores a point

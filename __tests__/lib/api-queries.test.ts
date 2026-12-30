@@ -309,6 +309,17 @@ describe('fetchUserBadges', () => {
 });
 
 describe('saveReceipt', () => {
+  it('rejects an objectionable restaurant name', async () => {
+    await expect(
+      saveReceipt('r1', 'user-123', {
+        restaurantName: 'kill yourself',
+        subtotal: 8,
+        total: 8,
+        totalCalories: 800,
+      }),
+    ).rejects.toThrow('This text is not allowed');
+  });
+
   function mockReceiptSave(receipt: { id: string; restaurant_name: string }) {
     const userUpdates: Array<Record<string, unknown>> = [];
     const receiptUpdates: Array<Record<string, unknown>> = [];
@@ -666,6 +677,12 @@ describe('createPost', () => {
     } as any);
 
     await expect(createPost('u1', { caption: 'hi' })).rejects.toThrow('Failed to create post');
+  });
+
+  it('rejects an objectionable caption before insert', async () => {
+    await expect(createPost('u1', { caption: 'kill yourself' })).rejects.toThrow(
+      'This text is not allowed',
+    );
   });
 });
 
