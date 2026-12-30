@@ -378,6 +378,15 @@ export interface UserDataExport {
     updated_at: string;
   }>;
   monthly_budget: number | null;
+  subscription: {
+    entitlement: string;
+    is_active: boolean;
+    expires_at: string | null;
+    store: string | null;
+    environment: string | null;
+    last_event_type: string | null;
+    last_event_at: string | null;
+  } | null;
   reviews: RestaurantReview[];
   tag_votes: ItemTagVote[];
   content_appeals: ContentAppeal[];

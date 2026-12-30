@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q32 premium subscription checkout** — see Completed.
+
 - [x] **Q31 compare restaurants side by side** — see Completed.
 
 - [x] **Q28 saved restaurant and dish alerts** — see Completed.
@@ -130,7 +132,7 @@ Competitive gaps that stay inside the approved packages, in order:
 - [x] Crowdsourced restaurant reviews — one review per diner on the receipt screen
 
 ### Long-term
-- [x] **Premium gating** — see Completed. Checkout stays blocked: no payment package is approved.
+- [x] **Premium gating** — see Completed. Checkout is Q32.
 - [x] **Crowd recommendations** — see Completed. A trained model stays blocked: no ML package is approved.
 - [x] **API rate limiting** — see Completed.
 - [x] GDPR data export and deletion flows (CCPA compliance) — client export/delete; deletion RPC is in the schema-gaps migration
@@ -138,6 +140,22 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q32 premium subscription checkout** — 2026-12-30
+  Notes: Profile, the scan-limit message, and the picks cap open a custom
+  paywall. RevenueCat public SDK keys configure the client. The signed-in
+  Supabase user id is the RevenueCat app user id. `revenuecat-webhook`
+  verifies the Authorization secret, stores event ids, and updates
+  `users.is_premium` with the service role. `sync-premium` reads the
+  RevenueCat subscriber and ignores a client premium flag. Web shows
+  that purchases need the iOS and Android app. Demo mode uses a fake
+  paywall that never charges. Apply
+  `20261230150000_premium_subscriptions.sql` then
+  `20261230151000_export_subscription.sql`. Deploy both functions and
+  set `REVENUECAT_WEBHOOK_AUTH` and `REVENUECAT_SECRET_API_KEY`.
+  `npx expo install` resolved `react-native-purchases@11.1.1` because
+  12.x requires React Native 0.88 / Expo SDK 58.
+  Lint 0 errors, tsc clean, unit 979, integration 178, Playwright 21 live + 30 demo.
 
 - [x] **Q31 compare restaurants side by side** — 2026-12-30
   Notes: Compare keeps the existing meal mode and adds a Restaurants

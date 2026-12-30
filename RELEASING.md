@@ -39,6 +39,8 @@ project, in filename order. Current latest on this branch's base:
 13. `20261230110000_saved_item_alerts.sql`
 14. `20261230111000_export_saved_items.sql`
 15. `20261230140000_compare_restaurants.sql`
+16. `20261230150000_premium_subscriptions.sql`
+17. `20261230151000_export_subscription.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
@@ -110,6 +112,55 @@ client only needs:
 
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+- `EXPO_PUBLIC_REVENUECAT_IOS_KEY`
+- `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`
+- optional `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` (default `premium`)
+
+## 4a. Premium checkout with RevenueCat
+
+Do this after the subscription migrations are applied. Do not commit
+the secret REST key or the webhook Authorization secret.
+
+1. Create a RevenueCat project. Add an iOS app and an Android app that
+   match the real bundle IDs.
+2. In App Store Connect, create a subscription group and monthly and
+   annual auto-renewing products. Add sandbox testers.
+3. In Google Play Console, create a subscription with monthly and annual
+   base plans. Add license testers.
+4. In RevenueCat, create entitlement `premium` (or the id you will set
+   in `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` and
+   `REVENUECAT_ENTITLEMENT_ID`). Attach the store products.
+5. Create an offering with monthly and annual packages and make it the
+   current offering.
+6. Copy the public SDK keys into the Expo env:
+   `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and
+   `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`. These are public SDK keys.
+7. Set a webhook Authorization secret, then:
+
+```bash
+supabase secrets set REVENUECAT_WEBHOOK_AUTH=... REVENUECAT_SECRET_API_KEY=...
+# optional: REVENUECAT_ENTITLEMENT_ID=premium
+supabase functions deploy revenuecat-webhook sync-premium
+```
+
+8. In RevenueCat, set the webhook URL to
+   `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook`
+   and the same Authorization header value as `REVENUECAT_WEBHOOK_AUTH`.
+9. Put the RevenueCat secret REST API key only in
+   `REVENUECAT_SECRET_API_KEY`. Never ship it in the app.
+10. Store purchases need a development or production build. Expo Go uses
+    RevenueCat preview mode and must not crash. Web shows that purchases
+    are available in the iOS and Android app. Demo mode
+    (`EXPO_PUBLIC_DEMO=1`) uses a fake paywall that never charges.
+11. Sandbox test: install a development build (`eas.json` profile
+    `development`), sign in with a sandbox tester, open Profile →
+    Upgrade to Premium, buy monthly or annual, then Restore purchases.
+    Confirm Profile shows Premium and the scan cap is 100. Cancel in the
+    store and confirm access stays until expiration.
+
+`eas.json` has development, preview, and production profiles. A
+development build needs the Expo dev client in the native project. This
+repo does not add that package.
 
 ## 5. Owner review
 
@@ -140,10 +191,14 @@ Manual checks:
 4. Scan a receipt from camera or gallery and save it.
 5. Export data from Profile.
 6. Demo mode: `npm run dev:web:demo` still signs in and opens About.
+7. Open Profile → Upgrade to Premium. Demo checkout must not charge.
+   Web without demo mode should say purchases are available in the iOS
+   and Android app.
 
 ## 7. Store listing
 
 - Name: BiteBack
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
+- Google Play Billing permission: used for Premium subscriptions
 - No GPS, microphone, or unused permission prompts

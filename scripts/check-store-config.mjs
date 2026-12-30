@@ -101,7 +101,10 @@ if (pickerPlugin && pickerPlugin.microphonePermission !== false) {
   failures.push('expo-image-picker must set microphonePermission to false');
 }
 
-const allowedAndroidPermissions = new Set(['android.permission.CAMERA']);
+const allowedAndroidPermissions = new Set([
+  'android.permission.CAMERA',
+  'com.android.vending.BILLING',
+]);
 for (const permission of androidPermissions) {
   if (!allowedAndroidPermissions.has(String(permission))) {
     failures.push(`Unexpected Android permission: ${permission}`);

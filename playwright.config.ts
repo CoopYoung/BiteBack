@@ -26,6 +26,7 @@ export default defineConfig({
     '**/score-dial-demo.spec.ts',
     '**/q27-demo.spec.ts',
     '**/compare-restaurants-demo.spec.ts',
+    '**/paywall-demo.spec.ts',
   ],
   timeout: 90_000,
   expect: { timeout: 20_000 },

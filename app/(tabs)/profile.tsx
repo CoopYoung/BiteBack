@@ -510,8 +510,14 @@ export default function ProfileScreen() {
                 {planLabel(user?.is_premium === true)}
               </Text>
             </View>
-            <Text testID="profile-plan-note" style={styles.cityText}>
-              Premium checkout is not available yet.
+            <Text
+              testID="profile-plan-note"
+              style={styles.cityText}
+              onPress={() => router.push('/(tabs)/paywall')}
+              accessibilityRole="link"
+              accessibilityLabel={user?.is_premium === true ? 'Manage Premium' : 'Open Premium checkout'}
+            >
+              {user?.is_premium === true ? 'Manage Premium' : 'Upgrade to Premium'}
             </Text>
             {formatDiet(parseDiet(user?.dietary_preferences)).length > 0 ? (
               <Text testID="profile-diet" style={styles.cityText}>
@@ -742,6 +748,16 @@ export default function ProfileScreen() {
           />
         </>
       ) : null}
+
+      <ListRow
+        inset
+        testID="profile-premium"
+        title={user?.is_premium === true ? 'Premium' : 'Upgrade to Premium'}
+        subtitle={user?.is_premium === true ? '100 scans a day and 10 crowd picks' : '100 scans a day, 10 crowd picks'}
+        accessibilityLabel={user?.is_premium === true ? 'Manage Premium' : 'Upgrade to Premium'}
+        leading={<Icon name="star" size={20} color={COLORS.gray300} />}
+        onPress={() => router.push('/(tabs)/paywall')}
+      />
 
       <ListRow
         inset

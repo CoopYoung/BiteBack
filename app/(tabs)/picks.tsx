@@ -61,6 +61,17 @@ export default function PicksScreen() {
       <Text testID="picks-limit" style={styles.note}>
         {user?.is_premium === true ? 'Premium shows up to 10.' : 'Free plan shows up to 3.'}
       </Text>
+      {user?.is_premium === true ? null : (
+        <TouchableOpacity
+          testID="picks-premium-link"
+          onPress={() => router.push('/(tabs)/paywall')}
+          accessibilityRole="button"
+          accessibilityLabel="Upgrade to Premium for 10 crowd picks"
+          style={styles.premiumLink}
+        >
+          <Text style={styles.premiumLinkText}>Upgrade for 10 picks</Text>
+        </TouchableOpacity>
+      )}
       {isLoading ? (
         <ActivityIndicator size="large" color={COLORS.white} style={styles.loader} />
       ) : error ? (
@@ -132,4 +143,11 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', padding: THEME.spacing.xl, gap: THEME.spacing.md },
   emptyText: { color: COLORS.gray400, fontSize: THEME.fonts.base, textAlign: 'center' },
   retry: { color: COLORS.link, fontWeight: '600' },
+  premiumLink: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.md,
+    marginBottom: THEME.spacing.sm,
+  },
+  premiumLinkText: { color: COLORS.link, fontWeight: '600', fontSize: THEME.fonts.sm },
 });

@@ -6,6 +6,7 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Premium checkout with RevenueCat: Profile, scan-limit, and picks open a paywall with monthly and annual store prices, restore, manage subscription, and legal links. The server stays the source of truth for `users.is_premium`.
 - Compare can switch from two of your meals to two or three restaurants side by side, with scores, prices, shared dishes, and a short recommendation.
 - Saved dishes, plus in-app alerts when a saved restaurant or dish changes rating band or typical price. Alerts need enough samples from enough diners, honor a new default-on toggle, and stay inside a cooldown and daily cap.
 - Notification settings, unread badge, mark all as read, grouped alerts, 24-hour dedupe, and 90-day cleanup of read notifications.

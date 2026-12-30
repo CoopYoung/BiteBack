@@ -1430,7 +1430,7 @@ export default function ResultsScreen() {
         {!isViewMode && scanNeedsPremium ? (
           <TouchableOpacity
             testID="results-premium-link"
-            onPress={() => router.push('/(tabs)/profile')}
+            onPress={() => router.push('/(tabs)/paywall')}
             accessibilityRole="button"
             accessibilityLabel="Go premium for more scans"
             style={styles.premiumLink}

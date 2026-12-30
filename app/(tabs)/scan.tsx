@@ -85,7 +85,7 @@ export default function ScanScreen() {
       {scanTier !== 'premium' ? (
         <TouchableOpacity
           testID="scan-premium-link"
-          onPress={() => router.push('/(tabs)/profile')}
+          onPress={() => router.push('/(tabs)/paywall')}
           accessibilityRole="button"
           accessibilityLabel="Go premium for more scans"
           style={styles.premiumLink}

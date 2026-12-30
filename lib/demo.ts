@@ -299,6 +299,7 @@ interface DemoState {
   medians: ItemMedian[];
   monthlyBudget: number | null;
   exportEvents: number[];
+  demoPremium: boolean;
   seq: number;
 }
 
@@ -1119,6 +1120,7 @@ function seed(): DemoState {
     ],
     badges,
     medians,
+    demoPremium: false,
     seq: 100,
   };
 }
@@ -1135,7 +1137,7 @@ function nextId(prefix: string): string {
 }
 
 function copyUser(user: User): User {
-  return { ...user };
+  return { ...user, is_premium: user.id === state.user.id ? state.demoPremium : user.is_premium };
 }
 
 function demoModeratorEmail(email: string): boolean {
@@ -2412,7 +2414,53 @@ export function demoExport(userId: string): UserDataExport {
         created_at: note.created_at,
         read_at: note.read_at,
       })),
+    subscription: state.demoPremium
+      ? {
+          entitlement: 'premium',
+          is_active: true,
+          expires_at: null,
+          store: 'DEMO',
+          environment: 'SANDBOX',
+          last_event_type: 'INITIAL_PURCHASE',
+          last_event_at: new Date().toISOString(),
+        }
+      : null,
   };
+}
+
+export function demoFetchSubscription(): {
+  entitlement: string;
+  isActive: boolean;
+  expiresAt: string | null;
+  store: string | null;
+  environment: string | null;
+  lastEventType: string | null;
+  lastEventAt: string | null;
+} | null {
+  if (!state.demoPremium) return null;
+  return {
+    entitlement: 'premium',
+    isActive: true,
+    expiresAt: null,
+    store: 'DEMO',
+    environment: 'SANDBOX',
+    lastEventType: 'INITIAL_PURCHASE',
+    lastEventAt: new Date().toISOString(),
+  };
+}
+
+export function demoPurchasePremium(): User {
+  state.demoPremium = true;
+  state.user.is_premium = true;
+  return copyUser(state.user);
+}
+
+export function demoRestorePremium(): User {
+  return copyUser(state.user);
+}
+
+export function demoSyncPremium(): { isPremium: boolean; expiresAt: string | null } {
+  return { isPremium: state.demoPremium, expiresAt: null };
 }
 
 export function demoDeleteAccount(): void {
@@ -4309,12 +4357,12 @@ export function demoFetchScanQuota(): {
   tier: 'free' | 'premium';
 } {
   const used = demoScansUsed();
-  const dailyCap = 10;
+  const dailyCap = state.demoPremium ? 100 : 10;
   return {
     scansUsed: used,
     scansRemaining: Math.max(dailyCap - used, 0),
     dailyCap,
-    tier: 'free',
+    tier: state.demoPremium ? 'premium' : 'free',
   };
 }
 

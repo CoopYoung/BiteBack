@@ -72,6 +72,24 @@ jest.mock('react-native-worklets', () => ({
 
 jest.mock('react-native-reanimated', () => require('./reanimated-mock'));
 
+process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY = 'appl_test';
+process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY = 'goog_test';
+
+jest.mock('react-native-purchases', () => ({
+  __esModule: true,
+  default: {
+    configure: jest.fn(),
+    logIn: jest.fn().mockResolvedValue({ created: false, customerInfo: { entitlements: { active: {} } } }),
+    logOut: jest.fn().mockResolvedValue({ entitlements: { active: {} } }),
+    getOfferings: jest.fn().mockResolvedValue({ current: { availablePackages: [] } }),
+    purchasePackage: jest.fn(),
+    restorePurchases: jest.fn().mockResolvedValue({ entitlements: { active: {} }, managementURL: null }),
+    getCustomerInfo: jest.fn().mockResolvedValue({ entitlements: { active: {} }, managementURL: null }),
+    showManageSubscriptions: jest.fn().mockResolvedValue(undefined),
+  },
+  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1' },
+}));
+
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');

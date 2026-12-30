@@ -70,6 +70,7 @@ const sampleExport = {
   user_blocks: [],
   meal_ratings: [],
   monthly_budget: null,
+  subscription: null,
   reviews: [],
   tag_votes: [],
   content_appeals: [],

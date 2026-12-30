@@ -12,6 +12,7 @@ import { OfflineBanner } from '@/components/OfflineBanner';
 import { ToastHost } from '@/components/ToastHost';
 import { startConnectivityTracking } from '@/lib/connectivity';
 import { installUnhandledRejectionHandler } from '@/lib/api';
+import { PremiumSession } from '@/components/PremiumSession';
 import { COLORS } from '@/constants/colors';
 
 function RootLayoutContent() {
@@ -71,6 +72,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ErrorBoundary screen="root">
           <AuthProvider>
+            <PremiumSession />
             <RootLayoutContent />
           </AuthProvider>
         </ErrorBoundary>
