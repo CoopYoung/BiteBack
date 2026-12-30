@@ -24,6 +24,9 @@ export interface RevenueCatEvent {
   eventAt: string | null;
   transferredFrom: string[];
   transferredTo: string[];
+  /** Every App User ID ever used by the subscriber, including the original. */
+  aliases: string[];
+  cancelReason: string | null;
 }
 
 export interface SubscriberEntitlement {
@@ -90,6 +93,13 @@ export function parseRevenueCatEvent(payload: unknown): RevenueCatEvent | null {
     transferredTo: Array.isArray(event.transferred_to)
       ? event.transferred_to.filter((entry): entry is string => typeof entry === 'string')
       : [],
+    aliases: [
+      ...(Array.isArray(event.aliases)
+        ? event.aliases.filter((entry): entry is string => typeof entry === 'string')
+        : []),
+      ...(typeof event.original_app_user_id === 'string' ? [event.original_app_user_id] : []),
+    ],
+    cancelReason: typeof event.cancel_reason === 'string' ? event.cancel_reason.trim().toUpperCase() : null,
   };
 }
 
@@ -107,6 +117,11 @@ export function premiumFromEvent(
     return false;
   }
   if (event.type === 'EXPIRATION') return false;
+  // A refund arrives as CANCELLATION with cancel_reason CUSTOMER_SUPPORT.
+  // The store has already revoked access, so do not keep premium.
+  if (event.type === 'CANCELLATION' && event.cancelReason === 'CUSTOMER_SUPPORT') {
+    return false;
+  }
   if (event.type === 'CANCELLATION' || event.type === 'BILLING_ISSUE') {
     if (!event.expirationAt) return true;
     return Date.parse(event.expirationAt) > nowMs;

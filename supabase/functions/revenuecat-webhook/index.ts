@@ -34,9 +34,18 @@ function premiumStore(): PremiumStore {
         p_event_id: input.eventId,
         p_event_type: input.eventType,
         p_event_at: input.eventAt,
+        p_expires_from_user: input.expiresFromUserId ?? null,
       });
       if (error) throw error;
       return data === true;
+    },
+    async finishEvent(eventId) {
+      const { error } = await client.rpc('finish_revenuecat_event', { p_event_id: eventId });
+      if (error) throw error;
+    },
+    async releaseEvent(eventId) {
+      const { error } = await client.rpc('release_revenuecat_event', { p_event_id: eventId });
+      if (error) throw error;
     },
   };
 }

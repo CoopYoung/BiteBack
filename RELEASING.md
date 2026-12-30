@@ -165,16 +165,15 @@ project, in filename order. Current latest on this branch's base:
 16. `20261230130000_scan_precheck_metrics.sql`
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
-19. `20261230150000_premium_subscriptions.sql`
-20. `20261230151000_export_subscription.sql`
-21. `20261230160000_ugc_content_filter.sql`
+19. `20261230160000_ugc_content_filter.sql`
+20. `20261230210000_premium_subscriptions.sql`
+21. `20261230211000_export_subscription.sql`
+22. `20261230212000_premium_review_fixes.sql`
 
 Never edit a migration that is already merged. New files must sort after
-the latest timestamp on `main`, except the Q32 files
-`20261230150000_premium_subscriptions.sql` and
-`20261230151000_export_subscription.sql`, which were assigned the
-`20261230150000`–`20261230159000` window and sort before
-`20261230160000_ugc_content_filter.sql`.
+the latest timestamp on `main`. The Q32 files live in
+`20261230210000`–`20261230219000` so a hosted `db push` does not need
+`--include-all`.
 
 Saved-item alerts are generated inside `refresh_bitter_scores()` after
 a receipt, rating, or hidden-author change. Keep that path. After
@@ -325,7 +324,9 @@ the secret REST key or the webhook Authorization secret.
 ```bash
 supabase secrets set REVENUECAT_WEBHOOK_AUTH=... REVENUECAT_SECRET_API_KEY=...
 # optional: REVENUECAT_ENTITLEMENT_ID=premium
-supabase functions deploy revenuecat-webhook sync-premium
+# RevenueCat sends its own Authorization secret, not a Supabase JWT.
+supabase functions deploy revenuecat-webhook --no-verify-jwt
+supabase functions deploy sync-premium
 ```
 
 8. In RevenueCat, set the webhook URL to
@@ -337,15 +338,15 @@ supabase functions deploy revenuecat-webhook sync-premium
     RevenueCat preview mode and must not crash. Web shows that purchases
     are available in the iOS and Android app. Demo mode
     (`EXPO_PUBLIC_DEMO=1`) uses a fake paywall that never charges.
-11. Sandbox test: install a development build (`eas.json` profile
-    `development`), sign in with a sandbox tester, open Profile →
-    Upgrade to Premium, buy monthly or annual, then Restore purchases.
-    Confirm Profile shows Premium and the scan cap is 100. Cancel in the
-    store and confirm access stays until expiration.
+11. Sandbox test: install a preview or production build, sign in with a
+    sandbox tester, open Profile → Upgrade to Premium, buy monthly or
+    annual, then Restore purchases. Confirm Profile shows Premium and
+    the scan cap is 100. Cancel in the store and confirm access stays
+    until expiration. A refund must drop the account back to the free
+    scan cap.
 
-`eas.json` has development, preview, and production profiles. A
-development build needs the Expo dev client in the native project. This
-repo does not add that package.
+`eas.json` has preview and production profiles. A development client
+profile is not included.
 
 ## 5. Owner review
 

@@ -158,13 +158,19 @@ Competitive gaps that stay inside the approved packages, in order:
   RevenueCat subscriber and ignores a client premium flag. Web shows
   that purchases need the iOS and Android app. Demo mode uses a fake
   paywall that never charges. Apply
-  `20261230150000_premium_subscriptions.sql` then
-  `20261230151000_export_subscription.sql`. Deploy both functions and
-  set `REVENUECAT_WEBHOOK_AUTH` and `REVENUECAT_SECRET_API_KEY`.
+  `20261230210000_premium_subscriptions.sql`,
+  `20261230211000_export_subscription.sql`, then
+  `20261230212000_premium_review_fixes.sql`. Deploy the webhook with
+  `--no-verify-jwt` and set `REVENUECAT_WEBHOOK_AUTH` and
+  `REVENUECAT_SECRET_API_KEY`.
   `npx expo install` resolved `react-native-purchases@11.1.1` because
   12.x requires React Native 0.88 / Expo SDK 58.
   Merged main after Q29, Q30, Q33, and Q34. Kept App Review legal links
   and AI disclosure, EAS release checks, and the paywall links.
+  Review fixes: webhook events apply in timestamp order, refunds revoke
+  premium, a failed apply is retried, scan quota lapses at expires_at,
+  anonymous RevenueCat ids resolve through aliases, transfer copies the
+  source expiry, and Restore reports premium only after the server sync.
 
 - [x] **Q34 App Store Review Guidelines readiness** — 2026-12-30
   Notes: Signed-out Privacy and Terms, clearer third-party AI vision

@@ -22,6 +22,15 @@ function serviceClient() {
 function premiumStore(): SyncPremiumStore {
   const client = serviceClient();
   return {
+    async readLastEventAt(userId) {
+      const { data, error } = await client
+        .from('user_subscriptions')
+        .select('last_event_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      return typeof data?.last_event_at === 'string' ? data.last_event_at : null;
+    },
     async applyEntitlement(input) {
       const { data, error } = await client.rpc('apply_premium_entitlement', {
         p_user_id: input.userId,

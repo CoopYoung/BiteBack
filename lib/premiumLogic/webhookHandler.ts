@@ -24,12 +24,31 @@ export interface PremiumStore {
     eventId: string;
     eventType: string;
     eventAt: string | null;
+    expiresFromUserId?: string | null;
   }): Promise<boolean>;
+  /** Mark a claimed event as applied. Optional for stores without claim tracking. */
+  finishEvent?(eventId: string): Promise<void>;
+  /** Drop an unfinished claim so the provider retry is processed. */
+  releaseEvent?(eventId: string): Promise<void>;
 }
 
 export interface WebhookResult {
   status: number;
   body: { ok: boolean; duplicate?: boolean; error?: string };
+}
+
+/**
+ * The Supabase user id for an event. RevenueCat can report an anonymous
+ * app_user_id while the Supabase id is only in aliases or original_app_user_id.
+ */
+export function resolveEventUserId(event: RevenueCatEvent): string | null {
+  const direct = asUuid(event.appUserId);
+  if (direct) return direct;
+  for (const alias of event.aliases ?? []) {
+    const candidate = asUuid(alias);
+    if (candidate) return candidate;
+  }
+  return null;
 }
 
 async function applyForUser(
@@ -38,6 +57,7 @@ async function applyForUser(
   userId: string,
   isPremium: boolean,
   entitlementId: string,
+  expiresFromUserId: string | null = null,
 ): Promise<void> {
   await store.applyEntitlement({
     userId,
@@ -49,7 +69,55 @@ async function applyForUser(
     eventId: event.id,
     eventType: event.type,
     eventAt: event.eventAt,
+    expiresFromUserId,
   });
+}
+
+async function applyEvent(
+  store: PremiumStore,
+  event: RevenueCatEvent,
+  entitlementId: string,
+  nowMs?: number,
+): Promise<void> {
+  if (event.type === 'TRANSFER') {
+    const sources = event.transferredFrom
+      .map((fromId) => asUuid(fromId))
+      .filter((id): id is string => id != null);
+    for (const userId of sources) {
+      await applyForUser(store, event, userId, false, entitlementId);
+    }
+    const destinations = event.transferredTo.length > 0
+      ? event.transferredTo
+      : event.appUserId
+        ? [event.appUserId]
+        : [];
+    for (const toId of destinations) {
+      const userId = asUuid(toId);
+      if (!userId) continue;
+      const grant = event.expirationAt == null || Date.parse(event.expirationAt) > (nowMs ?? Date.now());
+      // Transfer events carry no expiration. Copy it from the source diner so
+      // the destination still lapses on time.
+      await applyForUser(store, event, userId, grant, entitlementId, sources[0] ?? null);
+    }
+    return;
+  }
+
+  const userId = resolveEventUserId(event);
+  if (!userId) return;
+
+  const handled = [
+    'INITIAL_PURCHASE',
+    'RENEWAL',
+    'PRODUCT_CHANGE',
+    'UNCANCELLATION',
+    'CANCELLATION',
+    'EXPIRATION',
+    'BILLING_ISSUE',
+  ];
+  if (!handled.includes(event.type)) return;
+
+  const isPremium = premiumFromEvent(event, entitlementId, nowMs);
+  await applyForUser(store, event, userId, isPremium, entitlementId);
 }
 
 export async function handleRevenueCatWebhook(input: {
@@ -77,52 +145,20 @@ export async function handleRevenueCatWebhook(input: {
   const recorded = await input.store.recordEvent({
     eventId: event.id,
     eventType: event.type,
-    appUserId: asUuid(event.appUserId),
+    appUserId: resolveEventUserId(event),
     environment: event.environment,
   });
   if (!recorded) {
     return { status: 200, body: { ok: true, duplicate: true } };
   }
 
-  if (event.type === 'TRANSFER') {
-    for (const fromId of event.transferredFrom) {
-      const userId = asUuid(fromId);
-      if (!userId) continue;
-      await applyForUser(input.store, event, userId, false, entitlementId);
-    }
-    const destinations = event.transferredTo.length > 0
-      ? event.transferredTo
-      : event.appUserId
-        ? [event.appUserId]
-        : [];
-    for (const toId of destinations) {
-      const userId = asUuid(toId);
-      if (!userId) continue;
-      const grant = event.expirationAt == null || Date.parse(event.expirationAt) > (input.nowMs ?? Date.now());
-      await applyForUser(input.store, event, userId, grant, entitlementId);
-    }
-    return { status: 200, body: { ok: true } };
+  try {
+    await applyEvent(input.store, event, entitlementId, input.nowMs);
+  } catch (error) {
+    // The claim is not finished. Release it so the provider retry applies it.
+    await input.store.releaseEvent?.(event.id).catch(() => undefined);
+    throw error;
   }
-
-  const userId = asUuid(event.appUserId);
-  if (!userId) {
-    return { status: 200, body: { ok: true } };
-  }
-
-  const handled = [
-    'INITIAL_PURCHASE',
-    'RENEWAL',
-    'PRODUCT_CHANGE',
-    'UNCANCELLATION',
-    'CANCELLATION',
-    'EXPIRATION',
-    'BILLING_ISSUE',
-  ];
-  if (!handled.includes(event.type)) {
-    return { status: 200, body: { ok: true } };
-  }
-
-  const isPremium = premiumFromEvent(event, entitlementId, input.nowMs);
-  await applyForUser(input.store, event, userId, isPremium, entitlementId);
+  await input.store.finishEvent?.(event.id);
   return { status: 200, body: { ok: true } };
 }

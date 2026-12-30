@@ -1123,7 +1123,6 @@ function seed(): DemoState {
     badges,
     medians,
     demoPremium: false,
-    precheck: { pass: 11, warn: 4, override: 1, retake: 3 },
     seq: 100,
   };
 }

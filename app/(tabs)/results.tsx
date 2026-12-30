@@ -114,6 +114,7 @@ export default function ResultsScreen() {
   const [itemHint, setItemHint] = useState<string | null>(null);
   const [caloriesEdited, setCaloriesEdited] = useState(false);
   const [scanMessage, setScanMessage] = useState<string | null>(null);
+  const [scanNeedsPremium, setScanNeedsPremium] = useState(false);
   const [mismatchConfirmed, setMismatchConfirmed] = useState(false);
   const [scanConsistency, setScanConsistency] = useState<string | null>(null);
   const [scanDiscount, setScanDiscount] = useState(0);
@@ -187,6 +188,7 @@ export default function ResultsScreen() {
     setItemHint(null);
     setCaloriesEdited(false);
     setScanMessage(null);
+    setScanNeedsPremium(false);
     setScanDiscount(0);
     setExtractionWarning(null);
     setRetakeRecommended(false);
@@ -230,8 +232,10 @@ export default function ResultsScreen() {
         if (cancelled || !parsed) return;
         if (parsed.scanMessage) {
           setScanMessage(parsed.scanMessage);
+          setScanNeedsPremium(parsed.scanError === 'limit' && parsed.scanTier !== 'premium');
         } else {
           setScanMessage(null);
+          setScanNeedsPremium(false);
         }
         if (parsed.restaurantName.trim()) {
           setRestaurantName((current) => current || parsed.restaurantName.trim());
@@ -345,11 +349,15 @@ export default function ResultsScreen() {
             receiptId: typeof receiptId === 'string' ? receiptId : null,
           });
           if (!parsed.restaurantName.trim() && parsed.items.length === 0) {
-            if (parsed.scanMessage) setScanMessage(parsed.scanMessage);
+            if (parsed.scanMessage) {
+              setScanMessage(parsed.scanMessage);
+              setScanNeedsPremium(parsed.scanError === 'limit' && parsed.scanTier !== 'premium');
+            }
             return;
           }
           scanAppliedRef.current = true;
           setScanMessage(null);
+          setScanNeedsPremium(false);
           if (parsed.restaurantName.trim()) setRestaurantName((current) => current || parsed.restaurantName.trim());
           if (parsed.city.trim()) setCity((current) => current || parsed.city.trim());
           if (parsed.date) setReceiptDate((current) => current || parsed.date || '');
@@ -1401,6 +1409,7 @@ export default function ResultsScreen() {
               onPress={() => {
                 scanAppliedRef.current = false;
                 setScanMessage(null);
+                setScanNeedsPremium(false);
                 setScanAttempt((value) => value + 1);
               }}
               accessibilityRole="button"

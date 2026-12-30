@@ -1,4 +1,4 @@
-import { isDemoMode } from '@/lib/demo';
+import { demoSyncPremium, isDemoMode } from '@/lib/demo';
 import { DEFAULT_PREMIUM_ENTITLEMENT } from '@/lib/premiumLogic/entitlement';
 
 export type PurchasesAvailability = 'demo' | 'store' | 'expo-go' | 'unsupported';
@@ -208,7 +208,8 @@ export async function purchasePaywallPackage(identifier: string): Promise<Purcha
 
 export async function restorePaywallPurchases(): Promise<PurchaseOutcome> {
   if (purchasesAvailability() === 'demo') {
-    return { status: 'purchased', isPremium: true };
+    // Restore reports an earlier demo purchase. It does not grant premium.
+    return { status: 'purchased', isPremium: demoSyncPremium().isPremium };
   }
   if (purchasesAvailability() === 'unsupported') {
     return {

@@ -23,7 +23,8 @@ jest.mock('@/lib/api', () => ({
   isDemoMode: () => true,
   fetchMySubscription: jest.fn().mockResolvedValue(null),
   syncPremium: jest.fn(),
-  demoPurchasePremium: jest.fn(),
+  demoPurchasePremium: jest.fn(() => ({ id: 'user-1', is_premium: true })),
+  demoRestorePremium: jest.fn(() => ({ id: 'user-1', is_premium: false })),
   configurePurchases: jest.fn().mockResolvedValue(false),
   fetchPaywallPackages: jest.fn().mockResolvedValue([
     {
@@ -49,7 +50,7 @@ jest.mock('@/lib/api', () => ({
 }));
 
 import PaywallScreen from '@/app/(tabs)/paywall';
-import { demoPurchasePremium, purchasePaywallPackage } from '@/lib/api';
+import { demoPurchasePremium, demoRestorePremium, purchasePaywallPackage } from '@/lib/api';
 
 describe('paywall screen', () => {
   it('shows demo packages, benefits, restore, and legal links', async () => {
@@ -71,5 +72,25 @@ describe('paywall screen', () => {
       expect(purchasePaywallPackage).toHaveBeenCalled();
       expect(demoPurchasePremium).toHaveBeenCalled();
     });
+  });
+
+  it('does not claim premium when a demo restore finds no earlier purchase', async () => {
+    const screen = render(<PaywallScreen />);
+    expect(await screen.findByTestId('paywall-package-monthly')).toBeTruthy();
+    const callsBefore = (demoPurchasePremium as jest.Mock).mock.calls.length;
+    fireEvent.press(screen.getByTestId('paywall-restore'));
+    await waitFor(() => {
+      expect(demoRestorePremium).toHaveBeenCalled();
+      expect(screen.getByText('No active Premium purchase was found to restore.')).toBeTruthy();
+    });
+    expect((demoPurchasePremium as jest.Mock).mock.calls.length).toBe(callsBefore);
+    expect(screen.queryByTestId('paywall-success')).toBeNull();
+  });
+
+  it('reports premium after a demo purchase', async () => {
+    const screen = render(<PaywallScreen />);
+    expect(await screen.findByTestId('paywall-package-monthly')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('paywall-subscribe'));
+    expect(await screen.findByTestId('paywall-success')).toBeTruthy();
   });
 });

@@ -350,7 +350,8 @@ A signed-in diner cannot set `is_premium`. Every role except
 the paywall. RevenueCat webhooks and `sync-premium` update the flag
 with the service role. Migrations: `20261218100000_lock_premium.sql`,
 `20261229092000_lock_premium_roles.sql`,
-`20261230150000_premium_subscriptions.sql`.
+`20261230210000_premium_subscriptions.sql`,
+`20261230212000_premium_review_fixes.sql`.
 Signed-in diners and anon can select public columns (`id`, `username`,
 `display_name`, `avatar_url`, `city`, `country`, `total_scans`, `best_value_score`,
 `leaderboard_rank`, `created_at`, `updated_at`, `hidden_at`). `bio`,
@@ -382,7 +383,8 @@ updated_at      timestamptz
 Owner-only SELECT. Clients cannot write the row. No receipts, tokens,
 or payment details. `get_my_subscription()` returns the caller's row.
 Account export includes this record. Deleting the account cascades it.
-Migration: `20261230150000_premium_subscriptions.sql`.
+Migration: `20261230210000_premium_subscriptions.sql`,
+`20261230212000_premium_review_fixes.sql`.
 
 **revenuecat_webhook_events**
 ```
@@ -391,8 +393,10 @@ event_type    text
 app_user_id   uuid
 environment   text
 processed_at  timestamptz
+processed_ok  boolean
 ```
-Server-only idempotency log. Clients cannot read or write it.
+Server-only idempotency log. An event counts as a duplicate only after
+`processed_ok` is true. Clients cannot read or write it.
 
 **receipts**
 ```

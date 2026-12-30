@@ -12,6 +12,8 @@ export interface SyncPremiumStore {
     eventType: string;
     eventAt: string | null;
   }): Promise<boolean>;
+  /** Last applied event time for the diner, used to drop a stale snapshot. */
+  readLastEventAt?(userId: string): Promise<string | null>;
 }
 
 export interface SyncPremiumResult {
@@ -63,6 +65,9 @@ export async function syncPremiumFromRevenueCat(input: {
   }
 
   const entitlementId = entitlementIdFromEnv(input.entitlementId);
+  // Stamp the sync with the time the snapshot was requested. A webhook that
+  // lands while the snapshot is in flight is newer and must not be undone.
+  const startedAt = new Date(input.nowMs ?? Date.now()).toISOString();
   let payload: unknown;
   try {
     payload = await fetchRevenueCatSubscriber({
@@ -81,6 +86,14 @@ export async function syncPremiumFromRevenueCat(input: {
     entitlementId,
     input.nowMs,
   );
+  const lastEventAt = (await input.store.readLastEventAt?.(input.userId)) ?? null;
+  if (lastEventAt && Date.parse(lastEventAt) > Date.parse(startedAt)) {
+    return {
+      status: 200,
+      body: { ok: true, is_premium: snapshot.isPremium, expires_at: snapshot.expiresAt },
+    };
+  }
+
   const isPremium = await input.store.applyEntitlement({
     userId: input.userId,
     isPremium: snapshot.isPremium,
@@ -90,7 +103,7 @@ export async function syncPremiumFromRevenueCat(input: {
     environment: snapshot.environment,
     eventId: `sync:${input.userId}:${Date.now()}`,
     eventType: 'SYNC',
-    eventAt: new Date(input.nowMs ?? Date.now()).toISOString(),
+    eventAt: startedAt,
   });
 
   return {

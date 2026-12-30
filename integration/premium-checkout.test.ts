@@ -37,9 +37,18 @@ function liveStore(): PremiumStore {
         p_event_id: input.eventId,
         p_event_type: input.eventType,
         p_event_at: input.eventAt,
+        p_expires_from_user: input.expiresFromUserId ?? null,
       });
       if (error) throw new Error(error.message);
       return data === true;
+    },
+    async finishEvent(eventId) {
+      const { error } = await service.rpc('finish_revenuecat_event', { p_event_id: eventId });
+      if (error) throw new Error(error.message);
+    },
+    async releaseEvent(eventId) {
+      const { error } = await service.rpc('release_revenuecat_event', { p_event_id: eventId });
+      if (error) throw new Error(error.message);
     },
   };
 }

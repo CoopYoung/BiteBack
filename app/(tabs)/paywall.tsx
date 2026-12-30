@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   configurePurchases,
   demoPurchasePremium,
+  demoRestorePremium,
   fetchMySubscription,
   fetchPaywallPackages,
   isDemoMode,
@@ -81,13 +82,24 @@ export default function PaywallScreen() {
     [packages, selectedId],
   );
 
-  const finishPremium = async () => {
+  const finishPremium = async (kind: 'purchase' | 'restore') => {
+    let active: boolean;
     if (isDemoMode()) {
-      demoPurchasePremium();
+      // Demo restore only reports an earlier demo purchase. It never grants one.
+      active = kind === 'purchase' ? demoPurchasePremium().is_premium === true : demoRestorePremium().is_premium === true;
     } else {
-      await syncPremium();
+      active = (await syncPremium()).isPremium;
     }
     await refreshUser();
+    if (!active) {
+      setStatus('error');
+      setMessage(
+        kind === 'restore'
+          ? 'No active Premium purchase was found to restore.'
+          : 'Purchase finished, but premium is not active yet. Try Restore purchases.',
+      );
+      return;
+    }
     setStatus('success');
     setMessage('Premium is on. You now get 100 scans a day and 10 crowd picks.');
   };
@@ -113,7 +125,7 @@ export default function PaywallScreen() {
       return;
     }
     try {
-      await finishPremium();
+      await finishPremium('purchase');
     } catch {
       setStatus('error');
       setMessage('Purchase finished, but premium could not be confirmed yet. Try Restore purchases.');
@@ -130,7 +142,7 @@ export default function PaywallScreen() {
       return;
     }
     try {
-      await finishPremium();
+      await finishPremium('restore');
     } catch {
       setStatus('error');
       setMessage('Could not confirm restored purchases.');
