@@ -293,6 +293,11 @@ export default function ModerationHealthScreen() {
                 <Text style={styles.cleanupValue}>
                   {formatOpsHealthWhen(health.last_cleanup_read_notifications)}
                 </Text>
+                <Text style={styles.cleanupLabel}>Score refresh</Text>
+                <Text style={styles.cleanupValue} testID="ops-health-score-refresh">
+                  {formatOpsHealthWhen(health.last_refresh_bitter_scores)}
+                  {health.score_refresh_stale ? ' · stale' : ''}
+                </Text>
               </Card>
             </View>
           }
