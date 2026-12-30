@@ -6,6 +6,7 @@ All notable changes to BiteBack are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Foreground location for Discover Near me and the Map: rationale first, rounded nearby search, city preselect from on-device reverse geocoding, and a city fallback when permission is denied.
 - Faster Bitter Scale refresh: set-based score math, dirty-city incremental rebuilds, and a full rebuild for recovery. Saved-item alerts still generate after refresh.
 - EAS build profiles, App Store listing drafts, a release-time `npm run release:check`, and iOS privacy manifests. Placeholder bundle IDs stay in place until the owner picks the real ones. EAS commands pin `eas-cli@16.32.0`, and `eas init` should write the non-secret project id into `app.json`.
 - On-device receipt photo checks before a paid scan: framing tips, preview with rotate and crop, retake or use-anyway, and anonymous App health counts.

@@ -365,8 +365,27 @@ describe('saveReceipt', () => {
     expect(result.restaurant_name).toBe('McDonalds');
     expect(receiptUpdates).toHaveLength(1);
     expect(receiptUpdates[0]?.location_city).toBe('Austin');
+    expect(receiptUpdates[0]?.location_lat).toBeUndefined();
     expect(receiptUpdates[0]?.total_scans).toBeUndefined();
     expect(userUpdates).toEqual([]);
+  });
+
+  it('stores a rounded receipt pin when coordinates are provided', async () => {
+    const { receiptUpdates } = mockReceiptSave({
+      id: 'r-pin',
+      restaurant_name: 'Taco Stand',
+    });
+    await saveReceipt('r-pin', 'user-123', {
+      restaurantName: 'Taco Stand',
+      subtotal: 9,
+      total: 10,
+      totalCalories: 1500,
+      locationCity: 'Austin',
+      locationLat: 30.2672,
+      locationLng: -97.7431,
+    });
+    expect(receiptUpdates[0]?.location_lat).toBe(30.27);
+    expect(receiptUpdates[0]?.location_lng).toBe(-97.74);
   });
 
   it('leaves total_scans unchanged when the same receipt is saved again', async () => {

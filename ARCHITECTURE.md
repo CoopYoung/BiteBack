@@ -102,6 +102,7 @@ BiteBack/
 │   ├── Avatar.tsx               ← Initials on a tinted circle
 │   ├── ScoreSparkline.tsx       ← Eight-week Bitter Scale bars
 │   ├── DiscoverShareCard.tsx    ← City Go-now top 5 share card
+│   ├── LocationRationale.tsx    ← Foreground location rationale and denied fallback
 │   ├── PendingSyncBanner.tsx    ← Count of receipts waiting to sync
 │   ├── ScanQueueSync.tsx        ← Auto-sync queued receipts on reconnect
 │   └── SplashScreen.tsx
@@ -117,6 +118,7 @@ BiteBack/
 │   │   ├── receipts.ts          ← Receipts, photos, line items, best meals
 │   │   ├── scanQueue.ts         ← Queue, sync, retry, and delete pending saves
 │   │   ├── restaurants.ts       ← Map spots
+│   │   ├── nearby.ts            ← Nearby restaurants from a rounded location
 │   │   ├── leaderboard.ts
 │   │   ├── badges.ts
 │   │   ├── reviews.ts
@@ -162,6 +164,8 @@ BiteBack/
 │   ├── bitterWeights.ts         ← Receipt backing and new-account score weights
 │   ├── scoreLimits.ts           ← Daily and weekly rating, review, and verdict caps
 │   ├── discover.ts              ← Discover list thresholds and weekly sparkline math
+│   ├── location.ts              ← Coordinate rounding, distance labels, permission helpers
+│   ├── locationClient.ts        ← Foreground expo-location, web geolocation, demo fix
 │   ├── dishSearch.ts            ← City dish search filters, ranking, and keyset pages
 │   ├── coldStart.ts             ← City unlock floors, fallback ranking, invite links
 │   ├── cityInvite.ts            ← Share a biteback:// invite for a sparse city
@@ -879,7 +883,8 @@ Defined in `supabase/migrations` and covered by `integration/`:
 - `delete_own_account()` deletes the signed-in user's profile (receipts cascade) and auth user, and removes that user's objects in the `receipt-images` bucket. Profile calls it through `deleteOwnAccount` in `lib/api.ts`.
 - `export_my_data()` returns the signed-in diner's own data as JSON: profile including private columns and account email, receipts and line items, meal ratings, reviews, favorites, dish favorites, saved-item watch rows, tag votes, posts, comments, likes, follows, notifications, notification preferences, budget, moderation notices, appeals, reports, blocks, and earned badges. Other diners appear only as a public id and display name. A hidden author's display name is omitted. The caller's own hidden content stays in the export. Notifications hidden by a block or a hidden author are omitted, matching `list_my_notifications`. `data_export_events` records each export. A fourth export in 24 hours raises `Too many exports. Try again later.` Clients cannot read that table. Profile calls the RPC through `exportUserData`, then writes a JSON file and a receipts CSV. Native uses the cache directory and the share sheet, then deletes those cache files. Web downloads both files. Demo mode uses the same sample export and the same daily cap. The export includes the caller's own `receipts.score_backed` and `meal_ratings.score_excluded`. It does not include `score_flag_id` or `score_abuse_flags`. Migrations: `20261230010000_export_my_data.sql`, `20261230015000_export_notification_blocks.sql`, `20261230029000_export_score_flags.sql`.
 - `restaurant_key(name)` and `city_key(city)` trim, lowercase, and collapse whitespace. TypeScript helpers in `lib/restaurantKeys.ts` use the same rule. Reviews, favorites, map spots, crowd picks, price history, item medians, and tag tallies match on these keys. Receipts keep the name and city the diner typed. A grouped row shows the most common spelling. Leaderboard city matching stays exact. Migration: `20261229100000_restaurant_city_keys.sql`.
-- `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. There is no geocoding API.
+- `list_restaurant_spots(city, limit, offset)` groups scored receipts by restaurant key and city key. It returns the most common name and city, nullable coordinates, best calories per dollar, and scan count. It does not return receipt photos, OCR text, or user ids. An empty city returns every city. Limit and offset page the result. A call with no arguments still returns every grouped spot. The map and crowd picks pass the diner's city. `location_lat` and `location_lng` already exist on receipts and stay optional. Restaurant pins still come from those receipt coordinates.
+- `list_nearby_restaurants(lat, lng, radius_km, limit)` returns restaurants within a radius, sorted by distance, with score, band, confidence, sample count, and Go/Avoid signals from the stored Discover aggregates. The client rounds coordinates to about 1 km before the call, and the function rounds again. It never stores the query point. Hidden authors stay out of the pin. Blocks skip that diner's receipts for the viewer. Distance uses a bounding box on `receipts.location_lat/lng` plus haversine. EXECUTE is granted to `authenticated`, not `anon`. Apply `20261230230000_nearby_restaurants.sql` and `20261230231000_receipt_pin_privacy.sql`.
 - Query indexes from `20261229101000_query_indexes.sql`: `receipts (user_id, created_at DESC)` for a diner's newest scans, `receipts (restaurant_key, city_key)` where `total > 0` for spot and crowd rebuilds, and key lookups on `item_price_history` and `item_medians`.
 - `get_restaurant_review_summary(restaurant, city)` returns the review count, average rating, and 1–5 distribution for one restaurant key. A blank city aggregates every city. Hidden reviews are excluded. Migration: `20261229102000_review_summaries.sql`. Receipt history, the community feed, restaurant reviews, and notifications page with a keyset cursor and an id tiebreaker.
 - Content reports live in `content_reports`. A diner can insert and read only their own rows. One open report per reporter per target. A diner cannot report their own post, comment, review, or profile. Report inserts are capped at 20 per hour with the same write-rate lock as posts. Three distinct open reports hide the target (`content_hide_threshold()`). Hidden-author checks use `is_user_hidden()`, a SECURITY DEFINER helper that returns only a boolean, because a hidden profile is invisible under users RLS. Migrations: `20261229110000_content_hidden.sql`, `20261229111000_content_reports.sql`, `20261229114000_hidden_author_visibility.sql`.
@@ -1020,6 +1025,7 @@ react-native-view-shot        capture the branded score card (bundled in Expo Go
 ### Maps
 ```
 react-native-maps              nearby restaurant pins (bundled in Expo Go; no web build)
+expo-location                  foreground location and on-device reverse geocoding
 ```
 
 ### Future (Not Yet Approved — Do Not Install)
@@ -1077,7 +1083,7 @@ violates these.
 | Dashboard | `app/(tabs)/index.tsx` | `/` (logged in) | Scan count, best score, recent meals |
 | Scan | `app/(tabs)/scan.tsx` | `/scan` | Camera capture, gallery upload |
 | Leaderboard | `app/(tabs)/leaderboard.tsx` | `/leaderboard` | Global, country, and city diner and restaurant rankings |
-| Map | `app/(tabs)/map.tsx` | `/map` | Nearby best-value restaurants |
+| Map | `app/(tabs)/map.tsx` | `/map` | Nearby restaurants, optional live location, score pins |
 | Restaurant | `app/(tabs)/restaurant.tsx` | `/restaurant` | Crowd score, your visits, reviews, price trend, and save |
 | Dish | `app/(tabs)/dish.tsx` | `/dish` | Typical price, score, ratings, tags, nearby dishes, and save |
 | Compare | `app/(tabs)/compare.tsx` | `/compare` | Two of your meals, or two or three restaurants, side by side |
@@ -1085,7 +1091,7 @@ violates these.
 | Notifications | `app/(tabs)/notifications.tsx` | `/notifications` | Likes, comments, follows, saved-item changes, grouped alerts, hidden-content notices, and mark all as read |
 | Notification settings | `app/(tabs)/notification-settings.tsx` | `/notification-settings` | Category toggles for in-app alerts |
 | Picks | `app/(tabs)/picks.tsx` | `/picks` | Crowd picks from city scores |
-| Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, search, sparse-city progress, and a Top 5 share card |
+| Discover | `app/(tabs)/discover.tsx` | `/discover` | City Go now, hidden gems, slipping, Avoid, Near me, search, sparse-city progress, and a Top 5 share card |
 | Editor's picks | `app/(tabs)/editor-picks.tsx` | `/editor-picks` | Moderator notes for a city without crowd scores |
 | Moderation | `app/(tabs)/moderation.tsx` | `/moderation` | Open reports, hidden from the tab bar |
 | Appeals queue | `app/(tabs)/moderation-appeals.tsx` | `/moderation-appeals` | Open appeals, hidden from the tab bar |

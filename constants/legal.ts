@@ -30,7 +30,7 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
   {
     id: 'location',
     title: 'Location',
-    body: 'BiteBack does not use GPS or device location. We store the city you type and the country you choose on your profile, and the city you enter on a receipt or review. Each receipt gets the country saved on your profile. If a receipt or saved restaurant record already includes map coordinates, we may store those coordinates to place the restaurant on the map. The map does not ask for your location.',
+    body: 'If you choose Near me on Discover or open the Map, BiteBack asks for foreground location while the app is open. It does not use background location. The precise fix stays on your device. Nearby search sends a rounded point, about 1 km, to find restaurants. BiteBack does not store that precise location on the server or in logs. On this device the app may keep the city name from reverse geocoding so Discover and leaderboards can preselect it. You can change the city on Profile. We also store the city you type and the country you choose on your profile, and the city you enter on a receipt or review. Each receipt gets the country saved on your profile. If location is already allowed when you save a receipt, BiteBack stores a rounded point, about 1 km, on that private receipt so the restaurant can appear as a map pin. Other signed-in diners see a rounded restaurant pin only after at least three distinct diners have saved receipts for that restaurant near the same location. They do not see your receipt. Deleting your receipt or account removes its contribution to the pin.',
   },
   {
     id: 'ratings',

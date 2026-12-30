@@ -165,6 +165,17 @@ project, in filename order. Current latest on this branch's base:
 16. `20261230130000_scan_precheck_metrics.sql`
 17. `20261230140000_compare_restaurants.sql`
 18. `20261230149000_ops_health_score_refresh_precheck.sql`
+19. `20261230160000_ugc_content_filter.sql`
+20. `20261230200000_city_cold_start.sql`
+21. `20261230230000_nearby_restaurants.sql`
+22. `20261230231000_receipt_pin_privacy.sql`
+
+Nearby pins come from receipt coordinates. After this release, saving a
+receipt while foreground location is already granted stores a point
+rounded to about 1 km on that private receipt. The server rounds every stored pin. Nearby and the map
+return a restaurant coordinate to signed-in diners only when at least three
+distinct diners support that location, and never return a diner id. Receipts saved without location permission stay on
+city lists and do not create a pin. Existing stored coordinates are rounded when the privacy migration runs.
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
@@ -296,7 +307,7 @@ client only needs:
 - Replace `[Company name]` and `[contact email]` in the privacy, terms, and About drafts.
 - Remove the "Draft - owner must review before launch" banner only after that review.
 - Replace placeholder bundle IDs `com.example.biteback` with the real iOS and Android IDs.
-- Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider and item names sent to USDA FoodData Central when those lookups are on.
+- Confirm Privacy still matches what the app collects, including receipt photos sent to the configured AI vision provider, item names sent to USDA FoodData Central when those lookups are on, and foreground location used for nearby restaurants.
 - iPhone only: `ios.supportsTablet` is false until iPad layouts and iPad screenshots exist.
 - Export compliance: the app uses standard HTTPS only, so `ITSAppUsesNonExemptEncryption` is false.
 
@@ -331,5 +342,6 @@ Manual checks:
 - Name: BiteBack
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
-- No GPS, microphone, or unused permission prompts
+- Foreground location: used while the app is open to find nearby restaurants and preselect a city. No background location.
+- No microphone or unused permission prompts
 - Draft listing copy, privacy answers, and review notes live in `store/ios/`

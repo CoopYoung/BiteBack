@@ -14,6 +14,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { saveReceipt, updateDraftReceipt, parseReceiptImage, fetchReceipt, fetchLineItems, fetchItemMedian, getNutritionData, createPost, fetchRestaurantReviews, saveRestaurantReview, deleteRestaurantReview, fetchItemTagContext, createItemTag, setItemTagVote, fetchPriceOutlookData, retryReceiptPhoto, deleteOwnReceipt, replaceReceiptLineItems, subscribeToReceiptDetail, findPossibleDuplicateReceipts, hashReceiptImage, fetchReceiptRatings, saveMealRating, fetchRestaurantBitterScore, fetchReceiptHistory, isQueueableReceiptSaveFailure, queueReceiptSave, SCAN_QUEUE_STORAGE_UNAVAILABLE, createClientRequestId, isDemoMode, submitContentReport, type TimeIdCursor, type RestaurantReviewBundle, type PossibleDuplicateReceipt, type MealRating, type BitterScore } from '@/lib/api';
+import { readGrantedRoundedCoordinates } from '@/lib/locationClient';
 import { isFirstScanInCity } from '@/lib/coldStart';
 import type { ContentReportReason, RestaurantReview } from '@/types';
 import { calorieSourceFromLookup, calorieSourceLabel, type CalorieSource } from '@/lib/calorieSource';
@@ -1080,12 +1081,18 @@ export default function ResultsScreen() {
         quantity: item.quantity,
         calories: item.calories,
       }));
+      // Capture a pin only for the first save; editing keeps the original location.
+      const receiptPin = editingSaved
+        ? null
+        : await readGrantedRoundedCoordinates().catch(() => null);
       const queuePayload = {
         clientRequestId: clientRequestIdRef.current,
         userId: user.id,
         draftReceiptId: receiptId as string,
         restaurantName: review.restaurantName,
         locationCity: review.city || user.city || '',
+        locationLat: receiptPin?.latitude ?? null,
+        locationLng: receiptPin?.longitude ?? null,
         subtotal: review.subtotal,
         tax: review.tax,
         total: review.total,
@@ -1127,6 +1134,8 @@ export default function ResultsScreen() {
           total: review.total,
           totalCalories: review.calories,
           locationCity: review.city || user.city,
+          locationLat: receiptPin?.latitude ?? null,
+          locationLng: receiptPin?.longitude ?? null,
           imageHash,
           receiptDate: review.date || null,
           clientRequestId: clientRequestIdRef.current,

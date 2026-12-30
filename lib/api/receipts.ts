@@ -39,6 +39,7 @@ import { withOfflineCache } from '@/lib/api/cache';
 import { runRead } from '@/lib/api/read';
 import { batchGetNutrition } from '@/lib/api/nutrition';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { isFiniteCoordinate, roundCoordinate } from '@/lib/location';
 import { CITY_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX } from '@/lib/textLimits';
 import {
   applyNewestPage,
@@ -259,14 +260,27 @@ export async function saveReceipt(
     total: number;
     totalCalories: number;
     locationCity?: string;
+    locationLat?: number | null;
+    locationLng?: number | null;
     imageHash?: string | null;
     tax?: number;
     receiptDate?: string | null;
     clientRequestId?: string | null;
   }
 ): Promise<Receipt> {
+  const rawLat = params.locationLat ?? null;
+  const rawLng = params.locationLng ?? null;
+  const rounded = isFiniteCoordinate(rawLat, rawLng) && rawLat != null && rawLng != null
+    ? roundCoordinate(rawLat, rawLng)
+    : null;
   assertAllowedUserText(params.restaurantName);
-  if (isDemoMode()) return demoSaveReceipt(receiptId, userId, params);
+  if (isDemoMode()) {
+    return demoSaveReceipt(receiptId, userId, {
+      ...params,
+      locationLat: rounded?.latitude ?? params.locationLat,
+      locationLng: rounded?.longitude ?? params.locationLng,
+    });
+  }
   try {
     if (!userId) {
       throw new Error('missing user');
@@ -299,6 +313,9 @@ export async function saveReceipt(
         ? { receipt_date: receiptDate?.trim() ? receiptDate.trim() : null }
         : {}),
       ...(locationCity ? { location_city: locationCity.trim().slice(0, CITY_MAX) } : {}),
+      ...(rounded
+        ? { location_lat: rounded.latitude, location_lng: rounded.longitude }
+        : {}),
       ...(storedHash ? { image_hash: storedHash } : {}),
       ...(storedClientRequestId ? { client_request_id: storedClientRequestId } : {}),
     };

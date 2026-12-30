@@ -5,6 +5,10 @@ const mockRouter = { push: jest.fn() };
 
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    const ReactLib = require('react') as typeof import('react');
+    ReactLib.useEffect(() => effect(), [effect]);
+  },
 }));
 
 jest.mock('react-native-maps', () => {
@@ -12,7 +16,9 @@ jest.mock('react-native-maps', () => {
   const { View } = require('react-native') as typeof import('react-native');
   const MapView = ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
     React.createElement(View, { testID }, children);
-  return { __esModule: true, default: MapView, Marker: () => null };
+  const Marker = ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
+    React.createElement(View, { testID }, children);
+  return { __esModule: true, default: MapView, Marker };
 });
 
 jest.mock('@/contexts/AuthContext', () => ({
@@ -24,10 +30,11 @@ jest.mock('@/contexts/AuthContext', () => ({
 jest.mock('@/lib/api', () => ({
   fetchRestaurantSpots: jest.fn(),
   fetchCityBitterScores: jest.fn(),
+  fetchNearbyRestaurants: jest.fn(),
 }));
 
 import MapScreen from '@/app/(tabs)/map';
-import { fetchCityBitterScores, fetchRestaurantSpots } from '@/lib/api';
+import { fetchCityBitterScores, fetchNearbyRestaurants, fetchRestaurantSpots } from '@/lib/api';
 
 const spots = [
   {
@@ -51,6 +58,8 @@ const spots = [
 describe('MapScreen', () => {
   beforeEach(() => {
     (fetchRestaurantSpots as jest.Mock).mockReset();
+    (fetchNearbyRestaurants as jest.Mock).mockReset();
+    (fetchNearbyRestaurants as jest.Mock).mockResolvedValue([]);
     (fetchCityBitterScores as jest.Mock).mockResolvedValue([
       {
         restaurantKey: 'taco stand',
@@ -111,4 +120,47 @@ describe('MapScreen', () => {
       expect(screen.getByText('Taco Stand')).toBeTruthy();
     });
   });
+
+  it('shows actual calories per dollar for nearby restaurants', async () => {
+    const Location = require('expo-location') as typeof import('expo-location');
+    const { clearForegroundLocationCache } =
+      require('@/lib/locationClient') as typeof import('@/lib/locationClient');
+    clearForegroundLocationCache();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'granted' });
+    (fetchRestaurantSpots as jest.Mock).mockResolvedValue(spots);
+    (fetchNearbyRestaurants as jest.Mock).mockResolvedValue([
+      {
+        restaurantKey: 'taco stand', cityKey: 'austin', restaurantName: 'Taco Stand',
+        city: 'Austin', latitude: 30.2672, longitude: -97.7431, distanceKm: 0.3,
+        score: 82, band: 'sweet', confidence: 'med', sampleCount: 8, signal: 'go',
+      },
+    ]);
+    const screen = render(<MapScreen />);
+    await waitFor(() => expect(screen.getByText('200 cal/$')).toBeTruthy());
+    expect(screen.queryByText('82 cal/$')).toBeNull();
+    screen.unmount();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'undetermined' });
+    clearForegroundLocationCache();
+  });
+
+  it('shows the saved city when no nearby restaurants are found', async () => {
+    const Location = require('expo-location') as typeof import('expo-location');
+    const { clearForegroundLocationCache } =
+      require('@/lib/locationClient') as typeof import('@/lib/locationClient');
+    clearForegroundLocationCache();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'granted' });
+    (Location.reverseGeocodeAsync as jest.Mock).mockResolvedValue([{ city: 'Chicago' }]);
+    (fetchRestaurantSpots as jest.Mock).mockResolvedValue(spots);
+    (fetchNearbyRestaurants as jest.Mock).mockResolvedValue([]);
+    const screen = render(<MapScreen />);
+    await waitFor(() => expect(fetchNearbyRestaurants).toHaveBeenCalled());
+    await waitFor(() => {
+      expect(screen.getByTestId('map-city').props.children).toBe('Austin');
+      expect(screen.getByText('Taco Stand')).toBeTruthy();
+    });
+    expect(screen.queryByTestId('map-error')).toBeNull();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'undetermined' });
+    clearForegroundLocationCache();
+  });
+
 });

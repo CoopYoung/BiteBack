@@ -12,6 +12,6 @@ What you can do
 - Share a score, follow diners, and mark a restaurant Go or Avoid
 - Export your data or delete your account from Profile
 
-BiteBack does not use GPS or device location. City and country come from what you enter. Receipt photos stay private to your account. Shared scores, posts, and reviews are visible to other diners as described in the privacy policy.
+BiteBack can use optional foreground location to find nearby restaurants. If you allow location, saving a receipt stores a rounded point to help create shared restaurant pins. Receipt photos stay private to your account. Shared scores, posts, and reviews are visible to other diners as described in the privacy policy.
 
 This listing is a draft for [Company name]. Support: [contact email].

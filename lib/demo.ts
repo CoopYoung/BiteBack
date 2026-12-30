@@ -50,6 +50,7 @@ import {
 import { commentBody } from '@/lib/comments';
 import { CAPTION_MAX, CITY_MAX, DISPLAY_NAME_MAX, ITEM_NAME_MAX, RESTAURANT_NAME_MAX, USERNAME_MAX, clipText } from '@/lib/textLimits';
 import { cityKey, restaurantKey } from '@/lib/restaurantKeys';
+import { haversineKm } from '@/lib/location';
 import { normalizeCountryCode } from '@/lib/countries';
 import {
   dinerMatchesScope,
@@ -350,16 +351,18 @@ interface DiscoverSeedSpot {
   caloriesPerDollar: number;
   taste: number;
   count: number;
+  latitude: number;
+  longitude: number;
 }
 
 const DISCOVER_SEED_SPOTS: DiscoverSeedSpot[] = [
-  { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', caloriesPerDollar: 190, taste: 5, count: 6 },
-  { restaurant: 'Quiet Gem (sample)', city: 'Austin', caloriesPerDollar: 175, taste: 5, count: 3 },
-  { restaurant: 'Fading Tacos (sample)', city: 'Austin', caloriesPerDollar: 55, taste: 2, count: 6 },
-  { restaurant: 'Grease Trap (sample)', city: 'Austin', caloriesPerDollar: 18, taste: 1, count: 6 },
-  { restaurant: 'Windy Tacos (sample)', city: 'Chicago', caloriesPerDollar: 160, taste: 4, count: 6 },
-  { restaurant: 'Deep Dish Avoid (sample)', city: 'Chicago', caloriesPerDollar: 22, taste: 1, count: 6 },
-  { restaurant: 'Spud Kitchen (sample)', city: 'Boise', caloriesPerDollar: 140, taste: 4, count: 1 },
+  { restaurant: 'Crowd Kitchen (sample)', city: 'Austin', caloriesPerDollar: 190, taste: 5, count: 6, latitude: 30.2672, longitude: -97.7431 },
+  { restaurant: 'Quiet Gem (sample)', city: 'Austin', caloriesPerDollar: 175, taste: 5, count: 3, latitude: 30.2711, longitude: -97.7494 },
+  { restaurant: 'Fading Tacos (sample)', city: 'Austin', caloriesPerDollar: 55, taste: 2, count: 6, latitude: 30.262, longitude: -97.738 },
+  { restaurant: 'Grease Trap (sample)', city: 'Austin', caloriesPerDollar: 18, taste: 1, count: 6, latitude: 30.259, longitude: -97.751 },
+  { restaurant: 'Windy Tacos (sample)', city: 'Chicago', caloriesPerDollar: 160, taste: 4, count: 6, latitude: 41.8781, longitude: -87.6298 },
+  { restaurant: 'Deep Dish Avoid (sample)', city: 'Chicago', caloriesPerDollar: 22, taste: 1, count: 6, latitude: 41.89, longitude: -87.63 },
+  { restaurant: 'Spud Kitchen (sample)', city: 'Boise', caloriesPerDollar: 140, taste: 4, count: 1, latitude: 43.615, longitude: -116.2023 },
 ];
 
 function discoverDiners(): User[] {
@@ -427,6 +430,8 @@ function discoverReceipts(): Receipt[] {
         user_id: userId,
         restaurant_name: spot.restaurant,
         location_city: spot.city,
+        location_lat: spot.latitude,
+        location_lng: spot.longitude,
         country: 'US',
         subtotal: 9,
         tax: 1,
@@ -562,6 +567,8 @@ function seed(): DemoState {
       user_id: DEMO_USER_ID,
       restaurant_name: 'Sample Burger (sample)',
       location_city: 'Austin',
+      location_lat: 30.264,
+      location_lng: -97.746,
       country: 'US',
       subtotal: 7.2,
       tax: 0.8,
@@ -576,6 +583,8 @@ function seed(): DemoState {
       user_id: DEMO_USER_ID,
       restaurant_name: 'Sample Salad (sample)',
       location_city: 'Austin',
+      location_lat: 30.269,
+      location_lng: -97.741,
       country: 'US',
       subtotal: 12,
       tax: 1,
@@ -1642,6 +1651,8 @@ export function demoSaveReceipt(
     total: number;
     totalCalories: number;
     locationCity?: string;
+    locationLat?: number | null;
+    locationLng?: number | null;
     imageHash?: string | null;
     tax?: number;
     receiptDate?: string | null;
@@ -1668,6 +1679,8 @@ export function demoSaveReceipt(
     user_id: userId,
     restaurant_name: clipText(params.restaurantName, RESTAURANT_NAME_MAX),
     location_city: params.locationCity ? clipText(params.locationCity, CITY_MAX) : params.locationCity,
+    location_lat: params.locationLat ?? existing?.location_lat ?? undefined,
+    location_lng: params.locationLng ?? existing?.location_lng ?? undefined,
     country: existing?.country ?? normalizeCountryCode(state.user.country),
     subtotal: params.subtotal,
     tax,
@@ -3545,6 +3558,68 @@ export function demoFetchItemBitterScores(
 export function demoFetchCityBitterScores(city?: string | null): BitterScore[] {
   const cityMatch = cityKey(city);
   return demoBitterTables().restaurants.filter((row) => !cityMatch || row.cityKey === cityMatch);
+}
+
+export function demoListNearbyRestaurants(
+  latitude: number,
+  longitude: number,
+  radiusKm: number,
+  limit: number,
+): Array<{
+  restaurantKey: string;
+  cityKey: string;
+  restaurantName: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  distanceKm: number;
+  score: number | null;
+  band: BitterScore['band'] | null;
+  confidence: BitterScore['confidence'] | null;
+  sampleCount: number;
+  signal: 'go' | 'avoid' | null;
+}> {
+  const scores = new Map(
+    demoBitterTables().restaurants.map((row) => [`${row.restaurantKey}|${row.cityKey}`, row]),
+  );
+  const rows = demoRestaurantSpots()
+    .flatMap((spot) => {
+      if (spot.location_lat == null || spot.location_lng == null) return [];
+      const distanceKm = haversineKm(latitude, longitude, spot.location_lat, spot.location_lng);
+      if (distanceKm > radiusKm) return [];
+      const key = restaurantKey(spot.restaurant_name);
+      const city = cityKey(spot.location_city);
+      const score = scores.get(`${key}|${city}`) ?? null;
+      const sampleCount = score?.sampleCount ?? 0;
+      const signal =
+        score
+        && score.score >= 60
+        && sampleCount >= 5
+        && (score.confidence === 'med' || score.confidence === 'high')
+          ? 'go'
+          : score
+            && score.band === 'bitter'
+            && sampleCount >= 5
+            && (score.confidence === 'med' || score.confidence === 'high')
+            ? 'avoid'
+            : null;
+      return [{
+        restaurantKey: key,
+        cityKey: city,
+        restaurantName: spot.restaurant_name,
+        city: spot.location_city ?? '',
+        latitude: spot.location_lat,
+        longitude: spot.location_lng,
+        distanceKm: Math.round(distanceKm * 100) / 100,
+        score: score?.score ?? null,
+        band: score?.band ?? null,
+        confidence: score?.confidence ?? null,
+        sampleCount,
+        signal: signal as 'go' | 'avoid' | null,
+      }];
+    })
+    .sort((left, right) => left.distanceKm - right.distanceKm || left.restaurantName.localeCompare(right.restaurantName));
+  return rows.slice(0, Math.max(1, Math.min(limit, 50)));
 }
 
 function demoReviewCounts(): Map<string, number> {

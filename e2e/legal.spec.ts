@@ -27,7 +27,7 @@ test('opens legal screens from Profile and keeps account deletion reachable', as
   await expect(page.getByTestId('privacy-screen').getByTestId('legal-draft-notice')).toHaveText(
     'Draft - owner must review before launch',
   );
-  await expect(page.getByTestId('privacy-screen').getByText(/does not use GPS/i)).toBeVisible();
+  await expect(page.getByTestId('privacy-screen').getByText(/foreground location/i)).toBeVisible();
   await page.getByTestId('privacy-back').click();
 
   await page.getByTestId('profile-terms').click();

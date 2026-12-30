@@ -81,8 +81,10 @@ What this suite checks:
   the row. Deleting the receipt removes it.
 - `delete_own_account`: removes the caller's profile, receipts, and auth user,
   and leaves other accounts alone. Anonymous calls are rejected.
+- `list_nearby_restaurants`: a signed-in diner can read restaurants within a radius, sorted by distance, with score and Go/Avoid signals. Hidden authors and blocked diners stay out of the pin. Anonymous clients cannot call the RPC. A bounding-box lookup uses `idx_receipts_scored_location`. A few thousand pinned restaurants still return a sorted page. Saving a receipt with a rounded coordinate makes that restaurant show up nearby. Another diner cannot read the receipt row that stored the pin.
 - `list_restaurant_spots`: authenticated and anonymous clients can read
-  aggregate restaurant scores and coordinates. The rows do not include
+  aggregate restaurant scores. Signed-in clients receive coordinates only for
+locations supported by at least three distinct diners. The rows do not include
   receipt photos, OCR text, or user ids. A user still cannot select another
   user's receipt. Name variants group into one spot. A city argument, including
   a different case, returns that city only. Limit and offset page the list.
@@ -384,11 +386,14 @@ stays on Profile. Demo mode covers the same About and Privacy path.
 Signed-out Login also opens Privacy and Terms. Demo App Review checks
 cover the calorie estimate notice, review reporting, and the absence of
 premium checkout copy.
-`npm run check:store` fails if a camera or photo permission string is
-missing, if the iOS privacy manifest is incomplete, or if unused
-permissions appear. `npm run release:check` is a separate release-time
-gate for placeholder bundle IDs, legal contact copy, production
-`EXPO_PUBLIC_` env, and demo mode. CI does not run `release:check`.
+`npm run check:store` fails if a camera, photo, or foreground location
+permission string is missing, if a background location permission is present,
+if the iOS privacy manifest is incomplete, or if unused permissions appear.
+`npm run release:check` is a separate release-time gate for placeholder
+bundle IDs, legal contact copy, production `EXPO_PUBLIC_` env, and demo mode.
+CI does not run `release:check`.
+The demo location suite opens Discover Near me, checks a distance label, then
+opens the Map tab.
 The demo insights suite sets a monthly budget, checks spend and the
 progress bar, confirms the home nudge when projected spend exceeds
 that budget, and leaves poor-value meals off the best-value list.

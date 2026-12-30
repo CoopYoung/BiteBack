@@ -40,6 +40,7 @@ import {
 } from '@/lib/leaderboardScope';
 import { bitterBandColor, bitterBandLabel, formatBitterScore } from '@/lib/bitterScale';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { readDetectedCity } from '@/lib/locationClient';
 
 const SCOPES: { id: LeaderboardScope; label: string }[] = [
   { id: 'global', label: 'Global' },
@@ -75,8 +76,14 @@ export default function LeaderboardScreen() {
   });
   const dinerCount = useRef(0);
   const restaurantCount = useRef(0);
+  const [detectedCity, setDetectedCity] = useState<string | null>(null);
   dinerCount.current = dinerEntries.length;
   restaurantCount.current = restaurantEntries.length;
+  const boardCity = user?.city?.trim() || detectedCity?.trim() || '';
+
+  useEffect(() => {
+    void readDetectedCity().then(setDetectedCity);
+  }, []);
 
   const loadLeaderboard = useCallback(async (options?: { silent?: boolean; more?: boolean }) => {
     const more = options?.more === true;
@@ -94,7 +101,7 @@ export default function LeaderboardScreen() {
           limit: LEADERBOARD_PAGE_SIZE,
           offset,
           country: user?.country,
-          city: user?.city,
+          city: boardCity,
         });
         setViewerRank(data.viewerRank);
         setDinerEntries((current) => (more ? [...current, ...data.entries] : data.entries));
@@ -106,7 +113,7 @@ export default function LeaderboardScreen() {
           limit: LEADERBOARD_PAGE_SIZE,
           offset,
           country: user?.country,
-          city: user?.city,
+          city: boardCity,
         });
         setViewerRank(null);
         setRestaurantEntries((current) => (more ? [...current, ...data] : data));
@@ -118,7 +125,7 @@ export default function LeaderboardScreen() {
       if (!options?.silent) setIsLoading(false);
       setIsLoadingMore(false);
     }
-  }, [board, period, scope, user?.city, user?.country]);
+  }, [board, boardCity, period, scope, user?.country]);
 
   useEffect(() => {
     loadLeaderboard();
@@ -238,7 +245,7 @@ export default function LeaderboardScreen() {
   );
 
   const emptyCopy = () => {
-    if (scope === 'city' && !user?.city) return 'Set your city on Profile, or scan a receipt to add your first rating.';
+    if (scope === 'city' && !boardCity) return 'Set your city on Profile, or scan a receipt to add your first rating.';
     if (scope === 'country' && !user?.country) return 'Set your country on Profile to see this board';
     if (board === 'restaurants') return 'No restaurants on this board yet';
     if (scope === 'city') return 'No users in your city yet';
@@ -260,7 +267,7 @@ export default function LeaderboardScreen() {
         </View>
       );
     }
-    const needsCity = scope === 'city' && !user?.city;
+    const needsCity = scope === 'city' && !boardCity;
     const needsCountry = scope === 'country' && !user?.country;
     if (!needsCity && !needsCountry && progress?.sparse && scope === 'city') {
       return (
@@ -300,6 +307,29 @@ export default function LeaderboardScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Leaderboard</Text>
+        {detectedCity && !user?.city?.trim() ? (
+          <TouchableOpacity
+            testID="leaderboard-detected-city"
+            accessibilityRole="button"
+            accessibilityLabel={`City ${detectedCity} from location. Change city`}
+            onPress={() => router.push('/(tabs)/profile')}
+            style={styles.detectedCity}
+          >
+            <Text style={styles.detectedCityText}>
+              Using {detectedCity} from your location. Change city
+            </Text>
+          </TouchableOpacity>
+        ) : user?.city?.trim() ? (
+          <TouchableOpacity
+            testID="leaderboard-change-city"
+            accessibilityRole="button"
+            accessibilityLabel="Change city"
+            onPress={() => router.push('/(tabs)/profile')}
+            style={styles.detectedCity}
+          >
+            <Text style={styles.detectedCityText}>City: {user.city}. Change city</Text>
+          </TouchableOpacity>
+        ) : null}
         <SegmentedControl
           testID="leaderboard-scope"
           value={scope}
@@ -479,6 +509,14 @@ const styles = StyleSheet.create({
   scoreLabel: {
     fontSize: THEME.fonts.xs,
     color: COLORS.gray400,
+  },
+  detectedCity: {
+    minHeight: THEME.minTouch,
+    justifyContent: 'center',
+  },
+  detectedCityText: {
+    color: COLORS.gray400,
+    fontSize: THEME.fonts.sm,
   },
   loader: {
     marginTop: THEME.spacing.xl,

@@ -54,6 +54,8 @@ export { fetchMyMonthlyInsights, setMyMonthlyBudget } from '@/lib/api/insights';
 export type { MonthlyInsights, MonthlyInsightsMeal } from '@/lib/insights';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';
+export { fetchNearbyRestaurants, nearbyRestaurantId } from '@/lib/api/nearby';
+export type { NearbyRestaurant, NearbySignal } from '@/lib/api/nearby';
 export {
   fetchDishFavorites,
   fetchRestaurantFavorites,

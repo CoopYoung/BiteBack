@@ -57,6 +57,16 @@ jest.mock('expo-linear-gradient', () => {
   };
 });
 
+jest.mock('expo-location', () => ({
+  Accuracy: { Balanced: 3 },
+  getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'undetermined', granted: false })),
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted', granted: true })),
+  getCurrentPositionAsync: jest.fn(async () => ({
+    coords: { latitude: 30.2672, longitude: -97.7431 },
+  })),
+  reverseGeocodeAsync: jest.fn(async () => [{ city: 'Austin' }]),
+}));
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   selectionAsync: jest.fn(),

@@ -26,10 +26,10 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q36 live location for nearby restaurants and the map** — see Completed.
 - [x] **Q38 city cold start** — see Completed.
 
 - [x] **Q34 App Store Review Guidelines readiness** — see Completed.
-
 - [x] **Q29 make score refreshes scale** — see Completed.
 
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
@@ -148,6 +148,23 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q36 live location for nearby restaurants and the map** — 2026-12-30
+  Notes: Discover Near me and Map ask for foreground location after a
+  rationale. Precise coordinates stay on device. Nearby search sends a
+  point rounded to about 1 km. Reverse geocoding preselects a city that
+  the diner can change. Denied permission falls back to the chosen city
+  and offers Settings. Apply `20261230230000_nearby_restaurants.sql` and
+  `20261230231000_receipt_pin_privacy.sql`.
+  Owner approved `expo-location`. No precise location is stored.
+  Review fixes: resolved iOS config keeps only the when-in-use string,
+  Discover falls back to the saved city, Map shows calories per dollar
+  separately from the score, and saving a receipt can store a rounded pin.
+  The server rounds every stored pin. Nearby and the map return a
+  restaurant coordinate only after at least three distinct diners support
+  that location. Anonymous map callers receive restaurants without
+  coordinates.
+  Lint 0 errors, tsc clean, unit 1023, integration 182, Playwright 21 live + 30 demo.
 
 - [x] **Q38 city cold start** — 2026-12-30
   Notes: Sparse cities show aggregate scan/diner progress toward the

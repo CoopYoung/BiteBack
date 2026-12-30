@@ -37,6 +37,8 @@ export interface QueuedScanSave {
   draftReceiptId: string | null;
   restaurantName: string;
   locationCity: string;
+  locationLat?: number | null;
+  locationLng?: number | null;
   subtotal: number;
   tax: number;
   total: number;
@@ -183,6 +185,8 @@ function asQueuedScan(value: unknown, userId: string): QueuedScanSave | null {
     draftReceiptId: typeof row.draftReceiptId === 'string' ? row.draftReceiptId : null,
     restaurantName: row.restaurantName,
     locationCity: typeof row.locationCity === 'string' ? row.locationCity : '',
+    locationLat: typeof row.locationLat === 'number' ? row.locationLat : null,
+    locationLng: typeof row.locationLng === 'number' ? row.locationLng : null,
     subtotal: typeof row.subtotal === 'number' ? row.subtotal : Number(row.subtotal) || 0,
     tax: typeof row.tax === 'number' ? row.tax : Number(row.tax) || 0,
     total: typeof row.total === 'number' ? row.total : Number(row.total) || 0,
@@ -464,6 +468,8 @@ export async function enqueueScanSave(
       draftReceiptId: input.draftReceiptId,
       restaurantName: input.restaurantName,
       locationCity: input.locationCity,
+      locationLat: input.locationLat ?? null,
+      locationLng: input.locationLng ?? null,
       subtotal: input.subtotal,
       tax: input.tax,
       total: input.total,
