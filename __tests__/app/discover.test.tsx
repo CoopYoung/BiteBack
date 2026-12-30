@@ -349,5 +349,42 @@ describe('Discover screen', () => {
     });
     expect(screen.getByTestId('discover-nearby-distance')).toBeTruthy();
   });
-});
 
+  it.each(['denied', 'undetermined', 'unavailable'])(
+    'keeps the saved city list when permission is %s',
+    async (status) => {
+      const Location = require('expo-location') as typeof import('expo-location');
+      const { clearForegroundLocationCache } =
+        require('@/lib/locationClient') as typeof import('@/lib/locationClient');
+      clearForegroundLocationCache();
+      (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status });
+      const screen = render(<DiscoverScreen />);
+      await waitFor(() => expect(screen.getByTestId('discover-section-go_now')).toBeTruthy());
+      fireEvent.press(screen.getByTestId('discover-near-me'));
+      await waitFor(() => expect(screen.getByTestId('location-rationale')).toBeTruthy());
+      expect(screen.getByTestId('discover-section-go_now')).toBeTruthy();
+      expect(screen.queryByTestId('discover-empty-nearby')).toBeNull();
+      expect(JSON.stringify(screen.getByTestId('discover-city-label').props.children)).toContain('Austin');
+    },
+  );
+
+  it('retries the nearby request after it fails', async () => {
+    const Location = require('expo-location') as typeof import('expo-location');
+    const { clearForegroundLocationCache } =
+      require('@/lib/locationClient') as typeof import('@/lib/locationClient');
+    clearForegroundLocationCache();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'granted' });
+    (fetchNearbyRestaurants as jest.Mock)
+      .mockClear()
+      .mockRejectedValueOnce(new Error('offline'));
+    const screen = render(<DiscoverScreen />);
+    await waitFor(() => expect(screen.getByTestId('discover-section-go_now')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('discover-near-me'));
+    await waitFor(() => expect(screen.getByText('Could not load nearby restaurants')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('discover-retry'));
+    await waitFor(() => expect(screen.getByTestId('discover-nearby-row')).toBeTruthy());
+    expect(fetchNearbyRestaurants).toHaveBeenCalledTimes(2);
+    clearForegroundLocationCache();
+  });
+
+});

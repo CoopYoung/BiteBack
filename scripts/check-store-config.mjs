@@ -110,6 +110,16 @@ for (const key of Object.keys(infoPlist)) {
   }
 }
 
+if (
+  locationPlugin &&
+  (locationPlugin.locationAlwaysPermission !== false ||
+    locationPlugin.locationAlwaysAndWhenInUsePermission !== false)
+) {
+  failures.push(
+    'expo-location must disable generated Always location purpose strings',
+  );
+}
+
 if (cameraPlugin && cameraPlugin.microphonePermission !== false) {
   failures.push('expo-camera must set microphonePermission to false');
 }

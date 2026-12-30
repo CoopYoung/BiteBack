@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,7 @@ interface MapListItem extends RestaurantSpot {
   score?: number | null;
   distanceKm?: number | null;
   signal?: 'go' | 'avoid' | null;
+  hideCalories?: boolean;
 }
 
 export default function MapScreen() {
@@ -45,40 +46,46 @@ export default function MapScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadRequest = useRef(0);
   const cityLabel = location.location?.city?.trim()
     || user?.city?.trim()
     || 'All cities';
 
+  const liveLocation = location.location;
   const loadSpots = useCallback(async () => {
+    const request = ++loadRequest.current;
     setIsLoading(true);
     setError(null);
     try {
-      const city = location.location?.city?.trim() || user?.city;
+      const live = liveLocation;
+      const savedCity = user?.city;
+      const rows = live
+        ? await fetchNearbyRestaurants(live.latitude, live.longitude)
+        : [];
+      const city =
+        rows.length > 0 ? live?.city?.trim() || savedCity : savedCity;
       const [nextSpots, nextScores] = await Promise.all([
         fetchRestaurantSpots({ city }),
         fetchCityBitterScores(city).catch(() => [] as BitterScore[]),
       ]);
+      if (request !== loadRequest.current) return;
       setSpots(nextSpots);
       setBitterScores(nextScores);
-      if (location.location) {
-        const rows = await fetchNearbyRestaurants(
-          location.location.latitude,
-          location.location.longitude,
-        );
-        setNearbyRows(rows);
-      } else {
-        setNearbyRows([]);
-      }
+      setNearbyRows(rows);
     } catch {
-      setError('Could not load restaurants. Check your connection and try again.');
+      if (request === loadRequest.current) {
+        setError(
+          'Could not load restaurants. Check your connection and try again.',
+        );
+      }
     } finally {
-      setIsLoading(false);
+      if (request === loadRequest.current) setIsLoading(false);
     }
-  }, [location.location, user?.city]);
+  }, [liveLocation, user?.city]);
 
   useFocusEffect(
     useCallback(() => {
-      void location.begin();
+      void location.begin(false);
     }, [location.begin]),
   );
 
@@ -88,19 +95,28 @@ export default function MapScreen() {
 
   const nearby = useMemo((): MapListItem[] => {
     if (nearbyRows.length > 0) {
-      return nearbyRows.map((row) => ({
-        restaurantName: row.restaurantName,
-        city: row.city,
-        latitude: row.latitude,
-        longitude: row.longitude,
-        bestScore: row.score ?? 0,
-        scanCount: row.sampleCount,
-        score: row.score,
-        distanceKm: row.distanceKm,
-        signal: row.signal,
-      }));
+      return nearbyRows.map((row) => {
+        const match = spots.find(
+          (spot) =>
+            restaurantKey(spot.restaurantName) ===
+              restaurantKey(row.restaurantName) &&
+            cityKey(spot.city) === cityKey(row.city),
+        );
+        return {
+          restaurantName: row.restaurantName,
+          city: row.city,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          bestScore: match?.bestScore ?? 0,
+          hideCalories: !match,
+          scanCount: row.sampleCount,
+          score: row.score,
+          distanceKm: row.distanceKm,
+          signal: row.signal,
+        };
+      });
     }
-    return nearbyRestaurantSpots(spots, location.location?.city || user?.city).map((spot) => {
+    return nearbyRestaurantSpots(spots, user?.city).map((spot) => {
       const bitter =
         bitterScores.find(
           (row) =>
@@ -109,7 +125,7 @@ export default function MapScreen() {
         ) ?? null;
       return { ...spot, score: bitter?.score ?? null };
     });
-  }, [bitterScores, location.location?.city, nearbyRows, spots, user?.city]);
+  }, [bitterScores, nearbyRows, spots, user?.city]);
 
   const openRestaurant = useCallback(
     (spot: RestaurantSpot) => {
@@ -135,7 +151,11 @@ export default function MapScreen() {
         style={styles.card}
         onPress={() => openRestaurant(item)}
         accessibilityRole="button"
-        accessibilityLabel={`${item.restaurantName}, ${formatCaloriesPerDollar(item.bestScore)}`}
+        accessibilityLabel={
+        item.hideCalories
+          ? item.restaurantName
+          : `${item.restaurantName}, ${formatCaloriesPerDollar(item.bestScore)}`
+        }
       >
         <View style={styles.copy}>
           <Text testID="restaurant-spot-name" style={styles.name}>
@@ -147,9 +167,13 @@ export default function MapScreen() {
             {item.signal === 'go' ? ' · Go' : ''}
             {item.signal === 'avoid' ? ' · Avoid' : ''}
           </Text>
-          <Text style={styles.metric}>{formatCaloriesPerDollar(item.bestScore)}</Text>
-          {score != null ? (
-            <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(score) }]}>
+            {item.hideCalories ? null : (
+              <Text style={styles.metric}>
+              {formatCaloriesPerDollar(item.bestScore)}
+            </Text>
+          )}
+        {score != null ? (
+          <Text testID="map-bitter-scale" style={[styles.metric, { color: bitterBandColor(score) }]}>
               {formatBitterScore(score)} {bitter?.bandLabel ?? ''}
             </Text>
           ) : bitter ? (
@@ -189,9 +213,11 @@ export default function MapScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Nearby restaurants</Text>
         <Text testID="map-city" style={styles.subtitle}>
-          {cityLabel}
-        </Text>
-      </View>
+            {nearbyRows.length > 0
+              ? cityLabel
+            : user?.city?.trim() || 'All cities'}
+      </Text>
+    </View>
       <LocationRationale
         phase={location.phase}
         cityLabel={user?.city?.trim() || 'your chosen city'}
@@ -201,8 +227,16 @@ export default function MapScreen() {
       />
       <RestaurantMap
         spots={nearby}
-        userLatitude={location.location?.latitude}
-        userLongitude={location.location?.longitude}
+          userLatitude={
+          nearbyRows.length > 0 || !user?.city?.trim()
+            ? location.location?.latitude
+            : null
+        }
+        userLongitude={
+          nearbyRows.length > 0 || !user?.city?.trim()
+            ? location.location?.longitude
+            : null
+          }
         onPressSpot={openRestaurant}
       />
       {nearby.length === 0 ? (

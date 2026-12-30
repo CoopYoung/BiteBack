@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { GlassSurface } from '@/components/GlassSurface';
 import { PressableScale } from '@/components/PressableScale';
 import { COLORS, THEME } from '@/constants/colors';
@@ -26,7 +26,10 @@ export function LocationRationale({
   const denied = phase === 'denied' || phase === 'unavailable';
   const title = denied ? 'Using your city instead' : 'Find restaurants near you';
   const body = denied
-    ? `Location is off, so BiteBack is showing ${cityLabel}. You can turn on foreground location in Settings.`
+    ? `Location is off, so BiteBack is showing ${cityLabel}. ` +
+      (Platform.OS === 'web'
+        ? 'You can allow location in your browser settings.'
+        : 'You can turn on foreground location in Settings.')
     : 'BiteBack uses your location while the app is open to sort nearby restaurants and preselect your city. The precise fix stays on this device. Nearby search sends a rounded point, about 1 km.';
 
   return (
@@ -37,15 +40,17 @@ export function LocationRationale({
       <Text style={styles.body}>{body}</Text>
       <View style={styles.actions}>
         {denied ? (
-          <PressableScale
-            testID="location-open-settings"
-            accessibilityRole="button"
-            accessibilityLabel="Open Settings"
-            onPress={onOpenSettings}
-            style={styles.primary}
-          >
-            <Text style={styles.primaryText}>Open Settings</Text>
-          </PressableScale>
+          Platform.OS !== 'web' ? (
+            <PressableScale
+              testID="location-open-settings"
+              accessibilityRole="button"
+              accessibilityLabel="Open Settings"
+              onPress={onOpenSettings}
+              style={styles.primary}
+            >
+              <Text style={styles.primaryText}>Open Settings</Text>
+            </PressableScale>
+          ) : null
         ) : (
           <PressableScale
             testID="location-allow"

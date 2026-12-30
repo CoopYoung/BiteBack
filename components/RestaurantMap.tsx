@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { bitterBandColor, formatBitterScore } from '@/lib/bitterScale';
@@ -26,6 +27,7 @@ export function RestaurantMap({
   onPressSpot,
 }: RestaurantMapProps) {
   const reduceMotion = useReduceMotion();
+  const mapRef = useRef<MapView>(null);
   const pinned = pinnedRestaurantSpots(spots);
   const hasUser =
     userLatitude != null
@@ -33,13 +35,39 @@ export function RestaurantMap({
     && Number.isFinite(userLatitude)
     && Number.isFinite(userLongitude);
   const first = pinned[0];
+  const centerLat = hasUser ? (userLatitude as number) : first?.latitude;
+  const centerLng = hasUser ? (userLongitude as number) : first?.longitude;
+  const motionRef = useRef(reduceMotion);
+  motionRef.current = reduceMotion;
+  const previousCenter = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (centerLat == null || centerLng == null) {
+      previousCenter.current = null;
+      return;
+    }
+    const key = centerLat + ':' + centerLng;
+    const previous = previousCenter.current;
+    previousCenter.current = key;
+    if (previous !== null && previous !== key) {
+      mapRef.current?.animateToRegion(
+        {
+          latitude: centerLat,
+          longitude: centerLng,
+          latitudeDelta: SINGLE_PIN_DELTA,
+          longitudeDelta: SINGLE_PIN_DELTA,
+        },
+        motionRef.current ? 0 : 300,
+      );
+    }
+  }, [centerLat, centerLng]);
+
   if (!first && !hasUser) return null;
-
-  const latitude = hasUser ? (userLatitude as number) : (first as (typeof pinned)[number]).latitude;
-  const longitude = hasUser ? (userLongitude as number) : (first as (typeof pinned)[number]).longitude;
-
+  const latitude = centerLat ?? 0;
+  const longitude = centerLng ?? 0;
   return (
     <MapView
+      ref={mapRef}
       testID="restaurant-map"
       style={styles.map}
       initialRegion={{
@@ -48,16 +76,6 @@ export function RestaurantMap({
         latitudeDelta: SINGLE_PIN_DELTA,
         longitudeDelta: SINGLE_PIN_DELTA,
       }}
-      region={
-        reduceMotion
-          ? undefined
-          : {
-              latitude,
-              longitude,
-              latitudeDelta: SINGLE_PIN_DELTA,
-              longitudeDelta: SINGLE_PIN_DELTA,
-            }
-      }
     >
       {hasUser ? (
         <Marker

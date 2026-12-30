@@ -132,7 +132,8 @@ export default function DiscoverScreen() {
   const searchRequest = useRef(0);
   const searchPending = useRef(false);
 
-  const cityLabel = selectedCity.trim() || location.location?.city?.trim() || 'every city';
+  const cityLabel = selectedCity.trim() || user?.city?.trim() || 'every city';
+  const showingNearby = nearMe && (location.phase === 'ready' || location.isLocating);
 
   useEffect(() => {
     router.setParams({
@@ -357,7 +358,7 @@ export default function DiscoverScreen() {
         <ScreenHeader title="Discover" onBack={() => router.back()} backTestID="discover-back" />
       </View>
       <Text testID="discover-city-label" style={styles.note}>
-        {nearMe
+        {showingNearby
           ? `Near you${location.location?.city ? ` in ${location.location.city}` : ''}. Distances use a rounded location.`
           : `Nearby Go and Avoid lists for ${cityLabel}.`}
       </Text>
@@ -365,7 +366,7 @@ export default function DiscoverScreen() {
         <Chip
           testID="discover-near-me"
           label="Near me"
-          selected={nearMe}
+          selected={showingNearby}
           accessibilityLabel="Near me"
           onPress={() => {
             setNearMe(true);
@@ -380,6 +381,7 @@ export default function DiscoverScreen() {
             accessibilityLabel="Show city lists"
             onPress={() => {
               setNearMe(false);
+              setError(null);
               location.dismissRationale();
             }}
           />
@@ -395,7 +397,7 @@ export default function DiscoverScreen() {
         }}
         onOpenSettings={() => { void location.openSettings(); }}
       />
-      {!user?.city?.trim() ? (
+      {showingNearby ? null : !user?.city?.trim() ? (
         <EmptyState
           testID="discover-empty-city"
           icon={<Icon name="map" size={32} color={COLORS.gray300} />}
@@ -417,37 +419,39 @@ export default function DiscoverScreen() {
           }}
         />
       ) : null}
-      <View style={styles.cityRow}>
-        {cities.map((city) => {
-          const active = cityKey(city.city) === cityKey(selectedCity);
-          return (
-            <TouchableOpacity
-              key={city.cityKey}
-              testID={`discover-city-${city.cityKey}`}
-              style={[styles.cityChip, active ? styles.cityChipActive : null]}
-              onPress={() => {
-                searchRequest.current += 1;
-                searchPending.current = false;
-                searchOffset.current = 0;
-                setIsSearching(false);
-                setSearchHasMore(false);
-                setShowingGlobal(false);
-                setNearMe(false);
-                setSelectedCity(city.city);
-                setQuery('');
-                setSearchRows([]);
-                setDishRows([]);
-                setDishCursor(null);
-                void load(city.city);
-              }}
-            >
-              <Text style={[styles.cityChipText, active ? styles.cityChipTextActive : null]}>
-                {city.city}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {showingNearby ? null : (
+        <View style={styles.cityRow}>
+          {cities.map((city) => {
+            const active = cityKey(city.city) === cityKey(selectedCity);
+            return (
+              <TouchableOpacity
+                key={city.cityKey}
+                testID={`discover-city-${city.cityKey}`}
+                style={[styles.cityChip, active ? styles.cityChipActive : null]}
+                onPress={() => {
+                  searchRequest.current += 1;
+                  searchPending.current = false;
+                  searchOffset.current = 0;
+                  setIsSearching(false);
+                  setSearchHasMore(false);
+                  setShowingGlobal(false);
+                  setNearMe(false);
+                  setSelectedCity(city.city);
+                  setQuery('');
+                  setSearchRows([]);
+                  setDishRows([]);
+                  setDishCursor(null);
+                  void load(city.city);
+                }}
+              >
+                <Text style={[styles.cityChipText, active ? styles.cityChipTextActive : null]}>
+                  {city.city}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      )}
       <SegmentedControl
         testID="discover-search-mode"
         value={searchMode}
@@ -618,13 +622,17 @@ export default function DiscoverScreen() {
                 void runSearch(query, 0, false);
                 return;
               }
+              if (nearMe && location.location) {
+                void loadNearby();
+                return;
+              }
               void load(selectedCity);
             }}
           >
             <Text style={styles.retry}>Retry</Text>
           </TouchableOpacity>
         </View>
-      ) : nearMe && !searching ? (
+      ) : showingNearby && !searching ? (
         <FlatList
           data={nearbyRows}
           keyExtractor={(item) => `${item.cityKey}-${item.restaurantKey}`}
@@ -635,7 +643,7 @@ export default function DiscoverScreen() {
                 ? `No live location. Showing ${cityLabel} after you pick a city.`
                 : isLoading
                   ? 'Finding restaurants near you…'
-                  : 'No restaurants with a map pin near you yet.'}
+                  : 'No restaurants with a map pin near you yet. Choose City lists to see restaurants in your city.'}
             </Text>
           }
           renderItem={({ item }) => (

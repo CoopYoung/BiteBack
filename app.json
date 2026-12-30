@@ -49,6 +49,8 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "BiteBack uses your location while the app is open to find nearby restaurants and preselect your city.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }

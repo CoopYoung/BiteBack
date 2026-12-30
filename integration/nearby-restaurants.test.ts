@@ -228,4 +228,65 @@ describe('nearby restaurants RPC', () => {
     }
     expect(rows.every((row) => row.distanceKm <= 5)).toBe(true);
   }, 60000);
+
+  it('rejects invalid coordinates and clamps radius and result limits', async () => {
+    const viewer = await createTestUser('Austin');
+    created.push(viewer);
+    for (const [lat, lng] of [
+      [90.01, 0], [-90.01, 0], [0, 180.01], [0, -180.01], [null, 0], [0, null],
+    ] as Array<[number | null, number | null]>) {
+      const result = await viewer.client.rpc('list_nearby_restaurants', {
+        p_lat: lat, p_lng: lng,
+      });
+      expect(result.error?.message).toContain('invalid coordinates');
+    }
+
+    await savePinnedReceipt(viewer, 'Edge One', 'Edgecity', -20, 30, 1000);
+    await savePinnedReceipt(viewer, 'Edge Two', 'Edgecity', -20.005, 30, 1000);
+    const one = await viewer.client.rpc('list_nearby_restaurants', {
+      p_lat: -20, p_lng: 30, p_radius_km: -1, p_limit: 0,
+    });
+    expect(one.error).toBeNull();
+    expect(one.data).toHaveLength(1);
+    expect(one.data[0].restaurant_name).toBe('Edge One');
+
+    queryFile(
+      "INSERT INTO public.receipts (user_id, restaurant_name, location_city, location_lat, location_lng, subtotal, total, total_calories, calories_per_dollar, value_score) "
+      + "SELECT '" + viewer.id + "', 'Limit ' || i, 'Limitcity', -30, 40, 10, 10, 1000, 100, 100 "
+      + "FROM generate_series(1, 55) i;"
+    );
+    const capped = await viewer.client.rpc('list_nearby_restaurants', {
+      p_lat: -30, p_lng: 40, p_radius_km: 1000, p_limit: 1000,
+    });
+    expect(capped.error).toBeNull();
+    expect(capped.data).toHaveLength(50);
+  }, 60000);
+
+  it('finds restaurants across the date line and uses the nearest chain location', async () => {
+    const viewer = await createTestUser('Austin');
+    created.push(viewer);
+    await savePinnedReceipt(viewer, 'West Side', 'Datecity', -17.8, -179.99, 1000);
+    await savePinnedReceipt(viewer, 'East Side', 'Datecity', -17.8, 179.99, 1000);
+    const east = await viewer.client.rpc('list_nearby_restaurants', {
+      p_lat: -17.8, p_lng: 179.98, p_radius_km: 10,
+    });
+    expect(east.error).toBeNull();
+    expect(east.data.map((row: { restaurant_name: string }) => row.restaurant_name))
+      .toEqual(expect.arrayContaining(['West Side', 'East Side']));
+    const west = await viewer.client.rpc('list_nearby_restaurants', {
+      p_lat: -17.8, p_lng: -179.98, p_radius_km: 10,
+    });
+    expect(west.error).toBeNull();
+    expect(west.data).toHaveLength(2);
+
+    await savePinnedReceipt(viewer, 'Chain Near', 'Chaincity', -20, 30, 1000);
+    await savePinnedReceipt(viewer, 'Chain Near', 'Chaincity', -20.04, 30.04, 5000);
+    const chain = await viewer.client.rpc('list_nearby_restaurants', {
+      p_lat: -20, p_lng: 30, p_radius_km: 5,
+    });
+    expect(chain.error).toBeNull();
+    expect(chain.data).toHaveLength(1);
+    expect(Number(chain.data[0].distance_km)).toBe(0);
+  }, 60000);
+
 });

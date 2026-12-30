@@ -55,4 +55,23 @@ describe('useForegroundLocation', () => {
     });
     expect(result.current.phase).toBe('idle');
   });
+
+  it('clears a previous fix when permission is revoked', async () => {
+    const { clearForegroundLocationCache } =
+      require('@/lib/locationClient') as typeof import('@/lib/locationClient');
+    clearForegroundLocationCache();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'granted' });
+    (Location.getCurrentPositionAsync as jest.Mock).mockResolvedValue({
+      coords: { latitude: 30.2672, longitude: -97.7431 },
+    });
+    (Location.reverseGeocodeAsync as jest.Mock).mockResolvedValue([{ city: 'Austin' }]);
+    const { result } = renderHook(() => useForegroundLocation());
+    await act(async () => { await result.current.begin(); });
+    expect(result.current.location).not.toBeNull();
+    (Location.getForegroundPermissionsAsync as jest.Mock).mockResolvedValue({ status: 'denied' });
+    await act(async () => { await result.current.begin(); });
+    expect(result.current.phase).toBe('denied');
+    expect(result.current.location).toBeNull();
+  });
+
 });

@@ -164,7 +164,21 @@ BEGIN
       AND r.location_lat IS NOT NULL
       AND r.location_lng IS NOT NULL
       AND r.location_lat BETWEEN (v_lat - v_lat_delta) AND (v_lat + v_lat_delta)
-      AND r.location_lng BETWEEN (v_lng - v_lng_delta) AND (v_lng + v_lng_delta)
+      AND (
+        (
+          v_lng - v_lng_delta <= -180
+          AND v_lng + v_lng_delta >= 180
+        )
+        OR (
+          v_lng - v_lng_delta < -180
+          AND (r.location_lng >= v_lng - v_lng_delta + 360 OR r.location_lng <= v_lng + v_lng_delta)
+        )
+        OR (
+          v_lng + v_lng_delta > 180
+          AND (r.location_lng >= v_lng - v_lng_delta OR r.location_lng <= v_lng + v_lng_delta - 360)
+        )
+        OR r.location_lng BETWEEN (v_lng - v_lng_delta) AND (v_lng + v_lng_delta)
+      )
       AND NOT public.is_user_hidden(r.user_id)
       AND NOT (r.user_id = ANY (v_blocked))
   ),
@@ -180,8 +194,10 @@ BEGIN
     ORDER BY
       b.restaurant_key,
       b.city_key,
-      b.calories_per_dollar DESC NULLS LAST,
-      b.restaurant_name
+      public.nearby_haversine_km(v_lat, v_lng, b.location_lat, b.location_lng) ASC,
+      b.restaurant_name,
+      b.location_lat,
+      b.location_lng
   ),
   named AS (
     SELECT DISTINCT ON (b.restaurant_key, b.city_key)
