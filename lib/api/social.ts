@@ -418,6 +418,7 @@ type NotificationRow = {
   read_at: string | null;
   restaurant_name?: string | null;
   city?: string | null;
+  item_name?: string | null;
   actor_name?: string | null;
   post_hidden?: boolean | null;
   post_missing?: boolean | null;
@@ -432,6 +433,7 @@ function asNotification(row: NotificationRow): AppNotification {
   const name = typeof row.actor_name === 'string' ? row.actor_name.trim() : '';
   const restaurant = typeof row.restaurant_name === 'string' ? row.restaurant_name.trim() : '';
   const city = typeof row.city === 'string' ? row.city.trim() : '';
+  const item = typeof row.item_name === 'string' ? row.item_name.trim() : '';
   return {
     id: row.id,
     user_id: row.user_id,
@@ -443,6 +445,7 @@ function asNotification(row: NotificationRow): AppNotification {
     actor_name: name || (row.actor_id ? 'A diner' : 'BiteBack'),
     restaurant_name: restaurant || null,
     city: city || null,
+    item_name: item || null,
     receipt_id: row.receipt_id ?? null,
     post_hidden: Boolean(row.post_hidden),
     post_missing: Boolean(row.post_missing),
@@ -465,6 +468,7 @@ function asPreferences(userId: string, value: unknown): NotificationPreferences 
     go_verdicts: row.go_verdicts !== false,
     bitter_trends: row.bitter_trends !== false,
     budget_reminders: row.budget_reminders !== false,
+    saved_changes: row.saved_changes !== false,
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : fallback.updated_at,
   };
 }
@@ -584,6 +588,7 @@ export async function setNotificationPreferences(
       p_go_verdicts: prefs.go_verdicts,
       p_bitter_trends: prefs.bitter_trends,
       p_budget_reminders: prefs.budget_reminders,
+      p_saved_changes: prefs.saved_changes,
     });
     if (error) throw error;
     return asPreferences(userId, data);

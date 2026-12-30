@@ -54,8 +54,13 @@ export { fetchMyMonthlyInsights, setMyMonthlyBudget } from '@/lib/api/insights';
 export type { MonthlyInsights, MonthlyInsightsMeal } from '@/lib/insights';
 
 export { fetchRestaurantSpots } from '@/lib/api/restaurants';
-export { fetchRestaurantFavorites, setRestaurantFavorite } from '@/lib/api/favorites';
-export type { RestaurantFavorite } from '@/lib/api/favorites';
+export {
+  fetchDishFavorites,
+  fetchRestaurantFavorites,
+  setDishFavorite,
+  setRestaurantFavorite,
+} from '@/lib/api/favorites';
+export type { DishFavorite, RestaurantFavorite } from '@/lib/api/favorites';
 export {
   fetchLeaderboard,
   fetchScopedDinerLeaderboard,

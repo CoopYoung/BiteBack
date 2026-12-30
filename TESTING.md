@@ -112,6 +112,14 @@ What this suite checks:
   out of the list and the unread count.
 - Notification preferences: a missing row means every category is on.
   Turning likes off skips the like insert and still stores a comment.
+  Saved restaurant and dish changes default on. A dish favorite is
+  owner-only. A saved restaurant or dish alerts only after 5 samples
+  from 3 visible diners, and a second refresh does not write another
+  row. One diner cannot trigger the alert. Saving before a reliable
+  score exists does not alert when that score first appears. A change
+  held back by the 7-day cooldown or the daily cap is delivered on a
+  later refresh. Restaurant typical price ignores extra receipts from
+  one diner past the score cap.
   Another diner cannot read the owner's row. An anonymous client cannot
   call the preference RPCs. `cleanup_read_notifications` is denied to a
   diner and deletes read rows older than 90 days for the service role.
@@ -358,6 +366,8 @@ progress bar, confirms the home nudge when projected spend exceeds
 that budget, and leaves poor-value meals off the best-value list.
 The demo notifications suite opens sample alerts, groups two likes,
 opens notification settings, toggles likes, and marks all as read.
+The demo saved-item suite opens a dish score alert, lands on the dish
+page, and checks the saved-changes toggle.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo

@@ -30,6 +30,17 @@ describe('notification text', () => {
     expect(notificationText('bitter_trend', 'BiteBack', 'Taco Stand')).toBe(
       'Score changed at Taco Stand',
     );
+    expect(
+      notificationText('bitter_trend', 'BiteBack', 'Taco Stand', 'Taco Stand moved to Solid'),
+    ).toBe('Taco Stand moved to Solid');
+    expect(
+      notificationText(
+        'dish_trend',
+        'BiteBack',
+        'Crowd Kitchen',
+        'Chicken burrito at Crowd Kitchen moved to Sweet deal',
+      ),
+    ).toBe('Chicken burrito at Crowd Kitchen moved to Sweet deal');
   });
 });
 
@@ -82,6 +93,9 @@ describe('notification preferences', () => {
     expect(notificationKindEnabled({ ...prefs, follows: false }, 'follow')).toBe(false);
     expect(notificationKindEnabled({ ...prefs, go_verdicts: false }, 'go_verdict')).toBe(false);
     expect(notificationKindEnabled({ ...prefs, bitter_trends: false }, 'bitter_trend')).toBe(false);
+    expect(notificationKindEnabled({ ...prefs, saved_changes: false }, 'bitter_trend')).toBe(false);
+    expect(notificationKindEnabled({ ...prefs, saved_changes: false }, 'dish_trend')).toBe(false);
+    expect(notificationKindEnabled({ ...prefs, saved_changes: false }, 'saved_price_change')).toBe(false);
     expect(notificationKindEnabled({ ...prefs, budget_reminders: false }, 'budget_reminder')).toBe(false);
   });
 

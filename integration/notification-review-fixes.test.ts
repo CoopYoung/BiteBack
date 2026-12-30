@@ -22,22 +22,24 @@ describe('notification review fixes', () => {
   });
 
   it.each([true, false])('notifies saved diners when a score refresh changes a band (scoped: %s)', async (scoped) => {
-    const author = await createTestUser('Austin');
+    const authors = await Promise.all([0, 1, 2, 3, 4].map(() => createTestUser('Austin')));
     const diner = await createTestUser('Austin');
     const muted = await createTestUser('Austin');
-    created.push(author, diner, muted);
+    created.push(...authors, diner, muted);
 
-    const city = author.username;
-    const name = 'Trend ' + author.username;
-    await useApiAs(author);
-    const receiptId = await createDraftReceipt(author.id, 'file:///private.jpg');
-    await saveReceipt(receiptId, author.id, {
-      restaurantName: name,
-      subtotal: 8,
-      total: 10,
-      totalCalories: 1000,
-      locationCity: city,
-    });
+    const city = authors[0]!.username;
+    const name = 'Trend ' + authors[0]!.username;
+    for (const author of authors) {
+      await useApiAs(author);
+      const receiptId = await createDraftReceipt(author.id, 'file:///private.jpg');
+      await saveReceipt(receiptId, author.id, {
+        restaurantName: name,
+        subtotal: 8,
+        total: 10,
+        totalCalories: 1000,
+        locationCity: city,
+      });
+    }
 
     await useApiAs(muted);
     await setNotificationPreferences(muted.id, {
@@ -47,6 +49,7 @@ describe('notification review fixes', () => {
       go_verdicts: true,
       bitter_trends: false,
       budget_reminders: true,
+      saved_changes: true,
     });
 
     const { data: score, error: scoreError } = await service
@@ -65,14 +68,13 @@ describe('notification review fixes', () => {
     );
     expect(favorite.error).toBeNull();
 
-    // Recreate the saved previous band through the service role, then clear
-    // the notification that this direct update produces.
-    const changed = await service
-      .from('restaurant_bitter_scores')
-      .update({ band: score!.band === 'sweet' ? 'bitter' : 'sweet' })
+    const flipped = score!.band === 'sweet' ? 'bitter' : 'sweet';
+    const watch = await service
+      .from('saved_item_watch')
+      .update({ last_band: flipped })
       .eq('restaurant_key', score!.restaurant_key)
-      .eq('city_key', score!.city_key);
-    expect(changed.error).toBeNull();
+      .in('user_id', [diner.id, muted.id]);
+    expect(watch.error).toBeNull();
     await service.from('notifications').delete().eq('user_id', diner.id);
     await service.from('notification_dedupe').delete().eq('user_id', diner.id);
 

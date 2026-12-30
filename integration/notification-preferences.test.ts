@@ -39,6 +39,7 @@ describe('notification preferences and cleanup', () => {
         go_verdicts: true,
         bitter_trends: true,
         budget_reminders: true,
+        saved_changes: true,
       }),
     );
 
@@ -49,6 +50,7 @@ describe('notification preferences and cleanup', () => {
       go_verdicts: true,
       bitter_trends: true,
       budget_reminders: true,
+      saved_changes: true,
     });
 
     const receiptId = await createDraftReceipt(author.id, 'file:///private.jpg');
