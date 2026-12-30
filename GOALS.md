@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q33 EAS build and App Store submission setup** — see Completed.
+
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
 
 - [x] **Q31 compare restaurants side by side** — see Completed.
@@ -140,6 +142,25 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
+  Notes: `eas.json` adds preview and production profiles, remote app
+  versioning, and a submit profile with a placeholder App Store Connect
+  id. `app.config.ts` keeps `app.json` as the static source of truth and
+  reads bundle id, Android package, and EAS project id from env, with
+  the current placeholders as fallbacks. `eas init` should write the
+  non-secret project id into `app.json`. EAS commands pin
+  `eas-cli@16.32.0` to match `eas.json`. iOS export compliance, privacy
+  manifests, and phone-only `supportsTablet` are set. `npm run
+  release:check` is a release-time gate and is not in default CI.
+  Store listing drafts, reviewer-account steps, and demo screenshots
+  live under `store/`. No migration. Placeholder bundle IDs, company
+  name, contact email, privacy/support URLs, Apple enrollment, EAS
+  login, and a Google Maps key for standalone Android maps still block
+  store submission. A development client profile stays out until the
+  owner approves `expo-dev-client`.
+  Lint 0 errors, tsc clean, unit 980, integration 173, Playwright 21 live + 29 demo
+  after rebasing onto Q30 main and the review fixes.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — 2026-12-30
   Notes: Scan shows framing tips and a preview with rotate and crop.

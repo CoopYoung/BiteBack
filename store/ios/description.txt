@@ -1,0 +1,17 @@
+BiteBack scores restaurant meals by calories per dollar so you can see which dishes give you more for your money.
+
+Scan a receipt or pick a photo, check the restaurant, items, and total, then save the meal. BiteBack shows a calories-per-dollar score, a Bitter Scale restaurant score, and how that meal compares with other diners in your city.
+
+What you can do
+- Scan a receipt with the camera or photo library
+- Review and correct items, tax, tip, and totals before you save
+- Track spend, streaks, badges, and a monthly food budget
+- Compare two meals or restaurants side by side
+- Browse city Discover lists, restaurant pages, and dish prices
+- See global, country, and city leaderboards
+- Share a score, follow diners, and mark a restaurant Go or Avoid
+- Export your data or delete your account from Profile
+
+BiteBack does not use GPS or device location. City and country come from what you enter. Receipt photos stay private to your account. Shared scores, posts, and reviews are visible to other diners as described in the privacy policy.
+
+This listing is a draft for [Company name]. Support: [contact email].

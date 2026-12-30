@@ -21,6 +21,9 @@ nutritional value per dollar spent
 **Node version:** 22 (see .nvmrc)
 **Package manager:** npm
 **Project directory:** `/home/agentuser/projects/BiteBack/`
+**Native IDs:** `app.json` keeps the placeholder `com.example.biteback`.
+`app.config.ts` can override the iOS bundle id, Android package, and EAS
+project id from env. See RELEASING.md.
 
 ---
 
