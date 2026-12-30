@@ -18,6 +18,7 @@ function runReleaseCheck(cwd: string, env: Record<string, string> = {}) {
       IOS_BUNDLE_IDENTIFIER: '',
       ANDROID_PACKAGE: '',
       EAS_PROJECT_ID: '',
+      EXPO_PUBLIC_EAS_PROJECT_ID: '',
       ...env,
     },
   });
@@ -84,6 +85,41 @@ describe('release check', () => {
       const result = runReleaseCheck(dir, readyEnv);
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('Release check passed');
+    });
+
+    it('fails on remaining store copy and legal draft placeholders', () => {
+      writeFileSync(join(dir, 'store', 'ios', 'copyright.txt'), 'Copyright © 2026 [Company name]\n');
+      writeFileSync(join(dir, 'store', 'ios', 'marketing-url.txt'), 'https://example.com/biteback\n');
+      writeFileSync(
+        join(dir, 'constants', 'legal.ts'),
+        "export const DRAFT_NOTICE = 'Draft - owner must review before launch';\n",
+      );
+      const result = runReleaseCheck(dir, readyEnv);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('[Company name]');
+      expect(result.stderr).toContain('marketing-url.txt');
+      expect(result.stderr).toContain('draft banner');
+    });
+
+    it('accepts an EAS project id saved in app.json', () => {
+      const app = JSON.parse(readFileSync(join(dir, 'app.json'), 'utf8')) as {
+        expo: { extra?: unknown };
+      };
+      app.expo.extra = { eas: { projectId: readyEnv.EAS_PROJECT_ID } };
+      writeFileSync(join(dir, 'app.json'), JSON.stringify(app));
+      const result = runReleaseCheck(dir, { ...readyEnv, EAS_PROJECT_ID: '' });
+      expect(result.status).toBe(0);
+    });
+
+    it('fails when the EAS production profile enables demo mode', () => {
+      const eas = JSON.parse(readFileSync(join(dir, 'eas.json'), 'utf8')) as {
+        build: { production: { env: Record<string, string> } };
+      };
+      eas.build.production.env.EXPO_PUBLIC_DEMO = '1';
+      writeFileSync(join(dir, 'eas.json'), JSON.stringify(eas));
+      const result = runReleaseCheck(dir, readyEnv);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('EXPO_PUBLIC_DEMO must be off in the eas.json production profile');
     });
 
     it('fails when EXPO_PUBLIC_DEMO is enabled', () => {

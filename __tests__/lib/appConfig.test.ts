@@ -112,6 +112,17 @@ describe('dynamic app config', () => {
     expect(config.extra.eas?.projectId).toBe('11111111-2222-3333-4444-555555555555');
   });
 
+  it('keeps a project id saved in app.json when env is unset', () => {
+    const appPath = join(dir, 'app.json');
+    const app = JSON.parse(readFileSync(appPath, 'utf8')) as {
+      expo: { extra?: { eas?: { projectId?: string } } };
+    };
+    app.expo.extra = { eas: { projectId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' } };
+    writeFileSync(appPath, JSON.stringify(app));
+    const config = load(dir, { NODE_PATH: join(root, 'node_modules') });
+    expect(config.extra.eas?.projectId).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+  });
+
   it('does not copy secret environment values into extra', () => {
     const config = load(root, {
       VISION_API_KEY: 'secret-vision',

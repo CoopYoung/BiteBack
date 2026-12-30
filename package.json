@@ -12,6 +12,7 @@
     "lint": "expo lint",
     "check:store": "node scripts/check-store-config.mjs",
     "release:check": "node scripts/release-check.mjs",
+    "eas-build-pre-install": "node scripts/eas-release-hook.mjs",
     "store:screenshots": "node scripts/capture-store-screenshots.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest --watchAll=false --coverage",

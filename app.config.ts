@@ -4,8 +4,7 @@ import appJson from './app.json';
 
 const PLACEHOLDER_BUNDLE_ID = 'com.example.biteback';
 
-function envString(name: string): string | undefined {
-  const value = process.env[name];
+function envString(value: string | undefined): string | undefined {
   if (typeof value === 'string' && value.trim()) return value.trim();
   return undefined;
 }
@@ -46,16 +45,16 @@ function extraRecord(value: unknown): Record<string, unknown> {
 export default ({ config }: ConfigContext): ExpoConfig => {
   const base = { ...(appJson.expo as ExpoConfig), ...config };
   const iosBundleIdentifier =
-    envString('IOS_BUNDLE_IDENTIFIER') ??
-    envString('EXPO_PUBLIC_IOS_BUNDLE_IDENTIFIER') ??
+    envString(process.env.IOS_BUNDLE_IDENTIFIER) ??
+    envString(process.env.EXPO_PUBLIC_IOS_BUNDLE_IDENTIFIER) ??
     base.ios?.bundleIdentifier ??
     PLACEHOLDER_BUNDLE_ID;
   const androidPackage =
-    envString('ANDROID_PACKAGE') ??
-    envString('EXPO_PUBLIC_ANDROID_PACKAGE') ??
+    envString(process.env.ANDROID_PACKAGE) ??
+    envString(process.env.EXPO_PUBLIC_ANDROID_PACKAGE) ??
     base.android?.package ??
     PLACEHOLDER_BUNDLE_ID;
-  const projectId = envString('EAS_PROJECT_ID') ?? envString('EXPO_PUBLIC_EAS_PROJECT_ID');
+  const projectId = envString(process.env.EAS_PROJECT_ID) ?? envString(process.env.EXPO_PUBLIC_EAS_PROJECT_ID);
   const extra = extraRecord(base.extra);
   const easExtra = extraRecord(extra.eas);
 

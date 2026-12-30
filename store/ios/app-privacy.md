@@ -15,8 +15,8 @@ apps or websites. `NSPrivacyTracking` is false.
 | Contact Info · Name | Yes | App Functionality | Username and display name |
 | Health & Fitness · Health | Yes | App Functionality | Optional dietary preferences and allergies |
 | Financial Info · Other Financial Info | Yes | App Functionality | Receipt totals, monthly budget, spend insights |
-| Location · Coarse Location | No | — | City and country are typed or chosen. The app does not use GPS. |
-| Location · Precise Location | No | — | Map pins come from receipt coordinates already stored, not device location. |
+| Location · Coarse Location | Yes | App Functionality | The app stores the city and country the diner enters on the profile and receipts. That is not GPS today. |
+| Location · Precise Location | No | — | The current build does not read device GPS. Map pins use receipt coordinates already stored. If a later build adds live location, declare Precise Location and request permission before that build ships. |
 | Contacts | No | — | |
 | User Content · Photos or Videos | Yes | App Functionality | Receipt photos, private to the account |
 | User Content · Other User Content | Yes | App Functionality | Receipts, ratings, reviews, posts, comments, verdicts |
@@ -43,8 +43,9 @@ while signed out; those rows are not linked to an account.
 - Supabase stores account data, receipts, and photos.
 - Receipt reading sends the photo to the configured AI vision provider.
 - Calorie lookup sends item names to USDA FoodData Central.
-- Google Maps may process map tiles on native maps. The app does not
-  request device location permission.
+- Google Maps may process map tiles on native maps. The current build
+  does not request device location permission. A later live-location
+  feature would need a new privacy answer and permission strings.
 
 ## Account deletion
 

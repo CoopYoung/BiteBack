@@ -23,22 +23,27 @@ Supabase production credentials.
 3. Install nothing extra for EAS. Use the pinned CLI through npx:
 
 ```bash
-npx eas-cli login
-npx eas-cli init
+npx eas-cli@16.32.0 login
+npx eas-cli@16.32.0 init
 ```
 
-   `eas init` creates the Expo project and prints a project id. Set
-   `EAS_PROJECT_ID` in EAS environment variables. Do not commit Expo
-   tokens.
+   `eas init` creates the Expo project and prints a project id. Save that
+   non-secret id in `app.json` under `expo.extra.eas.projectId`.
+   EAS CLI needs this id to find the project before it can load the
+   project's EAS environment variables. Alternatively, export
+   `EAS_PROJECT_ID` in the shell that runs the CLI and pass it to the
+   GitHub Actions workflow. Do not commit Expo tokens.
 
 4. Set EAS environment variables for the `preview` and `production`
-   environments (Expo dashboard or `npx eas-cli env:create`):
+   environments (Expo dashboard or `npx eas-cli@16.32.0 env:create`):
 
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
    - `IOS_BUNDLE_IDENTIFIER`
    - `ANDROID_PACKAGE`
-   - `EAS_PROJECT_ID`
+
+   Use Plain text or Sensitive visibility so EAS CLI can read these
+   variables when resolving the app config.
 
    Leave `EXPO_PUBLIC_DEMO` unset. Vision, USDA, and service-role keys
    stay in Supabase secrets, never in `EXPO_PUBLIC_*`.
@@ -49,7 +54,9 @@ npx eas-cli init
 6. Replace `[Company name]` and `[contact email]` in `constants/legal.ts`
    and in `store/ios/`. Host a real privacy policy and support URL, then
    put those URLs in `store/ios/privacy-url.txt` and
-   `store/ios/support-url.txt`.
+   `store/ios/support-url.txt`. Also update
+   `store/ios/marketing-url.txt` and `store/ios/copyright.txt`, and remove
+   the draft banner from `constants/legal.ts` after reviewing it.
 7. Create the App Review reviewer account on hosted Supabase using
    `store/reviewer-account.md`. Put the email and password only in App
    Store Connect.
@@ -63,8 +70,12 @@ npm run release:check
 9. Build the store binary:
 
 ```bash
-npx eas-cli build --profile production --platform ios
+npx eas-cli@16.32.0 build --profile production --platform ios
 ```
+
+   Every production EAS build, including the manual GitHub Actions build,
+   runs `check:store` and `release:check` automatically before installing
+   dependencies.
 
    Production uses remote app versioning and auto-increments the build
    number. Preview builds (`--profile preview`) are internal iOS device
@@ -74,7 +85,7 @@ npx eas-cli build --profile production --platform ios
 10. Submit to App Store Connect:
 
 ```bash
-npx eas-cli submit --profile production --platform ios
+npx eas-cli@16.32.0 submit --profile production --platform ios
 ```
 
 11. In App Store Connect, add the production build to TestFlight. Sign
@@ -93,19 +104,23 @@ A `development` EAS profile is not included. It would need
 before adding that client.
 
 Optional: GitHub Actions → **EAS Build** (`workflow_dispatch`) runs
-`eas build` when the `EXPO_TOKEN` repository secret is set. That
-workflow does not run on pull requests.
+`npx eas-cli@16.32.0 build` when the `EXPO_TOKEN` repository secret is
+set. A production profile also runs `npm run release:check` first, using
+the `EAS_PROJECT_ID`, `EXPO_PUBLIC_SUPABASE_URL`,
+`EXPO_PUBLIC_SUPABASE_ANON_KEY`, `IOS_BUNDLE_IDENTIFIER`, and
+`ANDROID_PACKAGE` repository variables. That workflow does not run on
+pull requests.
 
 ## Owner checklist (Google Play, brief)
 
 1. Create a Google Play Console app with the real Android package.
 2. Set the same EAS env vars as iOS, including `ANDROID_PACKAGE`.
-3. Build: `npx eas-cli build --profile production --platform android`
+3. Build: `npx eas-cli@16.32.0 build --profile production --platform android`
    (AAB). Preview Android builds are APKs: `--profile preview`.
 4. Create a Play service account and let EAS store the JSON key. Do not
    commit that file.
 5. Submit to the internal track:
-   `npx eas-cli submit --profile production --platform android`
+   `npx eas-cli@16.32.0 submit --profile production --platform android`
 6. A standalone Android build that shows native maps needs a Google Maps
    API key in app config. This repo does not add one. Expo Go supplies
    its own key. Web maps stay a list.

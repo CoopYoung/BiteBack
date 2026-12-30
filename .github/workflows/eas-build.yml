@@ -32,7 +32,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Production release check
+        if: inputs.profile == 'production'
+        env:
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          IOS_BUNDLE_IDENTIFIER: ${{ vars.IOS_BUNDLE_IDENTIFIER }}
+          ANDROID_PACKAGE: ${{ vars.ANDROID_PACKAGE }}
+        run: npm run check:store && npm run release:check
       - name: Build with EAS
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx eas-cli build --profile "${{ inputs.profile }}" --platform "${{ inputs.platform }}" --non-interactive --no-wait
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        run: npx eas-cli@16.32.0 build --profile "${{ inputs.profile }}" --platform "${{ inputs.platform }}" --non-interactive --no-wait
