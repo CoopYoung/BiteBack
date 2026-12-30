@@ -9,6 +9,7 @@ import { PendingSyncBanner } from '@/components/PendingSyncBanner';
 import { ScanQueueSync } from '@/components/ScanQueueSync';
 import { OnboardingGate } from '@/components/OnboardingGate';
 import { GlassTabBar } from '@/components/GlassTabBar';
+import { PushNotifications } from '@/components/PushNotifications';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
@@ -17,6 +18,7 @@ export default function TabLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: COLORS.bg }}>
       <OnboardingGate>
+      <PushNotifications />
       <ScanQueueSync />
       <DemoBanner />
       <PendingSyncBanner />

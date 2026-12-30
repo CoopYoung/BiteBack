@@ -23,6 +23,7 @@ import {
   fetchUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationsRead,
+  syncPushBadge,
   timeIdCursorFrom,
   type TimeIdCursor,
 } from '@/lib/api';
@@ -137,6 +138,7 @@ export default function NotificationsScreen() {
       setDismissedIds(dismissed);
       setNotes(rows);
       setUnreadCount(unread);
+      await syncPushBadge(unread);
       setHasMore(rows.length === PAGE_SIZE);
       const last = rows[rows.length - 1];
       cursorRef.current = last ? timeIdCursorFrom(last) : null;
@@ -176,6 +178,7 @@ export default function NotificationsScreen() {
         const readAt = new Date().toISOString();
         setNotes((current) => current.map((note) => (note.read_at ? note : { ...note, read_at: readAt })));
         setUnreadCount(0);
+        await syncPushBadge(0);
         showToast('success', 'Marked all as read');
       } catch {
         setError('Could not mark notifications read');
@@ -197,10 +200,14 @@ export default function NotificationsScreen() {
               group.ids.includes(note.id) && note.read_at == null ? { ...note, read_at: readAt } : note
             )
           );
-          setUnreadCount((count) => Math.max(0, count - group.ids.filter((id) => {
-            const row = notes.find((note) => note.id === id);
-            return row?.read_at == null;
-          }).length));
+          setUnreadCount((count) => {
+            const next = Math.max(0, count - group.ids.filter((id) => {
+              const row = notes.find((note) => note.id === id);
+              return row?.read_at == null;
+            }).length);
+            void syncPushBadge(next);
+            return next;
+          });
         } catch {
           // Opening the item still proceeds if the read mark fails.
         }

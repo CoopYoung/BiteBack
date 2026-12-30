@@ -26,6 +26,8 @@ When writing goals, be specific about:
 
 ### P0 — Critical
 
+- [x] **Q35 push notifications** — see Completed.
+
 - [x] **Q33 EAS build and App Store submission setup** — see Completed.
 
 - [x] **Q30 receipt photo pre-check before a paid scan** — see Completed.
@@ -142,6 +144,23 @@ Competitive gaps that stay inside the approved packages, in order:
 ---
 
 ## Completed ✓
+
+- [x] **Q35 push notifications** — 2026-12-30
+  Notes: Diners can opt into push after the first saved restaurant or
+  dish, or from notification settings. Device tokens are owner-only.
+  A notification insert enqueues at most one push. Defaults send saved
+  changes and friends' Go verdicts, and skip likes, comments, follows,
+  score trends, and budget reminders. Quiet hours use the diner's time
+  zone. `send-push` drains the queue through the Expo Push API, retries
+  with backoff, and disables DeviceNotRegistered tokens. Tapping a
+  push opens the matching screen and marks it read. Apply, in order:
+  `20261230170000_push_tokens_and_queue.sql`,
+  `20261230171000_push_preferences.sql`,
+  `20261230172000_push_queue_drain.sql`,
+  `20261230173000_export_push_tokens.sql`. Deploy `send-push` and
+  schedule the hosted drain in RELEASING.md. Optional secrets:
+  `EXPO_ACCESS_TOKEN`, `PUSH_DRAIN_SECRET`.
+  Lint 0 errors, tsc clean, unit 991, integration 180, Playwright 21 live + 30 demo.
 
 - [x] **Q33 EAS build and App Store submission setup** — 2026-12-30
   Notes: `eas.json` adds preview and production profiles, remote app

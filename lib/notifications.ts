@@ -21,6 +21,16 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: Omit<NotificationPreferences, 'us
   bitter_trends: true,
   budget_reminders: true,
   saved_changes: true,
+  push_likes: false,
+  push_comments: false,
+  push_follows: false,
+  push_go_verdicts: true,
+  push_bitter_trends: false,
+  push_budget_reminders: false,
+  push_saved_changes: true,
+  quiet_hours_enabled: true,
+  quiet_hours_start: '22:00:00',
+  quiet_hours_end: '08:00:00',
 };
 
 export const NOTIFICATION_UNAVAILABLE = 'This item is no longer available.';

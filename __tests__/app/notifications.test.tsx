@@ -22,6 +22,7 @@ jest.mock('@/lib/api', () => ({
   fetchUnreadNotificationCount: jest.fn().mockResolvedValue(1),
   markNotificationsRead: jest.fn().mockResolvedValue(undefined),
   markAllNotificationsRead: jest.fn().mockResolvedValue(undefined),
+  syncPushBadge: jest.fn().mockResolvedValue(undefined),
   timeIdCursorFrom: jest.requireActual('@/lib/paging').timeIdCursorFrom,
 }));
 

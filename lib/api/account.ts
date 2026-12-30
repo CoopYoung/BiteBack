@@ -6,6 +6,7 @@ import { CITY_MAX, DISPLAY_NAME_MAX, requireBoundedText } from '@/lib/textLimits
 import { normalizeCountryCode } from '@/lib/countries';
 import { removeUserReceiptImages } from '@/lib/receiptImageStore';
 import { defaultNotificationPreferences } from '@/lib/notifications';
+import { unregisterPushToken } from '@/lib/api/push';
 import {
   AppNotification,
   ContentAppeal,
@@ -174,6 +175,7 @@ function parseExportPayload(data: unknown, userId: string): UserDataExport {
     notification_preferences: prefs
       ? (prefs as unknown as NotificationPreferences)
       : defaultNotificationPreferences(userId),
+    push_tokens: asArray<UserDataExport['push_tokens'][number]>(row.push_tokens),
     restaurant_favorites: asArray<UserDataExport['restaurant_favorites'][number]>(
       row.restaurant_favorites,
     ),
@@ -229,6 +231,7 @@ export async function deleteOwnAccount(): Promise<void> {
     // Storage rejects SQL deletes. Remove the files through the API first.
     // A storage failure must not block deleting the account itself.
     await removeUserReceiptImages().catch(() => undefined);
+    await unregisterPushToken().catch(() => undefined);
     const { error } = await supabase.rpc('delete_own_account');
     if (error) throw new Error(error.message);
   } catch (error) {

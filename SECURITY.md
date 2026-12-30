@@ -15,9 +15,9 @@ another diner's ids.
 What we protect:
 
 - Receipt photos, receipt rows, line items, meal ratings, monthly
-  budgets, monthly insights, personal data exports, saved dishes, and
-  private profile columns (`bio`, `dietary_preferences`, `is_premium`,
-  `time_zone`, `onboarded_at`)
+  budgets, monthly insights, personal data exports, saved dishes, push
+  tokens, the push queue, and private profile columns (`bio`,
+  `dietary_preferences`, `is_premium`, `time_zone`, `onboarded_at`)
 - Moderator actions, the action log, appeals, and `hidden_at`
 - Derived stats (`total_scans`, `best_value_score`, `leaderboard_rank`)
 - Crash-report rows, write-rate records, and score-write records
@@ -91,6 +91,12 @@ rating summaries, not to the stored aggregates.
   provider. Scan tier comes from `users.is_premium` on the server.
 - Do not read `.env` from app code. `lib/supabase.ts` is the only
   client bootstrap.
+- Push tokens are owner-only. Another diner cannot read them. The
+  queue is service-role only. `send-push` accepts the service role or
+  `PUSH_DRAIN_SECRET`. Optional `EXPO_ACCESS_TOKEN` stays in Supabase
+  secrets. Push bodies use public display names and stored notice copy.
+  They do not include another diner's email, bio, dietary preferences,
+  or premium status.
 
 ## Reporting a vulnerability
 

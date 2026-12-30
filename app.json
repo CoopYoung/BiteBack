@@ -85,6 +85,12 @@
         }
       ],
       [
+        "expo-notifications",
+        {
+          "color": "#00D9A3"
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash.png",

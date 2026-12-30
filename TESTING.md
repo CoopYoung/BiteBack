@@ -124,6 +124,13 @@ What this suite checks:
   call the preference RPCs. `cleanup_read_notifications` is denied to a
   diner and deletes read rows older than 90 days for the service role.
   Account export includes the saved preferences.
+- Push: an owner can register a device token. Another diner cannot
+  read it. A Go verdict or saved-item alert enqueues one push job.
+  Likes stay off by default. Quiet hours delay the job. Drain with a
+  mocked Expo API marks the job sent, disables a DeviceNotRegistered
+  token, and does not send the same notification twice. Unregister and
+  account deletion remove tokens. Anon cannot register a token or
+  claim jobs.
 - Premium: a diner update cannot set `is_premium`. The service role can.
   A display name update still saves.
 - Rate limits: the eleventh post in an hour is rejected, including after
@@ -377,6 +384,8 @@ The demo notifications suite opens sample alerts, groups two likes,
 opens notification settings, toggles likes, and marks all as read.
 The demo saved-item suite opens a dish score alert, lands on the dish
 page, and checks the saved-changes toggle.
+The demo push suite opens notification settings at 390×844, checks the
+browser push state, and toggles a push preference.
 The demo scan suite reads a canned receipt, saves estimated calories,
 covers the manual fallback when the sample scan cannot read the photo,
 warns when extraction confidence is low, and blocks a scan when the demo

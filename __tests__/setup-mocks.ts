@@ -57,6 +57,17 @@ jest.mock('expo-linear-gradient', () => {
   };
 });
 
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn().mockResolvedValue({ granted: false, status: 'undetermined' }),
+  requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: false, status: 'denied' }),
+  getExpoPushTokenAsync: jest.fn().mockResolvedValue({ data: 'ExponentPushToken[test-token]' }),
+  setBadgeCountAsync: jest.fn().mockResolvedValue(undefined),
+  addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  getLastNotificationResponseAsync: jest.fn().mockResolvedValue(null),
+  setNotificationHandler: jest.fn(),
+}));
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   selectionAsync: jest.fn(),

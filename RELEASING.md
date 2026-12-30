@@ -161,7 +161,12 @@ project, in filename order. Current latest on this branch's base:
 12. `20261229223000_notification_review_fixes.sql`
 13. `20261230110000_saved_item_alerts.sql`
 14. `20261230111000_export_saved_items.sql`
-15. `20261230140000_compare_restaurants.sql`
+15. `20261230130000_scan_precheck_metrics.sql`
+16. `20261230140000_compare_restaurants.sql`
+17. `20261230170000_push_tokens_and_queue.sql`
+18. `20261230171000_push_preferences.sql`
+19. `20261230172000_push_queue_drain.sql`
+20. `20261230173000_export_push_tokens.sql`
 
 Never edit a migration that is already merged. New files must sort after
 the latest timestamp on `main`.
@@ -170,6 +175,9 @@ Saved-item alerts are generated inside `refresh_bitter_scores()` after
 a receipt, rating, or hidden-author change. Hosted Supabase does not
 need a separate cron job for those alerts. Keep the existing cleanup
 schedules below.
+
+Push delivery uses a durable queue filled by notification inserts.
+Hosted Supabase needs a drain schedule for `send-push`. See section 3b.
 
 ## 3a. Schedule cleanup on hosted Supabase
 
@@ -203,6 +211,46 @@ select cron.schedule(
 
 3. Confirm the jobs with `select * from cron.job;`. Do not grant these
    functions to `anon` or `authenticated`.
+
+## 3b. Push credentials, secrets, and drain cron
+
+Remote push needs a store build. Expo Go on Android (SDK 53+) and the
+web build keep working without push.
+
+1. In EAS credentials, upload an APNs key for the iOS bundle ID.
+2. For Android, add the FCM credentials Expo expects for the package.
+3. Deploy the function and optional secrets:
+
+```bash
+supabase secrets set EXPO_ACCESS_TOKEN=...   # optional
+supabase secrets set PUSH_DRAIN_SECRET=...   # optional cron bearer
+supabase functions deploy send-push
+```
+
+4. Enable `pg_cron` and `pg_net` on the hosted project. Schedule a
+   drain every minute. Replace the project URL. Prefer the service
+   role from Vault rather than committing it:
+
+```sql
+select cron.schedule(
+  'biteback-drain-push',
+  '* * * * *',
+  $$
+    select net.http_post(
+      url := 'https://PROJECT_REF.supabase.co/functions/v1/send-push',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || current_setting('app.settings.service_role_key', true)
+      ),
+      body := '{}'::jsonb
+    );
+  $$
+);
+```
+
+   If Vault is not set up, call the function from the dashboard cron
+   with the service role Authorization header. Do not grant
+   `claim_push_jobs` to `anon` or `authenticated`.
 
 Then run:
 
@@ -274,5 +322,7 @@ Manual checks:
 - Name: BiteBack
 - Camera permission: used to scan receipts
 - Photo library permission: used to pick a receipt photo. Android uses the system photo picker and does not request broad access to media.
+- Push permission: asked after the first saved restaurant or dish, or
+  from notification settings. Never on first launch.
 - No GPS, microphone, or unused permission prompts
 - Draft listing copy, privacy answers, and review notes live in `store/ios/`
